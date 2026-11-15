@@ -578,11 +578,10 @@ export const skills = sqliteTable(
     tone: text("tone", {
       enum: ["formal", "casual", "excited", "very_casual"],
     }),
-    // Nullable: NULL means "inherit the app-defined defaults for this
-    // seeded skill" (see SEED_APP_DEFAULTS / SEED_SITE_DEFAULTS in
-    // catalog.ts). Once the user edits the list (or adds a custom
-    // entry), the column goes non-null and future default-list updates
-    // shipped in JS no longer propagate. A Reset-to-defaults action
+    // Nullable: NULL means "inherit the app catalog's list for this seeded
+    // skill's preset" (see catalogList in db/skills.ts). Once the user edits
+    // the list (or adds a custom entry), the column goes non-null and future
+    // catalog updates no longer propagate. A Reset-to-defaults action
     // writes null back to re-enable inheritance.
     includedApps: text("included_apps", { mode: "json" }).$type<string[]>(),
     includedSites: text("included_sites", { mode: "json" }).$type<string[]>(),

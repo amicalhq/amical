@@ -2,30 +2,25 @@ import { asc, eq } from "drizzle-orm";
 import { db } from ".";
 import { skills, type Skill, type NewSkill } from "./schema";
 import { logger } from "../main/logger";
+import {
+  PRESET_APP_DEFAULTS,
+  PRESET_SITE_DEFAULTS,
+  type PresetId,
+} from "../shared/app-catalog";
 
-// Default included_apps / included_sites for each seeded skill. Kept in
-// JS (not baked into the DB row) so we can ship updates with each app
-// release. A seeded row with NULL includedApps/includedSites uses these
-// at read time; once the user edits the list, the row goes non-null
-// and future default-list changes here stop propagating to that row.
-// A Reset-to-defaults action writes null back to re-enable inheritance.
-export const SEED_APP_DEFAULTS: Record<string, string[]> = {
-  default: [],
-  personal: ["imessage", "whatsapp", "discord"],
-  work: ["slack", "linear", "notion"],
-  email: ["apple-mail", "outlook", "spark", "superhuman"],
-};
-
-export const SEED_SITE_DEFAULTS: Record<string, string[]> = {
-  default: [],
-  personal: ["web.whatsapp.com", "discord.com"],
-  work: ["app.slack.com", "linear.app", "notion.so", "notion.com"],
-  email: ["mail.google.com", "outlook.live.com", "outlook.office.com"],
-};
+// A seeded row with NULL includedApps/includedSites inherits, at read time,
+// the app catalog's list for its preset: the same list that picks the preset
+// at dictation time, so the two cannot disagree, and catalog updates ship
+// with each release. Once the user edits a list, the column goes non-null
+// and stops inheriting; writing null back re-enables inheritance.
+const catalogList = (
+  groups: Partial<Record<PresetId, string[]>>,
+  preset: string | null,
+): string[] => (preset ? groups[preset as PresetId] : undefined) ?? [];
 
 // Seeded rows. Field values for everything except the two list columns
-// are baked in here; lists default to null so they inherit from the
-// JS-side SEED_*_DEFAULTS maps above.
+// are baked in here; lists default to null so they inherit from the app
+// catalog (see catalogList above).
 const SEED_SKILLS: NewSkill[] = [
   {
     id: "personal",
@@ -65,7 +60,7 @@ const SEED_SKILLS: NewSkill[] = [
   },
   // Catch-all fallback — applies when no other skill matches the foreground
   // app. Rendered last and labelled "Others". Keeps id "default" (referenced
-  // as the fallback preset and by SEED_APP_DEFAULTS).
+  // as the fallback preset).
   {
     id: "default",
     name: "Others",
@@ -93,8 +88,10 @@ export type ResolvedSkill = Omit<Skill, "includedApps" | "includedSites"> & {
 
 const resolveSkill = (row: Skill): ResolvedSkill => ({
   ...row,
-  includedApps: row.includedApps ?? SEED_APP_DEFAULTS[row.id] ?? [],
-  includedSites: row.includedSites ?? SEED_SITE_DEFAULTS[row.id] ?? [],
+  includedApps:
+    row.includedApps ?? catalogList(PRESET_APP_DEFAULTS, row.preset),
+  includedSites:
+    row.includedSites ?? catalogList(PRESET_SITE_DEFAULTS, row.preset),
   isUsingDefaultApps: row.includedApps === null,
   isUsingDefaultSites: row.includedSites === null,
 });
