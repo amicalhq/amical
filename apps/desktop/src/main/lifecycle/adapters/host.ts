@@ -65,6 +65,9 @@ export interface HostAdapterDeps {
   /** No app read a paste and no dictation runs. Gets the transcript for the
    * missed-paste toast. */
   onPasteMissed?: (transcript: string) => void;
+  /** No helper could put the transcript on the clipboard (Linux only: no
+   * helper, or the helper reported clipboardSet: false). */
+  onPasteUnavailable?: (transcript: string) => void;
 }
 
 export interface HostAdapter extends HostPort {
@@ -131,11 +134,12 @@ export function createHostAdapter(deps: HostAdapterDeps): HostAdapter {
   ): void {
     if (!deps.bridge) {
       logger.main.warn("Native bridge unavailable, cannot paste");
+      deps.onPasteUnavailable?.(transcript);
       return;
     }
     telemetry?.dispatched();
     void deps.bridge.pasteText({ transcript, preserveClipboard }).then(
-      ({ success, reason, targetElevated }) => {
+      ({ success, reason, targetElevated, clipboardSet }) => {
         if (success) {
           telemetry?.settled({ outcome: "landed", targetElevated });
           return;
@@ -149,6 +153,9 @@ export function createHostAdapter(deps: HostAdapterDeps): HostAdapter {
         // Not during a new dictation: that dictation closes the toast.
         if (reason !== undefined && deps.isLifecycleIdle()) {
           deps.onPasteMissed?.(transcript);
+        }
+        if (clipboardSet === false) {
+          deps.onPasteUnavailable?.(transcript);
         }
       },
       (error) => {

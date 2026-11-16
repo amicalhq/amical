@@ -173,6 +173,7 @@ export const widgetNotificationShownSchema = z.object({
     "transcription_failed",
     "recording_duration_warning",
     "recording_auto_stopped",
+    "copied_to_clipboard",
     "vocabulary_learned",
     "paste_missed",
     "bluetooth_mic",

@@ -62,7 +62,8 @@ export interface LifecycleNotification {
     | "transcription_failed"
     | "recording_duration_warning"
     | "recording_auto_stopped"
-    | "paste_missed";
+    | "paste_missed"
+    | "copied_to_clipboard";
   params?: Record<string, string | number>;
   /** paste_missed only: the full transcript. */
   transcript?: string;
@@ -96,6 +97,8 @@ export interface RecordingLifecycleDeps {
   onSessionPasteConfirmed?: (session: SessionId, text: string) => void;
   /** A post-lifecycle paste (draft confirm, paste-latest) was dispatched. */
   onOtherPaste?: () => void;
+  /** Writes text to the system clipboard; the paste fallback uses it. */
+  writeClipboard?: (text: string) => void;
   audioFilePathFor: (session: SessionId) => string;
   tuning: LifecycleTuning;
   timers?: ShellTimerHost;
@@ -316,6 +319,11 @@ export function createRecordingLifecycle(
         onOtherPaste: deps.onOtherPaste,
         onPasteMissed: (transcript) =>
           notify({ type: "paste_missed", transcript }),
+        onPasteUnavailable: (transcript) => {
+          if (!deps.writeClipboard) return;
+          deps.writeClipboard(transcript);
+          notify({ type: "copied_to_clipboard" });
+        },
       });
 
       return {

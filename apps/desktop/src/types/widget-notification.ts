@@ -10,6 +10,7 @@ export type WidgetNotificationType =
   | "recording_auto_stopped"
   | "vocabulary_learned"
   | "paste_missed"
+  | "copied_to_clipboard"
   | "bluetooth_mic";
 
 // "info": a neutral tip (plain title, no error chime).
@@ -41,6 +42,7 @@ export interface WidgetNotificationAction {
 }
 
 export interface WidgetNotificationConfig {
+  tone?: WidgetNotificationTone; // Defaults to "error"
   title: LocalizedText;
   description?: LocalizedText;
   subDescription?: LocalizedText;
@@ -88,6 +90,7 @@ export const getNotificationDescription = (
       return {
         key: "widget.notifications.description.recordingAutoStopped",
       };
+    case "copied_to_clipboard":
     case "vocabulary_learned":
     case "paste_missed":
       return undefined;
@@ -389,6 +392,14 @@ export const WIDGET_NOTIFICATION_CONFIG: Record<
     },
     description: {
       key: "widget.notifications.type.recordingAutoStopped.description",
+    },
+  },
+  // Paste fallback: the transcript is on the clipboard for a manual paste.
+  copied_to_clipboard: {
+    tone: "success",
+    title: { key: "widget.notifications.type.copiedToClipboard.title" },
+    description: {
+      key: "widget.notifications.type.copiedToClipboard.description",
     },
   },
   // Title and actions are built by the vocabulary learning service per toast.

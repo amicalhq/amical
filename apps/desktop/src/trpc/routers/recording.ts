@@ -255,6 +255,7 @@ export const recordingRouter = createRouter({
         show({
           id: uuid(),
           type: data.type,
+          tone: config.tone,
           title: data.uiTitle ?? injectParams(config.title),
           description,
           // "Your recording is saved" must not show when the failure sealed
