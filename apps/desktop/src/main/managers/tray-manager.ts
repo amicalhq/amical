@@ -12,7 +12,7 @@ import type { SettingsService } from "../../services/settings-service";
 import type { AutoUpdaterService } from "../services/auto-updater";
 import type { DesktopRecordingLifecycle } from "../lifecycle/live";
 import { formatShortcut } from "../../utils/keycode-map";
-import { isMacOS, isWindows } from "../../utils/platform";
+import { isLinux, isMacOS, isWindows } from "../../utils/platform";
 import { initMainI18n } from "../../i18n/main";
 import { loadQuickMenuItems, type Translate } from "../menus/quick-menu";
 import type { ShortcutsConfig } from "../../utils/shortcut-validation";
@@ -87,10 +87,23 @@ export class TrayManager {
     if (isWindows()) {
       this.tray.on("click", this.openWindow);
       this.tray.on("double-click", this.openWindow);
+      this.tray.on("right-click", this.openMenu);
+    } else if (isLinux()) {
+      // Linux has no dock icon; the tray is the way back to the console.
+      this.tray.on("click", this.openWindow);
+      // Electron cannot open a tray menu on demand on Linux. This menu is set
+      // once, so it has only the items that never change.
+      this.tray.setContextMenu(
+        Menu.buildFromTemplate([
+          ...this.buildOpenItems(this.t, windowManager),
+          { type: "separator" },
+          ...this.buildAppItems(this.t),
+        ]),
+      );
     } else {
       this.tray.on("click", this.openMenu);
+      this.tray.on("right-click", this.openMenu);
     }
-    this.tray.on("right-click", this.openMenu);
 
     // The tooltip names the dictation shortcut.
     const onShortcutsChanged = () => void this.updateToolTip();
@@ -163,15 +176,7 @@ export class TrayManager {
         ...(hint
           ? [{ label: hint, enabled: false }, { type: "separator" as const }]
           : []),
-        {
-          label: t("tray.openConsole"),
-          click: this.openWindow,
-        },
-        {
-          label: t("menu.settings"),
-          click: () =>
-            windowManager.showMainWindowRoute("/settings/preferences"),
-        },
+        ...this.buildOpenItems(t, windowManager),
         { type: "separator" as const },
         quickItems.microphone,
         quickItems.languages,
@@ -180,28 +185,7 @@ export class TrayManager {
         ...(quickItems.hideWidget ? [quickItems.hideWidget] : []),
         { type: "separator" as const },
         this.buildUpdateItem(t, deps, idle),
-        ...(isMacOS()
-          ? [{ role: "about" as const }]
-          : [
-              {
-                label: t("tray.about"),
-                click: () => {
-                  app.showAboutPanel();
-                },
-              },
-            ]),
-        {
-          label: t("menu.version", { version: app.getVersion() }),
-          enabled: false,
-        },
-        { type: "separator" as const },
-        {
-          label: t("tray.quit"),
-          click: () => {
-            logger.main.info("Quit requested from tray");
-            app.quit();
-          },
-        },
+        ...this.buildAppItems(t),
       ];
 
       tray.popUpContextMenu(Menu.buildFromTemplate(template));
@@ -211,6 +195,47 @@ export class TrayManager {
       this.menuOpening = false;
     }
   };
+
+  private buildOpenItems(
+    t: Translate,
+    windowManager: WindowManager,
+  ): MenuItemConstructorOptions[] {
+    return [
+      {
+        label: t("tray.openConsole"),
+        click: this.openWindow,
+      },
+      {
+        label: t("menu.settings"),
+        click: () => windowManager.showMainWindowRoute("/settings/preferences"),
+      },
+    ];
+  }
+
+  private buildAppItems(t: Translate): MenuItemConstructorOptions[] {
+    return [
+      isMacOS()
+        ? { role: "about" }
+        : {
+            label: t("tray.about"),
+            click: () => {
+              app.showAboutPanel();
+            },
+          },
+      {
+        label: t("menu.version", { version: app.getVersion() }),
+        enabled: false,
+      },
+      { type: "separator" },
+      {
+        label: t("tray.quit"),
+        click: () => {
+          logger.main.info("Quit requested from tray");
+          app.quit();
+        },
+      },
+    ];
+  }
 
   private buildUpdateItem(
     t: Translate,
@@ -244,7 +269,9 @@ export class TrayManager {
     // Use appropriate icon based on platform
     const iconName = isWindows()
       ? "tray.ico" // Windows uses a dedicated symbol at each display scale
-      : "iconTemplate.png"; // macOS uses template naming convention
+      : isLinux()
+        ? "icon-256x256.png" // Linux panels show a colour icon as is
+        : "iconTemplate.png"; // macOS uses template naming convention
 
     if (app.isPackaged) {
       // When packaged, assets are placed next to the bundled resources path
