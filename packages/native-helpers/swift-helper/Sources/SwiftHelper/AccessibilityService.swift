@@ -484,7 +484,8 @@ class AccessibilityService {
                 "[AccessibilityService] paste outcome=\(reason == nil ? "landed" : "missed") reason=\(reason?.rawValue ?? "none") preserveClipboard=\(preserveClipboard)\(timings)"
             )
             return PasteTextResultSchema(
-                message: nil, reason: reason, success: reason == nil, targetElevated: nil)
+                clipboardSet: nil, message: nil, reason: reason, success: reason == nil,
+                targetElevated: nil)
         }
         // Check the item before clearing, so a bad item never touches the clipboard.
         guard itemReady else { return outcome(.clipboardFailed) }
