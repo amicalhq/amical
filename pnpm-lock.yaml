@@ -579,6 +579,8 @@ importers:
 
   packages/llama-wrapper/addon: {}
 
+  packages/native-helpers/linux-helper: {}
+
   packages/native-helpers/swift-helper: {}
 
   packages/native-helpers/windows-helper: {}
