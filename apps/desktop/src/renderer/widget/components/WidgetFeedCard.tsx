@@ -7,9 +7,10 @@ import { setPassThroughReason } from "../pass-through";
 const BUTTON_CLASS =
   "max-w-full truncate rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors";
 
-// The same dark glass as the FAB pill, in a card shape.
+// The same dark glass as the FAB pill, in a card shape. No overflow clip on
+// the card: with the blur, the rounded clip cuts the hairline at the corners.
 const CARD_SHELL_CLASS =
-  "relative overflow-hidden rounded-xl bg-black/80 backdrop-blur-md ring-[1px] ring-black/60 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] before:content-[''] before:absolute before:inset-[1px] before:rounded-[11px] before:outline before:outline-white/15 before:pointer-events-none";
+  "relative rounded-xl bg-black/80 backdrop-blur-md ring-[1px] ring-black/60 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] before:content-[''] before:absolute before:inset-[1px] before:rounded-[11px] before:outline before:outline-white/15 before:pointer-events-none";
 
 export interface WidgetFeedCardProps {
   item: WidgetFeedItem;
@@ -117,18 +118,21 @@ export const WidgetFeedCard: React.FC<WidgetFeedCardProps> = ({
       </button>
 
       {item.timeoutMs > 0 && (
-        <span className="absolute inset-x-0 bottom-0 h-[2px] bg-white/[0.07]">
-          <span
-            className="block h-full origin-left bg-white/35"
-            style={{
-              animationName: "widget-feed-timer",
-              animationDuration: `${item.timeoutMs}ms`,
-              animationDelay: `${timerDelayMs}ms`,
-              animationTimingFunction: "linear",
-              animationFillMode: "forwards",
-              animationPlayState: hovered ? "paused" : "running",
-            }}
-          />
+        // Only the bar is clipped to the card's corners.
+        <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+          <span className="absolute inset-x-0 bottom-0 h-[2px] bg-white/[0.07]">
+            <span
+              className="block h-full origin-left bg-white/35"
+              style={{
+                animationName: "widget-feed-timer",
+                animationDuration: `${item.timeoutMs}ms`,
+                animationDelay: `${timerDelayMs}ms`,
+                animationTimingFunction: "linear",
+                animationFillMode: "forwards",
+                animationPlayState: hovered ? "paused" : "running",
+              }}
+            />
+          </span>
         </span>
       )}
     </div>
