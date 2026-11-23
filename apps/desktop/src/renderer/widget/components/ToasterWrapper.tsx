@@ -2,8 +2,8 @@ import React from "react";
 import { Toaster } from "@/components/ui/sonner";
 
 /**
- * Pure positioning wrapper for widget toasts.
- * Pass-through is managed in notification lifecycle to avoid hover races.
+ * Pure positioning wrapper for widget toasts. Each toast makes the window
+ * clickable only while the pointer is on it (WidgetToast).
  */
 export const ToasterWrapper: React.FC = () => {
   return (

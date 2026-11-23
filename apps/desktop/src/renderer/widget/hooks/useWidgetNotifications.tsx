@@ -9,7 +9,6 @@ import {
 } from "@/types/widget-notification";
 import type { RecordingState } from "@/types/recording";
 import { WidgetToast } from "../components/WidgetToast";
-import { setPassThroughReason } from "../pass-through";
 
 export const useWidgetNotifications = (recordingState: RecordingState) => {
   const navigateMainWindow = api.widget.navigateMainWindow.useMutation();
@@ -20,12 +19,6 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
   const [hasVisibleNotification, setHasVisibleNotification] = useState(false);
   const [notificationSequence, setNotificationSequence] = useState(0);
   const prevRecordingStateRef = useRef<RecordingState>(recordingState);
-
-  const syncToastState = () => {
-    const visible = activeToastIdsRef.current.size > 0;
-    setPassThroughReason("toast", visible);
-    setHasVisibleNotification(visible);
-  };
 
   const handleActionClick = async (action: WidgetNotificationAction) => {
     if (action.command?.kind === "undoLearnedVocabulary") {
@@ -60,7 +53,7 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
     // Same cleanup whether the toast is dismissed or auto-closes.
     const handleToastClosed = () => {
       activeToastIdsRef.current.delete(createdToastId);
-      syncToastState();
+      setHasVisibleNotification(activeToastIdsRef.current.size > 0);
     };
     const createdToastId = toast.custom(
       (toastId) => (
@@ -87,15 +80,8 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
       },
     );
     activeToastIdsRef.current.add(createdToastId);
-    syncToastState();
+    setHasVisibleNotification(true);
   };
-
-  useEffect(() => {
-    return () => {
-      activeToastIdsRef.current.clear();
-      setPassThroughReason("toast", false);
-    };
-  }, []);
 
   // Clear any lingering notification toasts the moment a new recording begins.
   // Toasts live for WIDGET_NOTIFICATION_TIMEOUT (7s), so without this a "No
@@ -110,9 +96,7 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
     const prev = prevRecordingStateRef.current;
     prevRecordingStateRef.current = recordingState;
     // Only act on the idle→active edge, and only when there's actually
-    // something to clear. We clear just the "toast" pass-through reason — never
-    // the whole widget — so dismissing a stale toast can't make the window
-    // click-through while the FAB is hovered or a draft review is open.
+    // something to clear.
     if (
       isActive(recordingState) &&
       !isActive(prev) &&
@@ -120,7 +104,7 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
     ) {
       activeToastIdsRef.current.forEach((id) => toast.dismiss(id));
       activeToastIdsRef.current.clear();
-      syncToastState();
+      setHasVisibleNotification(false);
     }
   }, [recordingState]);
 

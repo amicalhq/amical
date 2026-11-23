@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { XIcon } from "lucide-react";
 import type {
   LocalizedText,
@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
+import { setPassThroughReason } from "../pass-through";
 
 interface WidgetToastProps {
   title: LocalizedText;
@@ -40,6 +41,21 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
 }) => {
   const { t } = useTranslation();
 
+  // The window takes clicks only while the pointer is on a toast, so the rest
+  // of the window area stays click-through. A toast that closes under the
+  // pointer gives the clicks back.
+  const hoveredRef = useRef(false);
+  const setHovered = (hovered: boolean) => {
+    hoveredRef.current = hovered;
+    setPassThroughReason("toast", hovered);
+  };
+  useEffect(
+    () => () => {
+      if (hoveredRef.current) setPassThroughReason("toast", false);
+    },
+    [],
+  );
+
   const resolveText = (value: LocalizedText) => {
     if (typeof value === "string") return value;
     return t(value.key, value.params);
@@ -52,7 +68,11 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
   };
 
   return (
-    <Card className="relative min-w-[300px] gap-3 py-4 shadow-lg">
+    <Card
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="relative min-w-[300px] gap-3 py-4 shadow-lg"
+    >
       <button
         type="button"
         onClick={onDismiss}

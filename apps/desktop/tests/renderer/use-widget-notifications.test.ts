@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   openWebSession: vi.fn(),
   toastRenders: new Map<number, (id: number) => unknown>(),
-  setPassThroughReason: vi.fn(),
   subscription: undefined as
     | {
         onData: (notification: unknown) => void;
@@ -75,10 +74,6 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@/renderer/widget/pass-through", () => ({
-  setPassThroughReason: mocks.setPassThroughReason,
-}));
-
 import { useWidgetNotifications } from "@/renderer/widget/hooks/useWidgetNotifications";
 
 const notification = {
@@ -94,7 +89,6 @@ beforeEach(() => {
   mocks.navigate.mockClear();
   mocks.openWebSession.mockClear();
   mocks.toastRenders.clear();
-  mocks.setPassThroughReason.mockClear();
   mocks.subscription = undefined;
   mocks.toastId = 0;
   mocks.toastOptions.clear();
@@ -116,7 +110,6 @@ describe("useWidgetNotifications", () => {
       hasVisibleNotification: true,
       notificationSequence: 2,
     });
-    expect(mocks.setPassThroughReason).toHaveBeenLastCalledWith("toast", true);
 
     act(() => mocks.toastOptions.get(1)?.onDismiss());
 
@@ -128,7 +121,6 @@ describe("useWidgetNotifications", () => {
       hasVisibleNotification: false,
       notificationSequence: 2,
     });
-    expect(mocks.setPassThroughReason).toHaveBeenLastCalledWith("toast", false);
 
     unmount();
   });
@@ -148,7 +140,6 @@ describe("useWidgetNotifications", () => {
       hasVisibleNotification: false,
       notificationSequence: 1,
     });
-    expect(mocks.setPassThroughReason).toHaveBeenLastCalledWith("toast", false);
 
     unmount();
   });
