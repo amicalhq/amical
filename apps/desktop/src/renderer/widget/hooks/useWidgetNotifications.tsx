@@ -10,6 +10,7 @@ import {
 import type { RecordingState } from "@/types/recording";
 import errorChimeUrl from "@/assets/error-chime.mp3";
 import { WidgetToast } from "../components/WidgetToast";
+import { setPassThroughReason } from "../pass-through";
 
 export const useWidgetNotifications = (recordingState: RecordingState) => {
   const navigateMainWindow = api.widget.navigateMainWindow.useMutation();
@@ -131,6 +132,17 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
       setHasVisibleNotification(false);
     }
   }, [recordingState]);
+
+  // Linux clips a widget that ignores the mouse to its hit areas, and a toast
+  // moves while it opens and closes, so it has none. The whole window takes
+  // clicks there while a toast shows, not only a hovered toast.
+  useEffect(() => {
+    if (window.electronAPI?.platform !== "linux" || !hasVisibleNotification) {
+      return;
+    }
+    setPassThroughReason("toast-visible", true);
+    return () => setPassThroughReason("toast-visible", false);
+  }, [hasVisibleNotification]);
 
   api.recording.widgetNotifications.useSubscription(undefined, {
     onData: (notification) => {

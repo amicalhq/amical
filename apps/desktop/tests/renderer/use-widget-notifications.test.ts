@@ -21,6 +21,11 @@ const mocks = vi.hoisted(() => ({
   >(),
   track: vi.fn(),
   play: vi.fn().mockResolvedValue(undefined),
+  setPassThroughReason: vi.fn(),
+}));
+
+vi.mock("@/renderer/widget/pass-through", () => ({
+  setPassThroughReason: mocks.setPassThroughReason,
 }));
 
 vi.mock("@/trpc/react", () => ({
@@ -137,6 +142,26 @@ describe("useWidgetNotifications", () => {
     });
 
     unmount();
+  });
+
+  it("keeps the whole window visible on Linux while a toast shows", () => {
+    vi.stubGlobal("electronAPI", { platform: "linux" });
+    const { unmount } = renderHook(() => useWidgetNotifications("idle"));
+
+    act(() => mocks.subscription?.onData(notification));
+    expect(mocks.setPassThroughReason).toHaveBeenLastCalledWith(
+      "toast-visible",
+      true,
+    );
+
+    act(() => mocks.toastOptions.get(1)?.onAutoClose());
+    expect(mocks.setPassThroughReason).toHaveBeenLastCalledWith(
+      "toast-visible",
+      false,
+    );
+
+    unmount();
+    vi.stubGlobal("electronAPI", undefined);
   });
 
   it("clears stale toasts when a new recording starts", () => {
