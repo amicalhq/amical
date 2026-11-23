@@ -43,6 +43,10 @@ vi.mock("@/renderer/widget/hooks/useWidgetFeed", () => ({
   useWidgetFeed: mocks.useWidgetFeed,
 }));
 
+vi.mock("@/renderer/widget/hooks/useCardPresence", () => ({
+  useCardPresence: (card: unknown) => ({ card, closing: false }),
+}));
+
 vi.mock("@/renderer/widget/hooks/useRecordingSettingsSync", () => ({
   useRecordingSettingsSync: vi.fn(),
 }));

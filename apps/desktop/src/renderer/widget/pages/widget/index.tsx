@@ -6,6 +6,7 @@ import { useHealPendingMicrophone } from "../../hooks/useHealPendingMicrophone";
 import { useDraftReview } from "../../hooks/useDraftReview";
 import { useWidgetVisibility } from "../../hooks/useWidgetVisibility";
 import { useWidgetFeed } from "../../hooks/useWidgetFeed";
+import { useCardPresence } from "../../hooks/useCardPresence";
 import { WidgetFeedCard } from "../../components/WidgetFeedCard";
 import { useRecording } from "@/hooks/useRecording";
 
@@ -25,10 +26,12 @@ export function WidgetPage() {
     hasVisibleToast: hasVisibleNotification,
     hasPendingDraft: draft.review !== null,
   });
+  // A closing card stays on screen while it shrinks back into the FAB.
+  const feedCard = useCardPresence(feed.card);
   useWidgetVisibility({
     recordingState: recording.recordingStatus.state,
     hasPendingDraft: draft.review !== null,
-    hasVisibleNotification: hasVisibleNotification || feed.card !== null,
+    hasVisibleNotification: hasVisibleNotification || feedCard.card !== null,
     notificationSequence: notificationSequence + feed.showSequence,
   });
   useRecordingSettingsSync();
@@ -49,11 +52,15 @@ export function WidgetPage() {
 
   return (
     <>
-      {feed.card && (
+      {feedCard.card && (
         // Above the FAB, in the space the toasts use. The slot spans the window
         // above that, less room for the card's shadow, so a tall card scrolls.
         <div className="pointer-events-none fixed inset-x-0 top-3 bottom-10 flex items-end justify-center">
-          <WidgetFeedCard key={feed.card.item.id} {...feed.card} />
+          <WidgetFeedCard
+            key={feedCard.card.item.id}
+            {...feedCard.card}
+            closing={feedCard.closing}
+          />
         </div>
       )}
       <FloatingButton

@@ -274,6 +274,40 @@ html.vibrancy [data-slot="sidebar-inner"] {
   background-size: 200% 100%;
 }
 
+/* The widget notification card grows out of the FAB below it, and shrinks
+   back into it when it closes (CARD_EXIT_MS in useCardPresence). */
+@keyframes widget-feed-emerge {
+  from {
+    transform: translateY(30px) scale(0.14, 0.08);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+@keyframes widget-feed-retract {
+  to {
+    transform: translateY(30px) scale(0.14, 0.08);
+    opacity: 0;
+  }
+}
+
+.widget-feed-emerge {
+  animation: widget-feed-emerge 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.widget-feed-retract {
+  animation: widget-feed-retract 240ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widget-feed-emerge,
+  .widget-feed-retract {
+    animation: none;
+  }
+}
+
 /* Time left on a widget notification card: the bar shrinks to nothing. */
 @keyframes widget-feed-timer {
   from {

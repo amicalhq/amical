@@ -26,15 +26,19 @@ export interface WidgetFeedCardProps {
  * The notification card above the FAB: image, copy and ✕ in a row, the item's
  * buttons under the copy, and a 2px bar for the time left. It is as large as
  * its copy needs, from 320 to 440px wide and at most as tall as its slot;
- * longer copy scrolls. A click on the card runs its first link button.
+ * longer copy scrolls. A click on the card runs its first link button. It
+ * grows out of the FAB, and shrinks back into it while `closing`.
  */
-export const WidgetFeedCard: React.FC<WidgetFeedCardProps> = ({
+export const WidgetFeedCard: React.FC<
+  WidgetFeedCardProps & { closing?: boolean }
+> = ({
   item,
   timerElapsedMs,
   hovered,
   onHoverChange,
   onButton,
   onClose,
+  closing = false,
 }) => {
   const { t } = useTranslation();
   // Read once: a later render must not move the bar.
@@ -56,7 +60,7 @@ export const WidgetFeedCard: React.FC<WidgetFeedCardProps> = ({
       onMouseLeave={() => setHovered(false)}
       onClick={link ? () => onButton(link) : undefined}
       role={link ? "button" : undefined}
-      className={`${CARD_SHELL_CLASS} pointer-events-auto flex max-h-full w-max max-w-[440px] min-w-80 gap-2.5 py-2.5 pr-1.5 pl-3 select-none ${item.buttons.length > 0 ? "items-start" : "items-center"} ${link ? "cursor-pointer" : ""}`}
+      className={`${CARD_SHELL_CLASS} ${closing ? "widget-feed-retract" : "widget-feed-emerge pointer-events-auto"} flex max-h-full origin-bottom w-max max-w-[440px] min-w-80 gap-2.5 py-2.5 pr-1.5 pl-3 select-none ${item.buttons.length > 0 ? "items-start" : "items-center"} ${link ? "cursor-pointer" : ""}`}
     >
       {item.imageUrl && !imageFailed ? (
         <img
