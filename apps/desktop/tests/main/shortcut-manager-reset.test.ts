@@ -19,7 +19,7 @@ describe("ShortcutManager reset to defaults", () => {
 
   // The reset skips per-binding validation, so the defaults must be valid as
   // a set on each platform.
-  it.each(["darwin", "win32"] as const)(
+  it.each(["darwin", "win32", "linux"] as const)(
     "uses defaults that pass validation on %s",
     (platform) => {
       setPlatform(platform);
