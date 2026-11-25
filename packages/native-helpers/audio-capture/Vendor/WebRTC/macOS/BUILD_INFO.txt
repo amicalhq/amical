@@ -1,0 +1,4 @@
+source=https://webrtc.googlesource.com/src
+revision=373edbca7233475487f419c9aea6238e05853dd9
+generated_at=2026-04-12T19:51:47.135Z
+architectures=arm64,x86_64
