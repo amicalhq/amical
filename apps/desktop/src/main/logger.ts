@@ -174,6 +174,7 @@ export const logger = {
   updater: createLoggerForScope("updater"),
   transcription: createLoggerForScope("transcription"),
   widget: createLoggerForScope("widget"),
+  noteRecording: createLoggerForScope("noteRecording"),
   mainWindow: createLoggerForScope("mainWindow"),
 };
 

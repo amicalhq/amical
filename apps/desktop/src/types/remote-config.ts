@@ -42,5 +42,8 @@ export const DESKTOP_REFERRALS_FLAG = "desktop-referrals";
 // Fills the widget notification card from Sequenzy for signed-in users.
 export const DESKTOP_WIDGET_FEED_FLAG = "desktop-widget-notifications";
 
+// Note recording. Unpackaged builds have it without the flag.
+export const DESKTOP_NOTE_RECORDING_FLAG = "desktop-note-recording";
+
 // Reshow window when a surface omits `reshowAfterDays`.
 export const DEFAULT_RESHOW_AFTER_DAYS = 30;

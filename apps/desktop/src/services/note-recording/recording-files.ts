@@ -1,0 +1,190 @@
+import fs from "node:fs";
+import path from "node:path";
+import { promisify } from "node:util";
+import { z } from "zod";
+import { logger } from "../../main/logger";
+import { PCM_ALIGNMENT_MS, PCM_BYTES_PER_MS, type NoteTrack } from "./types";
+
+const METADATA_FILE = "recording.json";
+const ALIGNMENT_BYTES = PCM_ALIGNMENT_MS * PCM_BYTES_PER_MS;
+
+const MetadataSchema = z.object({
+  version: z.literal(1),
+  /** The user who recorded. Only this user's sign-in uploads the recording. */
+  userId: z.string(),
+  spec: z.object({
+    recordingId: z.string(),
+    noteId: z.string(),
+    startedAtUnixMs: z.number(),
+    tracks: z.array(z.enum(["mic", "system"])),
+    /** Language codes; not set = automatic. */
+    languages: z.array(z.string()).optional(),
+    vocabulary: z.array(z.string()),
+  }),
+  /** PCM bytes per track when capture ended; null while it runs. */
+  captureEndBytes: z.number().nullable(),
+  /** What the server chose at the first StreamOpen. */
+  negotiated: z
+    .object({ packetDurationMs: z.number(), windowPackets: z.number() })
+    .nullable(),
+  /** All windows and the end are on the server; only the status is polled. */
+  uploaded: z.boolean(),
+});
+
+type RecordingMetadata = z.infer<typeof MetadataSchema>;
+export type NoteSpec = RecordingMetadata["spec"];
+
+const readAt = promisify(fs.read);
+
+/**
+ * One recording on disk: a folder with a PCM file per track and a metadata
+ * file. Audio is sent only from these files, so any of it can be sent again.
+ */
+export class RecordingFiles {
+  private readonly tracks: Map<NoteTrack, { fd: number; bytes: number }>;
+
+  private constructor(
+    readonly dir: string,
+    private metadata: RecordingMetadata,
+  ) {
+    this.tracks = new Map(
+      metadata.spec.tracks.map((track) => {
+        const fd = fs.openSync(path.join(dir, `${track}.pcm`), "a+");
+        return [track, { fd, bytes: fs.fstatSync(fd).size }];
+      }),
+    );
+  }
+
+  static create(root: string, userId: string, spec: NoteSpec): RecordingFiles {
+    const dir = path.join(root, spec.recordingId);
+    fs.mkdirSync(dir, { recursive: true });
+    const metadata: RecordingMetadata = {
+      version: 1,
+      userId,
+      spec,
+      captureEndBytes: null,
+      negotiated: null,
+      uploaded: false,
+    };
+    writeMetadata(dir, metadata);
+    return new RecordingFiles(dir, metadata);
+  }
+
+  /** Every recording that an earlier run left; ends capture where needed. */
+  static loadAll(root: string): RecordingFiles[] {
+    if (!fs.existsSync(root)) return [];
+    return fs.readdirSync(root).flatMap((name) => {
+      const dir = path.join(root, name);
+      try {
+        const files = new RecordingFiles(
+          dir,
+          MetadataSchema.parse(
+            JSON.parse(fs.readFileSync(path.join(dir, METADATA_FILE), "utf8")),
+          ),
+        );
+        if (files.captureEndBytes === null) files.endCapture();
+        return [files];
+      } catch (error) {
+        // The folder stays: only the server's answer deletes audio.
+        logger.noteRecording.error("Cannot load note recording", {
+          dir,
+          error,
+        });
+        return [];
+      }
+    });
+  }
+
+  get recordingId(): string {
+    return this.metadata.spec.recordingId;
+  }
+
+  get userId(): string {
+    return this.metadata.userId;
+  }
+
+  get spec(): NoteSpec {
+    return this.metadata.spec;
+  }
+
+  get captureEndBytes(): number | null {
+    return this.metadata.captureEndBytes;
+  }
+
+  get negotiated(): RecordingMetadata["negotiated"] {
+    return this.metadata.negotiated;
+  }
+
+  get uploaded(): boolean {
+    return this.metadata.uploaded;
+  }
+
+  capturedBytes(track: NoteTrack): number {
+    return this.tracks.get(track)!.bytes;
+  }
+
+  append(track: NoteTrack, pcm: Uint8Array): void {
+    const file = this.tracks.get(track)!;
+    fs.appendFileSync(file.fd, pcm);
+    file.bytes += pcm.length;
+  }
+
+  async read(track: NoteTrack, offset: number, length: number) {
+    const { fd } = this.tracks.get(track)!;
+    const { bytesRead, buffer } = await readAt(
+      fd,
+      Buffer.alloc(length),
+      0,
+      length,
+      offset,
+    );
+    if (bytesRead !== length) {
+      throw new Error(`Short read of ${track}.pcm at ${offset}`);
+    }
+    return buffer;
+  }
+
+  /**
+   * Ends capture: silence up to the same length on all tracks, a whole number
+   * of packets. After a crash the files can have any length.
+   */
+  endCapture(): void {
+    const longest = Math.max(
+      ...[...this.tracks.values()].map(({ bytes }) => bytes),
+    );
+    const end = Math.ceil(longest / ALIGNMENT_BYTES) * ALIGNMENT_BYTES;
+    for (const file of this.tracks.values()) {
+      if (file.bytes < end) fs.ftruncateSync(file.fd, end);
+      file.bytes = end;
+    }
+    this.update({ captureEndBytes: end });
+  }
+
+  saveNegotiated(negotiated: RecordingMetadata["negotiated"]): void {
+    this.update({ negotiated });
+  }
+
+  markUploaded(): void {
+    this.update({ uploaded: true });
+  }
+
+  close(): void {
+    for (const { fd } of this.tracks.values()) fs.closeSync(fd);
+  }
+
+  async delete(): Promise<void> {
+    this.close();
+    await fs.promises.rm(this.dir, { recursive: true, force: true });
+  }
+
+  private update(change: Partial<RecordingMetadata>): void {
+    this.metadata = { ...this.metadata, ...change };
+    writeMetadata(this.dir, this.metadata);
+  }
+}
+
+function writeMetadata(dir: string, metadata: RecordingMetadata): void {
+  const file = path.join(dir, METADATA_FILE);
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(metadata, null, 2));
+  fs.renameSync(`${file}.tmp`, file);
+}

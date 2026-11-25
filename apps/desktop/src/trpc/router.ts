@@ -16,6 +16,7 @@ import { telemetryRouter } from "./routers/telemetry";
 import { skillsRouter } from "./routers/skills";
 import { usageRouter } from "./routers/usage";
 import { referralsRouter } from "./routers/referrals";
+import { noteRecordingRouter } from "./routers/note-recording";
 import { createRouter, procedure } from "./trpc";
 
 export const router = createRouter({
@@ -93,6 +94,9 @@ export const router = createRouter({
 
   // RefRef referral Widget token
   referrals: referralsRouter,
+
+  // Note recording (development builds only)
+  noteRecording: noteRecordingRouter,
 });
 
 export type AppRouter = typeof router;

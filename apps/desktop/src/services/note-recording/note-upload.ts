@@ -1,0 +1,421 @@
+import { Effect, Semaphore, type Scope } from "effect";
+import { logger } from "../../main/logger";
+import {
+  isUnauthenticated,
+  NoteConnection,
+  type NoteCallEnded,
+  type NoteClientOptions,
+  type NoteStreamCall,
+} from "./note-stream-client";
+import type { RecordingFiles } from "./recording-files";
+import { StreamPlan, type StreamAction } from "./stream-plan";
+import { PCM_BYTES_PER_MS, type NoteTrack } from "./types";
+import type { UploadGate } from "./upload-gate";
+import {
+  encodeAudio,
+  encodeEnd,
+  encodeOpen,
+  type NoteEvent,
+  type StreamOpened,
+  type TranscriptSegment,
+} from "./wire";
+
+export const NOTE_UPLOAD_TIMINGS = {
+  deadMs: 10_000,
+  receiptWaitMs: 10_000,
+  receiptWaitMaxMs: 5 * 60_000,
+  openWaitMs: 1000,
+  openWaitMaxRecordingMs: 5000,
+  openWaitMaxMs: 60_000,
+  statusPollMs: 60_000,
+  invalidRequestWaitMs: 60 * 60_000,
+  // After a failure in the app itself, for example a file that cannot be read.
+  failureWaitMs: 60_000,
+  // How often a stream looks for new captured audio.
+  tickMs: 100,
+};
+export type NoteUploadTimings = typeof NOTE_UPLOAD_TIMINGS;
+
+// Lines of live text in the status.
+const STATUS_SEGMENTS = 50;
+
+export interface NoteUploadAuth {
+  /** The token of this user, or null when there is none now. */
+  readonly token: (userId: string) => Effect.Effect<string | null>;
+  readonly refresh: () => Effect.Effect<void>;
+}
+
+export interface NoteUploadDeps {
+  readonly client: () => NoteClientOptions;
+  readonly auth: NoteUploadAuth;
+  readonly gate: UploadGate;
+  readonly timings: NoteUploadTimings;
+}
+
+/**
+ * secured: the server has the final audio. deleted: the note was deleted.
+ * denied: not this user's note; nothing more until the user changes.
+ */
+export type NoteUploadResult = "secured" | "deleted" | "denied";
+
+type StreamOutcome =
+  | { readonly _tag: "Secured" }
+  | { readonly _tag: "Uploaded" }
+  | { readonly _tag: "GoAway" }
+  | { readonly _tag: "Dead"; readonly reason: string }
+  | { readonly _tag: "Ended"; readonly end: NoteCallEnded };
+
+type NoteUploadState =
+  | "idle"
+  | "waiting to open"
+  | "opening"
+  | "open"
+  | "waiting for the final audio"
+  | "invalid request"
+  | "failed";
+
+export interface NoteUploadStatus {
+  state: NoteUploadState;
+  stream: ReturnType<StreamPlan["snapshot"]> | null;
+  segments: TranscriptSegment[];
+  partials: { track: NoteTrack; text: string }[];
+}
+
+const now = () => performance.now();
+
+/** Brings one recording to the server; one stream at a time. */
+export class NoteUpload {
+  private state: NoteUploadState = "idle";
+  private plan: StreamPlan | null = null;
+  private liveReceivedMs = 0;
+  private readonly segments = new Map<number, TranscriptSegment>();
+  private readonly partials = new Map<NoteTrack, string>();
+  private readonly oneRun = Semaphore.makeUnsafe(1);
+
+  constructor(
+    private readonly files: RecordingFiles,
+    private readonly deps: NoteUploadDeps,
+  ) {}
+
+  /** Runs until nothing is left to do. Interrupt it to cancel its stream. */
+  run(): Effect.Effect<NoteUploadResult> {
+    const attempt = this.upload().pipe(
+      Effect.catchDefect((error) =>
+        Effect.gen({ self: this }, function* () {
+          logger.noteRecording.error("Note upload failed", {
+            recordingId: this.files.recordingId,
+            error,
+          });
+          this.state = "failed";
+          yield* Effect.sleep(this.deps.timings.failureWaitMs);
+          return null;
+        }),
+      ),
+    );
+    return this.oneRun.withPermit(
+      Effect.gen({ self: this }, function* () {
+        while (true) {
+          const result = yield* attempt;
+          if (result) return result;
+        }
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.state = "idle";
+          }),
+        ),
+      ),
+    );
+  }
+
+  /** Age of the oldest captured audio that waits to be received. */
+  liveWaitMs(): number {
+    switch (this.state) {
+      // This audio is not sent now.
+      case "idle":
+      case "invalid request":
+      case "failed":
+        return 0;
+    }
+    const captured = this.files.spec.tracks.map((track) =>
+      this.files.capturedBytes(track),
+    );
+    return Math.max(...captured) / PCM_BYTES_PER_MS - this.liveReceivedMs;
+  }
+
+  status(): NoteUploadStatus {
+    return {
+      state: this.state,
+      stream: this.plan?.snapshot() ?? null,
+      segments: [...this.segments.values()]
+        .slice(-STATUS_SEGMENTS)
+        .sort((a, b) => a.startMs - b.startMs),
+      partials: [...this.partials].map(([track, text]) => ({ track, text })),
+    };
+  }
+
+  private upload(): Effect.Effect<NoteUploadResult> {
+    return Effect.gen({ self: this }, function* () {
+      if (!this.files.uploaded) {
+        const result = yield* this.streamUntilUploaded();
+        if (result !== "uploaded") return result;
+        this.files.markUploaded();
+      }
+      return yield* this.pollUntilSecured();
+    });
+  }
+
+  private streamUntilUploaded(): Effect.Effect<NoteUploadResult | "uploaded"> {
+    const { timings, auth } = this.deps;
+    let connection: NoteConnection | null = null;
+    const closeConnection = Effect.sync(() => {
+      connection?.close();
+      connection = null;
+    });
+
+    return Effect.gen({ self: this }, function* () {
+      let openWait = timings.openWaitMs;
+      let waitBeforeOpen = false;
+      while (true) {
+        if (waitBeforeOpen) {
+          const max =
+            this.files.captureEndBytes === null
+              ? timings.openWaitMaxRecordingMs
+              : timings.openWaitMaxMs;
+          this.state = "waiting to open";
+          yield* Effect.sleep(Math.min(openWait, max));
+          openWait = Math.min(openWait * 2, max);
+        }
+        waitBeforeOpen = true;
+
+        this.state = "opening";
+        const token = yield* auth.token(this.files.userId);
+        if (token === null) continue;
+
+        // New for each stream, except after a GoAway.
+        connection ??= new NoteConnection(this.deps.client());
+        const outcome = yield* this.runStream(connection, token, () => {
+          openWait = timings.openWaitMs;
+        });
+        switch (outcome._tag) {
+          case "Secured":
+            return "secured";
+          case "Uploaded":
+            return "uploaded";
+          case "GoAway":
+            waitBeforeOpen = false;
+            continue;
+        }
+        yield* closeConnection;
+        if (outcome._tag === "Dead") {
+          logger.noteRecording.warn("Note stream is dead", {
+            recordingId: this.files.recordingId,
+            reason: outcome.reason,
+          });
+          continue;
+        }
+        const result = yield* this.handleError(outcome.end);
+        if (result) return result;
+      }
+    }).pipe(Effect.ensuring(closeConnection));
+  }
+
+  private pollUntilSecured(): Effect.Effect<NoteUploadResult> {
+    const { timings, auth } = this.deps;
+    return Effect.gen({ self: this }, function* () {
+      while (true) {
+        this.state = "waiting for the final audio";
+        const token = yield* auth.token(this.files.userId);
+        if (token !== null) {
+          const answer = yield* Effect.acquireUseRelease(
+            Effect.sync(() => new NoteConnection(this.deps.client())),
+            (connection) =>
+              Effect.result(
+                connection.getNoteAudioStatus(this.files.recordingId, token),
+              ),
+            (connection) => Effect.sync(() => connection.close()),
+          );
+          if (answer._tag === "Failure") {
+            const result = yield* this.handleError(answer.failure);
+            if (result) return result;
+          } else if (answer.success?.audioSecured) {
+            return "secured";
+          }
+        }
+        yield* Effect.sleep(timings.statusPollMs);
+      }
+    });
+  }
+
+  /** A result when the recording ends here; otherwise the caller retries. */
+  private handleError(
+    end: NoteCallEnded,
+  ): Effect.Effect<NoteUploadResult | null> {
+    return Effect.gen({ self: this }, function* () {
+      const details = {
+        recordingId: this.files.recordingId,
+        code: end.code,
+        reason: end.reason,
+        message: end.message,
+      };
+      switch (end.reason) {
+        case "NOTE_DELETED":
+          logger.noteRecording.info("Note was deleted", details);
+          return "deleted";
+        case "NOTE_ACCESS_DENIED":
+          logger.noteRecording.warn("Note access denied", details);
+          return "denied";
+        case "INVALID_REQUEST":
+          logger.noteRecording.error("Note request is invalid", details);
+          this.state = "invalid request";
+          yield* Effect.sleep(this.deps.timings.invalidRequestWaitMs);
+          return null;
+      }
+      logger.noteRecording.warn("Note call ended", details);
+      if (isUnauthenticated(end)) yield* this.deps.auth.refresh();
+      return null;
+    });
+  }
+
+  private runStream(
+    connection: NoteConnection,
+    token: string,
+    onOpened: () => void,
+  ): Effect.Effect<StreamOutcome> {
+    return this.streamLoop(connection, token, onOpened).pipe(
+      Effect.scoped,
+      Effect.ensuring(
+        Effect.sync(() => {
+          this.deps.gate.setInFlight(this.files.recordingId, 0);
+          this.plan = null;
+        }),
+      ),
+    );
+  }
+
+  private streamLoop(
+    connection: NoteConnection,
+    token: string,
+    onOpened: () => void,
+  ): Effect.Effect<StreamOutcome, never, Scope.Scope> {
+    const { gate, timings } = this.deps;
+    return Effect.gen({ self: this }, function* () {
+      const call = yield* Effect.acquireRelease(
+        Effect.sync(() => connection.openStream(token)),
+        (stream) => Effect.sync(() => stream.cancel()),
+      );
+      call.write(
+        encodeOpen(this.files.spec, Math.max(0, ...this.segments.keys())),
+      );
+
+      let lastEventAt = now();
+      let plan: StreamPlan | null = null;
+      while (true) {
+        for (const signal of call.takeSignals()) {
+          if (signal._tag === "Ended") return signal;
+          const { event } = signal;
+          lastEventAt = now();
+          if (event.goAway) return { _tag: "GoAway" };
+          if (event.opened && !plan) {
+            const { status } = event.opened;
+            if (status?.audioSecured) return { _tag: "Secured" };
+            if (!status) return { _tag: "Dead", reason: "unusable status" };
+            plan = this.openPlan(event.opened.liveCatchupMs, status);
+            onOpened();
+          }
+          plan?.onEvent(event, lastEventAt);
+          this.onText(event);
+        }
+
+        const time = now();
+        if (time - lastEventAt >= timings.deadMs) {
+          return { _tag: "Dead", reason: "no event" };
+        }
+        if (plan) {
+          if (plan.isStalled(time)) {
+            return { _tag: "Dead", reason: "no progress" };
+          }
+          if (!call.writing) {
+            const action = plan.next(time, gate.room());
+            if (action.kind === "halfClose") return yield* this.finish(call);
+            yield* this.send(call, plan, action);
+          }
+          this.liveReceivedMs = plan.liveReceivedMs ?? this.liveReceivedMs;
+          gate.setInFlight(this.files.recordingId, plan.backfillInFlight);
+        }
+        yield* call.waitForWork(timings.tickMs);
+      }
+    });
+  }
+
+  /** Everything is stored. However the stream ends now, no other one follows. */
+  private finish(call: NoteStreamCall): Effect.Effect<StreamOutcome> {
+    const { deadMs, tickMs } = this.deps.timings;
+    return Effect.gen(function* () {
+      call.halfClose();
+      const halfClosedAt = now();
+      while (now() - halfClosedAt < deadMs) {
+        if (call.takeSignals().some(({ _tag }) => _tag === "Ended")) break;
+        yield* call.waitForWork(tickMs);
+      }
+      return { _tag: "Uploaded" };
+    });
+  }
+
+  private send(
+    call: NoteStreamCall,
+    plan: StreamPlan,
+    action: Exclude<StreamAction, { kind: "halfClose" }>,
+  ): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      if (action.kind === "idle") return;
+      if (action.kind === "end") {
+        call.write(encodeEnd(action.endSeq));
+      } else {
+        const { track, firstSeq, count, backfill } = action;
+        const { packetBytes } = plan;
+        const pcm = yield* Effect.promise(() =>
+          this.files.read(track, firstSeq * packetBytes, count * packetBytes),
+        );
+        const chunks = Array.from({ length: count }, (_, index) =>
+          pcm.subarray(index * packetBytes, (index + 1) * packetBytes),
+        );
+        call.write(encodeAudio({ track, firstSeq, chunks, backfill }));
+      }
+      plan.sent(action, now());
+    });
+  }
+
+  private openPlan(
+    liveCatchupMs: number,
+    status: NonNullable<StreamOpened["status"]>,
+  ): StreamPlan {
+    if (!this.files.negotiated) {
+      this.files.saveNegotiated({
+        packetDurationMs: status.packetMs,
+        windowPackets: status.windowPackets,
+      });
+    }
+    this.plan = new StreamPlan(
+      status,
+      liveCatchupMs,
+      this.files,
+      this.deps.timings,
+    );
+    this.state = "open";
+    return this.plan;
+  }
+
+  private onText(event: NoteEvent): void {
+    if (event.opened) this.partials.clear();
+    if (event.partial) {
+      const { track, text } = event.partial;
+      if (text) this.partials.set(track, text);
+      else this.partials.delete(track);
+    }
+    if (event.segment) {
+      this.segments.set(event.segment.transcriptSeq, event.segment);
+      this.partials.delete(event.segment.track);
+    }
+  }
+}

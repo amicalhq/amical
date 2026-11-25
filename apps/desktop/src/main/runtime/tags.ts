@@ -9,6 +9,7 @@
  * Nullability is honest at the tag level where reality is nullable:
  * - NativeBridgeTag is `NativeBridge | null` — the bridge only exists on
  *   macOS/Windows (service-manager platform gate).
+ * - NoteRecordingServiceTag is `NoteRecordingService | null` — macOS only.
  * VADService and TranscriptionService stay non-null: their initialize()
  * catches its risky part (the onnxruntime load, the speech model preload)
  * and the service degrades internally.
@@ -27,6 +28,7 @@ import type { SettingsSyncService } from "../../services/settings-sync-service";
 import type { ActivityReportingService } from "../../services/activity-reporting-service";
 import type { UsageService } from "../../services/usage-service";
 import type { WidgetFeedService } from "../../services/widget-feed-service";
+import type { NoteRecordingService } from "../../services/note-recording/service";
 import type { AuthService } from "../../services/auth-service";
 import type { PostHogClient } from "../../services/posthog-client";
 import type { TelemetryService } from "../../services/telemetry-service";
@@ -80,6 +82,11 @@ export class WidgetFeedServiceTag extends Context.Service<
   WidgetFeedServiceTag,
   WidgetFeedService
 >()("AmicalApp/WidgetFeedService") {}
+
+export class NoteRecordingServiceTag extends Context.Service<
+  NoteRecordingServiceTag,
+  NoteRecordingService | null
+>()("AmicalApp/NoteRecordingService") {}
 
 export class PostHogClientTag extends Context.Service<
   PostHogClientTag,
@@ -204,6 +211,7 @@ export type AppServices =
   | ActivityReportingServiceTag
   | UsageServiceTag
   | WidgetFeedServiceTag
+  | NoteRecordingServiceTag
   | PostHogClientTag
   | TelemetryServiceTag
   | FeatureFlagServiceTag
