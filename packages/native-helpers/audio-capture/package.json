@@ -1,0 +1,22 @@
+{
+  "name": "@amical/audio-capture",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "Native macOS helper that captures microphone and system audio with echo cancellation",
+  "private": true,
+  "scripts": {
+    "build": "turbo run build:native",
+    "build:native": "swift build --configuration release && mkdir -p bin && rm -f bin/audio-capture && cp .build/release/AudioCapture bin/audio-capture",
+    "clean": "rm -rf .build bin .turbo"
+  },
+  "files": [
+    "bin/*"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ]
+}

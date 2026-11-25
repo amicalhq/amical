@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "outputs": ["bin/**"]
+    },
+    "build:native": {
+      "inputs": ["Sources/**", "Vendor/**", "Package.swift"],
+      "outputs": ["bin/**"]
+    }
+  }
+}
