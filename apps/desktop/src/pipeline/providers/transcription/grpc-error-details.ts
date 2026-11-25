@@ -110,6 +110,7 @@ const firstBinaryMetadataValue = (
 
 export const decodeGrpcRichErrorDetails = (
   metadata: Metadata | undefined,
+  errorDomain: string = DICTATION_ERROR_DOMAIN,
 ): GrpcRichErrorDetails => {
   try {
     const status = decode<RichStatus>(
@@ -125,10 +126,7 @@ export const decodeGrpcRichErrorDetails = (
             errorInfoType,
             detail.value,
           );
-          if (
-            errorInfo?.domain === DICTATION_ERROR_DOMAIN &&
-            errorInfo.reason
-          ) {
+          if (errorInfo?.domain === errorDomain && errorInfo.reason) {
             result = {
               ...result,
               applicationCode: errorInfo.reason,
