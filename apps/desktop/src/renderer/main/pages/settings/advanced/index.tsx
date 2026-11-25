@@ -32,6 +32,7 @@ import { DEFAULT_HISTORY_RETENTION_PERIOD } from "@/constants/history-retention"
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { NoteRecordingDevPanel } from "./note-recording-dev-panel";
 
 export default function AdvancedSettingsPage() {
   const { t } = useTranslation();
@@ -456,6 +457,8 @@ export default function AdvancedSettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {process.env.NODE_ENV === "development" && <NoteRecordingDevPanel />}
     </div>
   );
 }

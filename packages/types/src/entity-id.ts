@@ -1,6 +1,11 @@
 import { init } from "@paralleldrive/cuid2";
 
-const prefixes = { note: "nt", vocabulary: "voc", snippet: "snp" } as const;
+const prefixes = {
+  note: "nt",
+  recording: "rec",
+  vocabulary: "voc",
+  snippet: "snp",
+} as const;
 export type EntityType = keyof typeof prefixes;
 
 // Keep the complete default CUID2 length. Each runtime supplies secure randomness.

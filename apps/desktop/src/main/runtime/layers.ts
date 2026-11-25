@@ -88,6 +88,7 @@ import { SettingsSyncService } from "../../services/settings-sync-service";
 import { ActivityReportingService } from "../../services/activity-reporting-service";
 import { UsageService } from "../../services/usage-service";
 import { WidgetFeedService } from "../../services/widget-feed-service";
+import { NoteRecordingService } from "../../services/note-recording/service";
 import { AuthService } from "../../services/auth-service";
 import { PostHogClient } from "../../services/posthog-client";
 import { TelemetryService } from "../../services/telemetry-service";
@@ -114,6 +115,7 @@ import {
   ActivityReportingServiceTag,
   UsageServiceTag,
   WidgetFeedServiceTag,
+  NoteRecordingServiceTag,
   AuthServiceTag,
   PostHogClientTag,
   TelemetryServiceTag,
@@ -183,6 +185,7 @@ export const ServicesBundleLive: Layer.Layer<
   | ActivityReportingServiceTag
   | UsageServiceTag
   | WidgetFeedServiceTag
+  | NoteRecordingServiceTag
   | PostHogClientTag
   | TelemetryServiceTag
   | FeatureFlagServiceTag
@@ -215,6 +218,7 @@ export const ServicesBundleLive: Layer.Layer<
       activityReportingService: yield* ActivityReportingServiceTag,
       usageService: yield* UsageServiceTag,
       widgetFeedService: yield* WidgetFeedServiceTag,
+      noteRecordingService: yield* NoteRecordingServiceTag,
       vadService: yield* VadServiceTag,
       nativeBridge: yield* NativeBridgeTag,
       autoUpdaterService: yield* AutoUpdaterServiceTag,
@@ -295,6 +299,7 @@ export const AppLive: Layer.Layer<
       ActivityReportingService.Live,
       UsageService.Live,
       WidgetFeedService.Live,
+      NoteRecordingService.Live,
     ),
   ),
   Layer.provideMerge(RecordingLifecycleLive),
