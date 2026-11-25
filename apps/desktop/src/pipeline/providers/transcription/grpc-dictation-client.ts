@@ -146,7 +146,10 @@ const encodeStreamTranscribeRequest = (
     ).finish(),
   );
 
-const enumValue = (values: Record<string, number>, name: string): number => {
+export const enumValue = (
+  values: Record<string, number>,
+  name: string,
+): number => {
   const value = values[name];
   if (typeof value !== "number") {
     throw new Error(`Missing protobuf enum value: ${name}`);
@@ -322,14 +325,14 @@ const finalTranscriptFromEvent = (
   };
 };
 
-const resolveRpcPath = (endpoint: URL): string => {
+export const resolveRpcPath = (endpoint: URL, rpcPath: string): string => {
   const basePath = endpoint.pathname.endsWith("/")
     ? endpoint.pathname.slice(0, -1)
     : endpoint.pathname;
-  return `${basePath}${STREAM_TRANSCRIBE_PATH}`;
+  return `${basePath}${rpcPath}`;
 };
 
-const channelTargetForEndpoint = (endpoint: URL): string => {
+export const channelTargetForEndpoint = (endpoint: URL): string => {
   if (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") {
     throw new Error(`Unsupported gRPC endpoint protocol: ${endpoint.protocol}`);
   }
@@ -341,12 +344,14 @@ const channelTargetForEndpoint = (endpoint: URL): string => {
   return endpoint.host;
 };
 
-const channelCredentialsForEndpoint = (endpoint: URL): ChannelCredentials =>
+export const channelCredentialsForEndpoint = (
+  endpoint: URL,
+): ChannelCredentials =>
   endpoint.protocol === "https:"
     ? ChannelCredentials.createSsl()
     : ChannelCredentials.createInsecure();
 
-const buildChannelOptions = (userAgent: string): ChannelOptions => ({
+export const buildChannelOptions = (userAgent: string): ChannelOptions => ({
   "grpc.primary_user_agent": userAgent,
   "grpc.keepalive_time_ms": KEEPALIVE_TIME_MS,
   "grpc.keepalive_timeout_ms": KEEPALIVE_TIMEOUT_MS,
@@ -362,7 +367,9 @@ const buildChannelOptions = (userAgent: string): ChannelOptions => ({
   "grpc.max_reconnect_backoff_ms": 10000,
 });
 
-const buildCallMetadata = (options: GrpcDictationStreamOptions): Metadata => {
+export const buildCallMetadata = (
+  options: Pick<GrpcDictationStreamOptions, "token" | "clientInfo" | "labs">,
+): Metadata => {
   const metadata = new Metadata();
   metadata.set(AUTHORIZATION_HEADER, `Bearer ${options.token}`);
   metadata.set(AMICAL_CLIENT_HEADER, options.clientInfo.client);
@@ -456,7 +463,7 @@ export class CloudDictationGrpcStream {
       Buffer,
       StreamTranscribeEventMessage
     >(
-      resolveRpcPath(endpoint),
+      resolveRpcPath(endpoint, STREAM_TRANSCRIBE_PATH),
       serializeStreamTranscribeRequest,
       deserializeStreamTranscribeEvent,
       buildCallMetadata(options),
