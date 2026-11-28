@@ -17,7 +17,7 @@ const MIN_DICTATIONS = 20;
 // Amical cannot see a star, so the first click or dismiss ends the ask.
 const RESHOW_AFTER_DAYS = 36_500;
 
-// A one-time ask for a GitHub star, for signed-out users with real use.
+// A one-time ask for a GitHub star, for users with real use.
 export function StarNudge() {
   const { t, i18n } = useTranslation();
   const { dismissedUntil, dismiss } = useDismissals();
@@ -31,14 +31,12 @@ export function StarNudge() {
     enabled: documentVisible && !finished,
     networkMode: "always",
   } as const;
-  const { data: auth } = api.auth.getAuthStatus.useQuery(undefined, readOnShow);
   const { data: stats } = api.transcriptions.getLifetimeStats.useQuery(
     undefined,
     readOnShow,
   );
 
   const eligible =
-    auth?.isAuthenticated === false &&
     config?.flags[DESKTOP_STAR_NUDGE_FLAG] === true &&
     !finished &&
     stats != null &&

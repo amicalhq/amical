@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
     surfaces: unknown[];
     flags: Record<string, boolean>;
   };
-  auth: { isAuthenticated: boolean } | undefined;
   stats: { totalWords: number; totalTranscriptions: number };
   sidebarState: string;
 };
@@ -28,7 +27,6 @@ vi.mock("@/trpc/react", () => ({
     },
     telemetry: { trackEvent: { useMutation: () => ({ mutate: mocks.track }) } },
     auth: {
-      getAuthStatus: { useQuery: () => ({ data: mocks.auth }) },
       openWebSession: { useMutation: () => ({ mutate: vi.fn() }) },
     },
   },
@@ -73,7 +71,6 @@ describe("StarNudge", () => {
       surfaces: [],
       flags: { "desktop-star-nudge": true },
     };
-    mocks.auth = { isAuthenticated: false };
     mocks.stats = { totalWords: 12_400, totalTranscriptions: 50 };
     mocks.sidebarState = "expanded";
     mocks.track.mockClear();
@@ -105,17 +102,6 @@ describe("StarNudge", () => {
     renderSlot();
 
     expect(screen.getByText("Remote card")).toBeTruthy();
-    expect(screen.queryByText(TITLE)).toBeNull();
-    expect(outcomes()).toEqual([]);
-  });
-
-  it("stays off until the user is known to be signed out", () => {
-    mocks.auth = undefined;
-    const { rerender } = renderSlot();
-    expect(screen.queryByText(TITLE)).toBeNull();
-
-    mocks.auth = { isAuthenticated: true };
-    rerender(slot());
     expect(screen.queryByText(TITLE)).toBeNull();
     expect(outcomes()).toEqual([]);
   });
