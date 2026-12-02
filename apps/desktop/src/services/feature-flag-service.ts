@@ -13,6 +13,9 @@ import type { PostHogClient } from "./posthog-client";
 import type { SettingsService } from "./settings-service";
 
 const FLAG_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000; // 1 day
+/** How often the cache age is checked. A timer stops while a Mac sleeps, so
+ * a 24 h timer can take days of real time; the check uses the real clock. */
+const FLAG_REFRESH_CHECK_MS = 60 * 60 * 1000; // 1 hour
 
 export class FeatureFlagService {
   private client: PostHogClient;
@@ -22,7 +25,11 @@ export class FeatureFlagService {
   private payloads: Record<string, unknown> = {};
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private refreshPromise: Promise<void> | null = null;
+  /** When the cached flags were fetched (ms); null when never. */
+  private lastFetchedAt: number | null = null;
   private readonly listeners = new Set<() => void>();
+  /** True after a fetch in this session returned flags. */
+  private fetchSucceeded = false;
   /** True when the last fetch sent person properties without the system
    * info, because it was not in yet. */
   private fetchedWithoutSystemInfo = false;
@@ -98,24 +105,31 @@ export class FeatureFlagService {
   private async initialize(): Promise<void> {
     // Load persisted flags from DB (fast, no network)
     const lastFetchedAt = await this.loadPersistedFlags();
+    this.lastFetchedAt = lastFetchedAt
+      ? new Date(lastFetchedAt).getTime()
+      : null;
 
     // Background refresh if no cache or cache is stale
-    const isStale =
-      !lastFetchedAt ||
-      Date.now() - new Date(lastFetchedAt).getTime() > FLAG_REFRESH_INTERVAL_MS;
-
-    if (isStale) {
+    if (this.isStale()) {
       this.refresh().catch((err) => {
         logger.main.error("Startup feature flag refresh failed:", err);
       });
     }
 
-    // Periodic refresh (1 day)
+    // Periodic refresh when the cache is over a day old
     this.refreshTimer = setInterval(() => {
+      if (!this.isStale()) return;
       this.refresh().catch((err) => {
         logger.main.error("Periodic feature flag refresh failed:", err);
       });
-    }, FLAG_REFRESH_INTERVAL_MS);
+    }, FLAG_REFRESH_CHECK_MS);
+  }
+
+  private isStale(): boolean {
+    return (
+      this.lastFetchedAt === null ||
+      Date.now() - this.lastFetchedAt > FLAG_REFRESH_INTERVAL_MS
+    );
   }
 
   /**
@@ -186,12 +200,14 @@ export class FeatureFlagService {
       }
       this.flags = flags;
       this.payloads = result.featureFlagPayloads ?? {};
+      this.fetchSucceeded = true;
       for (const listener of this.listeners) listener();
 
+      this.lastFetchedAt = Date.now();
       await this.settingsService.setFeatureFlags({
         flags: this.flags,
         payloads: this.payloads,
-        lastFetchedAt: new Date().toISOString(),
+        lastFetchedAt: new Date(this.lastFetchedAt).toISOString(),
       });
 
       logger.main.info("Feature flags refreshed", {
@@ -224,12 +240,15 @@ export class FeatureFlagService {
   }
 
   /**
-   * Returns the flag value and payload. Triggers a refresh if the key isn't cached.
+   * Returns the flag value and payload.
    */
   async getFlagWithPayload(
     key: string,
   ): Promise<{ value: string | boolean | undefined; payload: unknown }> {
-    if (!(key in this.flags)) {
+    // A key can be missing because the cache predates it (a flag new in
+    // this version). After a fetch in this session succeeded, a missing key
+    // means PostHog does not have it: do not fetch again on each read.
+    if (!(key in this.flags) && !this.fetchSucceeded) {
       await this.refresh();
     }
 

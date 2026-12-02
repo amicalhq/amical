@@ -19,6 +19,7 @@ describe("FeatureFlagService change listeners", () => {
   afterEach(async () => {
     if (scope) await Effect.runPromise(Scope.close(scope, Exit.void));
     scope = null;
+    vi.useRealTimers();
   });
 
   async function build(fetchResults: object[]) {
@@ -67,7 +68,7 @@ describe("FeatureFlagService change listeners", () => {
     const service = Context.get(ctx, FeatureFlagServiceTag);
     const seen: unknown[] = [];
     service.onChange(() => seen.push(service.getAllFlags()));
-    return { service, settingsService, seen };
+    return { service, settingsService, seen, getAllFlagsAndPayloads };
   }
 
   it("notifies its listeners after each fetch, with the new flags in place", async () => {
@@ -93,5 +94,41 @@ describe("FeatureFlagService change listeners", () => {
     expect(service.getAllFlags()).toEqual({ "note-window": true });
     expect(seen).toHaveLength(1);
     expect(settingsService.setFeatureFlags).toHaveBeenCalledOnce();
+  });
+
+  it("fetches for a missing key only until a fetch succeeds", async () => {
+    const { service, getAllFlagsAndPayloads } = await build([
+      // How the SDK reports a failed request.
+      { featureFlags: {}, featureFlagPayloads: {} },
+      { featureFlags: { "note-window": true }, featureFlagPayloads: {} },
+    ]);
+
+    await service.getFlagWithPayload("deleted-flag");
+    expect(getAllFlagsAndPayloads).toHaveBeenCalledTimes(1);
+
+    // The failed fetch does not count: the next read fetches again.
+    await service.getFlagWithPayload("deleted-flag");
+    expect(getAllFlagsAndPayloads).toHaveBeenCalledTimes(2);
+
+    await service.getFlagWithPayload("deleted-flag");
+    expect(getAllFlagsAndPayloads).toHaveBeenCalledTimes(2);
+  });
+
+  it("fetches when the cache is a day old by the real clock, after sleep too", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    const { getAllFlagsAndPayloads } = await build([
+      { featureFlags: { "note-window": true }, featureFlagPayloads: {} },
+    ]);
+
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    expect(getAllFlagsAndPayloads).not.toHaveBeenCalled();
+
+    // A night asleep: the clock moves on, but timers do not count it.
+    vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+    vi.advanceTimersByTime(60 * 60 * 1000);
+
+    await vi.waitFor(() =>
+      expect(getAllFlagsAndPayloads).toHaveBeenCalledOnce(),
+    );
   });
 });
