@@ -3,6 +3,7 @@ import { TelemetryService } from "../../src/services/telemetry-service";
 import type { PostHogClient } from "../../src/services/posthog-client";
 import type { SettingsService } from "../../src/services/settings-service";
 import { getAmicalClientInfo } from "../../src/utils/http-client";
+import { SYSTEM_INFO } from "../helpers/fixtures";
 
 interface AuthStateFixture {
   isAuthenticated: boolean;
@@ -56,7 +57,7 @@ function createHarness(
         : null;
     },
     get systemInfo() {
-      return null;
+      return SYSTEM_INFO;
     },
     get eventIdentityProperties() {
       return {
@@ -129,7 +130,7 @@ describe("TelemetryService identity", () => {
       app_version: "0.1.0-test",
       machine_id: "machine-1",
       app_is_packaged: false,
-      system_info: {},
+      system_info: SYSTEM_INFO,
     });
   });
 

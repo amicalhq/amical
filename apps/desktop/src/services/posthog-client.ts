@@ -1,3 +1,4 @@
+import { EventEmitter } from "events";
 import { PostHog } from "posthog-node";
 import { Effect, Layer } from "effect";
 import { machineIdSync } from "node-machine-id";
@@ -36,22 +37,34 @@ export interface SystemInfo {
   model: string;
 }
 
+/** Time limit for the system info collection. Past it, the collection is
+ * reported as timed out; values that come later are still used. */
+export const SYSTEM_INFO_TIMEOUT_MS = 10 * 60 * 1000;
+
 export interface IdentifiedUser {
   userId: string;
   email?: string;
   name?: string;
 }
 
-export class PostHogClient {
+/**
+ * Emits "system-info-collected" (with the values) when the system info
+ * collection finishes, and "system-info-timeout" when it is not in by the
+ * time limit. Subscribers check `systemInfo` first: the values can come in
+ * before they subscribe.
+ */
+export class PostHogClient extends EventEmitter {
   readonly posthog: PostHog | null = null;
   private _machineId: string = "";
   private _systemInfo: SystemInfo | null = null;
-  private _personProperties: Record<string, string> = {};
   private _identifiedUser: IdentifiedUser | null = null;
+  private systemInfoTimer: ReturnType<typeof setTimeout> | undefined;
+  private _systemInfoDurationMs: number | null = null;
 
   // Construction goes through Live: the graph is the only thing that may
   // build this service, which also makes single-construction structural.
   private constructor() {
+    super();
     const host = process.env.POSTHOG_HOST || __BUNDLED_POSTHOG_HOST;
     const apiKey = process.env.POSTHOG_API_KEY || __BUNDLED_POSTHOG_API_KEY;
 
@@ -112,29 +125,30 @@ export class PostHogClient {
     this._machineId = await this.resolveDeviceId();
     logger.main.info("Machine ID resolved", { machineId: this._machineId });
 
-    this._systemInfo = await this.collectSystemInfo();
-    logger.main.info("System information collected", {
-      systemInfo: this._systemInfo,
+    // Not awaited: on some Windows PCs these queries take minutes, and
+    // startup must not wait for them. Captures made before the values are
+    // in go without them.
+    const startedAt = Date.now();
+    this.systemInfoTimer = setTimeout(() => {
+      logger.main.warn("System information timed out", {
+        timeoutMs: SYSTEM_INFO_TIMEOUT_MS,
+      });
+      this.emit("system-info-timeout");
+    }, SYSTEM_INFO_TIMEOUT_MS);
+    void this.collectSystemInfo().then((systemInfo) => {
+      clearTimeout(this.systemInfoTimer);
+      this._systemInfo = systemInfo;
+      this._systemInfoDurationMs = Date.now() - startedAt;
+      logger.main.info("System information collected", {
+        systemInfo,
+        durationMs: this._systemInfoDurationMs,
+      });
+      this.emit("system-info-collected", systemInfo);
     });
-
-    this._personProperties = {
-      app_version: app.getVersion(),
-      app_is_packaged: String(app.isPackaged),
-      ...(this._systemInfo && {
-        os_platform: this._systemInfo.os_platform,
-        os_distro: this._systemInfo.os_distro,
-        os_release: this._systemInfo.os_release,
-        os_arch: this._systemInfo.os_arch,
-        cpu_model: this._systemInfo.cpu_model,
-        cpu_cores: String(this._systemInfo.cpu_cores),
-        memory_total_gb: String(this._systemInfo.memory_total_gb),
-        gpu_model: this._systemInfo.gpu_model,
-        gpu_vendor: this._systemInfo.gpu_vendor,
-      }),
-    };
   }
 
   async shutdown(timeout?: number): Promise<void> {
+    clearTimeout(this.systemInfoTimer);
     if (!this.posthog) {
       return;
     }
@@ -163,9 +177,27 @@ export class PostHogClient {
     return this._systemInfo;
   }
 
+  /** How long the collection took; null until it is in. */
+  get systemInfoDurationMs(): number | null {
+    return this._systemInfoDurationMs;
+  }
+
   get personProperties(): Record<string, string> {
+    const systemInfo = this._systemInfo;
     return {
-      ...this._personProperties,
+      app_version: app.getVersion(),
+      app_is_packaged: String(app.isPackaged),
+      ...(systemInfo && {
+        os_platform: systemInfo.os_platform,
+        os_distro: systemInfo.os_distro,
+        os_release: systemInfo.os_release,
+        os_arch: systemInfo.os_arch,
+        cpu_model: systemInfo.cpu_model,
+        cpu_cores: String(systemInfo.cpu_cores),
+        memory_total_gb: String(systemInfo.memory_total_gb),
+        gpu_model: systemInfo.gpu_model,
+        gpu_vendor: systemInfo.gpu_vendor,
+      }),
       ...(this._machineId && { $device_id: this._machineId }),
     };
   }

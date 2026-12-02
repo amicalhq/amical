@@ -89,8 +89,25 @@ export function initializePostHog(
     surface,
   };
   posthog.register(rendererProperties);
+  if (!config.commonProperties.system_info) {
+    registerSystemInfoWhenReady();
+  }
   setTelemetryEnabled(config.enabled);
   subscribeToTelemetryEnabledChanges();
+}
+
+// The main process collects the system info after startup, so the window can
+// load before it is in. Captures before it arrives go without it.
+function registerSystemInfoWhenReady(): void {
+  trpcClient.settings.onTelemetrySystemInfo.subscribe(undefined, {
+    onData: (systemInfo) => {
+      rendererProperties = { ...rendererProperties, system_info: systemInfo };
+      posthog.register({ system_info: systemInfo });
+    },
+    onError: (error) => {
+      console.error("Renderer system info subscription failed", error);
+    },
+  });
 }
 
 export async function initializeRendererPostHog(

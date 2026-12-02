@@ -109,6 +109,25 @@ export interface NativeHelperCrashedEvent {
 }
 
 // ============================================================================
+// System Info Events
+// ============================================================================
+
+/**
+ * Fired when the system info is not in within the time limit. Values that
+ * come later are still used.
+ */
+export interface SystemInfoTimeoutEvent {
+  timeout_ms: number;
+}
+
+/**
+ * Fired when the system info collection finished, but took long.
+ */
+export interface SystemInfoSlowEvent {
+  duration_ms: number;
+}
+
+// ============================================================================
 // Notes Events
 // ============================================================================
 

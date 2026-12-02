@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   captureException: vi.fn(),
+  subscribeSystemInfo: vi.fn(),
   identify: vi.fn(),
   init: vi.fn(),
   optIn: vi.fn(),
@@ -47,6 +48,9 @@ vi.mock("@/trpc/react", () => ({
       getTelemetryConfig: {
         query: vi.fn(),
       },
+      onTelemetrySystemInfo: {
+        subscribe: mocks.subscribeSystemInfo,
+      },
       onTelemetryEnabledChange: {
         subscribe: mocks.subscribe,
       },
@@ -59,6 +63,7 @@ describe("renderer PostHog", () => {
     vi.clearAllMocks();
     vi.resetModules();
     mocks.subscribe.mockReturnValue({ unsubscribe: vi.fn() });
+    mocks.subscribeSystemInfo.mockReturnValue({ unsubscribe: vi.fn() });
     mocks.useQuery.mockReturnValue({ data: undefined });
   });
 
@@ -136,6 +141,7 @@ describe("renderer PostHog", () => {
       surface: "widget",
     });
     expect(mocks.optIn).toHaveBeenCalledOnce();
+    expect(mocks.subscribeSystemInfo).not.toHaveBeenCalled();
 
     const error = new Error("render failed");
     captureRendererException(error, {
@@ -146,6 +152,30 @@ describe("renderer PostHog", () => {
     expect(mocks.captureException).toHaveBeenCalledWith(error, {
       error_context: "root_render_failed",
       surface: "widget",
+    });
+  });
+
+  it("adds the system info when it arrives after the window loaded", async () => {
+    const systemInfo = { os_platform: "win32", os_arch: "x64" };
+    const { initializePostHog } = await import(
+      "../../src/renderer/lib/posthog"
+    );
+
+    initializePostHog(
+      {
+        apiKey: "phc_test",
+        host: "https://posthog.test",
+        machineId: "machine-1",
+        enabled: true,
+        feedbackSurveyId: "",
+        commonProperties: { app_version: "1.2.3" },
+      },
+      "main",
+    );
+    mocks.subscribeSystemInfo.mock.lastCall?.[1].onData(systemInfo);
+
+    expect(mocks.register).toHaveBeenLastCalledWith({
+      system_info: systemInfo,
     });
   });
 

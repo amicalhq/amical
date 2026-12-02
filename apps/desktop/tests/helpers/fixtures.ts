@@ -8,6 +8,7 @@ import type {
   AppSettingsData,
 } from "@db/schema";
 import { isMacOS } from "../../src/utils/platform";
+import type { SystemInfo } from "../../src/services/posthog-client";
 import { getKeycodeFromKeyName } from "../../src/utils/keycode-map";
 import { CURRENT_SETTINGS_VERSION } from "../../src/db/settings-migrations";
 
@@ -315,3 +316,19 @@ export async function seedDatabase(
     await fixtures[fixture](testDb);
   }
 }
+
+export const SYSTEM_INFO: SystemInfo = {
+  cpu_model: "Test CPU",
+  cpu_cores: 4,
+  cpu_threads: 8,
+  cpu_speed_ghz: 2.5,
+  memory_total_gb: 16,
+  os_platform: "darwin",
+  os_distro: "macOS",
+  os_release: "14.0",
+  os_arch: "arm64",
+  gpu_model: "Test GPU",
+  gpu_vendor: "Test Vendor",
+  manufacturer: "Test Manufacturer",
+  model: "Test Model",
+};

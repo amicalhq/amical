@@ -14,7 +14,11 @@ import { step, up } from "../main/runtime/layer-helpers";
 import { getAmicalClientInfo } from "../utils/http-client";
 import type { SettingsService } from "./settings-service";
 import type { EventMessage } from "posthog-node";
-import type { PostHogClient, SystemInfo } from "./posthog-client";
+import {
+  SYSTEM_INFO_TIMEOUT_MS,
+  type PostHogClient,
+  type SystemInfo,
+} from "./posthog-client";
 import type { AuthState } from "./auth-service";
 import type {
   OnboardingStartedEvent,
@@ -26,6 +30,8 @@ import type {
   OnboardingCompletedEvent,
   OnboardingAbandonedEvent,
   NativeHelperCrashedEvent,
+  SystemInfoTimeoutEvent,
+  SystemInfoSlowEvent,
   NoteCreatedEvent,
   TranscriptionReportedEvent,
   WidgetNotificationShownEvent,
@@ -97,6 +103,8 @@ const RATE_BUCKET_MAX_KEYS = 500;
 /** Cap on events held while the user has not chosen yet (onboarding emits a
  * few dozen). Events past the cap are dropped. */
 const MAX_PENDING_EVENTS = 200;
+/** A system info collection that takes longer is reported. */
+const SYSTEM_INFO_SLOW_MS = 30_000;
 
 interface RateBucket {
   tokens: number;
@@ -206,10 +214,23 @@ export class TelemetryService extends EventEmitter {
           report.properties,
         );
       };
+      const onSystemInfoCollected = () => {
+        const durationMs = client.systemInfoDurationMs ?? 0;
+        if (durationMs > SYSTEM_INFO_SLOW_MS) {
+          service.trackSystemInfoSlow({ duration_ms: durationMs });
+        }
+      };
+      const onSystemInfoTimeout = () => {
+        service.trackSystemInfoTimeout({ timeout_ms: SYSTEM_INFO_TIMEOUT_MS });
+      };
       authService.on("authenticated", onAuthenticated);
       authService.on("signed-in", onSignedIn);
       authService.on("logged-out", onLoggedOut);
       authService.on("api-contract-failure", onApiContractFailure);
+      client.on("system-info-collected", onSystemInfoCollected);
+      client.on("system-info-timeout", onSystemInfoTimeout);
+      // The values can come in before this subscription.
+      if (client.systemInfo) onSystemInfoCollected();
       yield* Scope.addFinalizer(
         appScope,
         Effect.sync(() => {
@@ -217,6 +238,8 @@ export class TelemetryService extends EventEmitter {
           authService.off("signed-in", onSignedIn);
           authService.off("logged-out", onLoggedOut);
           authService.off("api-contract-failure", onApiContractFailure);
+          client.off("system-info-collected", onSystemInfoCollected);
+          client.off("system-info-timeout", onSystemInfoTimeout);
         }),
       );
       logger.main.info("Telemetry service initialized");
@@ -266,9 +289,6 @@ export class TelemetryService extends EventEmitter {
       app_version: app.getVersion(),
       machine_id: this.client.machineId,
       app_is_packaged: app.isPackaged,
-      system_info: {
-        ...this.client.systemInfo,
-      },
     };
 
     const authState = (await this.settingsService.getAllSettings()).auth;
@@ -387,7 +407,11 @@ export class TelemetryService extends EventEmitter {
   }
 
   getCommonProperties(): Record<string, unknown> {
-    return { ...this.persistedProperties };
+    const systemInfo = this.client.systemInfo;
+    return {
+      ...this.persistedProperties,
+      ...(systemInfo && { system_info: systemInfo }),
+    };
   }
 
   async optIn(): Promise<void> {
@@ -445,7 +469,11 @@ export class TelemetryService extends EventEmitter {
     const pending = this.pendingEvents ?? [];
     this.pendingEvents = null;
     for (const message of pending) {
-      this.client.posthog?.capture(message);
+      // Events captured before the system info came in get it here.
+      this.client.posthog?.capture({
+        ...message,
+        properties: { ...message.properties, ...this.getCommonProperties() },
+      });
     }
   }
 
@@ -499,7 +527,7 @@ export class TelemetryService extends EventEmitter {
     return {
       ...properties,
       // Stable app and identity context should not be overridden by event callers.
-      ...this.persistedProperties,
+      ...this.getCommonProperties(),
       ...this.client.eventIdentityProperties,
     };
   }
@@ -661,6 +689,18 @@ export class TelemetryService extends EventEmitter {
     this.captureEvent("native_helper_crashed", props);
 
     logger.main.debug("Tracked native helper crash", props);
+  }
+
+  // ============================================================================
+  // System Info Events
+  // ============================================================================
+
+  trackSystemInfoSlow(props: SystemInfoSlowEvent): void {
+    this.captureEvent("system_info_slow", props);
+  }
+
+  trackSystemInfoTimeout(props: SystemInfoTimeoutEvent): void {
+    this.captureEvent("system_info_timeout", props);
   }
 
   // ============================================================================

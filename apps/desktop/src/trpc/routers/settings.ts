@@ -7,6 +7,7 @@ import { createRouter, procedure } from "../trpc";
 import { dbPath, closeDatabase } from "../../db";
 import type { AppSettingsData } from "../../db/schema";
 import type { AppPreferences } from "../../services/settings-service";
+import type { SystemInfo } from "../../services/posthog-client";
 import * as fs from "fs/promises";
 import {
   HISTORY_RETENTION_PERIODS,
@@ -738,6 +739,21 @@ export const settingsRouter = createRouter({
       feedbackSurveyId:
         process.env.FEEDBACK_SURVEY_ID || __BUNDLED_FEEDBACK_SURVEY_ID,
     };
+  }),
+
+  // Sends the system info once the main process has it. It is collected
+  // after startup, so getTelemetryConfig can come back without it.
+  onTelemetrySystemInfo: procedure.subscription(({ ctx }) => {
+    return observable<SystemInfo>((emit) => {
+      const client = ctx.services.posthogClient;
+      const onCollected = (systemInfo: SystemInfo) => emit.next(systemInfo);
+      client.on("system-info-collected", onCollected);
+      if (client.systemInfo) emit.next(client.systemInfo);
+
+      return () => {
+        client.off("system-info-collected", onCollected);
+      };
+    });
   }),
 
   // Gleap public SDK key for the footer support chat. Builds without the key

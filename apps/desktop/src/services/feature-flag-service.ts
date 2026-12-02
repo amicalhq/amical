@@ -22,6 +22,9 @@ export class FeatureFlagService {
   private payloads: Record<string, unknown> = {};
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private refreshPromise: Promise<void> | null = null;
+  /** True when the last fetch sent person properties without the system
+   * info, because it was not in yet. */
+  private fetchedWithoutSystemInfo = false;
 
   // Construction goes through Live: the graph is the only thing that may
   // build this service, which also makes single-construction structural.
@@ -67,12 +70,23 @@ export class FeatureFlagService {
           });
         });
       };
+      const onSystemInfoCollected = () => {
+        service.refreshWithSystemInfo().catch((error) => {
+          logger.main.warn("Feature flag refresh with system info failed", {
+            error,
+          });
+        });
+      };
       telemetryService.on("identity-changed", onIdentityChanged);
+      client.on("system-info-collected", onSystemInfoCollected);
+      // The values can come in before this subscription.
+      if (client.systemInfo) onSystemInfoCollected();
       yield* Scope.addFinalizer(
         appScope,
-        Effect.sync(() =>
-          telemetryService.off("identity-changed", onIdentityChanged),
-        ),
+        Effect.sync(() => {
+          telemetryService.off("identity-changed", onIdentityChanged);
+          client.off("system-info-collected", onSystemInfoCollected);
+        }),
       );
       logger.main.info("Feature flag service initialized");
       up("featureFlagService");
@@ -101,6 +115,18 @@ export class FeatureFlagService {
         logger.main.error("Periodic feature flag refresh failed:", err);
       });
     }, FLAG_REFRESH_INTERVAL_MS);
+  }
+
+  /**
+   * The system info comes in after startup. If the last fetch went out
+   * without it, fetch once more, so flags that target device properties see
+   * them.
+   */
+  private async refreshWithSystemInfo(): Promise<void> {
+    // refresh() would join a running fetch: let it finish first, then check
+    // whether it had the values.
+    while (this.refreshPromise) await this.refreshPromise;
+    if (this.fetchedWithoutSystemInfo) await this.refresh();
   }
 
   async shutdown(): Promise<void> {
@@ -136,6 +162,8 @@ export class FeatureFlagService {
     try {
       const telemetrySettings =
         await this.settingsService.getTelemetrySettings();
+      this.fetchedWithoutSystemInfo =
+        telemetrySettings.enabled !== false && !this.client.systemInfo;
       const result =
         telemetrySettings.enabled === false
           ? await this.client.posthog!.getAllFlagsAndPayloads(

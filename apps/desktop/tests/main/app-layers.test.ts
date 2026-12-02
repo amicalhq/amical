@@ -307,6 +307,20 @@ describe("app layer graph (pre-cutover)", () => {
     expect(order(spies.stopHelper)).toBeLessThan(order(spies.posthogShutdown));
   });
 
+  it("finishes startup while the system info is still pending", async () => {
+    // Collection that never ends, like the slow system queries on some PCs.
+    spyOnMethod(PostHogClient.prototype, "collectSystemInfo").mockReturnValue(
+      new Promise(() => {}),
+    );
+
+    const exit = await build();
+
+    expect(Exit.isSuccess(exit)).toBe(true);
+    const client = Context.get(builtCtx!, PostHogClientTag);
+    expect(client.systemInfo).toBeNull();
+    expect(Context.get(builtCtx!, WindowManagerTag)).toBeTruthy();
+  });
+
   it("holds the partial graph alive on a failed build (no rollback)", async () => {
     // Force a late-layer failure: shortcut init rejects after the rest of the
     // graph (spine, mid-tier, recording) has been acquired.

@@ -51,6 +51,8 @@ describe("identity subscriptions", () => {
         clearIdentifiedUser: vi.fn(() => {
           clientState.isIdentified = false;
         }),
+        on: vi.fn(),
+        off: vi.fn(),
       } as unknown as PostHogClient;
       // A completed sign-in turns telemetry on, which persists the setting.
       const settingsService = {
@@ -192,6 +194,10 @@ describe("identity subscriptions", () => {
       expect(authEmitter.listenerCount("authenticated")).toBe(0);
       expect(authEmitter.listenerCount("logged-out")).toBe(0);
       expect(authEmitter.listenerCount("api-contract-failure")).toBe(0);
+      // Every client listener (system info events) is removed again.
+      expect(vi.mocked(client.off).mock.calls).toEqual(
+        vi.mocked(client.on).mock.calls,
+      );
     });
   });
 
@@ -211,11 +217,12 @@ describe("identity subscriptions", () => {
           featureFlagPayloads: {},
         }),
       };
-      const client = {
+      const client = Object.assign(new EventEmitter(), {
         posthog,
         distinctId,
         personProperties,
-      } as unknown as PostHogClient;
+        systemInfo: null,
+      }) as unknown as PostHogClient;
       // Fresh persisted flags, so initialize() triggers no startup refresh —
       // every getAllFlagsAndPayloads call is attributable to the event.
       const settingsService = {
@@ -248,6 +255,7 @@ describe("identity subscriptions", () => {
       return {
         posthog,
         telemetryEmitter: telemetryService as unknown as EventEmitter,
+        clientEmitter: client as unknown as EventEmitter,
       };
     };
 
@@ -288,7 +296,7 @@ describe("identity subscriptions", () => {
     });
 
     it("drops the subscription when the scope closes", async () => {
-      const { posthog, telemetryEmitter } = await build();
+      const { posthog, telemetryEmitter, clientEmitter } = await build();
 
       await closeScope!();
       closeScope = null;
@@ -297,6 +305,7 @@ describe("identity subscriptions", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(posthog.getAllFlagsAndPayloads).not.toHaveBeenCalled();
       expect(telemetryEmitter.listenerCount("identity-changed")).toBe(0);
+      expect(clientEmitter.listenerCount("system-info-collected")).toBe(0);
     });
   });
 });
