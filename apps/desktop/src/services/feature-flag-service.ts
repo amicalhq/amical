@@ -22,6 +22,7 @@ export class FeatureFlagService {
   private payloads: Record<string, unknown> = {};
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private refreshPromise: Promise<void> | null = null;
+  private readonly listeners = new Set<() => void>();
   /** True when the last fetch sent person properties without the system
    * info, because it was not in yet. */
   private fetchedWithoutSystemInfo = false;
@@ -175,8 +176,17 @@ export class FeatureFlagService {
                 personProperties: this.client.personProperties,
               },
             );
-      this.flags = result.featureFlags ?? {};
+      // The SDK returns empty maps, not an error, when the request fails
+      // (network, timeout, flag quota). The project always has active
+      // flags, so an empty result is a failure: keep the current flags.
+      const flags = result.featureFlags ?? {};
+      if (Object.keys(flags).length === 0) {
+        logger.main.warn("Feature flag fetch returned no flags, keeping cache");
+        return;
+      }
+      this.flags = flags;
       this.payloads = result.featureFlagPayloads ?? {};
+      for (const listener of this.listeners) listener();
 
       await this.settingsService.setFeatureFlags({
         flags: this.flags,
@@ -197,6 +207,12 @@ export class FeatureFlagService {
     } catch (err) {
       logger.main.error("Failed to refresh feature flags:", err);
     }
+  }
+
+  /** Called after each flag fetch. */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 
   getAllFlags(): Record<string, string | boolean> {

@@ -12,7 +12,29 @@ type UseFeatureFlagResult = {
 };
 
 export function useFeatureFlag(key: string): UseFeatureFlagResult {
+  const utils = api.useUtils();
   const query = api.featureFlags.getFlag.useQuery({ key });
+  // The main process fetches flags after this window has read them: keep
+  // this flag in step with its values.
+  api.featureFlags.onChange.useSubscription(undefined, {
+    onData: ({ flags, payloads }) => {
+      // The query's first read of a key the main process has not cached is
+      // still running, and it returns the value.
+      if (
+        !(key in flags) &&
+        utils.featureFlags.getFlag.getData({ key }) === undefined
+      ) {
+        return;
+      }
+      utils.featureFlags.getFlag.setData(
+        { key },
+        { value: flags[key], payload: payloads[key] },
+      );
+    },
+    onError: (error) => {
+      console.error("Feature flag subscription error:", error);
+    },
+  });
   const value = query.data?.value;
 
   return {
