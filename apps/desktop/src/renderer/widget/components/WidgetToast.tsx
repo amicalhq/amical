@@ -93,7 +93,7 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
           </CardDescription>
         )}
         {subDescription && (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-xs wrap-anywhere">
             {resolveText(subDescription)}
           </p>
         )}

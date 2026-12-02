@@ -69,6 +69,19 @@ namespace WindowsHelper.Utils
         /// </summary>
         public const int COPY_CAPTURE_POLL_INTERVAL_MS = 25;
 
+        /// <summary>
+        /// Max time to wait for an app to read the pasted text after Ctrl+V.
+        /// No read in this time counts as a missed paste.
+        /// </summary>
+        public const int PASTE_READ_TIMEOUT_MS = 1000;
+
+        /// <summary>
+        /// Time to the clipboard restore, counted from the later of the first
+        /// read of the pasted text and the paste keys. The paste answers at the
+        /// read; the restore runs after it.
+        /// </summary>
+        public const int PASTE_RESTORE_DELAY_MS = 500;
+
         // =============================================================================
         // Search Limits
         // =============================================================================

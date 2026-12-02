@@ -219,15 +219,12 @@ class IOBridge: NSObject {
             method: "pasteText"
         )
 
+        // The paste waits up to a second for an app to read the transcript,
+        // so it runs on this queue and never on the main thread.
         return try await performOnCopyCaptureQueue { [self] in
-            let preserveClipboard = params.preserveClipboard ?? true
-            let success = accessibilityService.pasteText(
+            accessibilityService.pasteText(
                 transcript: params.transcript,
-                preserveClipboard: preserveClipboard
-            )
-            return PasteTextResultSchema(
-                message: success ? "Pasted successfully" : "Paste failed",
-                success: success
+                preserveClipboard: params.preserveClipboard ?? true
             )
         }
     }

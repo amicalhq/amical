@@ -362,6 +362,10 @@
         },
         "vocabularyLearned": {
           "title": "Se agregó {{terms}} a tu vocabulario"
+        },
+        "pasteMissed": {
+          "title": "No se pudo pegar",
+          "description": "Presiona {{shortcut}} para pegarlo."
         }
       },
       "errorCode": {

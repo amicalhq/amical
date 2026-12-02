@@ -316,18 +316,7 @@ namespace WindowsHelper
                 "transcript"
             );
             var preserveClipboard = parameters.PreserveClipboard ?? true;
-            var success = accessibilityService.PasteText(
-                parameters.Transcript,
-                preserveClipboard,
-                out var errorMessage
-            );
-            return new PasteTextResult
-            {
-                Success = success,
-                Message = success
-                    ? (errorMessage ?? "Pasted successfully")
-                    : (errorMessage ?? "Paste failed")
-            };
+            return accessibilityService.PasteText(parameters.Transcript, preserveClipboard);
         }
 
         private async Task<object?> HandleStartRecording(RpcRequest request)

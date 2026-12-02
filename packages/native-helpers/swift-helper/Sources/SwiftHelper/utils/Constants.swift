@@ -81,8 +81,13 @@ let WEB_AREA_ANCESTOR_SEARCH_DEPTH = 15
 /// Best-effort timeout for extraction (milliseconds)
 let EXTRACTION_TIMEOUT_MS: Double = 600.0
 
-/// Delay before restoring pasteboard after paste (seconds)
-let PASTE_RESTORE_DELAY_SECONDS: Double = 0.7
+/// Max time to wait for an app to read the pasted transcript (seconds).
+/// No read in this time counts as a missed paste.
+let PASTE_READ_TIMEOUT_SECONDS: Double = 1.0
+
+/// Delay after the first read of a pasted transcript before restoring the
+/// pasteboard (seconds)
+let PASTE_RESTORE_DELAY_SECONDS: Double = 0.5
 
 /// Max time to wait for an app to respond to the injected copy chord (seconds)
 let COPY_CAPTURE_TIMEOUT_SECONDS: Double = 0.3

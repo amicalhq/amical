@@ -8,7 +8,8 @@ export type WidgetNotificationType =
   | "transcription_failed"
   | "recording_duration_warning"
   | "recording_auto_stopped"
-  | "vocabulary_learned";
+  | "vocabulary_learned"
+  | "paste_missed";
 
 export type WidgetNotificationTone = "error" | "success";
 
@@ -84,6 +85,7 @@ export const getNotificationDescription = (
         key: "widget.notifications.description.recordingAutoStopped",
       };
     case "vocabulary_learned":
+    case "paste_missed":
       return undefined;
   }
 };
@@ -376,6 +378,11 @@ export const WIDGET_NOTIFICATION_CONFIG: Record<
   // Title and actions are built by the vocabulary learning service per toast.
   vocabulary_learned: {
     title: { key: "widget.notifications.type.vocabularyLearned.title" },
+  },
+  // The paste path adds the shortcut and the transcript preview per toast.
+  paste_missed: {
+    title: { key: "widget.notifications.type.pasteMissed.title" },
+    description: { key: "widget.notifications.type.pasteMissed.description" },
   },
   // Placeholder for type checking - actual config comes from ERROR_CODE_CONFIG
   transcription_failed: ERROR_CODE_CONFIG[ErrorCodes.UNKNOWN],

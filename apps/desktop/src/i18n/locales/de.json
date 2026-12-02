@@ -362,6 +362,10 @@
         },
         "vocabularyLearned": {
           "title": "{{terms}} zum Vokabular hinzugefügt"
+        },
+        "pasteMissed": {
+          "title": "Einfügen fehlgeschlagen",
+          "description": "Drücke {{shortcut}}, um den Text einzufügen."
         }
       },
       "errorCode": {

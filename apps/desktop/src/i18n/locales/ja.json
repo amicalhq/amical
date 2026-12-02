@@ -362,6 +362,10 @@
         },
         "vocabularyLearned": {
           "title": "{{terms}} をカスタム辞書に追加しました"
+        },
+        "pasteMissed": {
+          "title": "貼り付けできませんでした",
+          "description": "{{shortcut}} を押して貼り付けてください。"
         }
       },
       "errorCode": {

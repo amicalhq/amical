@@ -218,7 +218,9 @@ export const recordingRouter = createRouter({
           description,
           // "Your recording is saved" must not show when the failure sealed
           // before any recording began (refusals, STARTING fast-fails).
-          subDescription: data.noRecording ? undefined : config.subDescription,
+          subDescription:
+            data.preview ??
+            (data.noRecording ? undefined : config.subDescription),
           errorCode: data.errorCode,
           traceId: data.traceId,
           primaryAction: memberAtCap

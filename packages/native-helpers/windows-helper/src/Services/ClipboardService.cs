@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ComTypes = System.Runtime.InteropServices.ComTypes;
@@ -21,8 +24,57 @@ namespace WindowsHelper.Services
         private const string PreferredDropEffectFormat = "Preferred DropEffect";
         private const string UntrustedDragDropFormat = "UntrustedDragDrop";
 
+        private const uint CF_UNICODETEXT = 13;
+        private const uint GMEM_MOVEABLE = 0x0002;
+        private const int WM_RENDERFORMAT = 0x0305;
+        private const int WM_RENDERALLFORMATS = 0x0306;
+        private const int WM_DESTROYCLIPBOARD = 0x0307;
+        private static readonly IntPtr HWND_MESSAGE = new IntPtr(-3);
+        private const int PromiseAttempts = 10;
+        private const int PromiseRetryDelayMs = 50;
+
+        // Formats that tell clipboard history, cloud sync and clipboard
+        // monitors to skip the content.
+        private static readonly string[] ExcludeFromHistoryFormats =
+        {
+            ExcludeFromMonitorProcessingFormat,
+            CanIncludeInClipboardHistoryFormat,
+            CanUploadToCloudClipboardFormat
+        };
+
+        // Registered once; the IDs stay valid while the helper runs.
+        private static readonly uint[] ExcludeFromHistoryFormatIds =
+            Array.ConvertAll(ExcludeFromHistoryFormats, format => (uint)DataFormats.GetFormat(format).Id);
+
+        // Value 0 for the two "Can..." formats means "do not".
+        private static readonly byte[] ZeroDword = new byte[sizeof(uint)];
+
         [DllImport("user32.dll")]
         private static extern int GetClipboardSequenceNumber();
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool OpenClipboard(IntPtr hWndNewOwner);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CloseClipboard();
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EmptyClipboard();
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetClipboardOwner();
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GlobalFree(IntPtr hMem);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern UIntPtr GlobalSize(IntPtr hMem);
@@ -86,6 +138,10 @@ namespace WindowsHelper.Services
         };
 
         private readonly Form mainForm;
+        private readonly ClipboardOwnerWindow ownerWindow;
+
+        // The promise the owner window serves now. Main thread only.
+        private TextPromise? activePromise;
 
         internal enum StoredDataType { RawHGlobal, Bitmap }
 
@@ -102,9 +158,64 @@ namespace WindowsHelper.Services
             public bool CaptureIncomplete { get; set; }
         }
 
+        /// <summary>
+        /// Text promised on the clipboard. The owner window renders it when an
+        /// app first reads it. ReadTimestamp changes on the main thread.
+        /// </summary>
+        internal class TextPromise
+        {
+            public TextPromise(string text)
+            {
+                Text = text;
+            }
+
+            public string Text { get; }
+            public long? ReadTimestamp { get; set; }  // Stopwatch timestamp of the first read
+            public bool Read => ReadTimestamp != null;
+
+            // Set on the first read, or when the clipboard is emptied.
+            public ManualResetEventSlim Settled { get; } = new ManualResetEventSlim(false);
+        }
+
+        /// <summary>
+        /// Message-only window that owns the clipboard while text is promised.
+        /// It receives the clipboard render and destroy messages.
+        /// </summary>
+        private sealed class ClipboardOwnerWindow : NativeWindow
+        {
+            private readonly ClipboardService service;
+
+            public ClipboardOwnerWindow(ClipboardService service)
+            {
+                this.service = service;
+                CreateHandle(new CreateParams { Parent = HWND_MESSAGE });
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                if (m.Msg != WM_RENDERFORMAT && m.Msg != WM_RENDERALLFORMATS && m.Msg != WM_DESTROYCLIPBOARD)
+                {
+                    base.WndProc(ref m);
+                    return;
+                }
+
+                // An exception here would open the WinForms error dialog. Log it instead.
+                try
+                {
+                    service.OnClipboardMessage(m.Msg, m.WParam);
+                }
+                catch (Exception ex)
+                {
+                    LogToStderr($"Error handling clipboard message 0x{m.Msg:X4}: {ex.Message}");
+                }
+            }
+        }
+
         public ClipboardService(Form mainForm)
         {
             this.mainForm = mainForm ?? throw new ArgumentNullException(nameof(mainForm));
+            // The main thread pumps the messages of the owner window.
+            ownerWindow = InvokeOnMainThread(() => new ClipboardOwnerWindow(this));
         }
         
         private T InvokeOnMainThread<T>(Func<T> action)
@@ -145,11 +256,75 @@ namespace WindowsHelper.Services
         }
 
         /// <summary>
-        /// Sets the clipboard to the specified text.
+        /// Puts the text on the clipboard as a promise that the owner window
+        /// renders on the first read. Also adds the formats that tell clipboard
+        /// history and monitors to skip it: their read would look like a paste.
+        /// Returns null when the clipboard could not be set.
         /// </summary>
-        public void SetText(string text)
+        internal TextPromise? PromiseText(string text)
         {
-            InvokeOnMainThread(() => Clipboard.SetText(text));
+            TextPromise? promise = null;
+            RetryOnMainThread(() => (promise = DoPromiseText(text)) != null);
+            return promise;
+        }
+
+        /// <summary>
+        /// Waits up to timeoutMs for the first read of the promise and returns
+        /// its Stopwatch timestamp. Without a read, writes the text as plain
+        /// text (when we still own the clipboard) and returns null.
+        /// </summary>
+        internal long? WaitForRead(TextPromise promise, int timeoutMs)
+        {
+            if (promise.Settled.Wait(timeoutMs) && promise.Read)
+            {
+                return promise.ReadTimestamp;
+            }
+
+            // Check and replace on the main thread, where reads are served,
+            // so a read just before the replace is not lost.
+            var read = false;
+            if (!RetryOnMainThread(() => (read = promise.Read) || DoReplaceWithPlainText(promise)))
+            {
+                // When the clipboard stayed busy, the owner window keeps
+                // serving the promise until the helper exits.
+                LogToStderr($"Gave up writing the text as plain text after {PromiseAttempts} attempts.");
+            }
+            return read ? promise.ReadTimestamp : null;
+        }
+
+        /// <summary>
+        /// Writes the text as plain text (no skip formats) when we still own
+        /// the clipboard: it outlives the helper, and clipboard history can keep it.
+        /// </summary>
+        internal void ReplaceWithPlainText(TextPromise promise)
+        {
+            if (!RetryOnMainThread(() => DoReplaceWithPlainText(promise)))
+            {
+                LogToStderr($"Gave up writing the text as plain text after {PromiseAttempts} attempts.");
+            }
+        }
+
+        /// <summary>
+        /// Runs the step on the main thread until it returns true, at most
+        /// PromiseAttempts times. Returns false when every attempt failed.
+        /// Another app can hold the clipboard open for a moment, so retry.
+        /// Wait on this thread, so the main thread keeps pumping messages and
+        /// serving reads.
+        /// </summary>
+        private bool RetryOnMainThread(Func<bool> step)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                if (InvokeOnMainThread(step))
+                {
+                    return true;
+                }
+                if (attempt == PromiseAttempts)
+                {
+                    return false;
+                }
+                Thread.Sleep(PromiseRetryDelayMs);
+            }
         }
 
         /// <summary>
@@ -167,6 +342,193 @@ namespace WindowsHelper.Services
         internal string? RestoreSync(ClipboardContent content, int expectedSeq)
         {
             return InvokeOnMainThread(() => DoRestore(content, expectedSeq));
+        }
+
+        /// <summary>
+        /// Restores previously saved clipboard content synchronously when our
+        /// owner window still owns the clipboard. Same return as RestoreSync.
+        /// </summary>
+        internal string? RestoreIfOwnedSync(ClipboardContent content)
+        {
+            return InvokeOnMainThread(() => DoRestore(content, null));
+        }
+
+        private TextPromise? DoPromiseText(string text)
+        {
+            if (!OpenClipboard(ownerWindow.Handle))
+            {
+                LogToStderr($"OpenClipboard failed (error {Marshal.GetLastWin32Error()})");
+                return null;
+            }
+
+            try
+            {
+                // Sends WM_DESTROYCLIPBOARD to the old owner, which can be our window.
+                if (!EmptyClipboard())
+                {
+                    LogToStderr($"EmptyClipboard failed (error {Marshal.GetLastWin32Error()})");
+                    return null;
+                }
+
+                // A null handle is a promise: Windows sends WM_RENDERFORMAT when
+                // an app reads it. Success also returns null, so check the error.
+                Marshal.SetLastSystemError(0);
+                if (SetClipboardData(CF_UNICODETEXT, IntPtr.Zero) == IntPtr.Zero)
+                {
+                    var error = Marshal.GetLastWin32Error();
+                    if (error != 0)
+                    {
+                        LogToStderr($"SetClipboardData for the promise failed (error {error})");
+                        return null;
+                    }
+                }
+
+                // Only the presence of the monitor format counts.
+                for (var i = 0; i < ExcludeFromHistoryFormatIds.Length; i++)
+                {
+                    if (!SetClipboardBytes(ExcludeFromHistoryFormatIds[i], ZeroDword))
+                    {
+                        LogToStderr($"Could not set clipboard format '{ExcludeFromHistoryFormats[i]}'");
+                        return null;
+                    }
+                }
+
+                // Readers cannot open the clipboard until CloseClipboard below.
+                var promise = new TextPromise(text);
+                activePromise = promise;
+                return promise;
+            }
+            finally
+            {
+                CloseClipboard();
+            }
+        }
+
+        /// <summary>
+        /// Returns false when the replace failed and can be tried again.
+        /// </summary>
+        private bool DoReplaceWithPlainText(TextPromise promise)
+        {
+            var owner = ownerWindow.Handle;
+            if (!OpenClipboard(owner))
+            {
+                LogToStderr($"OpenClipboard failed (error {Marshal.GetLastWin32Error()})");
+                return false;
+            }
+
+            try
+            {
+                if (GetClipboardOwner() != owner)
+                {
+                    LogToStderr("Clipboard taken by another process; leaving it.");
+                    return true;
+                }
+
+                // EmptyClipboard sends WM_DESTROYCLIPBOARD to our window, which
+                // stops serving the promise.
+                if (!EmptyClipboard() || !SetClipboardText(promise.Text))
+                {
+                    LogToStderr("Could not replace the promise with plain text.");
+                    return false;
+                }
+                return true;
+            }
+            finally
+            {
+                CloseClipboard();
+            }
+        }
+
+        /// <summary>
+        /// Handles the clipboard messages of the owner window (main thread).
+        /// </summary>
+        private void OnClipboardMessage(int msg, IntPtr wParam)
+        {
+            var promise = activePromise;
+            if (promise == null)
+            {
+                return;
+            }
+
+            switch (msg)
+            {
+                case WM_RENDERFORMAT:
+                    // An app reads the text now. It has the clipboard open,
+                    // so set the data without opening it.
+                    if (unchecked((uint)wParam.ToInt64()) != CF_UNICODETEXT)
+                    {
+                        return;
+                    }
+                    if (!SetClipboardText(promise.Text))
+                    {
+                        LogToStderr("Could not render the promised text.");
+                        return;
+                    }
+                    promise.ReadTimestamp = Stopwatch.GetTimestamp();
+                    promise.Settled.Set();
+                    return;
+
+                case WM_RENDERALLFORMATS:
+                    // The owner window is destroyed before a read: render the
+                    // text so it stays on the clipboard.
+                    if (promise.Read || !OpenClipboard(ownerWindow.Handle))
+                    {
+                        return;
+                    }
+                    try
+                    {
+                        if (GetClipboardOwner() == ownerWindow.Handle)
+                        {
+                            SetClipboardText(promise.Text);
+                        }
+                    }
+                    finally
+                    {
+                        CloseClipboard();
+                    }
+                    return;
+
+                case WM_DESTROYCLIPBOARD:
+                    // The clipboard was emptied, by another app or by us.
+                    activePromise = null;
+                    promise.Settled.Set();
+                    return;
+            }
+        }
+
+        /// <summary>
+        /// Puts the text on the open clipboard as null-terminated CF_UNICODETEXT.
+        /// </summary>
+        private static bool SetClipboardText(string text) =>
+            SetClipboardBytes(CF_UNICODETEXT, Encoding.Unicode.GetBytes(text + "\0"));
+
+        /// <summary>
+        /// Copies data into new global memory and puts it on the open clipboard.
+        /// The clipboard owns the memory after a successful call.
+        /// </summary>
+        private static bool SetClipboardBytes(uint format, byte[] data)
+        {
+            var handle = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)data.Length);
+            if (handle == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            var pointer = GlobalLock(handle);
+            if (pointer == IntPtr.Zero)
+            {
+                GlobalFree(handle);
+                return false;
+            }
+            Marshal.Copy(data, 0, pointer, data.Length);
+            GlobalUnlock(handle);
+
+            if (SetClipboardData(format, handle) == IntPtr.Zero)
+            {
+                GlobalFree(handle);
+                return false;
+            }
+            return true;
         }
 
         private ClipboardContent DoSave()
@@ -514,8 +876,10 @@ namespace WindowsHelper.Services
 
         /// <summary>
         /// Returns a warning/error message when preservation was incomplete, null on full success.
+        /// A null expectedSeq checks the owner window instead of the sequence
+        /// number: rendering a promise changes the sequence number.
         /// </summary>
-        private string? DoRestore(ClipboardContent content, int expectedSeq)
+        private string? DoRestore(ClipboardContent content, int? expectedSeq)
         {
             var restoreResources = new List<IDisposable>();
             var clipboardMayOwnRestoreResources = false;
@@ -529,14 +893,25 @@ namespace WindowsHelper.Services
                     return msg;
                 }
 
-                int currentSeq = GetClipboardSequenceNumber();
-
                 // Only restore if our temporary content is still on the clipboard
-                if (currentSeq != expectedSeq)
+                if (expectedSeq == null)
                 {
-                    // Not an error - clipboard was changed by user/another app
-                    LogToStderr($"Clipboard changed by another process (expected: {expectedSeq}, current: {currentSeq}); not restoring.");
-                    return null;
+                    if (GetClipboardOwner() != ownerWindow.Handle)
+                    {
+                        // Not an error - clipboard was changed by user/another app
+                        LogToStderr("Clipboard taken by another process; not restoring.");
+                        return null;
+                    }
+                }
+                else
+                {
+                    int currentSeq = GetClipboardSequenceNumber();
+                    if (currentSeq != expectedSeq)
+                    {
+                        // Not an error - clipboard was changed by user/another app
+                        LogToStderr($"Clipboard changed by another process (expected: {expectedSeq}, current: {currentSeq}); not restoring.");
+                        return null;
+                    }
                 }
 
                 if (content.OriginalWasEmpty)

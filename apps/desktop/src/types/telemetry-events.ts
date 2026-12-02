@@ -171,6 +171,7 @@ export const widgetNotificationShownSchema = z.object({
     "recording_duration_warning",
     "recording_auto_stopped",
     "vocabulary_learned",
+    "paste_missed",
   ]),
   error_code: z
     .enum(Object.values(ErrorCodes) as [ErrorCode, ...ErrorCode[]])

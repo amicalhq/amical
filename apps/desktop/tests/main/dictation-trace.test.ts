@@ -15,6 +15,7 @@ import {
   recordCapturePhases,
   recordAudioContextTelemetry,
   recordCaptureErrorName,
+  recordPasteOutcome,
   recordSessionDimensions,
   settleObligation,
 } from "../../src/main/telemetry/dictation-trace";
@@ -145,6 +146,32 @@ describe("dictation trace", () => {
       detected_language: "de",
     });
     expect(flushed[0]).not.toHaveProperty("formatting_model");
+  });
+
+  it("writes the paste outcome and only the paste fields that are set", () => {
+    install();
+    openSessionTrace("missed", {});
+    recordPasteOutcome("missed", {
+      outcome: "missed",
+      reason: "not_read",
+      targetElevated: false,
+    });
+    closeSessionTrace("missed", { disposition: "success" });
+    openSessionTrace("landed", {});
+    recordPasteOutcome("landed", { outcome: "landed" });
+    closeSessionTrace("landed", { disposition: "success" });
+    openSessionTrace("no-paste", {});
+    closeSessionTrace("no-paste", { disposition: "empty" });
+
+    expect(flushed[0]).toMatchObject({
+      paste_outcome: "missed",
+      paste_failure_reason: "not_read",
+      paste_target_elevated: false,
+    });
+    expect(flushed[1].paste_outcome).toBe("landed");
+    expect(flushed[1]).not.toHaveProperty("paste_failure_reason");
+    expect(flushed[1]).not.toHaveProperty("paste_target_elevated");
+    expect(flushed[2]).not.toHaveProperty("paste_outcome");
   });
 
   it("reports the latest observed capture format on the v2 event without leaking arbitrary fields", () => {

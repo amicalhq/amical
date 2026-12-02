@@ -34,6 +34,11 @@ namespace WindowsHelper.Services
         #endregion
 
         private readonly ClipboardService clipboardService;
+        private readonly object pasteLock = new object();
+        // Restore step of the last landed paste and the timer that runs it.
+        // Guarded by pasteLock.
+        private Action? pendingPasteFinish;
+        private Timer? pendingPasteTimer;
 
         public AccessibilityService(ClipboardService clipboardService)
         {
@@ -166,9 +171,15 @@ namespace WindowsHelper.Services
         public GetSelectedTextViaCopyResult GetSelectedTextViaCopy()
         {
             var result = new GetSelectedTextViaCopyResult();
+            var lockTaken = false;
 
             try
             {
+                // Wait for a running paste, then run its restore now, so the
+                // snapshot is the user's clipboard.
+                Monitor.Enter(pasteLock, ref lockTaken);
+                RunPendingPasteFinish();
+
                 var savedContent = clipboardService.SaveForClipboardTransaction();
                 if (savedContent.SaveFailed)
                 {
@@ -234,79 +245,177 @@ namespace WindowsHelper.Services
                 result.Message = BuildExceptionDetail("Error in GetSelectedTextViaCopy", ex);
                 return result;
             }
+            finally
+            {
+                if (lockTaken)
+                {
+                    Monitor.Exit(pasteLock);
+                }
+            }
         }
 
-        public bool PasteText(string text, bool preserveClipboard, out string? errorMessage)
+        /// <summary>
+        /// Pastes the text with Ctrl+V and reports whether an app read it from
+        /// the clipboard within PASTE_READ_TIMEOUT_MS. Without a read, the text
+        /// stays on the clipboard as plain text.
+        /// </summary>
+        public PasteTextResult PasteText(string text, bool preserveClipboard)
         {
-            errorMessage = null;
-
-            try
+            // One paste at a time: a paste never snapshots or reads the
+            // promise of an earlier one.
+            lock (pasteLock)
             {
-                LogToStderr($"PasteText called with text length: {text.Length}, preserveClipboard: {preserveClipboard}");
+                // Restore the last paste now, so the snapshot below is the
+                // user's clipboard and not our text.
+                RunPendingPasteFinish();
 
-                // Snapshot only when it will be restored. Both paste and Draft
-                // selection capture use the same detachable-format policy.
-                var savedContent = preserveClipboard
-                    ? clipboardService.SaveForClipboardTransaction()
-                    : null;
-                if (savedContent != null)
+                var result = new PasteTextResult();
+                var total = Stopwatch.StartNew();
+                double? readMs = null;
+
+                try
                 {
-                    var originalSeq = clipboardService.GetSequenceNumber();
-                    LogToStderr($"Original clipboard saved. Sequence number: {originalSeq}");
-                }
-                else
-                {
-                    LogToStderr("preserveClipboard=false, skipping clipboard snapshot.");
-                }
+                    // Diagnostics only: read it before the keys, never act on it.
+                    result.TargetElevated = ProcessIntegrity.IsForegroundElevated();
 
-                // Set new clipboard content
-                clipboardService.SetText(text);
-                var newSeq = clipboardService.GetSequenceNumber();
-                LogToStderr($"Clipboard set. New sequence number: {newSeq}");
+                    LogToStderr($"PasteText called with text length: {text.Length}, preserveClipboard: {preserveClipboard}");
 
-                // Small delay to ensure clipboard is set
-                Thread.Sleep(50);
-
-                // This helper is used for dictation-driven paste paths. For the
-                // post-dictation flow we clear lingering non-Ctrl shortcut modifiers
-                // inside the same SendInput batch as Ctrl+V so the paste is not
-                // interpreted as another shortcut such as Ctrl+Shift+V, Ctrl+Alt+V,
-                // or Win+V.
-                if (!SimulatePaste())
-                {
-                    LogToStderr("SendInput failed for Ctrl+V paste");
-                }
-
-                LogToStderr("Paste command sent successfully");
-
-                // Wait for paste to complete before restoring
-                Thread.Sleep(700);
-
-                if (savedContent != null)
-                {
-                    // Restore original clipboard synchronously and report errors
-                    var restoreWarning = clipboardService.RestoreSync(savedContent, newSeq);
-                    if (restoreWarning != null)
+                    // Snapshot only when it will be restored. Both paste and Draft
+                    // selection capture use the same detachable-format policy.
+                    var savedContent = preserveClipboard
+                        ? clipboardService.SaveForClipboardTransaction()
+                        : null;
+                    if (savedContent != null)
                     {
-                        // Paste succeeded; report clipboard preservation problems as partial success.
-                        errorMessage = $"Paste succeeded with clipboard restoration warning: {restoreWarning}";
-                        LogToStderr(errorMessage);
-                        // Still return true since the paste itself worked
+                        LogToStderr("Original clipboard saved.");
+                    }
+                    else
+                    {
+                        LogToStderr("preserveClipboard=false, skipping clipboard snapshot.");
+                    }
+
+                    var promise = clipboardService.PromiseText(text);
+                    if (promise == null)
+                    {
+                        if (savedContent != null)
+                        {
+                            clipboardService.RestoreIfOwnedSync(savedContent);
+                        }
+                        result.Reason = Reason.ClipboardFailed;
+                        return result;
+                    }
+
+                    // This helper is used for dictation-driven paste paths. For the
+                    // post-dictation flow we clear lingering non-Ctrl shortcut modifiers
+                    // inside the same SendInput batch as Ctrl+V so the paste is not
+                    // interpreted as another shortcut such as Ctrl+Shift+V, Ctrl+Alt+V,
+                    // or Win+V.
+                    var keysTimestamp = Stopwatch.GetTimestamp();
+                    if (!SimulatePaste())
+                    {
+                        // No paste was sent: keep the text for a manual paste.
+                        // A read here is not a paste, so it stays send_failed.
+                        clipboardService.ReplaceWithPlainText(promise);
+                        result.Reason = Reason.SendFailed;
+                        return result;
+                    }
+
+                    var readTimestamp = clipboardService.WaitForRead(promise, Constants.PASTE_READ_TIMEOUT_MS);
+                    if (readTimestamp == null)
+                    {
+                        result.Reason = Reason.NotRead;
+                        return result;
+                    }
+
+                    // A clipboard monitor can read before the keys: then this is negative.
+                    readMs = Stopwatch.GetElapsedTime(keysTimestamp, readTimestamp.Value).TotalMilliseconds;
+                    result.Success = true;
+
+                    // Answer at the read; finish later. Give the app time to
+                    // finish its paste, counted from the later of the first
+                    // read and the keys: a clipboard monitor can read first.
+                    var restoreFrom = Math.Max(readTimestamp.Value, keysTimestamp);
+                    var delayMs = Math.Max(0, Constants.PASTE_RESTORE_DELAY_MS
+                        - Stopwatch.GetElapsedTime(restoreFrom).TotalMilliseconds);
+                    SchedulePasteFinish(() => FinishPaste(promise, savedContent), TimeSpan.FromMilliseconds(delayMs));
+
+                    return result;
+                }
+                catch (Exception ex)
+                {
+                    // No reason: the desktop shows no toast for an error, only logs it.
+                    LogException("Error in PasteText", ex);
+                    result.Message = BuildExceptionDetail("Error in PasteText", ex);
+                    return result;
+                }
+                finally
+                {
+                    // One line per paste. Never log the text.
+                    var outcome = result.Success ? "landed" : result.Reason != null ? "missed" : "error";
+                    LogToStderr(
+                        $"Paste result: outcome={outcome} reason={result.Reason?.ToString() ?? "none"} " +
+                        $"readMs={readMs?.ToString("F0") ?? "none"} totalMs={total.ElapsedMilliseconds} " +
+                        $"targetElevated={result.TargetElevated?.ToString() ?? "unknown"}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Runs finish after the delay, unless a later paste or a copy capture
+        /// runs it first. Call with pasteLock held.
+        /// </summary>
+        private void SchedulePasteFinish(Action finish, TimeSpan delay)
+        {
+            pendingPasteFinish = finish;
+            pendingPasteTimer = new Timer(_ =>
+            {
+                lock (pasteLock)
+                {
+                    if (ReferenceEquals(pendingPasteFinish, finish))
+                    {
+                        RunPendingPasteFinish();
                     }
                 }
-                else
-                {
-                    LogToStderr("preserveClipboard=false, skipping clipboard restoration.");
-                }
+            }, null, delay, Timeout.InfiniteTimeSpan);
+        }
 
-                return true;
+        /// <summary>
+        /// Runs the restore step of the last landed paste now instead of on its
+        /// timer. Call with pasteLock held.
+        /// </summary>
+        private void RunPendingPasteFinish()
+        {
+            var finish = pendingPasteFinish;
+            pendingPasteFinish = null;
+            pendingPasteTimer?.Dispose();
+            pendingPasteTimer = null;
+            finish?.Invoke();
+        }
+
+        /// <summary>
+        /// After a landed paste: puts the user's clipboard back, or, with no
+        /// snapshot, writes the text again without the skip formats so
+        /// clipboard history can keep it.
+        /// </summary>
+        private void FinishPaste(ClipboardService.TextPromise promise, ClipboardService.ClipboardContent? savedContent)
+        {
+            try
+            {
+                if (savedContent == null)
+                {
+                    clipboardService.ReplaceWithPlainText(promise);
+                    return;
+                }
+                var restoreWarning = clipboardService.RestoreIfOwnedSync(savedContent);
+                if (restoreWarning != null)
+                {
+                    LogToStderr($"Paste landed; clipboard restore warning: {restoreWarning}");
+                }
             }
             catch (Exception ex)
             {
-                var detail = BuildExceptionDetail("Error in PasteText", ex);
-                LogException("Error in PasteText", ex);
-                errorMessage = detail;
-                return false;
+                // This can run on a timer thread, where an exception ends the helper.
+                LogException("Error finishing a paste", ex);
             }
         }
 

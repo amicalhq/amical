@@ -359,6 +359,10 @@
         },
         "vocabularyLearned": {
           "title": "Added {{terms}} to your vocabulary"
+        },
+        "pasteMissed": {
+          "title": "Couldn't paste",
+          "description": "Press {{shortcut}} to paste it."
         }
       },
       "errorCode": {

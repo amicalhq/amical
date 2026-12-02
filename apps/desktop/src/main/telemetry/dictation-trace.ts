@@ -1,5 +1,6 @@
 import { Cause, Exit, Option } from "effect";
 import type * as Tracer from "effect/Tracer";
+import type { PasteTextResult } from "@amical/types";
 import type {
   AudioContextTelemetry,
   CaptureTimingsBatch,
@@ -129,6 +130,7 @@ interface SessionTrace {
   captureInfo: Record<string, unknown> | null;
   audioContext: AudioContextTelemetry | null;
   captureErrorName: string | null;
+  pasteOutcome: PasteOutcome | null;
   graceTimer: ReturnType<typeof setTimeout> | null;
   flushReason: "settled" | "grace" | null;
   slowSpanCount: number;
@@ -180,6 +182,7 @@ export function openSessionTrace(
     captureInfo: null,
     audioContext: null,
     captureErrorName: null,
+    pasteOutcome: null,
     graceTimer: null,
     flushReason: null,
     slowSpanCount: 0,
@@ -414,6 +417,27 @@ export function recordCaptureErrorName(sessionId: string, name: string): void {
     return;
   }
   trace.captureErrorName = name;
+}
+
+/** How the session paste ended. landed: an app read the transcript. missed:
+ * the helper answered success false. error: the call failed (the clipboard
+ * state is unknown). */
+export type PasteOutcome = Pick<PasteTextResult, "reason" | "targetElevated"> & {
+  outcome: "landed" | "missed" | "error";
+};
+
+/** The helper's answer to the session paste. Call it before the paste
+ * obligation settles, because settling can flush the trace. */
+export function recordPasteOutcome(
+  sessionId: string,
+  outcome: PasteOutcome,
+): void {
+  const trace = sessions.get(sessionId);
+  if (!trace) {
+    dropLate(sessionId, "delivery:paste-outcome");
+    return;
+  }
+  trace.pasteOutcome = outcome;
 }
 
 /**
@@ -654,6 +678,15 @@ function flush(trace: SessionTrace): void {
   }
   if (trace.captureErrorName !== null) {
     payload.capture_error_name = trace.captureErrorName;
+  }
+  if (trace.pasteOutcome) {
+    payload.paste_outcome = trace.pasteOutcome.outcome;
+    if (trace.pasteOutcome.reason !== undefined) {
+      payload.paste_failure_reason = trace.pasteOutcome.reason;
+    }
+    if (trace.pasteOutcome.targetElevated !== undefined) {
+      payload.paste_target_elevated = trace.pasteOutcome.targetElevated;
+    }
   }
   for (const record of trace.records) {
     if (record.name === "lifecycle.ambiance-config") {

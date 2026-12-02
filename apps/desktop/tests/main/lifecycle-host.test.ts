@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { PasteTextResult } from "@amical/types";
 import {
   createHostAdapter,
   type PendingDraft,
@@ -27,9 +28,11 @@ function makeHarness(options?: {
   draftSessions?: Set<string>;
   bridgeless?: boolean;
   getPreserveClipboard?: () => Promise<boolean>;
+  pasteResult?: () => Promise<PasteTextResult>;
 }) {
   const facts: LifecyclePortFact[] = [];
   const pastes: Array<{ transcript: string; preserveClipboard: boolean }> = [];
+  const missed: string[] = [];
   const enterMasks: boolean[] = [];
   const inputArms: boolean[] = [];
   const draftChanges: Array<PendingDraft | null> = [];
@@ -46,7 +49,7 @@ function makeHarness(options?: {
       : {
           pasteText: async (paste) => {
             pastes.push(paste);
-            return { success: true };
+            return options?.pasteResult?.() ?? { success: true };
           },
           setDraftEnterCapture: async (armed) => {
             enterMasks.push(armed);
@@ -57,6 +60,7 @@ function makeHarness(options?: {
     isDraftSession: (session) => options?.draftSessions?.has(session) ?? false,
     isLifecycleIdle: () => idle,
     setDraftInputActive: (armed) => inputArms.push(armed),
+    onPasteMissed: (preview) => missed.push(preview),
   });
   adapter.onDraftChanged((draft) => draftChanges.push(draft));
 
@@ -65,6 +69,7 @@ function makeHarness(options?: {
     sessionWork,
     facts,
     pastes,
+    missed,
     enterMasks,
     inputArms,
     draftChanges,
@@ -119,6 +124,7 @@ describe("lifecycle host adapter", () => {
     try {
       openSessionTrace("s1", {});
       const h = makeHarness();
+      h.setIdle(true);
       h.open("s1");
       h.adapter.stageDelivery("s1", { kind: "success", text: "hello" });
       await settle();
@@ -131,13 +137,139 @@ describe("lifecycle host adapter", () => {
       expect(h.adapter.getPendingDraft()).toBeNull();
       expect(flushed).toHaveLength(1);
       expect(flushed[0]).toHaveProperty("paste_duration_ms");
+      expect(flushed[0].paste_outcome).toBe("landed");
+      expect(flushed[0]).not.toHaveProperty("paste_failure_reason");
       const spans = flushed[0].trace_spans as { name: string }[];
       expect(
         spans.filter((span) => span.name === "delivery.pasted"),
       ).toHaveLength(1);
+      expect(h.missed).toEqual([]);
     } finally {
       _resetDictationTraceForTests();
     }
+  });
+
+  it("a session paste no app read shows the toast and records the miss", async () => {
+    const flushed: Record<string, unknown>[] = [];
+    installDictationTrace({
+      trackDictationTrace: (payload) => {
+        flushed.push(payload);
+      },
+    });
+    try {
+      openSessionTrace("missed", {});
+      const h = makeHarness({
+        pasteResult: async () => ({
+          success: false,
+          reason: "not_read",
+          targetElevated: true,
+        }),
+      });
+      h.setIdle(true);
+      h.open("missed");
+      h.adapter.stageDelivery("missed", {
+        kind: "success",
+        text: " hello\n\t world ",
+      });
+      await settle();
+      closeSessionTrace("missed", { disposition: "success" });
+
+      expect(h.missed).toEqual(["hello world"]);
+      expect(flushed).toHaveLength(1);
+      expect(flushed[0]).toMatchObject({
+        paste_outcome: "missed",
+        paste_failure_reason: "not_read",
+        paste_target_elevated: true,
+      });
+      expect(flushed[0]).not.toHaveProperty("paste_duration_ms");
+    } finally {
+      _resetDictationTraceForTests();
+    }
+  });
+
+  it("a failed paste call shows no toast and records an error", async () => {
+    const flushed: Record<string, unknown>[] = [];
+    installDictationTrace({
+      trackDictationTrace: (payload) => {
+        flushed.push(payload);
+      },
+    });
+    try {
+      openSessionTrace("rpc-error", {});
+      const h = makeHarness({
+        pasteResult: async () => {
+          throw new Error("RPC timed out");
+        },
+      });
+      h.setIdle(true);
+      h.open("rpc-error");
+      h.adapter.stageDelivery("rpc-error", { kind: "success", text: "hello" });
+      await settle();
+      closeSessionTrace("rpc-error", { disposition: "success" });
+
+      expect(h.missed).toEqual([]);
+      expect(flushed[0].paste_outcome).toBe("error");
+      expect(flushed[0]).not.toHaveProperty("paste_failure_reason");
+    } finally {
+      _resetDictationTraceForTests();
+    }
+  });
+
+  it("draft Insert and paste-last-transcript show the toast on a miss", async () => {
+    const h = makeHarness({
+      draftSessions: new Set(["s1"]),
+      pasteResult: async () => ({ success: false, reason: "send_failed" }),
+    });
+    h.setIdle(true);
+    h.open("s1");
+    h.adapter.stageDelivery("s1", { kind: "success", text: "held" });
+    await settle();
+    await h.adapter.confirmDraft();
+    await settle();
+
+    getLatestTranscription.mockResolvedValueOnce({ text: "a".repeat(170) });
+    await h.adapter.pasteLatestTranscription();
+    await settle();
+
+    expect(h.missed).toEqual(["held", `${"a".repeat(160)}…`]);
+  });
+
+  it.each<PasteTextResult>([
+    { success: false, reason: "clipboard_failed" },
+    { success: false },
+  ])(
+    "a miss that left no transcript on the clipboard shows no toast: %o",
+    async (result) => {
+      const h = makeHarness({ pasteResult: async () => result });
+      h.setIdle(true);
+      getLatestTranscription.mockResolvedValueOnce({ text: "hello" });
+      await h.adapter.pasteLatestTranscription();
+      await settle();
+
+      expect(h.pastes).toHaveLength(1);
+      expect(h.missed).toEqual([]);
+    },
+  );
+
+  it("a miss that arrives during a new dictation shows no toast", async () => {
+    let answer: (result: PasteTextResult) => void = () => {};
+    const h = makeHarness({
+      pasteResult: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    h.setIdle(true);
+    h.open("s1");
+    h.adapter.stageDelivery("s1", { kind: "success", text: "hello" });
+    await settle();
+    // The next dictation starts before the helper answers.
+    h.setIdle(false);
+    answer({ success: false, reason: "not_read" });
+    await settle();
+
+    expect(h.pastes).toHaveLength(1);
+    expect(h.missed).toEqual([]);
   });
 
   it("an abandoned session stages nothing but still reports the fact", async () => {

@@ -166,13 +166,8 @@ export function createDesktopRecordingLifecycle(deps: {
     ambiance,
     bridge: nativeBridge
       ? {
-          pasteText: async (options) => {
-            const result = await nativeBridge.call("pasteText", {
-              transcript: options.transcript,
-              preserveClipboard: options.preserveClipboard,
-            });
-            return { success: !!result?.success };
-          },
+          // The bridge checks the result against PasteTextResultSchema.
+          pasteText: (options) => nativeBridge.call("pasteText", options),
           setDraftEnterCapture: async (armed) => {
             await nativeBridge.setDraftEnterCapture(armed);
           },

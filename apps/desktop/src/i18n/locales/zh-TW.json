@@ -362,6 +362,10 @@
         },
         "vocabularyLearned": {
           "title": "已將 {{terms}} 加入您的字典"
+        },
+        "pasteMissed": {
+          "title": "無法貼上",
+          "description": "請按 {{shortcut}} 貼上。"
         }
       },
       "errorCode": {
