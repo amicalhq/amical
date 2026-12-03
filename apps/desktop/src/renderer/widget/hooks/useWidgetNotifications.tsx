@@ -15,6 +15,7 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
   const navigateMainWindow = api.widget.navigateMainWindow.useMutation();
   const undoLearnedVocabulary = api.vocabulary.undoLearned.useMutation();
   const openWebSession = api.auth.openWebSession.useMutation();
+  const copyText = api.recording.copyText.useMutation();
   const trackEvent = api.telemetry.trackEvent.useMutation();
   const activeToastIdsRef = useRef<Set<string | number>>(new Set());
   const [hasVisibleNotification, setHasVisibleNotification] = useState(false);
@@ -26,6 +27,8 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
       undoLearnedVocabulary.mutate({ entries: action.command.entries });
     } else if (action.command?.kind === "openWebSession") {
       openWebSession.mutate({ returnPath: action.command.returnPath });
+    } else if (action.command?.kind === "copyText") {
+      copyText.mutate(action.command.text);
     } else if (action.navigateTo) {
       navigateMainWindow.mutate({ route: action.navigateTo });
     } else if (action.externalUrl) {

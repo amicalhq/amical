@@ -62,20 +62,9 @@ export interface HostAdapterDeps {
   onSessionPasteConfirmed?: (session: SessionId, text: string) => void;
   /** A post-lifecycle paste (draft confirm, paste-latest) was dispatched. */
   onOtherPaste?: () => void;
-  /** No app read a paste, the transcript is still on the clipboard, and no
-   * dictation runs. Gets the start of the transcript for the toast. */
-  onPasteMissed?: (preview: string) => void;
-}
-
-const PREVIEW_MAX_CHARS = 160;
-
-/** The start of the transcript on one line. Counts code points, so the cut
- * never splits a surrogate pair. */
-function transcriptPreview(transcript: string): string {
-  const chars = Array.from(transcript.replace(/\s+/g, " ").trim());
-  return chars.length > PREVIEW_MAX_CHARS
-    ? `${chars.slice(0, PREVIEW_MAX_CHARS).join("").trimEnd()}…`
-    : chars.join("");
+  /** No app read a paste and no dictation runs. Gets the transcript for the
+   * missed-paste toast. */
+  onPasteMissed?: (transcript: string) => void;
 }
 
 export interface HostAdapter extends HostPort {
@@ -129,9 +118,9 @@ export function createHostAdapter(deps: HostAdapterDeps): HostAdapter {
    * the native call is actually issued; `settled(outcome)` fires when the
    * helper answers — landed ONLY when an app read the paste. A miss resolves
    * as `{ success: false }` (both helpers report paste failure as a result,
-   * never an RPC error). On every paste path, a miss that left the transcript
-   * on the clipboard (not_read, send_failed) shows the missed-paste toast
-   * while no dictation runs; any other miss and an RPC error stay log-only. */
+   * never an RPC error). On every paste path, a miss with a reason shows the
+   * missed-paste toast while no dictation runs; a miss without a reason and
+   * an RPC error stay log-only. */
   function dispatchPaste(
     transcript: string,
     preserveClipboard: boolean,
@@ -155,12 +144,9 @@ export function createHostAdapter(deps: HostAdapterDeps): HostAdapter {
           reason,
           targetElevated,
         });
-        // The toast tells the user to paste, so show it only when the helper
-        // kept the transcript on the clipboard. Not during a new dictation:
-        // that dictation closes the toast.
-        const onClipboard = reason === "not_read" || reason === "send_failed";
-        if (onClipboard && deps.isLifecycleIdle()) {
-          deps.onPasteMissed?.(transcriptPreview(transcript));
+        // Not during a new dictation: that dictation closes the toast.
+        if (reason !== undefined && deps.isLifecycleIdle()) {
+          deps.onPasteMissed?.(transcript);
         }
         telemetry?.settled({ outcome: "missed", reason, targetElevated });
       },

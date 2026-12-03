@@ -21,7 +21,7 @@ export function useDraftReview(): DraftReviewState {
 
   const confirmDraft = api.recording.confirmDraft.useMutation();
   const dismissDraft = api.recording.dismissDraft.useMutation();
-  const copyDraft = api.recording.copyDraft.useMutation();
+  const copyText = api.recording.copyText.useMutation();
 
   // Single source of truth: the main process pushes the current draft, or null
   // when it's cleared by insert / dismiss / a new dictation. The widget must be
@@ -43,7 +43,7 @@ export function useDraftReview(): DraftReviewState {
   };
 
   const copy = async () => {
-    if (review) await copyDraft.mutateAsync(review.text);
+    if (review) await copyText.mutateAsync(review.text);
   };
 
   return { review, insert, dismiss, copy };

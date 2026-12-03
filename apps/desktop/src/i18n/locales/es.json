@@ -341,7 +341,8 @@
         "configureMicrophone": "Configurar micrófono",
         "upgradePlan": "Mejorar plan",
         "undo": "Deshacer",
-        "view": "Ver"
+        "view": "Ver",
+        "copy": "Copiar"
       },
       "type": {
         "noAudio": {
@@ -365,7 +366,7 @@
         },
         "pasteMissed": {
           "title": "No se pudo pegar",
-          "description": "Presiona {{shortcut}} para pegarlo."
+          "description": "Tu transcripción está guardada. Cópiala y pégala en un campo de texto."
         }
       },
       "errorCode": {

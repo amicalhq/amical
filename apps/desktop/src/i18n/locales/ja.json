@@ -341,7 +341,8 @@
         "configureMicrophone": "マイクを設定",
         "upgradePlan": "プランをアップグレード",
         "undo": "元に戻す",
-        "view": "表示"
+        "view": "表示",
+        "copy": "コピー"
       },
       "type": {
         "noAudio": {
@@ -365,7 +366,7 @@
         },
         "pasteMissed": {
           "title": "貼り付けできませんでした",
-          "description": "{{shortcut}} を押して貼り付けてください。"
+          "description": "文字起こしは保存されています。コピーしてテキストフィールドに貼り付けてください。"
         }
       },
       "errorCode": {

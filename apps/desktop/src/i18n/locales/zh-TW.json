@@ -341,7 +341,8 @@
         "configureMicrophone": "設定麥克風",
         "upgradePlan": "升級方案",
         "undo": "復原",
-        "view": "檢視"
+        "view": "檢視",
+        "copy": "複製"
       },
       "type": {
         "noAudio": {
@@ -365,7 +366,7 @@
         },
         "pasteMissed": {
           "title": "無法貼上",
-          "description": "請按 {{shortcut}} 貼上。"
+          "description": "您的聽寫內容已儲存。請複製後貼到文字欄位。"
         }
       },
       "errorCode": {

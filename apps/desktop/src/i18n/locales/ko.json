@@ -341,7 +341,8 @@
         "configureMicrophone": "마이크 설정",
         "upgradePlan": "요금제 업그레이드",
         "undo": "실행 취소",
-        "view": "보기"
+        "view": "보기",
+        "copy": "복사"
       },
       "type": {
         "noAudio": {
@@ -365,7 +366,7 @@
         },
         "pasteMissed": {
           "title": "붙여넣지 못했습니다",
-          "description": "{{shortcut}} 키를 눌러 붙여넣으세요."
+          "description": "받아쓰기 내용이 저장되었습니다. 복사해서 텍스트 필드에 붙여넣으세요."
         }
       },
       "errorCode": {

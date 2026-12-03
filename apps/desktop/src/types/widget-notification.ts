@@ -26,7 +26,9 @@ export type LocalizedText = string | I18nText;
 export type WidgetNotificationCommand =
   | { kind: "undoLearnedVocabulary"; entries: { id: string; word: string }[] }
   // Opens the web app at `returnPath`, already signed in.
-  | { kind: "openWebSession"; returnPath: string };
+  | { kind: "openWebSession"; returnPath: string }
+  // Writes `text` to the clipboard.
+  | { kind: "copyText"; text: string };
 
 export interface WidgetNotificationAction {
   label: LocalizedText;
@@ -379,7 +381,7 @@ export const WIDGET_NOTIFICATION_CONFIG: Record<
   vocabulary_learned: {
     title: { key: "widget.notifications.type.vocabularyLearned.title" },
   },
-  // The paste path adds the shortcut and the transcript preview per toast.
+  // The recording router adds the transcript preview and Copy per toast.
   paste_missed: {
     title: { key: "widget.notifications.type.pasteMissed.title" },
     description: { key: "widget.notifications.type.pasteMissed.description" },

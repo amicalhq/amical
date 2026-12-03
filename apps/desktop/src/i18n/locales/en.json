@@ -338,7 +338,8 @@
         "configureMicrophone": "Configure Microphone",
         "upgradePlan": "Upgrade plan",
         "undo": "Undo",
-        "view": "View"
+        "view": "View",
+        "copy": "Copy"
       },
       "type": {
         "noAudio": {
@@ -362,7 +363,7 @@
         },
         "pasteMissed": {
           "title": "Couldn't paste",
-          "description": "Press {{shortcut}} to paste it."
+          "description": "Your transcript is saved. Copy it and paste it into a text field."
         }
       },
       "errorCode": {

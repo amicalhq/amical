@@ -8,9 +8,6 @@ import {
 } from "../telemetry/dictation-trace";
 import { ErrorCodes, type ErrorCode } from "../../types/error";
 import type { AudioCaptureInfo } from "../../types/audio-capture";
-import { formatShortcut } from "../../utils/keycode-map";
-import { MAC_KEYCODES, WINDOWS_KEYCODES } from "../../utils/keycodes";
-import { isWindows } from "../../utils/platform";
 import {
   createProvisionalTranscription,
   enrichTranscriptionBySession,
@@ -66,8 +63,8 @@ export interface LifecycleNotification {
     | "recording_auto_stopped"
     | "paste_missed";
   params?: Record<string, string | number>;
-  /** paste_missed only: the start of the transcript. */
-  preview?: string;
+  /** paste_missed only: the full transcript. */
+  transcript?: string;
   errorCode?: ErrorCode;
   /** transcription_failed only: the failure sealed before recording began,
    * so there is no saved recording for the toast to point at. */
@@ -272,16 +269,8 @@ export function createRecordingLifecycle(
         setDraftInputActive: deps.setDraftInputActive,
         onSessionPasteConfirmed: deps.onSessionPasteConfirmed,
         onOtherPaste: deps.onOtherPaste,
-        onPasteMissed: (preview) =>
-          notify({
-            type: "paste_missed",
-            params: {
-              shortcut: isWindows()
-                ? formatShortcut([WINDOWS_KEYCODES.CTRL, WINDOWS_KEYCODES.V])
-                : formatShortcut([MAC_KEYCODES.CMD, MAC_KEYCODES.V]),
-            },
-            preview,
-          }),
+        onPasteMissed: (transcript) =>
+          notify({ type: "paste_missed", transcript }),
       });
 
       return {

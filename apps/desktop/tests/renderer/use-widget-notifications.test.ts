@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   dismiss: vi.fn(),
   navigate: vi.fn(),
   openWebSession: vi.fn(),
+  copyText: vi.fn(),
   toastRenders: new Map<number, (id: number) => unknown>(),
   subscription: undefined as
     | {
@@ -35,6 +36,9 @@ vi.mock("@/trpc/react", () => ({
         ) => {
           mocks.subscription = subscription;
         },
+      },
+      copyText: {
+        useMutation: () => ({ mutate: mocks.copyText }),
       },
     },
     telemetry: {
@@ -96,6 +100,7 @@ beforeEach(() => {
   mocks.dismiss.mockClear();
   mocks.navigate.mockClear();
   mocks.openWebSession.mockClear();
+  mocks.copyText.mockClear();
   mocks.toastRenders.clear();
   mocks.subscription = undefined;
   mocks.toastId = 0;
@@ -153,28 +158,35 @@ describe("useWidgetNotifications", () => {
     unmount();
   });
 
-  it("opens a signed-in web session for an openWebSession action", () => {
-    const { unmount } = renderHook(() => useWidgetNotifications("idle"));
-    const upgrade = {
-      label: "Upgrade",
+  it.each([
+    {
       command: {
         kind: "openWebSession" as const,
         returnPath: "/organization/billing?from=quota",
       },
-    };
+      mutate: () => mocks.openWebSession,
+      sent: { returnPath: "/organization/billing?from=quota" },
+    },
+    {
+      command: { kind: "copyText" as const, text: "hello world" },
+      mutate: () => mocks.copyText,
+      sent: "hello world",
+    },
+  ])("runs the $command.kind command", ({ command, mutate, sent }) => {
+    const { unmount } = renderHook(() => useWidgetNotifications("idle"));
+    const action = { label: "Action", command };
 
     act(() =>
-      mocks.subscription?.onData({ ...notification, primaryAction: upgrade }),
+      mocks.subscription?.onData({ ...notification, primaryAction: action }),
     );
     const toastElement = mocks.toastRenders.get(1)?.(1) as {
-      props: { onActionClick: (action: typeof upgrade) => void };
+      props: { onActionClick: (action: unknown) => void };
     };
-    act(() => toastElement.props.onActionClick(upgrade));
+    act(() => toastElement.props.onActionClick(action));
 
-    expect(mocks.openWebSession).toHaveBeenCalledWith({
-      returnPath: "/organization/billing?from=quota",
-    });
+    expect(mutate()).toHaveBeenCalledWith(sent);
     expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.dismiss).toHaveBeenCalledWith(1);
 
     unmount();
   });

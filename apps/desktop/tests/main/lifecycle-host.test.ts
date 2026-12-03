@@ -60,7 +60,7 @@ function makeHarness(options?: {
     isDraftSession: (session) => options?.draftSessions?.has(session) ?? false,
     isLifecycleIdle: () => idle,
     setDraftInputActive: (armed) => inputArms.push(armed),
-    onPasteMissed: (preview) => missed.push(preview),
+    onPasteMissed: (transcript) => missed.push(transcript),
   });
   adapter.onDraftChanged((draft) => draftChanges.push(draft));
 
@@ -169,7 +169,7 @@ describe("lifecycle host adapter", () => {
       h.open("missed");
       h.adapter.stageDelivery("missed", {
         kind: "success",
-        text: " hello\n\t world ",
+        text: "hello world",
       });
       await settle();
       closeSessionTrace("missed", { disposition: "success" });
@@ -227,19 +227,19 @@ describe("lifecycle host adapter", () => {
     await h.adapter.confirmDraft();
     await settle();
 
-    getLatestTranscription.mockResolvedValueOnce({ text: "a".repeat(170) });
+    getLatestTranscription.mockResolvedValueOnce({ text: "latest" });
     await h.adapter.pasteLatestTranscription();
     await settle();
 
-    expect(h.missed).toEqual(["held", `${"a".repeat(160)}…`]);
+    expect(h.missed).toEqual(["held", "latest"]);
   });
 
-  it.each<PasteTextResult>([
-    { success: false, reason: "clipboard_failed" },
-    { success: false },
+  it.each<[PasteTextResult, string[]]>([
+    [{ success: false, reason: "clipboard_failed" }, ["hello"]],
+    [{ success: false }, []],
   ])(
-    "a miss that left no transcript on the clipboard shows no toast: %o",
-    async (result) => {
+    "a miss shows the toast only with a reason: %o",
+    async (result, missed) => {
       const h = makeHarness({ pasteResult: async () => result });
       h.setIdle(true);
       getLatestTranscription.mockResolvedValueOnce({ text: "hello" });
@@ -247,7 +247,7 @@ describe("lifecycle host adapter", () => {
       await settle();
 
       expect(h.pastes).toHaveLength(1);
-      expect(h.missed).toEqual([]);
+      expect(h.missed).toEqual(missed);
     },
   );
 

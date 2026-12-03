@@ -337,6 +337,54 @@ describe("recordingRouter capture lifecycle", () => {
     observer.unsubscribe();
   });
 
+  it("gives the missed-paste toast a preview and Copy with the full transcript", async () => {
+    type NotificationListener = (data: {
+      type: "paste_missed";
+      transcript: string;
+    }) => void;
+    const notificationListeners = new Set<NotificationListener>();
+    const caller = recordingRouter.createCaller({
+      services: {
+        recordingLifecycle: {
+          onNotification: vi.fn((listener: NotificationListener) => {
+            notificationListeners.add(listener);
+            return () => notificationListeners.delete(listener);
+          }),
+        },
+        usageService: { get: () => null },
+      },
+    } as never);
+    const emitted: Array<{
+      subDescription?: unknown;
+      primaryAction?: unknown;
+    }> = [];
+    const subscription = await caller.widgetNotifications();
+    const observer = subscription.subscribe({
+      next: (notification) => emitted.push(notification),
+    });
+
+    for (const transcript of [" hello\n\t world ", "a".repeat(170)])
+      for (const listener of notificationListeners)
+        listener({ type: "paste_missed", transcript });
+
+    const copy = (text: string) => ({
+      label: { key: "widget.notifications.action.copy" },
+      command: { kind: "copyText", text },
+    });
+    expect(emitted).toEqual([
+      expect.objectContaining({
+        subDescription: "hello world",
+        primaryAction: copy(" hello\n\t world "),
+      }),
+      expect.objectContaining({
+        subDescription: `${"a".repeat(160)}…`,
+        primaryAction: copy("a".repeat(170)),
+      }),
+    ]);
+
+    observer.unsubscribe();
+  });
+
   it.each([
     ["an owner or admin", { billing: { canManage: true } }, true],
     ["a member", { billing: { canManage: false } }, false],

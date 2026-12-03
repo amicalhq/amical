@@ -341,7 +341,8 @@
         "configureMicrophone": "Mikrofon konfigurieren",
         "upgradePlan": "Tarif upgraden",
         "undo": "Rückgängig",
-        "view": "Anzeigen"
+        "view": "Anzeigen",
+        "copy": "Kopieren"
       },
       "type": {
         "noAudio": {
@@ -365,7 +366,7 @@
         },
         "pasteMissed": {
           "title": "Einfügen fehlgeschlagen",
-          "description": "Drücke {{shortcut}}, um den Text einzufügen."
+          "description": "Dein Transkript ist gespeichert. Kopiere es und füge es in ein Textfeld ein."
         }
       },
       "errorCode": {
