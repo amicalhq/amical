@@ -421,6 +421,10 @@
         "localTranscriptionUnsupported": {
           "title": "Lokale Transkription nicht verfügbar",
           "description": "On-Device-Modelle erfordern macOS 15 oder neuer. Wechsle zu Amical Cloud."
+        },
+        "draftRequiresCloud": {
+          "title": "Entwurf erfordert Amical Cloud",
+          "description": "Wechsle zu Amical Cloud, um Entwurf zu nutzen."
         }
       }
     }

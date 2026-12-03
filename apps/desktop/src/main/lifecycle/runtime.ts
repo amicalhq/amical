@@ -8,6 +8,7 @@ import {
 } from "../telemetry/dictation-trace";
 import { ErrorCodes, type ErrorCode } from "../../types/error";
 import type { AudioCaptureInfo } from "../../types/audio-capture";
+import { isAmicalCloudSelectionValue } from "../../utils/model-selection";
 import {
   createProvisionalTranscription,
   enrichTranscriptionBySession,
@@ -81,7 +82,8 @@ export interface RecordingLifecycleDeps {
   ambiance: RecorderAmbiance;
   bridge: HostPasteBridge | null;
   getPreserveClipboard: () => Promise<boolean>;
-  hasSpeechModelSelected: () => Promise<boolean>;
+  /** The selected speech model id, or null when none is selected. */
+  getSpeechModel: () => Promise<string | null>;
   isUpdateRequired?: () => boolean;
   onUpdateRequired?: () => void;
   /** Second-binding (draft chord) level, polled at start and per chunk. */
@@ -170,6 +172,13 @@ export function createRecordingLifecycle(
 
   const failureDetails = new Map<SessionId, TranscriptionFailureDetail>();
 
+  // Draft runs on Amical Cloud. Set at each admitted start (one session at a
+  // time) for the chunk-time draft latch below.
+  let speechModelIsCloud = false;
+  // A session dismissed because its draft chord came without Amical Cloud:
+  // its later chunks are dropped, so the toast shows once.
+  let refusedDraftSession: SessionId | null = null;
+
   const shell: LifecycleShell<LifecycleSessionMeta> = createLifecycleShell({
     tuning: deps.tuning,
     timers,
@@ -237,11 +246,22 @@ export function createRecordingLifecycle(
             enrichTranscriptionBySession(session, fields).then(() => undefined),
         },
         feed: (session, chunk) => {
+          if (session === refusedDraftSession) return;
           // v1 latch semantics: the draft chord tags the live session at
           // chunk time, so a chord completed just after start still counts.
           if (deps.isDraftChordActive()) {
             const snapshot = shell.getSnapshot();
             if (snapshot.sessionId === session && !snapshot.metadata?.isDraft) {
+              if (!speechModelIsCloud) {
+                // Ends the session as Esc does.
+                refusedDraftSession = session;
+                notify({
+                  type: "transcription_failed",
+                  errorCode: ErrorCodes.DRAFT_REQUIRES_CLOUD,
+                });
+                void enqueueVerb(() => shell.requestDismiss());
+                return;
+              }
               shell.updateMetadata({ isDraft: true });
               transcription.setDraft(session, true);
             }
@@ -374,8 +394,8 @@ export function createRecordingLifecycle(
       refuseStart();
       return;
     }
-    const modelSelected = await boundedGate(deps.hasSpeechModelSelected());
-    if (modelSelected === "gate-timeout") {
+    const speechModel = await boundedGate(deps.getSpeechModel());
+    if (speechModel === "gate-timeout") {
       logger.audio.error("Admission gate timed out; start refused");
       notify({
         type: "transcription_failed",
@@ -384,7 +404,7 @@ export function createRecordingLifecycle(
       refuseStart();
       return;
     }
-    if (!modelSelected) {
+    if (!speechModel) {
       notify({
         type: "transcription_failed",
         errorCode: ErrorCodes.MODEL_MISSING,
@@ -407,6 +427,15 @@ export function createRecordingLifecycle(
     // (PTT only — the grammar host drops toggle inputs while draft-blocked).
     const isDraft =
       deps.isDraftChordActive() || host.getPendingDraft() !== null;
+    speechModelIsCloud = isAmicalCloudSelectionValue(speechModel);
+    if (isDraft && !speechModelIsCloud) {
+      notify({
+        type: "transcription_failed",
+        errorCode: ErrorCodes.DRAFT_REQUIRES_CLOUD,
+      });
+      refuseStart();
+      return;
+    }
     shell.requestStart({ mode, isDraft });
   }
 

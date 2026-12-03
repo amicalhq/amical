@@ -421,6 +421,10 @@
         "localTranscriptionUnsupported": {
           "title": "ローカル文字起こしは利用できません",
           "description": "オンデバイスモデルにはmacOS 15以降が必要です。Amical Cloudに切り替えてください。"
+        },
+        "draftRequiresCloud": {
+          "title": "下書きにはAmical Cloudが必要です",
+          "description": "下書きを使うには、Amical Cloudに切り替えてください。"
         }
       }
     }

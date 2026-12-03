@@ -421,6 +421,10 @@
         "localTranscriptionUnsupported": {
           "title": "本機轉錄無法使用",
           "description": "裝置端模型需要 macOS 15 或更新版本。請切換至 Amical Cloud。"
+        },
+        "draftRequiresCloud": {
+          "title": "草稿需要 Amical Cloud",
+          "description": "請切換至 Amical Cloud 以使用草稿。"
         }
       }
     }

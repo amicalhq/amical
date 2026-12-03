@@ -51,6 +51,9 @@ export const ErrorCodes = {
 
   // A History retry currently owns the shared transcription resources.
   RETRY_IN_PROGRESS: "RETRY_IN_PROGRESS",
+
+  // Draft runs on Amical Cloud; another speech model cannot write a draft.
+  DRAFT_REQUIRES_CLOUD: "DRAFT_REQUIRES_CLOUD",
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

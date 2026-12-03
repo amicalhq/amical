@@ -421,6 +421,10 @@
         "localTranscriptionUnsupported": {
           "title": "기기 내 음성 인식을 사용할 수 없음",
           "description": "기기에서 실행하는 모델은 macOS 15 이상이 필요합니다. Amical Cloud로 전환하세요."
+        },
+        "draftRequiresCloud": {
+          "title": "초안 기능에는 Amical Cloud가 필요합니다",
+          "description": "초안을 사용하려면 Amical Cloud로 전환하세요."
         }
       }
     }

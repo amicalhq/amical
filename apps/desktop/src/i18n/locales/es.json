@@ -421,6 +421,10 @@
         "localTranscriptionUnsupported": {
           "title": "Transcripción local no disponible",
           "description": "Los modelos en el dispositivo requieren macOS 15 o posterior. Cambia a Amical Cloud."
+        },
+        "draftRequiresCloud": {
+          "title": "Borrador requiere Amical Cloud",
+          "description": "Cambia a Amical Cloud para usar Borrador."
         }
       }
     }

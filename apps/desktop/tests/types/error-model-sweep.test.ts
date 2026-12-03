@@ -56,7 +56,7 @@ describe("error model sweep gates", () => {
   it("`.errorCode` reads exist only at the frozen contract sites, at their pinned counts", () => {
     const allowed: Record<string, number> = {
       // i18n key literals, not property reads
-      "src/types/widget-notification.ts": 26,
+      "src/types/widget-notification.ts": 28,
       // frozen notification contract
       "src/trpc/routers/recording.ts": 3,
       "src/renderer/widget/hooks/useWidgetNotifications.tsx": 1,

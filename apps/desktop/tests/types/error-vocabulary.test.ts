@@ -14,10 +14,11 @@ import { ERROR_CODE_CONFIG } from "../../src/types/widget-notification";
  */
 
 describe("error vocabulary pins", () => {
-  it("the UI code set has exactly these 14 members", () => {
+  it("the UI code set has exactly these 15 members", () => {
     expect(Object.values(ErrorCodes).sort()).toEqual(
       [
         "AUTH_REQUIRED",
+        "DRAFT_REQUIRES_CLOUD",
         "IDLE_TIMEOUT",
         "INTERNAL_SERVER_ERROR",
         "LOCAL_TRANSCRIPTION_FAILED",
@@ -111,6 +112,8 @@ describe("error vocabulary pins", () => {
       LOCAL_TRANSCRIPTION_UNSUPPORTED:
         "widget.notifications.errorCode.localTranscriptionUnsupported.title",
       MICROPHONE_CAPTURE_FAILED: "widget.notifications.type.noAudio.title",
+      DRAFT_REQUIRES_CLOUD:
+        "widget.notifications.errorCode.draftRequiresCloud.title",
     });
   });
 });

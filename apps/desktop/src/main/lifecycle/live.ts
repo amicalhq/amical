@@ -177,8 +177,7 @@ export function createDesktopRecordingLifecycle(deps: {
       (await settingsService.getPreferences()).preserveClipboard,
     isUpdateRequired: deps.isUpdateRequired,
     onUpdateRequired: deps.onUpdateRequired,
-    hasSpeechModelSelected: async () =>
-      Boolean(await modelService.getSelectedModel()),
+    getSpeechModel: () => modelService.getSelectedModel(),
     isDraftChordActive: () => shortcutManager?.isPTTDraftActive() ?? false,
     setDraftInputActive: (armed) => shortcutManager?.setDraftActive(armed),
     onSessionPasteConfirmed: (session, text) => {

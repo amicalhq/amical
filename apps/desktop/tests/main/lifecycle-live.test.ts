@@ -119,7 +119,7 @@ function makeLive(options?: {
   } as unknown as SettingsService;
 
   const modelService = {
-    getSelectedModel: async () => "whisper-tiny",
+    getSelectedModel: async () => "amical-cloud",
   } as unknown as ModelService;
 
   const transcriptionService = {

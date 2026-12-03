@@ -338,6 +338,16 @@ export const ERROR_CODE_CONFIG: Record<ErrorCode, WidgetNotificationConfig> = {
     },
   },
   [ErrorCodes.MICROPHONE_CAPTURE_FAILED]: MICROPHONE_NOTIFICATION_CONFIG,
+  [ErrorCodes.DRAFT_REQUIRES_CLOUD]: {
+    title: { key: "widget.notifications.errorCode.draftRequiresCloud.title" },
+    description: {
+      key: "widget.notifications.errorCode.draftRequiresCloud.description",
+    },
+    primaryAction: {
+      label: { key: "widget.notifications.action.aiModels" },
+      navigateTo: "/settings/ai-models",
+    },
+  },
 };
 
 export const WIDGET_NOTIFICATION_CONFIG: Record<
