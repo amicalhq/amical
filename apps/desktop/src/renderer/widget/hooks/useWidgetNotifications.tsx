@@ -8,6 +8,7 @@ import {
   type WidgetNotification,
 } from "@/types/widget-notification";
 import type { RecordingState } from "@/types/recording";
+import errorChimeUrl from "@/assets/error-chime.mp3";
 import { WidgetToast } from "../components/WidgetToast";
 
 export const useWidgetNotifications = (recordingState: RecordingState) => {
@@ -83,6 +84,24 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
     setHasVisibleNotification(true);
   };
 
+  const playErrorChime = (
+    notification: Pick<WidgetNotification, "type" | "tone">,
+  ) => {
+    // No chime for the duration warning: it shows during recording, when
+    // the system output is usually muted and the mic would record the chime.
+    // No chime for the auto-stop: the stop sound already plays at that moment.
+    if (
+      notification.tone === "success" ||
+      notification.type === "recording_duration_warning" ||
+      notification.type === "recording_auto_stopped"
+    ) {
+      return;
+    }
+    new Audio(errorChimeUrl).play().catch((error) => {
+      console.error("Failed to play error chime:", error);
+    });
+  };
+
   // Clear any lingering notification toasts the moment a new recording begins.
   // Toasts live for WIDGET_NOTIFICATION_TIMEOUT (7s), so without this a "No
   // speech detected" (or other error) toast from the previous session stays on
@@ -111,6 +130,7 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
   api.recording.widgetNotifications.useSubscription(undefined, {
     onData: (notification) => {
       showNotificationToast(notification);
+      playErrorChime(notification);
       setNotificationSequence((sequence) => sequence + 1);
       trackEvent.mutate({
         event: "widget_notification_shown",

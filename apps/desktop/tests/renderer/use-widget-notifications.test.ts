@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     { onDismiss: () => void; onAutoClose: () => void }
   >(),
   track: vi.fn(),
+  play: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/trpc/react", () => ({
@@ -76,6 +77,13 @@ vi.mock("sonner", () => ({
 
 import { useWidgetNotifications } from "@/renderer/widget/hooks/useWidgetNotifications";
 
+vi.stubGlobal(
+  "Audio",
+  class {
+    play = mocks.play;
+  },
+);
+
 const notification = {
   id: "notification-id",
   type: "no_audio" as const,
@@ -93,6 +101,7 @@ beforeEach(() => {
   mocks.toastId = 0;
   mocks.toastOptions.clear();
   mocks.track.mockClear();
+  mocks.play.mockClear();
 });
 
 describe("useWidgetNotifications", () => {
@@ -166,6 +175,30 @@ describe("useWidgetNotifications", () => {
       returnPath: "/organization/billing?from=quota",
     });
     expect(mocks.navigate).not.toHaveBeenCalled();
+
+    unmount();
+  });
+
+  it("plays the error chime only for error toasts", () => {
+    const { unmount } = renderHook(() => useWidgetNotifications("idle"));
+
+    act(() => {
+      mocks.subscription?.onData(notification);
+      mocks.subscription?.onData({
+        ...notification,
+        type: "vocabulary_learned",
+        tone: "success",
+      });
+      mocks.subscription?.onData({
+        ...notification,
+        type: "recording_duration_warning",
+      });
+      mocks.subscription?.onData({
+        ...notification,
+        type: "recording_auto_stopped",
+      });
+    });
+    expect(mocks.play).toHaveBeenCalledTimes(1);
 
     unmount();
   });
