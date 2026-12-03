@@ -15,12 +15,14 @@ vi.mock("@/renderer/widget/pass-through", () => ({
 
 import { WidgetToast } from "@/renderer/widget/components/WidgetToast";
 
-const toast = () =>
+const toast = (props: { traceId?: string; onCopy?: () => void } = {}) =>
   render(
     React.createElement(WidgetToast, {
       title: "No speech detected",
       onActionClick: vi.fn(),
+      onCopy: vi.fn(),
       onDismiss: vi.fn(),
+      ...props,
     }),
   );
 
@@ -50,5 +52,12 @@ describe("WidgetToast", () => {
     const { unmount } = toast();
     unmount();
     expect(mocks.setPassThroughReason).not.toHaveBeenCalled();
+  });
+
+  it("copies the error ID through onCopy", () => {
+    const onCopy = vi.fn();
+    const { getByText } = toast({ traceId: "trace-1", onCopy });
+    fireEvent.click(getByText("widget.notifications.copyErrorId"));
+    expect(onCopy).toHaveBeenCalledWith("trace-1");
   });
 });

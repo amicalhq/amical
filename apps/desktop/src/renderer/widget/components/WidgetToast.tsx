@@ -25,6 +25,9 @@ interface WidgetToastProps {
   primaryAction?: WidgetNotificationAction;
   secondaryAction?: WidgetNotificationAction;
   onActionClick: (action: WidgetNotificationAction) => void;
+  /** Writes text to the clipboard (from the main process: the widget window
+   * never has focus, so navigator.clipboard fails here). */
+  onCopy: (text: string) => void;
   onDismiss: () => void;
 }
 
@@ -37,6 +40,7 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
   primaryAction,
   secondaryAction,
   onActionClick,
+  onCopy,
   onDismiss,
 }) => {
   const { t } = useTranslation();
@@ -59,12 +63,6 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
   const resolveText = (value: LocalizedText) => {
     if (typeof value === "string") return value;
     return t(value.key, value.params);
-  };
-
-  const handleCopyTraceId = async () => {
-    if (traceId) {
-      await navigator.clipboard.writeText(traceId);
-    }
   };
 
   return (
@@ -137,7 +135,7 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
         </div>
         {traceId && (
           <button
-            onClick={handleCopyTraceId}
+            onClick={() => onCopy(traceId)}
             className="text-muted-foreground hover:text-foreground text-xs"
           >
             {t("widget.notifications.copyErrorId")}

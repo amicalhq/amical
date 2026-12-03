@@ -73,6 +73,7 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
             handleActionClick(action);
             toast.dismiss(toastId);
           }}
+          onCopy={(text) => copyText.mutate(text)}
           onDismiss={() => toast.dismiss(toastId)}
         />
       ),
