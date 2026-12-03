@@ -144,11 +144,12 @@ export function createHostAdapter(deps: HostAdapterDeps): HostAdapter {
           reason,
           targetElevated,
         });
+        // Record the outcome first, so a failing toast cannot lose it.
+        telemetry?.settled({ outcome: "missed", reason, targetElevated });
         // Not during a new dictation: that dictation closes the toast.
         if (reason !== undefined && deps.isLifecycleIdle()) {
           deps.onPasteMissed?.(transcript);
         }
-        telemetry?.settled({ outcome: "missed", reason, targetElevated });
       },
       (error) => {
         logger.main.warn("Failed to paste transcription via native helper", {
