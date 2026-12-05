@@ -21,7 +21,6 @@
     "settings": "설정",
     "checkForUpdates": "업데이트 확인...",
     "openAllDevTools": "모든 개발자 도구 열기",
-    "learnMore": "자세히 알아보기",
     "speech": "말하기",
     "version": "버전 {{version}}"
   },

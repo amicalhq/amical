@@ -349,11 +349,13 @@ export class AppManager {
 
   private async setupMenu(): Promise<string> {
     const locale = getApplicationLocale();
-    await setupApplicationMenu(
-      () => {
+    await setupApplicationMenu({
+      openSettings: () => {
         void this.windowManager.navigateMainWindow("/settings/preferences");
       },
-      () => {
+      openShortcuts: () =>
+        this.windowManager.showMainWindowRoute("/settings/shortcuts"),
+      checkForUpdates: () => {
         this.autoUpdaterService.checkForUpdates(true);
         // Open About and highlight the update card so the user sees the
         // inline status update for their menu-initiated check.
@@ -361,9 +363,9 @@ export class AppManager {
           "/settings/about?focusUpdate=true",
         );
       },
-      () => this.windowManager.openAllDevTools(),
+      openAllDevTools: () => this.windowManager.openAllDevTools(),
       locale,
-    );
+    });
     return locale;
   }
 

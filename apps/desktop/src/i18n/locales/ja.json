@@ -21,7 +21,6 @@
     "settings": "設定",
     "checkForUpdates": "アップデートを確認...",
     "openAllDevTools": "すべての開発者ツールを開く",
-    "learnMore": "詳しく見る",
     "speech": "スピーチ",
     "version": "バージョン {{version}}"
   },

@@ -783,6 +783,34 @@ export class WindowManager extends EventEmitter {
     return this.notesWindowController.getWindow();
   }
 
+  /**
+   * Bring the onboarding wizard forward if it is open. Returns true when it
+   * was, so a caller can skip opening the main window beside it.
+   */
+  focusOnboardingWindow(): boolean {
+    const onboardingWindow = this.onboardingWindow;
+    if (!onboardingWindow || onboardingWindow.isDestroyed()) {
+      return false;
+    }
+    if (onboardingWindow.isMinimized()) {
+      onboardingWindow.restore();
+    }
+    onboardingWindow.show();
+    onboardingWindow.focus();
+    return true;
+  }
+
+  /**
+   * Open a main-window route, or bring the onboarding wizard forward while
+   * it is open, so the main window never opens beside it.
+   */
+  showMainWindowRoute(route: string): void {
+    if (this.focusOnboardingWindow()) {
+      return;
+    }
+    void this.navigateMainWindow(route);
+  }
+
   getOnboardingWindow(): BrowserWindow | null {
     return this.onboardingWindow;
   }

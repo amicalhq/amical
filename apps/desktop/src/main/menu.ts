@@ -1,15 +1,19 @@
-import { app, Menu, MenuItemConstructorOptions, BrowserWindow } from "electron";
+import { app, Menu, MenuItemConstructorOptions, shell } from "electron";
 import { initMainI18n } from "../i18n/main";
 
-// Forward declaration or import of the function type if it's complex
-// For simplicity, we assume createOrShowSettingsWindow is a () => void function
-
-export const setupApplicationMenu = async (
-  createOrShowSettingsWindow: () => void,
-  checkForUpdates?: () => void,
-  openAllDevTools?: () => void,
-  locale?: string | null,
-) => {
+export const setupApplicationMenu = async ({
+  openSettings,
+  openShortcuts,
+  checkForUpdates,
+  openAllDevTools,
+  locale,
+}: {
+  openSettings: () => void;
+  openShortcuts: () => void;
+  checkForUpdates?: () => void;
+  openAllDevTools?: () => void;
+  locale?: string | null;
+}) => {
   const i18n = await initMainI18n(locale);
   const t = i18n.t.bind(i18n);
 
@@ -34,7 +38,7 @@ export const setupApplicationMenu = async (
               {
                 label: t("menu.settings"),
                 accelerator: "CmdOrCtrl+,",
-                click: () => createOrShowSettingsWindow(),
+                click: () => openSettings(),
               },
               { type: "separator" as const },
               { role: "services" as const },
@@ -57,7 +61,7 @@ export const setupApplicationMenu = async (
               {
                 label: t("menu.settings"),
                 accelerator: "CmdOrCtrl+,",
-                click: () => createOrShowSettingsWindow(),
+                click: () => openSettings(),
               },
               { type: "separator" as const },
               { role: "quit" as const },
@@ -151,11 +155,16 @@ export const setupApplicationMenu = async (
             ]
           : []),
         {
-          label: t("menu.learnMore"),
-          click: async () => {
-            const { shell } = await import("electron");
-            shell.openExternal("https://electronjs.org");
-          },
+          label: t("settings.shortcuts.title"),
+          click: () => openShortcuts(),
+        },
+        {
+          label: t("settings.sidebar.docs"),
+          click: () => void shell.openExternal("https://amical.ai/docs"),
+        },
+        {
+          label: t("settings.sidebar.community"),
+          click: () => void shell.openExternal("https://amical.ai/community"),
         },
       ],
     },

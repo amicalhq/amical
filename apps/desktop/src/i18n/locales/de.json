@@ -21,7 +21,6 @@
     "settings": "Einstellungen",
     "checkForUpdates": "Nach Updates suchen...",
     "openAllDevTools": "Alle Entwicklertools öffnen",
-    "learnMore": "Mehr erfahren",
     "speech": "Sprachausgabe",
     "version": "Version {{version}}"
   },
