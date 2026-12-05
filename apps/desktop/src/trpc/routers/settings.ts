@@ -399,6 +399,26 @@ export const settingsRouter = createRouter({
     });
   }),
 
+  // Change trigger for getDictationSettings: the tray and widget menus can
+  // change the languages while Settings is open. No initial emit.
+  // eslint-disable-next-line deprecation/deprecation
+  dictationSettingsUpdates: procedure.subscription(({ ctx }) => {
+    return observable<void>((emit) => {
+      const settingsService = ctx.services.settingsService;
+      const handleDictationSettingsChanged = () => emit.next();
+      settingsService.on(
+        "dictation-settings-changed",
+        handleDictationSettingsChanged,
+      );
+      return () => {
+        settingsService.off(
+          "dictation-settings-changed",
+          handleDictationSettingsChanged,
+        );
+      };
+    });
+  }),
+
   // Widget visibility preference, including its initial value. The widget
   // renderer combines this with its recording, draft, and toast state.
   // "Hide widget for 1 hour" reads as the preference being off.

@@ -24,12 +24,34 @@ import {
 import { DEFAULT_HISTORY_RETENTION_PERIOD } from "../constants/history-retention";
 import { isWindows } from "../utils/platform";
 import type { MicrophonePriorityEntry } from "../utils/audio-devices";
+import { oneCodePerLanguage } from "../constants/languages";
 import { logger } from "../main/logger";
 import { SILENT_START_ARG } from "../main/launch-options";
 import type {
   ShortcutBindings,
   ShortcutsConfig,
 } from "../utils/shortcut-validation";
+
+type DictationSettings = NonNullable<AppSettingsData["dictation"]>;
+
+const MAX_REMEMBERED_LANGUAGES = 10;
+
+/**
+ * The languages the menus list: `used` plus the active ones, one code per
+ * spoken language, oldest first. Over the cap, the oldest inactive codes go;
+ * active codes always stay.
+ */
+function rememberLanguages(used: string[], active: string[]): string[] {
+  const merged = oneCodePerLanguage([...used, ...active]);
+  let excess = merged.length - MAX_REMEMBERED_LANGUAGES;
+  return merged.filter((code) => {
+    if (excess > 0 && !active.includes(code)) {
+      excess--;
+      return false;
+    }
+    return true;
+  });
+}
 
 function assignedShortcutBindings(
   bindings: ShortcutBindings,
@@ -293,12 +315,72 @@ export class SettingsService extends EventEmitter {
   }
 
   /**
-   * Update dictation settings
+   * Update dictation settings from Settings or onboarding. A language removed
+   * here is also forgotten by the menus; languages switched off from a menu
+   * are not shown in Settings, so they stay remembered.
    */
   async setDictationSettings(
-    dictationSettings: AppSettingsData["dictation"],
+    dictationSettings: Pick<
+      DictationSettings,
+      "autoDetectEnabled" | "languages"
+    >,
+  ): Promise<void> {
+    const previous = await getSettingsSection("dictation");
+    const removed = (previous?.languages ?? []).filter(
+      (code) => !dictationSettings.languages.includes(code),
+    );
+    const used = (previous?.usedLanguages ?? previous?.languages ?? []).filter(
+      (code) => !removed.includes(code),
+    );
+    await this.writeDictationSettings({
+      ...dictationSettings,
+      usedLanguages: rememberLanguages(used, dictationSettings.languages),
+    });
+  }
+
+  /**
+   * Switch one dictation language on or off from a menu. The language stays
+   * listed in the menus. Switching off the last language turns auto-detect
+   * on instead, so the list never becomes empty.
+   */
+  async toggleDictationLanguage(code: string): Promise<void> {
+    const current = await this.getDictationSettings();
+    let { autoDetectEnabled, languages } = current;
+    if (languages.includes(code)) {
+      if (languages.length === 1) {
+        autoDetectEnabled = true;
+      } else {
+        languages = languages.filter((language) => language !== code);
+      }
+    } else {
+      if (languages.length === 0) {
+        autoDetectEnabled = false;
+      }
+      languages = oneCodePerLanguage([...languages, code]);
+    }
+    await this.writeDictationSettings({
+      autoDetectEnabled,
+      languages,
+      usedLanguages: rememberLanguages(
+        current.usedLanguages ?? current.languages,
+        languages,
+      ),
+    });
+  }
+
+  /**
+   * Turn auto-detect on or off from a menu. The language list is kept.
+   */
+  async setDictationAutoDetect(autoDetectEnabled: boolean): Promise<void> {
+    const current = await this.getDictationSettings();
+    await this.writeDictationSettings({ ...current, autoDetectEnabled });
+  }
+
+  private async writeDictationSettings(
+    dictationSettings: DictationSettings,
   ): Promise<void> {
     await updateSettingsSection("dictation", dictationSettings);
+    this.emit("dictation-settings-changed", dictationSettings);
   }
 
   /**

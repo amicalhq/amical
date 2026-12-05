@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MenuItemConstructorOptions } from "electron";
-import { buildMicrophoneMenu, type Translate } from "@/main/menus/quick-menu";
+import {
+  buildLanguagesMenu,
+  buildMicrophoneMenu,
+  type Translate,
+} from "@/main/menus/quick-menu";
 
 const t = ((key: string) => key) as unknown as Translate;
 
@@ -111,5 +115,37 @@ describe("buildMicrophoneMenu", () => {
     expect(
       rows.filter((row) => row.type === "radio").every((row) => !row.enabled),
     ).toBe(true);
+  });
+});
+
+describe("buildLanguagesMenu", () => {
+  it("lists switched-off languages and disables them while auto-detect is on", () => {
+    const rows = submenuOf(
+      buildLanguagesMenu({
+        t,
+        dictation: {
+          autoDetectEnabled: true,
+          languages: ["en"],
+          usedLanguages: ["hi", "en"],
+        },
+        idle: true,
+        toggleLanguage: vi.fn(),
+        setAutoDetect: vi.fn(),
+        openLanguageSettings: vi.fn(),
+      }),
+    );
+
+    const languageRows = rows.filter(
+      (row) =>
+        row.type === "checkbox" &&
+        row.label !== "settings.dictation.language.autoDetect.label",
+    );
+    expect(
+      languageRows.map((row) => [row.label, row.checked, row.enabled]),
+    ).toEqual([
+      ["English", true, false],
+      ["Hindi", false, false],
+    ]);
+    expect(rows[0]).toMatchObject({ checked: true, enabled: true });
   });
 });

@@ -39,6 +39,7 @@ import {
   type DiscoverySource,
 } from "../../types/onboarding";
 import { useRecordingSettingsSync } from "@/hooks/useRecordingSettingsSync";
+import { useDictationSettingsSync } from "@/hooks/useDictationSettingsSync";
 
 interface PermissionStatus {
   microphone: "granted" | "denied" | "not-determined";
@@ -51,8 +52,9 @@ interface PermissionStatus {
  */
 export function App() {
   usePostHog("onboarding");
-  // The tray menu can change the microphone chain.
+  // The tray menu can change the microphone chain and the languages.
   useRecordingSettingsSync();
+  useDictationSettingsSync();
   const { t } = useTranslation();
   // State management
   const [currentScreen, setCurrentScreen] = useState<OnboardingScreen>(

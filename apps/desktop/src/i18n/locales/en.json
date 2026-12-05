@@ -21,6 +21,7 @@
     "settings": "Settings",
     "checkForUpdates": "Check for Updates...",
     "openAllDevTools": "Open All Dev Tools",
+    "chooseLanguages": "Choose Languages…",
     "microphoneSettings": "Microphone Settings…",
     "speech": "Speech",
     "version": "Version {{version}}"

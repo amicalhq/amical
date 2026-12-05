@@ -109,6 +109,11 @@ export const AVAILABLE_LANGUAGES = [
 export const labelForLanguage = (code: string) =>
   AVAILABLE_LANGUAGES.find((l) => l.value === code)?.label ?? code;
 
+/** The language name without its flag (native menus on Windows show flags
+ * as letter pairs). */
+export const languageNameWithoutFlag = (code: string) =>
+  labelForLanguage(code).replace(/^[^\p{L}]+/u, "");
+
 /** Regional variants only apply in the cloud; local models use the base. */
 export const isCloudOnlyLanguage = (code: string) =>
   AVAILABLE_LANGUAGES.some((l) => l.value === code && l.cloudOnly);

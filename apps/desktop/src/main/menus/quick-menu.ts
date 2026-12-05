@@ -2,6 +2,11 @@ import type { MenuItemConstructorOptions } from "electron";
 import type { WindowManager } from "../core/window-manager";
 import type { initMainI18n } from "../../i18n/main";
 import type { AudioInputsSnapshot } from "../../services/audio-input-registry";
+import type { AppSettingsData } from "../../db/schema";
+import {
+  AVAILABLE_LANGUAGES,
+  languageNameWithoutFlag,
+} from "../../constants/languages";
 import {
   DEFAULT_DEVICE_ID,
   mergeConnectedMicrophones,
@@ -117,6 +122,65 @@ export function buildMicrophoneMenu({
       ),
       { type: "separator" },
       settingsRow,
+    ],
+  };
+}
+
+/**
+ * "Languages ›": auto-detect, then each remembered language as a checkbox
+ * (selected ones checked). Unchecking keeps a language listed, so it can be
+ * switched on again here. While auto-detect is on, the language rows keep
+ * their checks but are disabled, as in Settings. All rows are disabled while
+ * recording; a change applies to the next dictation.
+ */
+export function buildLanguagesMenu({
+  t,
+  dictation,
+  idle,
+  toggleLanguage,
+  setAutoDetect,
+  openLanguageSettings,
+}: {
+  t: Translate;
+  dictation: NonNullable<AppSettingsData["dictation"]>;
+  idle: boolean;
+  toggleLanguage: (code: string) => void;
+  setAutoDetect: (enabled: boolean) => void;
+  openLanguageSettings: () => void;
+}): MenuItemConstructorOptions {
+  const { autoDetectEnabled, languages } = dictation;
+  // usedLanguages always holds the active languages too.
+  const remembered = (dictation.usedLanguages ?? languages)
+    .filter((code) =>
+      AVAILABLE_LANGUAGES.some((language) => language.value === code),
+    )
+    .map((code) => ({ code, label: languageNameWithoutFlag(code) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const languageRowsEnabled =
+    idle && (!autoDetectEnabled || languages.length === 0);
+
+  return {
+    label: t("settings.dictation.language.languagesLabel"),
+    submenu: [
+      {
+        label: t("settings.dictation.language.autoDetect.label"),
+        type: "checkbox",
+        checked: autoDetectEnabled || languages.length === 0,
+        enabled: idle && languages.length > 0,
+        click: () => setAutoDetect(!autoDetectEnabled),
+      },
+      ...(remembered.length > 0 ? [{ type: "separator" as const }] : []),
+      ...remembered.map(
+        ({ code, label }): MenuItemConstructorOptions => ({
+          label,
+          type: "checkbox",
+          checked: languages.includes(code),
+          enabled: languageRowsEnabled,
+          click: () => toggleLanguage(code),
+        }),
+      ),
+      { type: "separator" },
+      { label: t("menu.chooseLanguages"), click: openLanguageSettings },
     ],
   };
 }

@@ -399,6 +399,9 @@ export interface AppSettingsData {
   dictation?: {
     autoDetectEnabled: boolean;
     languages: string[]; // Selected dictation languages; empty = auto-detect
+    // Languages the tray and widget menus list: the selected ones plus ones
+    // switched off from a menu (max 10). Absent = same as `languages`.
+    usedLanguages?: string[];
   };
   labs?: {
     selfCorrection?: boolean;

@@ -19,6 +19,7 @@ import { isMacOS, isWindows } from "../../utils/platform";
 import { initMainI18n } from "../../i18n/main";
 import {
   buildHideWidgetItem,
+  buildLanguagesMenu,
   buildMicrophoneMenu,
   type Translate,
 } from "../menus/quick-menu";
@@ -90,8 +91,8 @@ export class TrayManager {
     }
 
     // Rebuild the menu when anything it shows can change: the dictation
-    // shortcut, the microphones, the last transcript, the widget visibility
-    // and the update state.
+    // shortcut, the microphones, the languages, the last transcript, the
+    // widget visibility and the update state.
     const rebuild = () => this.requestMenuRebuild();
     const listen = (emitter: EventEmitter, event: string) => {
       emitter.on(event, rebuild);
@@ -100,6 +101,7 @@ export class TrayManager {
     listen(deps.settingsService, "shortcuts-changed");
     listen(deps.settingsService, "preferences-changed");
     listen(deps.settingsService, "recording-settings-changed");
+    listen(deps.settingsService, "dictation-settings-changed");
     listen(audioInputRegistry, "changed");
     listen(windowManager, "widget-temporary-hide-changed");
     listen(deps.autoUpdaterService, "state-changed");
@@ -203,15 +205,17 @@ export class TrayManager {
       return;
     }
 
-    const [shortcuts, preferences, recording, latest] = await Promise.all([
-      deps.settingsService.getShortcuts(),
-      deps.settingsService.getPreferences(),
-      deps.settingsService.getRecordingSettings(),
-      getLatestTranscription().catch((error) => {
-        logger.main.warn("Failed to read last transcript for tray", error);
-        return null;
-      }),
-    ]);
+    const [shortcuts, preferences, recording, dictation, latest] =
+      await Promise.all([
+        deps.settingsService.getShortcuts(),
+        deps.settingsService.getPreferences(),
+        deps.settingsService.getRecordingSettings(),
+        deps.settingsService.getDictationSettings(),
+        getLatestTranscription().catch((error) => {
+          logger.main.warn("Failed to read last transcript for tray", error);
+          return null;
+        }),
+      ]);
 
     const pushToTalk = shortcuts.pushToTalk[0];
     const dictateHint = pushToTalk?.length
@@ -251,6 +255,25 @@ export class TrayManager {
               logger.main.error("Failed to set microphone from tray", error),
             ),
         openMicrophoneSettings: () =>
+          this.openSettingsPage("/settings/dictation"),
+      }),
+      buildLanguagesMenu({
+        t,
+        dictation,
+        idle: this.recordingIdle,
+        toggleLanguage: (code) =>
+          void deps.settingsService
+            .toggleDictationLanguage(code)
+            .catch((error) =>
+              logger.main.error("Failed to toggle language from tray", error),
+            ),
+        setAutoDetect: (enabled) =>
+          void deps.settingsService
+            .setDictationAutoDetect(enabled)
+            .catch((error) =>
+              logger.main.error("Failed to set auto-detect from tray", error),
+            ),
+        openLanguageSettings: () =>
           this.openSettingsPage("/settings/dictation"),
       }),
       { type: "separator" as const },
