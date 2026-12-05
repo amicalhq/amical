@@ -7,17 +7,24 @@ import { api } from "@/trpc/react";
 import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
 import { setPassThroughReason } from "../../../pass-through";
 import { useTranslation } from "react-i18next";
+import { KeycapSentence, KEYS_SENTINEL } from "@/components/keycap-sentence";
 
 const DEBOUNCE_DELAY = 100; // milliseconds
+// The pill sits where the cursor often passes, so wait before the hint shows.
+const HINT_DELAY = 500; // milliseconds
+
+type ControlButtonProps = {
+  label: string;
+  onClick: (e: React.MouseEvent) => void;
+};
 
 // Stop = commit: finish + transcribe + paste
-const StopButton: React.FC<{ onClick: (e: React.MouseEvent) => void }> = ({
-  onClick,
-}) => (
+const StopButton: React.FC<ControlButtonProps> = ({ label, onClick }) => (
   <button
     onClick={onClick}
     className="flex items-center justify-center w-[16px] h-[16px] rounded-full bg-widget-control transition-colors hover:bg-widget-control/90"
-    aria-label="Stop recording and transcribe"
+    aria-label={label}
+    title={label}
   >
     <Check
       className="w-[13px] h-[13px] text-widget-control-foreground"
@@ -27,13 +34,12 @@ const StopButton: React.FC<{ onClick: (e: React.MouseEvent) => void }> = ({
 );
 
 // Dismiss = discard: abort + save audio to history, no paste
-const DismissButton: React.FC<{ onClick: (e: React.MouseEvent) => void }> = ({
-  onClick,
-}) => (
+const DismissButton: React.FC<ControlButtonProps> = ({ label, onClick }) => (
   <button
     onClick={onClick}
     className="flex items-center justify-center w-[16px] h-[16px] rounded-full bg-widget-control-muted transition-colors hover:bg-widget-control-muted/80"
-    aria-label="Dismiss recording"
+    aria-label={label}
+    title={label}
   >
     <X
       className="w-[13px] h-[13px] text-widget-control-muted-foreground"
@@ -71,6 +77,8 @@ interface FloatingButtonProps {
   startRecording: () => Promise<void>;
   stopRecording: () => Promise<void>;
   dismissRecording: () => Promise<void>;
+  // False while a toast or feed card is on screen; the hint stays hidden.
+  hintAllowed: boolean;
 }
 
 export const FloatingButton: React.FC<FloatingButtonProps> = ({
@@ -79,11 +87,18 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   startRecording,
   stopRecording,
   dismissRecording,
+  hintAllowed,
 }) => {
   const { t } = useTranslation();
   const [isHovered, setIsHovered] = useState(false);
   const leaveTimeoutRef = useRef<NodeJS.Timeout | null>(null); // Ref for debounce timeout
   const clickTimeRef = useRef<number | null>(null); // Track when user clicked
+  const [isHintVisible, setIsHintVisible] = useState(false);
+  const hintTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Refetched when a hint starts, so a binding changed in Settings shows.
+  const shortcutsQuery = api.settings.getShortcuts.useQuery();
+  const pushToTalkKeys = shortcutsQuery.data?.pushToTalk[0] ?? [];
 
   const openNotesWindow = api.widget.openNotesWindow.useMutation();
   const noteWindowFeatureFlag = useFeatureFlag(NOTE_WINDOW_FEATURE_FLAG);
@@ -94,8 +109,25 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   useEffect(() => {
     return () => {
       setPassThroughReason("hover", false);
+      if (hintTimeoutRef.current) {
+        clearTimeout(hintTimeoutRef.current);
+      }
     };
   }, []);
+
+  const hideHint = () => {
+    if (hintTimeoutRef.current) {
+      clearTimeout(hintTimeoutRef.current);
+      hintTimeoutRef.current = null;
+    }
+    setIsHintVisible(false);
+  };
+
+  useEffect(() => {
+    if (recordingStatus.state !== "idle") {
+      hideHint();
+    }
+  }, [recordingStatus.state]);
 
   // STARTING is a brief handshake before renderer capture begins; keep the
   // widget expanded and waveform-shaped like the pre-FSM flow.
@@ -127,6 +159,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   const handleButtonClick = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    hideHint();
     const clickTime = performance.now();
     clickTimeRef.current = clickTime;
     console.log("FAB: Button clicked at", clickTime);
@@ -177,6 +210,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
 
   // Debounced mouse leave handler
   const handleMouseLeave = () => {
+    hideHint();
     if (leaveTimeoutRef.current) {
       clearTimeout(leaveTimeoutRef.current);
     }
@@ -197,9 +231,25 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     setIsHovered(true);
     // Make the widget clickable while hovered.
     setPassThroughReason("hover", true);
+    if (
+      recordingStatus.state === "idle" &&
+      !isHintVisible &&
+      !hintTimeoutRef.current
+    ) {
+      void shortcutsQuery.refetch();
+      hintTimeoutRef.current = setTimeout(() => {
+        hintTimeoutRef.current = null;
+        setIsHintVisible(true);
+      }, HINT_DELAY);
+    }
   };
 
   const isWidgetActive = isRecording || isStopping || isHovered;
+  const showHint =
+    isHintVisible &&
+    hintAllowed &&
+    recordingStatus.state === "idle" &&
+    pushToTalkKeys.length > 0;
   const showNotesAction =
     isNoteWindowEnabled && isHovered && !isRecording && !isStopping;
   const sizeClass = !isWidgetActive
@@ -226,13 +276,19 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
       return (
         <>
           <div className="h-full items-center flex ml-[5px]">
-            <DismissButton onClick={handleDismissClick} />
+            <DismissButton
+              label={t("widget.controls.cancel")}
+              onClick={handleDismissClick}
+            />
           </div>
           <div className="justify-center items-center flex flex-1 min-w-0">
             <RippleWaveform levelRef={audioLevelRef} isRecording />
           </div>
           <div className="h-full items-center flex mr-[5px]">
-            <StopButton onClick={handleStopClick} />
+            <StopButton
+              label={t("widget.controls.finish")}
+              onClick={handleStopClick}
+            />
           </div>
         </>
       );
@@ -273,10 +329,20 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
         ${sizeClass}
         bg-black/70 rounded-[24px] backdrop-blur-md ring-[1px] ring-black/60 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)]
         before:content-[''] before:absolute before:inset-[1px] before:rounded-[23px] before:outline before:outline-white/15 before:pointer-events-none
-        mb-2 cursor-pointer select-none
+        relative mb-2 cursor-pointer select-none
       `}
       style={{ pointerEvents: "auto" }}
     >
+      {showHint && (
+        <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-lg bg-black/85 px-2.5 py-1.5 ring-1 ring-white/15 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)]">
+          <KeycapSentence
+            className="whitespace-nowrap text-[12px] font-medium text-white"
+            sentence={t("widget.hint.dictate", { keys: KEYS_SENTINEL })}
+            codes={pushToTalkKeys}
+            kbdClassName="rounded-[4px] border border-white/20 bg-white/15 px-1 py-px font-mono text-[10.5px] font-semibold"
+          />
+        </div>
+      )}
       {isWidgetActive && (
         <div className="flex gap-[2px] h-full w-full justify-between">
           {renderWidgetContent()}

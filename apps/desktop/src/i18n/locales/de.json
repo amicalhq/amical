@@ -319,6 +319,13 @@
       "listening": "Hört zu…",
       "drafting": "Entwurf wird erstellt…"
     },
+    "hint": {
+      "dictate": "Halte {{keys}} gedrückt, um zu diktieren"
+    },
+    "controls": {
+      "cancel": "Abbrechen",
+      "finish": "Fertig"
+    },
     "notifications": {
       "discordAlt": "Discord",
       "copyErrorId": "Fehler-ID kopieren",

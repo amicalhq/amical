@@ -69,6 +69,7 @@ export function WidgetPage() {
         startRecording={recording.startRecording}
         stopRecording={recording.stopRecording}
         dismissRecording={recording.dismissRecording}
+        hintAllowed={!hasVisibleNotification && feedCard.card === null}
       />
     </>
   );

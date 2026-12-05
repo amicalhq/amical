@@ -319,6 +319,13 @@
       "listening": "Escuchando…",
       "drafting": "Redactando…"
     },
+    "hint": {
+      "dictate": "Mantén presionado {{keys}} para dictar"
+    },
+    "controls": {
+      "cancel": "Cancelar",
+      "finish": "Terminar"
+    },
     "notifications": {
       "discordAlt": "Discord",
       "copyErrorId": "Copiar ID de error",

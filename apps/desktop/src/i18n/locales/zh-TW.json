@@ -319,6 +319,13 @@
       "listening": "聆聽中…",
       "drafting": "草擬中…"
     },
+    "hint": {
+      "dictate": "按住 {{keys}} 開始聽寫"
+    },
+    "controls": {
+      "cancel": "取消",
+      "finish": "完成"
+    },
     "notifications": {
       "discordAlt": "Discord",
       "copyErrorId": "複製錯誤 ID",

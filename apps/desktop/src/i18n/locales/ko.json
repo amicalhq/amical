@@ -319,6 +319,13 @@
       "listening": "듣는 중…",
       "drafting": "작성 중…"
     },
+    "hint": {
+      "dictate": "{{keys}} 키를 누른 채 말하면 받아쓰기"
+    },
+    "controls": {
+      "cancel": "취소",
+      "finish": "완료"
+    },
     "notifications": {
       "discordAlt": "Discord",
       "copyErrorId": "오류 ID 복사",

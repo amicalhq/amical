@@ -319,6 +319,13 @@
       "listening": "聞き取り中…",
       "drafting": "作成中…"
     },
+    "hint": {
+      "dictate": "{{keys}} を押しながら話して音声入力"
+    },
+    "controls": {
+      "cancel": "キャンセル",
+      "finish": "完了"
+    },
     "notifications": {
       "discordAlt": "Discord",
       "copyErrorId": "エラーIDをコピー",

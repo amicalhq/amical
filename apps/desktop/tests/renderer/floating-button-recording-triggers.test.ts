@@ -20,6 +20,11 @@ vi.mock("@/trpc/react", () => ({
         useMutation: () => ({ mutateAsync: vi.fn() }),
       },
     },
+    settings: {
+      getShortcuts: {
+        useQuery: () => ({ data: undefined, refetch: vi.fn() }),
+      },
+    },
   },
 }));
 
@@ -37,22 +42,22 @@ describe("FloatingButton recording triggers", () => {
   it.each([
     {
       state: "recording",
-      button: "Dismiss recording",
+      button: "widget.controls.cancel",
       expected: "dismiss",
     },
     {
       state: "starting",
-      button: "Dismiss recording",
+      button: "widget.controls.cancel",
       expected: "dismiss",
     },
     {
       state: "recording",
-      button: "Stop recording and transcribe",
+      button: "widget.controls.finish",
       expected: "stop",
     },
     {
       state: "starting",
-      button: "Stop recording and transcribe",
+      button: "widget.controls.finish",
       expected: "stop",
     },
   ] as const)(
@@ -77,6 +82,7 @@ describe("FloatingButton recording triggers", () => {
           startRecording,
           stopRecording,
           dismissRecording,
+          hintAllowed: true,
         }),
       );
 
