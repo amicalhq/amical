@@ -378,6 +378,10 @@
         "pasteMissed": {
           "title": "No se pudo pegar",
           "description": "Tu transcripción está guardada. Cópiala y pégala en un campo de texto."
+        },
+        "bluetoothMic": {
+          "title": "Micrófono Bluetooth en uso",
+          "description": "Los micrófonos Bluetooth pueden reducir la precisión y añadir retraso. Un micrófono integrado o con cable funciona mejor."
         }
       },
       "errorCode": {

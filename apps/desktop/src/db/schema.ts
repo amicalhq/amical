@@ -467,6 +467,10 @@ export interface AppSettingsData {
   remoteConfig?: {
     config?: RemoteConfig;
   };
+  // How often one-time tips have been shown on this device.
+  notices?: {
+    bluetoothMicShownCount?: number;
+  };
   dataMigrations?: {
     notesLexical?: number;
     dictationDailyStats?: number;

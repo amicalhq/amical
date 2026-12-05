@@ -378,6 +378,10 @@
         "pasteMissed": {
           "title": "Einfügen fehlgeschlagen",
           "description": "Dein Transkript ist gespeichert. Kopiere es und füge es in ein Textfeld ein."
+        },
+        "bluetoothMic": {
+          "title": "Bluetooth-Mikrofon aktiv",
+          "description": "Bluetooth-Mikrofone können die Genauigkeit senken und Verzögerungen verursachen. Ein eingebautes oder kabelgebundenes Mikrofon funktioniert besser."
         }
       },
       "errorCode": {

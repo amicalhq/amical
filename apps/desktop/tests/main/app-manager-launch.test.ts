@@ -19,6 +19,9 @@ vi.mock("../../src/main/managers/tray-manager", () => ({
 vi.mock("../../src/main/telemetry/renderer-failure-telemetry", () => ({
   installRendererFailureTelemetry: vi.fn(),
 }));
+vi.mock("../../src/services/bluetooth-mic-notice", () => ({
+  watchBluetoothMic: vi.fn(() => () => {}),
+}));
 
 function createManager(needsOnboarding = false) {
   const windowManager = {

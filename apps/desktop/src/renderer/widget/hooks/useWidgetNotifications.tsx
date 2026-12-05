@@ -96,6 +96,7 @@ export const useWidgetNotifications = (recordingState: RecordingState) => {
     // No chime for the auto-stop: the stop sound already plays at that moment.
     if (
       notification.tone === "success" ||
+      notification.tone === "info" ||
       notification.type === "recording_duration_warning" ||
       notification.type === "recording_auto_stopped"
     ) {

@@ -378,6 +378,10 @@
         "pasteMissed": {
           "title": "無法貼上",
           "description": "您的聽寫內容已儲存。請複製後貼到文字欄位。"
+        },
+        "bluetoothMic": {
+          "title": "正在使用藍牙麥克風",
+          "description": "藍牙麥克風可能會降低準確度並增加延遲。內建或有線麥克風的效果更好。"
         }
       },
       "errorCode": {

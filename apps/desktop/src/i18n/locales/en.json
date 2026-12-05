@@ -375,6 +375,10 @@
         "pasteMissed": {
           "title": "Couldn't paste",
           "description": "Your transcript is saved. Copy it and paste it into a text field."
+        },
+        "bluetoothMic": {
+          "title": "Bluetooth mic in use",
+          "description": "Bluetooth mics can lower accuracy and add delay. A built-in or wired mic works better."
         }
       },
       "errorCode": {

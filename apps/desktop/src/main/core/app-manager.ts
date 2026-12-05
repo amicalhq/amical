@@ -21,6 +21,7 @@ import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
 import { getApplicationLocale } from "@/i18n/application-locale";
 import { installRendererFailureTelemetry } from "../telemetry/renderer-failure-telemetry";
 import { getRelaunchArgs } from "../launch-options";
+import { watchBluetoothMic } from "../../services/bluetooth-mic-notice";
 
 export class AppManager {
   // Resolved ONCE in initialize() after the graph builds — AppManager's only
@@ -37,6 +38,7 @@ export class AppManager {
   private authService!: AuthService;
   private serviceManager: ServiceManager;
   private trayManager: TrayManager;
+  private stopBluetoothMicWatch: (() => void) | null = null;
 
   constructor(serviceManager: ServiceManager) {
     this.serviceManager = serviceManager;
@@ -164,6 +166,12 @@ export class AppManager {
       recordingLifecycle: this.recordingLifecycle,
       autoUpdaterService: this.autoUpdaterService,
       checkForUpdates: () => this.checkForUpdatesFromMenu(),
+    });
+
+    this.stopBluetoothMicWatch = watchBluetoothMic({
+      lifecycle: this.recordingLifecycle,
+      settingsService: this.settingsService,
+      isOnboardingOpen: () => this.windowManager.isOnboardingOpen(),
     });
 
     // Setup IPC handlers
@@ -382,6 +390,7 @@ export class AppManager {
   }
 
   async cleanup(): Promise<void> {
+    this.stopBluetoothMicWatch?.();
     await this.serviceManager.cleanup();
     if (this.windowManager) {
       this.windowManager.cleanup();

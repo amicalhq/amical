@@ -9,9 +9,11 @@ export type WidgetNotificationType =
   | "recording_duration_warning"
   | "recording_auto_stopped"
   | "vocabulary_learned"
-  | "paste_missed";
+  | "paste_missed"
+  | "bluetooth_mic";
 
-export type WidgetNotificationTone = "error" | "success";
+// "info": a neutral tip (plain title, no error chime).
+export type WidgetNotificationTone = "error" | "success" | "info";
 
 export type WidgetNotificationActionIcon = "discord";
 
@@ -395,6 +397,14 @@ export const WIDGET_NOTIFICATION_CONFIG: Record<
   paste_missed: {
     title: { key: "widget.notifications.type.pasteMissed.title" },
     description: { key: "widget.notifications.type.pasteMissed.description" },
+  },
+  bluetooth_mic: {
+    title: { key: "widget.notifications.type.bluetoothMic.title" },
+    description: { key: "widget.notifications.type.bluetoothMic.description" },
+    primaryAction: {
+      label: { key: "widget.notifications.action.configureMicrophone" },
+      navigateTo: "/settings/dictation",
+    },
   },
   // Placeholder for type checking - actual config comes from ERROR_CODE_CONFIG
   transcription_failed: ERROR_CODE_CONFIG[ErrorCodes.UNKNOWN],

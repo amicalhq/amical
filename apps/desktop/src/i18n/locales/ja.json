@@ -378,6 +378,10 @@
         "pasteMissed": {
           "title": "貼り付けできませんでした",
           "description": "文字起こしは保存されています。コピーしてテキストフィールドに貼り付けてください。"
+        },
+        "bluetoothMic": {
+          "title": "Bluetoothマイクを使用中",
+          "description": "Bluetoothマイクは精度が下がったり、遅延が生じたりすることがあります。内蔵マイクや有線マイクのほうが適しています。"
         }
       },
       "errorCode": {

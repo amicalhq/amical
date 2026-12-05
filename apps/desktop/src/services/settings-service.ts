@@ -301,6 +301,19 @@ export class SettingsService extends EventEmitter {
     });
   }
 
+  /** How often the Bluetooth-mic tip has been shown on this device. */
+  async getBluetoothMicNoticeCount(): Promise<number> {
+    return (await getSettingsSection("notices"))?.bluetoothMicShownCount ?? 0;
+  }
+
+  async setBluetoothMicNoticeCount(count: number): Promise<void> {
+    const notices = await getSettingsSection("notices");
+    await updateSettingsSection("notices", {
+      ...notices,
+      bluetoothMicShownCount: count,
+    });
+  }
+
   /**
    * Get dictation settings
    */

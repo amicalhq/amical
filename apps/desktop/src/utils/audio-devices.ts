@@ -67,6 +67,16 @@ export function parseAudioInputs(
   return { defaultDeviceName, inputs };
 }
 
+/**
+ * Whether a mic label names a Bluetooth device. On macOS, Chromium ends the
+ * label of a Bluetooth device with "(Bluetooth)". Windows labels carry no
+ * transport type, so this also matches common names ("AirPods",
+ * "Hands-Free"); other Bluetooth headsets on Windows are missed.
+ */
+export function isBluetoothMicLabel(label: string): boolean {
+  return /bluetooth|airpods|hands-free/i.test(label);
+}
+
 /** A single entry in the microphone fallback chain. `name` is only a display
  * label for when the device is disconnected — matching is always by `deviceId`. */
 export interface MicrophonePriorityEntry {

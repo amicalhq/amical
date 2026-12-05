@@ -33,6 +33,7 @@ import {
   settleObligation,
 } from "../../main/telemetry/dictation-trace";
 import { vocabularyLearningNotifications } from "../../services/vocabulary-learning/notifications";
+import { bluetoothMicNotices } from "../../services/bluetooth-mic-notice";
 
 function recordCaptureTimings(
   sessionId: string,
@@ -261,9 +262,14 @@ export const recordingRouter = createRouter({
       const unsubscribeLearned = vocabularyLearningNotifications.onLearned(
         (notification) => emit.next(notification),
       );
+      // Third source: the Bluetooth-mic tip.
+      const unsubscribeBluetooth = bluetoothMicNotices.onNotice(
+        (notification) => emit.next(notification),
+      );
       return () => {
         unsubscribeLifecycle();
         unsubscribeLearned();
+        unsubscribeBluetooth();
       };
     });
   }),
