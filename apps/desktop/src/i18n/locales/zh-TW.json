@@ -28,6 +28,8 @@
     "tooltip": "Amical",
     "openConsole": "開啟 Amical",
     "copyLastTranscript": "複製最後的轉錄",
+    "hideWidgetForHour": "隱藏小工具 1 小時",
+    "showWidget": "顯示小工具",
     "about": "關於",
     "quit": "結束"
   },

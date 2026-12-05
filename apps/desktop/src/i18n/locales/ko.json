@@ -28,6 +28,8 @@
     "tooltip": "Amical",
     "openConsole": "Amical 열기",
     "copyLastTranscript": "마지막 받아쓰기 내용 복사",
+    "hideWidgetForHour": "위젯 1시간 숨기기",
+    "showWidget": "위젯 표시",
     "about": "정보",
     "quit": "종료"
   },

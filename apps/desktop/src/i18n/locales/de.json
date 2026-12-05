@@ -28,6 +28,8 @@
     "tooltip": "Amical",
     "openConsole": "Amical öffnen",
     "copyLastTranscript": "Letzte Transkription kopieren",
+    "hideWidgetForHour": "Widget für 1 Stunde ausblenden",
+    "showWidget": "Widget anzeigen",
     "about": "Über",
     "quit": "Beenden"
   },

@@ -15,6 +15,9 @@ import { Effect, Layer } from "effect";
 import { WindowManagerTag, SettingsServiceTag } from "../runtime/tags";
 import { up } from "../runtime/layer-helpers";
 
+const WIDGET_TEMPORARY_HIDE_MS = 60 * 60 * 1000;
+const WIDGET_HIDE_CHECK_INTERVAL_MS = 30 * 1000;
+
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;
 declare const MAIN_WINDOW_VITE_NAME: string;
 declare const WIDGET_WINDOW_VITE_NAME: string;
@@ -27,6 +30,8 @@ interface WindowManagerEvents {
   // live). The tRPC handler layer subscribes for attach/detach.
   "window-created": (window: BrowserWindow) => void;
   "window-closing": (window: BrowserWindow) => void;
+  // "Hide widget for 1 hour" started (true) or ended (false).
+  "widget-temporary-hide-changed": (hidden: boolean) => void;
 }
 
 export class WindowManager extends EventEmitter {
@@ -39,6 +44,10 @@ export class WindowManager extends EventEmitter {
   private widgetDisplayId: number | null = null;
   private cursorPollingInterval: NodeJS.Timeout | null = null;
   private themeListenerSetup: boolean = false;
+  // "Hide widget for 1 hour": a wall-clock deadline (a timer alone would not
+  // count time while the computer sleeps) and the interval that checks it.
+  private widgetHiddenUntil: number | null = null;
+  private widgetHideCheckInterval: NodeJS.Timeout | null = null;
 
   // On Windows, inset from all edges to allow taskbar auto-hide detection
   private readonly widgetEdgeInset = process.platform === "win32" ? 4 : 0;
@@ -597,6 +606,48 @@ export class WindowManager extends EventEmitter {
     }
   }
 
+  isWidgetTemporarilyHidden(): boolean {
+    return this.widgetHiddenUntil !== null;
+  }
+
+  /**
+   * Hide the resting widget for one hour. The widget renderer treats this as
+   * "show widget while inactive" off, so the widget still shows for a
+   * recording, a toast or a draft review. Not saved: a restart shows it.
+   */
+  hideWidgetTemporarily(): void {
+    this.widgetHiddenUntil = Date.now() + WIDGET_TEMPORARY_HIDE_MS;
+    if (!this.widgetHideCheckInterval) {
+      this.widgetHideCheckInterval = setInterval(() => {
+        if (
+          this.widgetHiddenUntil !== null &&
+          Date.now() >= this.widgetHiddenUntil
+        ) {
+          this.showWidgetAgain();
+        }
+      }, WIDGET_HIDE_CHECK_INTERVAL_MS);
+    }
+    logger.main.info("Widget hidden for one hour");
+    this.emit("widget-temporary-hide-changed", true);
+  }
+
+  showWidgetAgain(): void {
+    this.stopWidgetHideCheck();
+    if (this.widgetHiddenUntil === null) {
+      return;
+    }
+    this.widgetHiddenUntil = null;
+    logger.main.info("Widget shown again");
+    this.emit("widget-temporary-hide-changed", false);
+  }
+
+  private stopWidgetHideCheck(): void {
+    if (this.widgetHideCheckInterval) {
+      clearInterval(this.widgetHideCheckInterval);
+      this.widgetHideCheckInterval = null;
+    }
+  }
+
   /**
    * Restore a visible widget's always-on-top status and native ordering.
    */
@@ -847,6 +898,7 @@ export class WindowManager extends EventEmitter {
 
   cleanup(): void {
     this.notesWindowController.cleanup();
+    this.stopWidgetHideCheck();
 
     // Stop cursor polling
     if (this.cursorPollingInterval) {

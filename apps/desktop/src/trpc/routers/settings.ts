@@ -401,13 +401,22 @@ export const settingsRouter = createRouter({
 
   // Widget visibility preference, including its initial value. The widget
   // renderer combines this with its recording, draft, and toast state.
+  // "Hide widget for 1 hour" reads as the preference being off.
   // eslint-disable-next-line deprecation/deprecation
   widgetVisibilityPreference: procedure.subscription(({ ctx }) => {
     return observable<boolean>((emit) => {
       const settingsService = ctx.services.settingsService;
+      const windowManager = ctx.services.windowManager;
       const logger = ctx.logger;
       let active = true;
-      let receivedVisibilityUpdate = false;
+      let showWhileInactive: boolean | null = null;
+
+      const emitVisibility = () => {
+        if (showWhileInactive === null) return;
+        emit.next(
+          showWhileInactive && !windowManager.isWidgetTemporarilyHidden(),
+        );
+      };
 
       const handlePreferencesChanged = ({
         changes,
@@ -415,18 +424,20 @@ export const settingsRouter = createRouter({
         changes: Partial<AppPreferences>;
       }) => {
         if (changes.showWidgetWhileInactive !== undefined) {
-          receivedVisibilityUpdate = true;
-          emit.next(changes.showWidgetWhileInactive);
+          showWhileInactive = changes.showWidgetWhileInactive;
+          emitVisibility();
         }
       };
 
       settingsService.on("preferences-changed", handlePreferencesChanged);
+      windowManager.on("widget-temporary-hide-changed", emitVisibility);
 
       const emitInitialPreference = async () => {
         try {
           const preferences = await settingsService.getPreferences();
-          if (active && !receivedVisibilityUpdate) {
-            emit.next(preferences.showWidgetWhileInactive);
+          if (active && showWhileInactive === null) {
+            showWhileInactive = preferences.showWidgetWhileInactive;
+            emitVisibility();
           }
         } catch (error) {
           logger?.main.error(
@@ -441,6 +452,7 @@ export const settingsRouter = createRouter({
       return () => {
         active = false;
         settingsService.off("preferences-changed", handlePreferencesChanged);
+        windowManager.off("widget-temporary-hide-changed", emitVisibility);
       };
     });
   }),

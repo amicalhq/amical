@@ -28,6 +28,8 @@
     "tooltip": "Amical",
     "openConsole": "Amicalを開く",
     "copyLastTranscript": "最後の文字起こしをコピー",
+    "hideWidgetForHour": "ウィジェットを1時間非表示",
+    "showWidget": "ウィジェットを表示",
     "about": "Amicalについて",
     "quit": "終了"
   },

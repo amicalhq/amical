@@ -7,6 +7,7 @@ import {
   type MenuItemConstructorOptions,
 } from "electron";
 import * as path from "path";
+import type { EventEmitter } from "events";
 import { logger } from "../logger";
 import type { WindowManager } from "../core/window-manager";
 import type { SettingsService } from "../../services/settings-service";
@@ -16,8 +17,7 @@ import { getLatestTranscription } from "../../db/transcriptions";
 import { formatShortcut } from "../../utils/keycode-map";
 import { isMacOS, isWindows } from "../../utils/platform";
 import { initMainI18n } from "../../i18n/main";
-
-type Translate = Awaited<ReturnType<typeof initMainI18n>>["t"];
+import { buildHideWidgetItem, type Translate } from "../menus/quick-menu";
 
 export interface TrayDependencies {
   settingsService: SettingsService;
@@ -84,12 +84,18 @@ export class TrayManager {
       this.tray.on("double-click", this.openWindow);
     }
 
-    // The menu shows the dictation shortcut, the last transcript and the
-    // update state, so rebuild it when any of them can change.
-    const onShortcutsChanged = () => this.requestMenuRebuild();
-    deps.settingsService.on("shortcuts-changed", onShortcutsChanged);
-    const onUpdateStateChanged = () => this.requestMenuRebuild();
-    deps.autoUpdaterService.on("state-changed", onUpdateStateChanged);
+    // Rebuild the menu when anything it shows can change: the dictation
+    // shortcut, the last transcript, the widget visibility and the update
+    // state.
+    const rebuild = () => this.requestMenuRebuild();
+    const listen = (emitter: EventEmitter, event: string) => {
+      emitter.on(event, rebuild);
+      this.unsubscribers.push(() => emitter.off(event, rebuild));
+    };
+    listen(deps.settingsService, "shortcuts-changed");
+    listen(deps.settingsService, "preferences-changed");
+    listen(windowManager, "widget-temporary-hide-changed");
+    listen(deps.autoUpdaterService, "state-changed");
     this.recordingIdle =
       deps.recordingLifecycle.getSnapshot().projection.publicState === "idle";
     const unsubscribeRecording = deps.recordingLifecycle.onSnapshot(
@@ -100,11 +106,7 @@ export class TrayManager {
         this.requestMenuRebuild();
       },
     );
-    this.unsubscribers = [
-      () => deps.settingsService.off("shortcuts-changed", onShortcutsChanged),
-      () => deps.autoUpdaterService.off("state-changed", onUpdateStateChanged),
-      unsubscribeRecording,
-    ];
+    this.unsubscribers.push(unsubscribeRecording);
 
     this.requestMenuRebuild();
 
@@ -189,13 +191,14 @@ export class TrayManager {
   }
 
   private async rebuildMenu(): Promise<void> {
-    const { tray, t, deps } = this;
-    if (!tray || !t || !deps) {
+    const { tray, t, deps, windowManager } = this;
+    if (!tray || !t || !deps || !windowManager) {
       return;
     }
 
-    const [shortcuts, latest] = await Promise.all([
+    const [shortcuts, preferences, latest] = await Promise.all([
       deps.settingsService.getShortcuts(),
+      deps.settingsService.getPreferences(),
       getLatestTranscription().catch((error) => {
         logger.main.warn("Failed to read last transcript for tray", error);
         return null;
@@ -233,6 +236,13 @@ export class TrayManager {
         enabled: Boolean(latest?.text?.trim()),
         click: () => void this.copyLastTranscript(),
       },
+      ...this.optional(
+        buildHideWidgetItem(
+          t,
+          windowManager,
+          preferences.showWidgetWhileInactive,
+        ),
+      ),
       { type: "separator" as const },
       this.buildUpdateItem(t, deps),
       ...(isMacOS()
@@ -260,6 +270,12 @@ export class TrayManager {
     ];
 
     tray.setContextMenu(Menu.buildFromTemplate(template));
+  }
+
+  private optional(
+    item: MenuItemConstructorOptions | null,
+  ): MenuItemConstructorOptions[] {
+    return item ? [item] : [];
   }
 
   private buildUpdateItem(
