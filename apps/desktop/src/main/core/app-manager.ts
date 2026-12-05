@@ -162,6 +162,8 @@ export class AppManager {
     await this.trayManager.initialize(this.windowManager, locale, {
       settingsService: this.settingsService,
       recordingLifecycle: this.recordingLifecycle,
+      autoUpdaterService: this.autoUpdaterService,
+      checkForUpdates: () => this.checkForUpdatesFromMenu(),
     });
 
     // Setup IPC handlers
@@ -358,18 +360,25 @@ export class AppManager {
       },
       openShortcuts: () =>
         this.windowManager.showMainWindowRoute("/settings/shortcuts"),
-      checkForUpdates: () => {
-        this.autoUpdaterService.checkForUpdates(true);
-        // Open About and highlight the update card so the user sees the
-        // inline status update for their menu-initiated check.
-        void this.windowManager.navigateMainWindow(
-          "/settings/about?focusUpdate=true",
-        );
-      },
+      checkForUpdates: () => this.checkForUpdatesFromMenu(),
       openAllDevTools: () => this.windowManager.openAllDevTools(),
       locale,
     });
     return locale;
+  }
+
+  // "Check for Updates" in the app menu and the tray.
+  private checkForUpdatesFromMenu(): void {
+    this.autoUpdaterService.checkForUpdates(true);
+    // Do not open the main window beside the onboarding wizard.
+    if (this.windowManager.isOnboardingOpen()) {
+      return;
+    }
+    // Open About and highlight the update card so the user sees the
+    // inline status update for their menu-initiated check.
+    void this.windowManager.navigateMainWindow(
+      "/settings/about?focusUpdate=true",
+    );
   }
 
   async cleanup(): Promise<void> {

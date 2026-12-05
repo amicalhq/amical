@@ -815,6 +815,12 @@ export class WindowManager extends EventEmitter {
     return this.onboardingWindow;
   }
 
+  isOnboardingOpen(): boolean {
+    return Boolean(
+      this.onboardingWindow && !this.onboardingWindow.isDestroyed(),
+    );
+  }
+
   getAllWindows(): (BrowserWindow | null)[] {
     return [
       this.mainWindow,
