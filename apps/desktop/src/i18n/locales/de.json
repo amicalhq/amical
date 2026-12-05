@@ -816,6 +816,7 @@
         "downloadFailed": "Audiodatei konnte nicht heruntergeladen werden",
         "loadAudioFailed": "Audiodatei konnte nicht geladen werden",
         "copied": "In die Zwischenablage kopiert",
+        "copiedWithPasteTip": "Kopiert. Drücke {{shortcut}}, um deine letzte Transkription in jeder App einzufügen.",
         "retrySuccess": "Transkription erfolgreich wiederholt",
         "retryFailed": "Transkription konnte nicht wiederholt werden",
         "reportSuccess": "Meldung erfolgreich abgesendet. Danke für dein Feedback!",

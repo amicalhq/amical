@@ -816,6 +816,7 @@
         "downloadFailed": "No se pudo descargar el archivo de audio",
         "loadAudioFailed": "No se pudo cargar el archivo de audio",
         "copied": "Copiado al portapapeles",
+        "copiedWithPasteTip": "Copiado. Pulsa {{shortcut}} para pegar tu última transcripción en cualquier app.",
         "retrySuccess": "Transcripción reintentada correctamente",
         "retryFailed": "No se pudo reintentar la transcripción",
         "reportSuccess": "Reporte enviado correctamente. ¡Gracias por tu comentario!",

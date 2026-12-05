@@ -816,6 +816,7 @@
         "downloadFailed": "無法下載音訊檔",
         "loadAudioFailed": "無法載入音訊檔",
         "copied": "已複製到剪貼簿",
+        "copiedWithPasteTip": "已複製。按 {{shortcut}} 即可在任何應用程式中貼上最後的轉錄。",
         "retrySuccess": "已成功重試轉錄",
         "retryFailed": "重試轉錄失敗",
         "reportSuccess": "回報提交成功，感謝您的回饋！",

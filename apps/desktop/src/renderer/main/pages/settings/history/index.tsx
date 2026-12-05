@@ -59,6 +59,7 @@ import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import type { RecordingState } from "@/types/recording";
 import { useDictationStats } from "./use-dictation-stats";
+import { formatShortcut } from "@/utils/keycode-map";
 
 function formatDate(timestamp: Date) {
   return format(timestamp, "MMM d, h:mm a");
@@ -140,7 +141,7 @@ function InteractiveHistoryRow({
 
 interface HistoryTableCardProps {
   items: Transcription[];
-  onCopy: (text: string) => void;
+  onCopy: (text: string, id: number) => void;
   onPlay: (transcriptionId: number) => void;
   onDownload: (transcriptionId: number) => void;
   onDelete: (id: number) => void;
@@ -254,7 +255,7 @@ export function HistoryTableCard({
                                     aria-label={t(
                                       "settings.history.actions.copy",
                                     )}
-                                    onClick={() => onCopy(item.text)}
+                                    onClick={() => onCopy(item.text, item.id)}
                                   >
                                     <Copy className="w-4 h-4" />
                                   </Button>
@@ -500,6 +501,8 @@ export default function HistorySettingsPage() {
   });
 
   const totalWords = useDictationStats();
+  const shortcutsQuery = api.settings.getShortcuts.useQuery();
+  const pasteLastKeys = shortcutsQuery.data?.pasteLastTranscript[0] ?? [];
 
   // tRPC React Query hooks
   const transcriptionsQuery = api.transcriptions.getTranscriptions.useQuery(
@@ -613,9 +616,17 @@ export default function HistorySettingsPage() {
 
   const transcriptions = transcriptionsQuery.data || [];
 
-  function handleCopy(text: string) {
+  function handleCopy(text: string, id: number) {
     navigator.clipboard.writeText(text);
-    toast.success(t("settings.history.toast.copied"));
+    // The newest row is what the paste-last shortcut pastes, so name it.
+    const isLatest = !searchTerm && transcriptions[0]?.id === id;
+    toast.success(
+      isLatest && pasteLastKeys.length > 0
+        ? t("settings.history.toast.copiedWithPasteTip", {
+            shortcut: formatShortcut(pasteLastKeys),
+          })
+        : t("settings.history.toast.copied"),
+    );
   }
 
   const handlePlayAudio = (transcriptionId: number) => {

@@ -813,6 +813,7 @@
         "downloadFailed": "Failed to download audio file",
         "loadAudioFailed": "Failed to load audio file",
         "copied": "Copied to clipboard",
+        "copiedWithPasteTip": "Copied. Press {{shortcut}} to paste your last transcript in any app.",
         "retrySuccess": "Transcription retried successfully",
         "retryFailed": "Failed to retry transcription",
         "reportSuccess": "Report submitted successfully. Thank you for your feedback!",

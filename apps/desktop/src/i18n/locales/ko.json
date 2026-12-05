@@ -816,6 +816,7 @@
         "downloadFailed": "오디오 파일 다운로드에 실패했습니다",
         "loadAudioFailed": "오디오 파일을 불러오지 못했습니다",
         "copied": "클립보드에 복사되었습니다",
+        "copiedWithPasteTip": "복사되었습니다. {{shortcut}} 키를 누르면 어느 앱에서든 마지막 받아쓰기 내용을 붙여넣을 수 있습니다.",
         "retrySuccess": "음성을 다시 인식했습니다",
         "retryFailed": "음성 인식 재시도에 실패했습니다",
         "reportSuccess": "신고가 성공적으로 제출되었습니다. 의견 주셔서 감사합니다!",

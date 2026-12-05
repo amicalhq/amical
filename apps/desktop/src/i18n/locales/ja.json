@@ -816,6 +816,7 @@
         "downloadFailed": "音声ファイルのダウンロードに失敗しました",
         "loadAudioFailed": "音声ファイルの読み込みに失敗しました",
         "copied": "クリップボードにコピーしました",
+        "copiedWithPasteTip": "コピーしました。{{shortcut}} を押すと、どのアプリでも最後の文字起こしを貼り付けられます。",
         "retrySuccess": "文字起こしの再試行に成功しました",
         "retryFailed": "文字起こしの再試行に失敗しました",
         "reportSuccess": "レポートが送信されました。フィードバックありがとうございます！",
