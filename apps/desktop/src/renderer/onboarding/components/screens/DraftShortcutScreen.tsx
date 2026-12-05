@@ -10,7 +10,8 @@ import {
 import { NavigationButtons } from "../shared/NavigationButtons";
 import { ObButton } from "../shared/ui";
 import { ChangeModal } from "../shared/ChangeModal";
-import { KeyCap, KeycapSentence, KEYS_SENTINEL } from "../shared/KeyCap";
+import { KeyCap } from "../shared/KeyCap";
+import { KeycapSentence, KEYS_SENTINEL } from "@/components/keycap-sentence";
 import { useHeldKeys } from "../shared/useHeldKeys";
 import { OnboardingShortcutInput } from "../shared/OnboardingShortcutInput";
 import { OnboardingScreen } from "@/types/onboarding";

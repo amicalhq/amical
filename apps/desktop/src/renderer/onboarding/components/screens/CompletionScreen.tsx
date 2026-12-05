@@ -2,7 +2,7 @@ import React from "react";
 import { OnboardingLayout } from "../shared/OnboardingLayout";
 import { NavigationButtons } from "../shared/NavigationButtons";
 import { InfoRow } from "../shared/ui";
-import { KeycapSentence, KEYS_SENTINEL } from "../shared/KeyCap";
+import { KeycapSentence, KEYS_SENTINEL } from "@/components/keycap-sentence";
 import { Sparkles, Check, Cpu, Cloud, Keyboard, Mic } from "lucide-react";
 import { ModelType, OnboardingScreen } from "../../../../types/onboarding";
 import { findInstalledLocalModel } from "@/constants/models";

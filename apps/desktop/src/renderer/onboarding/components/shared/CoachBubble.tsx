@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
-import { KeycapSentence, KEYS_SENTINEL } from "./KeyCap";
+import { KeycapSentence, KEYS_SENTINEL } from "@/components/keycap-sentence";
 import { cn } from "@/lib/utils";
 
 /**
