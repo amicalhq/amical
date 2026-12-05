@@ -8,6 +8,65 @@ export interface AudioDevice {
  * MediaDevices API uses for the default device). */
 export const DEFAULT_DEVICE_ID = "default";
 
+/**
+ * Split `enumerateDevices()` output into the device name behind the "default"
+ * alias and the real audio inputs: the "default" and "communications" aliases
+ * and duplicate ids are left out. Labels are empty until the app has
+ * microphone permission.
+ */
+export function parseAudioInputs(
+  devices: Pick<MediaDeviceInfo, "deviceId" | "kind" | "label">[],
+): { defaultDeviceName: string; inputs: AudioDevice[] } {
+  let defaultDeviceName = "";
+  const defaultDevice = devices.find(
+    (device) =>
+      device.kind === "audioinput" && device.deviceId === DEFAULT_DEVICE_ID,
+  );
+
+  if (defaultDevice) {
+    const label = defaultDevice.label || "";
+
+    // Extract the actual device name from common patterns like:
+    // "Default - DeviceName" or "Default (DeviceName)".
+    const match = label.match(/Default\s*[-–]\s*(.+)|Default\s*\((.+)\)/i);
+    if (match) {
+      defaultDeviceName = (match[1] || match[2] || "").trim();
+    } else if (label.includes("-")) {
+      // Fallback for non-English environments that still include a dash separator.
+      defaultDeviceName = label.split("-").slice(1).join("-").trim();
+    } else {
+      const paren = label.match(/\((.+)\)/);
+      if (paren) {
+        defaultDeviceName = (paren[1] || "").trim();
+      }
+    }
+  }
+
+  const seenDeviceIds = new Set<string>();
+  const inputs = devices
+    .filter((device) => device.kind === "audioinput")
+    .filter((device) => {
+      // Skip special entries entirely - callers add their own.
+      if (
+        device.deviceId === DEFAULT_DEVICE_ID ||
+        device.deviceId === "communications"
+      ) {
+        return false;
+      }
+
+      // Skip duplicate device IDs
+      if (seenDeviceIds.has(device.deviceId)) {
+        return false;
+      }
+      seenDeviceIds.add(device.deviceId);
+
+      return true;
+    })
+    .map((device) => ({ deviceId: device.deviceId, label: device.label }));
+
+  return { defaultDeviceName, inputs };
+}
+
 /** A single entry in the microphone fallback chain. `name` is only a display
  * label for when the device is disconnected — matching is always by `deviceId`. */
 export interface MicrophonePriorityEntry {

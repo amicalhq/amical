@@ -23,6 +23,7 @@ import {
 } from "../utils/provider-utils";
 import { DEFAULT_HISTORY_RETENTION_PERIOD } from "../constants/history-retention";
 import { isWindows } from "../utils/platform";
+import type { MicrophonePriorityEntry } from "../utils/audio-devices";
 import { logger } from "../main/logger";
 import { SILENT_START_ARG } from "../main/launch-options";
 import type {
@@ -252,6 +253,30 @@ export class SettingsService extends EventEmitter {
     // Notify other windows (e.g. the widget) so they refresh the microphone
     // and other recording preferences instead of using stale cached values.
     this.emit("recording-settings-changed", recordingSettings);
+  }
+
+  /**
+   * Set the ordered microphone fallback chain (index 0 = highest priority).
+   */
+  async setMicrophonePriority(
+    priority: MicrophonePriorityEntry[],
+  ): Promise<void> {
+    const currentSettings = await this.getRecordingSettings();
+    await this.setRecordingSettings({
+      // Defaults match the canonical recording settings (app-settings.ts);
+      // only used to backfill required fields on a first-ever write.
+      defaultFormat: "wav",
+      sampleRate: 16000,
+      autoStopSilence: true,
+      silenceThreshold: 3,
+      maxRecordingDuration: 60,
+      ...currentSettings,
+      microphonePriority: priority,
+      // Any explicit chain write supersedes a pending legacy-heal value.
+      // TEMPORARY (v13 heal): remove with `pendingMicrophoneName` — see
+      // useHealPendingMicrophone.
+      pendingMicrophoneName: undefined,
+    });
   }
 
   /**

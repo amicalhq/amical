@@ -21,6 +21,7 @@
     "settings": "Einstellungen",
     "checkForUpdates": "Nach Updates suchen...",
     "openAllDevTools": "Alle Entwicklertools öffnen",
+    "microphoneSettings": "Mikrofoneinstellungen…",
     "speech": "Sprachausgabe",
     "version": "Version {{version}}"
   },

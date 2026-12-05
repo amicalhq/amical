@@ -8,6 +8,7 @@ import { api, trpcClient } from "@/trpc/react";
 import { usePostHog } from "@/renderer/lib/posthog";
 import { UpdatePrompt } from "../components/update-prompt/update-prompt";
 import { useNotesRefresh } from "../hooks/use-notes-refresh";
+import { useRecordingSettingsSync } from "@/hooks/useRecordingSettingsSync";
 import { useEffect } from "react";
 
 // Create a client
@@ -27,6 +28,8 @@ export const Route = createRootRoute({
 // Inner component that uses hooks requiring provider context
 function AppShell() {
   useNotesRefresh();
+  // The tray and widget menus can change the microphone chain.
+  useRecordingSettingsSync();
   usePostHog("main"); // Initialize and sync telemetry
   const utils = api.useUtils();
 

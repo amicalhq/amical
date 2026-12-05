@@ -1,8 +1,9 @@
 import { FloatingButton } from "./components/FloatingButton";
 import { DraftReview } from "./components/DraftReview";
 import { useWidgetNotifications } from "../../hooks/useWidgetNotifications";
-import { useRecordingSettingsSync } from "../../hooks/useRecordingSettingsSync";
+import { useRecordingSettingsSync } from "@/hooks/useRecordingSettingsSync";
 import { useHealPendingMicrophone } from "../../hooks/useHealPendingMicrophone";
+import { useReportAudioInputs } from "../../hooks/useReportAudioInputs";
 import { useDraftReview } from "../../hooks/useDraftReview";
 import { useWidgetVisibility } from "../../hooks/useWidgetVisibility";
 import { useWidgetFeed } from "../../hooks/useWidgetFeed";
@@ -36,6 +37,7 @@ export function WidgetPage() {
   });
   useRecordingSettingsSync();
   useHealPendingMicrophone();
+  useReportAudioInputs(recording.recordingStatus.state);
 
   if (draft.review) {
     return (

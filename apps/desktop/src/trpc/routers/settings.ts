@@ -471,25 +471,7 @@ export const settingsRouter = createRouter({
           throw new Error("SettingsService not available");
         }
 
-        const currentSettings = await settingsService.getRecordingSettings();
-
-        const updatedSettings = {
-          // Defaults match the canonical recording settings (app-settings.ts);
-          // only used to backfill required fields on a first-ever write.
-          defaultFormat: "wav" as const,
-          sampleRate: 16000 as const,
-          autoStopSilence: true,
-          silenceThreshold: 3,
-          maxRecordingDuration: 60,
-          ...currentSettings,
-          microphonePriority: input.priority,
-          // Any explicit chain write supersedes a pending legacy-heal value.
-          // TEMPORARY (v13 heal): remove with `pendingMicrophoneName` — see
-          // useHealPendingMicrophone.
-          pendingMicrophoneName: undefined,
-        };
-
-        await settingsService.setRecordingSettings(updatedSettings);
+        await settingsService.setMicrophonePriority(input.priority);
 
         const logger = ctx.logger;
         if (logger) {

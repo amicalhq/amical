@@ -6,6 +6,7 @@ import { logger } from "@/main/logger";
 import { getMainFeatureFlagState } from "@/main/utils/feature-flags";
 import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
 import type { WidgetFeedItem } from "@/types/widget-feed";
+import { audioInputRegistry } from "@/services/audio-input-registry";
 
 export const widgetRouter = createRouter({
   setVisible: procedure
@@ -110,6 +111,20 @@ export const widgetRouter = createRouter({
       logger.main.info("Navigated main window", {
         route: input.route,
       });
+      return true;
+    }),
+
+  // The widget renderer reports the connected audio inputs, because main
+  // cannot enumerate devices (used by the microphone menus).
+  reportAudioInputs: procedure
+    .input(
+      z.object({
+        defaultDeviceName: z.string(),
+        devices: z.array(z.object({ deviceId: z.string(), label: z.string() })),
+      }),
+    )
+    .mutation(({ input }) => {
+      audioInputRegistry.set(input);
       return true;
     }),
 });

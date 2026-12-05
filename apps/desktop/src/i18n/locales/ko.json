@@ -21,6 +21,7 @@
     "settings": "설정",
     "checkForUpdates": "업데이트 확인...",
     "openAllDevTools": "모든 개발자 도구 열기",
+    "microphoneSettings": "마이크 설정…",
     "speech": "말하기",
     "version": "버전 {{version}}"
   },

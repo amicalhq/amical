@@ -47,12 +47,16 @@ vi.mock("@/renderer/widget/hooks/useCardPresence", () => ({
   useCardPresence: (card: unknown) => ({ card, closing: false }),
 }));
 
-vi.mock("@/renderer/widget/hooks/useRecordingSettingsSync", () => ({
+vi.mock("@/hooks/useRecordingSettingsSync", () => ({
   useRecordingSettingsSync: vi.fn(),
 }));
 
 vi.mock("@/renderer/widget/hooks/useHealPendingMicrophone", () => ({
   useHealPendingMicrophone: vi.fn(),
+}));
+
+vi.mock("@/renderer/widget/hooks/useReportAudioInputs", () => ({
+  useReportAudioInputs: vi.fn(),
 }));
 
 vi.mock("@/renderer/widget/pages/widget/components/FloatingButton", () => ({

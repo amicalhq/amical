@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { type AudioDevice, DEFAULT_DEVICE_ID } from "@/utils/audio-devices";
+import {
+  type AudioDevice,
+  DEFAULT_DEVICE_ID,
+  parseAudioInputs,
+} from "@/utils/audio-devices";
 
 /**
  * Enumerate the available audio input devices.
@@ -36,58 +40,12 @@ export function useAudioDevices(enabled = true) {
 
       // Enumerate devices
       const allDevices = await navigator.mediaDevices.enumerateDevices();
-
-      // Find the default device name
-      let foundDefaultName = "";
-      const defaultDevice = allDevices.find(
-        (device) =>
-          device.kind === "audioinput" && device.deviceId === DEFAULT_DEVICE_ID,
-      );
-
-      if (defaultDevice) {
-        const label = defaultDevice.label || "";
-
-        // Extract the actual device name from common patterns like:
-        // "Default - DeviceName" or "Default (DeviceName)".
-        const match = label.match(/Default\s*[-–]\s*(.+)|Default\s*\((.+)\)/i);
-        if (match) {
-          foundDefaultName = (match[1] || match[2] || "").trim();
-        } else if (label.includes("-")) {
-          // Fallback for non-English environments that still include a dash separator.
-          foundDefaultName = label.split("-").slice(1).join("-").trim();
-        } else {
-          const paren = label.match(/\((.+)\)/);
-          if (paren) {
-            foundDefaultName = (paren[1] || "").trim();
-          }
-        }
-      }
-
-      // Filter and deduplicate audio inputs
-      const seenDeviceIds = new Set<string>();
-      const audioInputs = allDevices
-        .filter((device) => device.kind === "audioinput")
-        .filter((device) => {
-          // Skip special entries entirely - we'll add our own.
-          if (
-            device.deviceId === DEFAULT_DEVICE_ID ||
-            device.deviceId === "communications"
-          ) {
-            return false;
-          }
-
-          // Skip duplicate device IDs
-          if (seenDeviceIds.has(device.deviceId)) {
-            return false;
-          }
-          seenDeviceIds.add(device.deviceId);
-
-          return true;
-        })
-        .map((device) => ({
-          deviceId: device.deviceId,
-          label: device.label || `Microphone ${device.deviceId.slice(0, 8)}`,
-        }));
+      const { defaultDeviceName: foundDefaultName, inputs } =
+        parseAudioInputs(allDevices);
+      const audioInputs = inputs.map((device) => ({
+        deviceId: device.deviceId,
+        label: device.label || `Microphone ${device.deviceId.slice(0, 8)}`,
+      }));
 
       // Add system default as first option
       const devicesWithDefault: AudioDevice[] = [

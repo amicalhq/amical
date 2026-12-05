@@ -17,7 +17,12 @@ import { getLatestTranscription } from "../../db/transcriptions";
 import { formatShortcut } from "../../utils/keycode-map";
 import { isMacOS, isWindows } from "../../utils/platform";
 import { initMainI18n } from "../../i18n/main";
-import { buildHideWidgetItem, type Translate } from "../menus/quick-menu";
+import {
+  buildHideWidgetItem,
+  buildMicrophoneMenu,
+  type Translate,
+} from "../menus/quick-menu";
+import { audioInputRegistry } from "../../services/audio-input-registry";
 
 export interface TrayDependencies {
   settingsService: SettingsService;
@@ -85,8 +90,8 @@ export class TrayManager {
     }
 
     // Rebuild the menu when anything it shows can change: the dictation
-    // shortcut, the last transcript, the widget visibility and the update
-    // state.
+    // shortcut, the microphones, the last transcript, the widget visibility
+    // and the update state.
     const rebuild = () => this.requestMenuRebuild();
     const listen = (emitter: EventEmitter, event: string) => {
       emitter.on(event, rebuild);
@@ -94,6 +99,8 @@ export class TrayManager {
     };
     listen(deps.settingsService, "shortcuts-changed");
     listen(deps.settingsService, "preferences-changed");
+    listen(deps.settingsService, "recording-settings-changed");
+    listen(audioInputRegistry, "changed");
     listen(windowManager, "widget-temporary-hide-changed");
     listen(deps.autoUpdaterService, "state-changed");
     this.recordingIdle =
@@ -149,12 +156,12 @@ export class TrayManager {
     }
   };
 
-  private openSettings = () => {
+  private openSettingsPage(route: string) {
     if (!this.windowManager || this.focusOnboardingWindow()) {
       return;
     }
-    void this.windowManager.navigateMainWindow("/settings/preferences");
-  };
+    void this.windowManager.navigateMainWindow(route);
+  }
 
   private copyLastTranscript = async () => {
     try {
@@ -196,9 +203,10 @@ export class TrayManager {
       return;
     }
 
-    const [shortcuts, preferences, latest] = await Promise.all([
+    const [shortcuts, preferences, recording, latest] = await Promise.all([
       deps.settingsService.getShortcuts(),
       deps.settingsService.getPreferences(),
+      deps.settingsService.getRecordingSettings(),
       getLatestTranscription().catch((error) => {
         logger.main.warn("Failed to read last transcript for tray", error);
         return null;
@@ -228,8 +236,23 @@ export class TrayManager {
       },
       {
         label: t("menu.settings"),
-        click: this.openSettings,
+        click: () => this.openSettingsPage("/settings/preferences"),
       },
+      { type: "separator" as const },
+      buildMicrophoneMenu({
+        t,
+        audioInputs: audioInputRegistry.get(),
+        priority: recording?.microphonePriority,
+        idle: this.recordingIdle,
+        setPriority: (priority) =>
+          void deps.settingsService
+            .setMicrophonePriority(priority)
+            .catch((error) =>
+              logger.main.error("Failed to set microphone from tray", error),
+            ),
+        openMicrophoneSettings: () =>
+          this.openSettingsPage("/settings/dictation"),
+      }),
       { type: "separator" as const },
       {
         label: t("tray.copyLastTranscript"),

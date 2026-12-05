@@ -1,10 +1,11 @@
 import { api } from "@/trpc/react";
 
 /**
- * Refetches the widget's settings when recording settings (e.g. the preferred
- * microphone) change elsewhere, such as the Settings window. The widget runs in
- * a separate renderer with its own React Query cache, so it must invalidate
- * `getSettings` on these changes to avoid recording with a stale mic.
+ * Refetches settings when recording settings (e.g. the preferred microphone)
+ * change elsewhere, such as the Settings window or the tray menu. Each window
+ * runs a separate renderer with its own React Query cache, so it must
+ * invalidate `getSettings` on these changes to avoid a stale mic (the widget
+ * would record with it; Settings would show it).
  */
 export const useRecordingSettingsSync = () => {
   const utils = api.useUtils();
