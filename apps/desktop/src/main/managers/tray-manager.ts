@@ -3,27 +3,26 @@ import {
   Tray,
   Menu,
   nativeImage,
-  clipboard,
   type MenuItemConstructorOptions,
 } from "electron";
 import * as path from "path";
-import type { EventEmitter } from "events";
 import { logger } from "../logger";
 import type { WindowManager } from "../core/window-manager";
 import type { SettingsService } from "../../services/settings-service";
 import type { AutoUpdaterService } from "../services/auto-updater";
 import type { DesktopRecordingLifecycle } from "../lifecycle/live";
-import { getLatestTranscription } from "../../db/transcriptions";
 import { formatShortcut } from "../../utils/keycode-map";
 import { isMacOS, isWindows } from "../../utils/platform";
 import { initMainI18n } from "../../i18n/main";
-import {
-  buildHideWidgetItem,
-  buildLanguagesMenu,
-  buildMicrophoneMenu,
-  type Translate,
-} from "../menus/quick-menu";
-import { audioInputRegistry } from "../../services/audio-input-registry";
+import { loadQuickMenuItems, type Translate } from "../menus/quick-menu";
+import type { ShortcutsConfig } from "../../utils/shortcut-validation";
+
+function dictateHint(t: Translate, shortcuts: ShortcutsConfig): string | null {
+  const pushToTalk = shortcuts.pushToTalk[0];
+  return pushToTalk?.length
+    ? t("widget.hint.dictate", { keys: formatShortcut(pushToTalk) })
+    : null;
+}
 
 export interface TrayDependencies {
   settingsService: SettingsService;
@@ -39,10 +38,8 @@ export class TrayManager {
   private windowManager: WindowManager | null = null;
   private deps: TrayDependencies | null = null;
   private t: Translate | null = null;
-  private recordingIdle = true;
-  private rebuildInFlight = false;
-  private rebuildQueued = false;
-  private unsubscribers: Array<() => void> = [];
+  private menuOpening = false;
+  private stopShortcutsListener: (() => void) | null = null;
 
   private constructor() {}
 
@@ -85,57 +82,24 @@ export class TrayManager {
     // Set tooltip
     this.tray.setToolTip(this.t("tray.tooltip"));
 
+    // The menu is built each time it opens (no context menu is set), so it
+    // always shows the current settings, last transcript and update state.
     if (isWindows()) {
       this.tray.on("click", this.openWindow);
       this.tray.on("double-click", this.openWindow);
+    } else {
+      this.tray.on("click", this.openMenu);
     }
+    this.tray.on("right-click", this.openMenu);
 
-    // Rebuild the menu when anything it shows can change: the dictation
-    // shortcut, the microphones, the languages, the last transcript, the
-    // widget visibility and the update state.
-    const rebuild = () => this.requestMenuRebuild();
-    const listen = (emitter: EventEmitter, event: string) => {
-      emitter.on(event, rebuild);
-      this.unsubscribers.push(() => emitter.off(event, rebuild));
-    };
-    listen(deps.settingsService, "shortcuts-changed");
-    listen(deps.settingsService, "preferences-changed");
-    listen(deps.settingsService, "recording-settings-changed");
-    listen(deps.settingsService, "dictation-settings-changed");
-    listen(audioInputRegistry, "changed");
-    listen(windowManager, "widget-temporary-hide-changed");
-    listen(deps.autoUpdaterService, "state-changed");
-    this.recordingIdle =
-      deps.recordingLifecycle.getSnapshot().projection.publicState === "idle";
-    const unsubscribeRecording = deps.recordingLifecycle.onSnapshot(
-      (snapshot) => {
-        const idle = snapshot.projection.publicState === "idle";
-        if (idle === this.recordingIdle) return;
-        this.recordingIdle = idle;
-        this.requestMenuRebuild();
-      },
-    );
-    this.unsubscribers.push(unsubscribeRecording);
-
-    this.requestMenuRebuild();
+    // The tooltip names the dictation shortcut.
+    const onShortcutsChanged = () => void this.updateToolTip();
+    deps.settingsService.on("shortcuts-changed", onShortcutsChanged);
+    this.stopShortcutsListener = () =>
+      deps.settingsService.off("shortcuts-changed", onShortcutsChanged);
+    await this.updateToolTip();
 
     logger.main.info("Tray initialized successfully");
-  }
-
-  // During onboarding, focus the wizard instead of opening the main window
-  // beside it (same guard as activate / second-instance). Returns true when
-  // the wizard took the request.
-  private focusOnboardingWindow(): boolean {
-    const onboardingWindow = this.windowManager?.getOnboardingWindow();
-    if (!onboardingWindow || onboardingWindow.isDestroyed()) {
-      return false;
-    }
-    if (onboardingWindow.isMinimized()) {
-      onboardingWindow.restore();
-    }
-    onboardingWindow.show();
-    onboardingWindow.focus();
-    return true;
   }
 
   // Click and double-click can arrive before async window creation finishes.
@@ -147,7 +111,9 @@ export class TrayManager {
     this.openingWindow = true;
     try {
       logger.main.info("Open console requested from tray");
-      if (this.focusOnboardingWindow()) {
+      // During onboarding, focus the wizard instead of opening the main
+      // window beside it (same guard as activate / second-instance).
+      if (this.windowManager.focusOnboardingWindow()) {
         return;
       }
       await this.windowManager.createOrShowMainWindow();
@@ -158,175 +124,98 @@ export class TrayManager {
     }
   };
 
-  private openSettingsPage(route: string) {
-    if (!this.windowManager || this.focusOnboardingWindow()) {
+  private async updateToolTip(): Promise<void> {
+    const { tray, t, deps } = this;
+    if (!tray || !t || !deps) {
       return;
     }
-    void this.windowManager.navigateMainWindow(route);
-  }
-
-  private copyLastTranscript = async () => {
     try {
-      const latest = await getLatestTranscription();
-      if (!latest?.text?.trim()) {
-        return;
-      }
-      clipboard.writeText(latest.text);
-      logger.main.info("Copied last transcript from tray");
+      const hint = dictateHint(t, await deps.settingsService.getShortcuts());
+      tray.setToolTip(
+        hint ? `${t("tray.tooltip")} · ${hint}` : t("tray.tooltip"),
+      );
     } catch (error) {
-      logger.main.error("Failed to copy last transcript from tray", error);
+      logger.main.warn("Failed to update tray tooltip", error);
     }
-  };
-
-  // Coalesce rebuilds: one runs at a time, and requests that arrive meanwhile
-  // collapse into one more run with fresh data.
-  private requestMenuRebuild(): void {
-    if (this.rebuildInFlight) {
-      this.rebuildQueued = true;
-      return;
-    }
-    this.rebuildInFlight = true;
-    void this.rebuildMenu()
-      .catch((error) => {
-        logger.main.error("Failed to rebuild tray menu", error);
-      })
-      .finally(() => {
-        this.rebuildInFlight = false;
-        if (this.rebuildQueued) {
-          this.rebuildQueued = false;
-          this.requestMenuRebuild();
-        }
-      });
   }
 
-  private async rebuildMenu(): Promise<void> {
+  private openMenu = async () => {
     const { tray, t, deps, windowManager } = this;
-    if (!tray || !t || !deps || !windowManager) {
+    if (!tray || !t || !deps || !windowManager || this.menuOpening) {
       return;
     }
-
-    const [shortcuts, preferences, recording, dictation, latest] =
-      await Promise.all([
+    this.menuOpening = true;
+    try {
+      const idle =
+        deps.recordingLifecycle.getSnapshot().projection.publicState === "idle";
+      const [shortcuts, quickItems] = await Promise.all([
         deps.settingsService.getShortcuts(),
-        deps.settingsService.getPreferences(),
-        deps.settingsService.getRecordingSettings(),
-        deps.settingsService.getDictationSettings(),
-        getLatestTranscription().catch((error) => {
-          logger.main.warn("Failed to read last transcript for tray", error);
-          return null;
+        loadQuickMenuItems({
+          t,
+          settingsService: deps.settingsService,
+          windowManager,
+          idle,
         }),
       ]);
+      const hint = dictateHint(t, shortcuts);
 
-    const pushToTalk = shortcuts.pushToTalk[0];
-    const dictateHint = pushToTalk?.length
-      ? t("widget.hint.dictate", { keys: formatShortcut(pushToTalk) })
-      : null;
-
-    // Never destroy and recreate the Tray to refresh it (see cleanup()).
-    tray.setToolTip(
-      dictateHint ? `${t("tray.tooltip")} · ${dictateHint}` : t("tray.tooltip"),
-    );
-
-    const template: MenuItemConstructorOptions[] = [
-      ...(dictateHint
-        ? [
-            { label: dictateHint, enabled: false },
-            { type: "separator" as const },
-          ]
-        : []),
-      {
-        label: t("tray.openConsole"),
-        click: this.openWindow,
-      },
-      {
-        label: t("menu.settings"),
-        click: () => this.openSettingsPage("/settings/preferences"),
-      },
-      { type: "separator" as const },
-      buildMicrophoneMenu({
-        t,
-        audioInputs: audioInputRegistry.get(),
-        priority: recording?.microphonePriority,
-        idle: this.recordingIdle,
-        setPriority: (priority) =>
-          void deps.settingsService
-            .setMicrophonePriority(priority)
-            .catch((error) =>
-              logger.main.error("Failed to set microphone from tray", error),
-            ),
-        openMicrophoneSettings: () =>
-          this.openSettingsPage("/settings/dictation"),
-      }),
-      buildLanguagesMenu({
-        t,
-        dictation,
-        idle: this.recordingIdle,
-        toggleLanguage: (code) =>
-          void deps.settingsService
-            .toggleDictationLanguage(code)
-            .catch((error) =>
-              logger.main.error("Failed to toggle language from tray", error),
-            ),
-        setAutoDetect: (enabled) =>
-          void deps.settingsService
-            .setDictationAutoDetect(enabled)
-            .catch((error) =>
-              logger.main.error("Failed to set auto-detect from tray", error),
-            ),
-        openLanguageSettings: () =>
-          this.openSettingsPage("/settings/dictation"),
-      }),
-      { type: "separator" as const },
-      {
-        label: t("tray.copyLastTranscript"),
-        enabled: Boolean(latest?.text?.trim()),
-        click: () => void this.copyLastTranscript(),
-      },
-      ...this.optional(
-        buildHideWidgetItem(
-          t,
-          windowManager,
-          preferences.showWidgetWhileInactive,
-        ),
-      ),
-      { type: "separator" as const },
-      this.buildUpdateItem(t, deps),
-      ...(isMacOS()
-        ? [{ role: "about" as const }]
-        : [
-            {
-              label: t("tray.about"),
-              click: () => {
-                app.showAboutPanel();
-              },
-            },
-          ]),
-      {
-        label: t("menu.version", { version: app.getVersion() }),
-        enabled: false,
-      },
-      { type: "separator" as const },
-      {
-        label: t("tray.quit"),
-        click: () => {
-          logger.main.info("Quit requested from tray");
-          app.quit();
+      const template: MenuItemConstructorOptions[] = [
+        ...(hint
+          ? [{ label: hint, enabled: false }, { type: "separator" as const }]
+          : []),
+        {
+          label: t("tray.openConsole"),
+          click: this.openWindow,
         },
-      },
-    ];
+        {
+          label: t("menu.settings"),
+          click: () =>
+            windowManager.showMainWindowRoute("/settings/preferences"),
+        },
+        { type: "separator" as const },
+        quickItems.microphone,
+        quickItems.languages,
+        { type: "separator" as const },
+        quickItems.copyLastTranscript,
+        ...(quickItems.hideWidget ? [quickItems.hideWidget] : []),
+        { type: "separator" as const },
+        this.buildUpdateItem(t, deps, idle),
+        ...(isMacOS()
+          ? [{ role: "about" as const }]
+          : [
+              {
+                label: t("tray.about"),
+                click: () => {
+                  app.showAboutPanel();
+                },
+              },
+            ]),
+        {
+          label: t("menu.version", { version: app.getVersion() }),
+          enabled: false,
+        },
+        { type: "separator" as const },
+        {
+          label: t("tray.quit"),
+          click: () => {
+            logger.main.info("Quit requested from tray");
+            app.quit();
+          },
+        },
+      ];
 
-    tray.setContextMenu(Menu.buildFromTemplate(template));
-  }
-
-  private optional(
-    item: MenuItemConstructorOptions | null,
-  ): MenuItemConstructorOptions[] {
-    return item ? [item] : [];
-  }
+      tray.popUpContextMenu(Menu.buildFromTemplate(template));
+    } catch (error) {
+      logger.main.error("Failed to open tray menu", error);
+    } finally {
+      this.menuOpening = false;
+    }
+  };
 
   private buildUpdateItem(
     t: Translate,
     deps: TrayDependencies,
+    idle: boolean,
   ): MenuItemConstructorOptions {
     switch (deps.autoUpdaterService.getUpdateState()) {
       case "checking":
@@ -340,7 +229,7 @@ export class TrayManager {
         // Restarting mid-dictation would lose the recording.
         return {
           label: t("settings.about.update.restartButton"),
-          enabled: this.recordingIdle,
+          enabled: idle,
           click: () => deps.autoUpdaterService.quitAndInstall(),
         };
       default:
@@ -368,10 +257,8 @@ export class TrayManager {
   }
 
   cleanup(): void {
-    for (const unsubscribe of this.unsubscribers) {
-      unsubscribe();
-    }
-    this.unsubscribers = [];
+    this.stopShortcutsListener?.();
+    this.stopShortcutsListener = null;
     //! DO NOT MANUALLY DESTROY, THIS RESETS THE TRAY POSITION
     //! EVEN IF IT SHOULDN'T
     /* if (this.tray && !this.tray.isDestroyed()) {

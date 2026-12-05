@@ -19,6 +19,9 @@ vi.mock("@/trpc/react", () => ({
       openNotesWindow: {
         useMutation: () => ({ mutateAsync: vi.fn() }),
       },
+      showContextMenu: {
+        useMutation: () => ({ mutateAsync: vi.fn() }),
+      },
     },
     settings: {
       getShortcuts: {

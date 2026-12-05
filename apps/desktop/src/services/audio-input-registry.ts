@@ -1,4 +1,3 @@
-import { EventEmitter } from "events";
 import type { AudioDevice } from "../utils/audio-devices";
 
 export interface AudioInputsSnapshot {
@@ -11,9 +10,9 @@ export interface AudioInputsSnapshot {
 /**
  * The audio inputs the widget renderer last reported. Main cannot enumerate
  * devices itself, so the tray and widget menus read them here. In memory
- * only; null until the first report. Emits "changed".
+ * only; null until the first report.
  */
-class AudioInputRegistry extends EventEmitter {
+class AudioInputRegistry {
   private snapshot: AudioInputsSnapshot | null = null;
 
   get(): AudioInputsSnapshot | null {
@@ -22,7 +21,6 @@ class AudioInputRegistry extends EventEmitter {
 
   set(snapshot: AudioInputsSnapshot): void {
     this.snapshot = snapshot;
-    this.emit("changed");
   }
 }
 

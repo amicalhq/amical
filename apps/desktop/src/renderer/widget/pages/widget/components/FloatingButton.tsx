@@ -101,6 +101,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   const pushToTalkKeys = shortcutsQuery.data?.pushToTalk[0] ?? [];
 
   const openNotesWindow = api.widget.openNotesWindow.useMutation();
+  const showContextMenu = api.widget.showContextMenu.useMutation();
   const noteWindowFeatureFlag = useFeatureFlag(NOTE_WINDOW_FEATURE_FLAG);
 
   // Release the hover pass-through reason if the FAB unmounts mid-hover (e.g.
@@ -208,6 +209,24 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     }
   };
 
+  // Right-click opens the native widget menu (main builds it). Idle only.
+  const handleContextMenu = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (recordingStatus.state !== "idle") {
+      return;
+    }
+    hideHint();
+    try {
+      await showContextMenu.mutateAsync();
+    } catch (error) {
+      console.error("Failed to show the widget menu", error);
+    }
+    // A native menu can swallow mouseleave, so drop hover; a mouse move over
+    // the pill restores it.
+    setIsHovered(false);
+    setPassThroughReason("hover", false);
+  };
+
   // Debounced mouse leave handler
   const handleMouseLeave = () => {
     hideHint();
@@ -241,6 +260,12 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
         hintTimeoutRef.current = null;
         setIsHintVisible(true);
       }, HINT_DELAY);
+    }
+  };
+
+  const handleMouseMove = () => {
+    if (!isHovered) {
+      handleMouseEnter();
     }
   };
 
@@ -324,6 +349,8 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     <div
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onMouseMove={handleMouseMove}
+      onContextMenu={handleContextMenu}
       className={`
         transition-all duration-200 ease-in-out
         ${sizeClass}

@@ -7,6 +7,7 @@ import { getMainFeatureFlagState } from "@/main/utils/feature-flags";
 import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
 import type { WidgetFeedItem } from "@/types/widget-feed";
 import { audioInputRegistry } from "@/services/audio-input-registry";
+import { showWidgetContextMenu } from "@/main/menus/widget-menu";
 
 export const widgetRouter = createRouter({
   setVisible: procedure
@@ -113,6 +114,13 @@ export const widgetRouter = createRouter({
       });
       return true;
     }),
+
+  // Right-click on the widget: show the native menu at the cursor. Resolves
+  // when the menu closes.
+  showContextMenu: procedure.mutation(async ({ ctx }) => {
+    await showWidgetContextMenu(ctx.services);
+    return true;
+  }),
 
   // The widget renderer reports the connected audio inputs, because main
   // cannot enumerate devices (used by the microphone menus).

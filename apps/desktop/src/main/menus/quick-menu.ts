@@ -1,7 +1,13 @@
-import type { MenuItemConstructorOptions } from "electron";
+import { clipboard, type MenuItemConstructorOptions } from "electron";
+import { logger } from "../logger";
 import type { WindowManager } from "../core/window-manager";
 import type { initMainI18n } from "../../i18n/main";
-import type { AudioInputsSnapshot } from "../../services/audio-input-registry";
+import type { SettingsService } from "../../services/settings-service";
+import {
+  audioInputRegistry,
+  type AudioInputsSnapshot,
+} from "../../services/audio-input-registry";
+import { getLatestTranscription } from "../../db/transcriptions";
 import type { AppSettingsData } from "../../db/schema";
 import {
   AVAILABLE_LANGUAGES,
@@ -24,7 +30,7 @@ export type Translate = Awaited<ReturnType<typeof initMainI18n>>["t"];
  * "Hide Widget for 1 Hour", or "Show Widget" while hidden. Null when "Show
  * widget while inactive" is off, because the resting widget is hidden then.
  */
-export function buildHideWidgetItem(
+function buildHideWidgetItem(
   t: Translate,
   windowManager: WindowManager,
   showWidgetWhileInactive: boolean,
@@ -182,5 +188,104 @@ export function buildLanguagesMenu({
       { type: "separator" },
       { label: t("menu.chooseLanguages"), click: openLanguageSettings },
     ],
+  };
+}
+
+/**
+ * Copy the latest transcript (what the paste-last shortcut pastes) to the
+ * clipboard. Re-reads the database, so a stale menu copies nothing wrong.
+ */
+async function copyLastTranscript(): Promise<void> {
+  try {
+    const latest = await getLatestTranscription();
+    if (!latest?.text?.trim()) {
+      return;
+    }
+    clipboard.writeText(latest.text);
+    logger.main.info("Copied last transcript from a menu");
+  } catch (error) {
+    logger.main.error("Failed to copy last transcript", error);
+  }
+}
+
+function logFailure(action: string) {
+  return (error: unknown) =>
+    logger.main.error(`Failed to ${action} from a menu`, error);
+}
+
+/** What the shared items show that needs I/O to read. */
+export interface QuickMenuItems {
+  microphone: MenuItemConstructorOptions;
+  languages: MenuItemConstructorOptions;
+  copyLastTranscript: MenuItemConstructorOptions;
+  // Null when "Show widget while inactive" is off.
+  hideWidget: MenuItemConstructorOptions | null;
+}
+
+/**
+ * The items the tray menu and the widget's right-click menu share. Both
+ * menus are built when they open, so this reads the settings and the last
+ * transcript fresh each time.
+ */
+export async function loadQuickMenuItems({
+  t,
+  settingsService,
+  windowManager,
+  idle,
+}: {
+  t: Translate;
+  settingsService: SettingsService;
+  windowManager: WindowManager;
+  // False while a recording is in progress.
+  idle: boolean;
+}): Promise<QuickMenuItems> {
+  const [preferences, recording, dictation, latest] = await Promise.all([
+    settingsService.getPreferences(),
+    settingsService.getRecordingSettings(),
+    settingsService.getDictationSettings(),
+    getLatestTranscription().catch((error) => {
+      logger.main.warn("Failed to read last transcript for a menu", error);
+      return null;
+    }),
+  ]);
+  const openDictationSettings = () =>
+    windowManager.showMainWindowRoute("/settings/dictation");
+
+  return {
+    microphone: buildMicrophoneMenu({
+      t,
+      audioInputs: audioInputRegistry.get(),
+      priority: recording?.microphonePriority,
+      idle,
+      setPriority: (priority) =>
+        void settingsService
+          .setMicrophonePriority(priority)
+          .catch(logFailure("set the microphone")),
+      openMicrophoneSettings: openDictationSettings,
+    }),
+    languages: buildLanguagesMenu({
+      t,
+      dictation,
+      idle,
+      toggleLanguage: (code) =>
+        void settingsService
+          .toggleDictationLanguage(code)
+          .catch(logFailure("toggle a language")),
+      setAutoDetect: (enabled) =>
+        void settingsService
+          .setDictationAutoDetect(enabled)
+          .catch(logFailure("set auto-detect")),
+      openLanguageSettings: openDictationSettings,
+    }),
+    copyLastTranscript: {
+      label: t("tray.copyLastTranscript"),
+      enabled: Boolean(latest?.text?.trim()),
+      click: () => void copyLastTranscript(),
+    },
+    hideWidget: buildHideWidgetItem(
+      t,
+      windowManager,
+      preferences.showWidgetWhileInactive,
+    ),
   };
 }
