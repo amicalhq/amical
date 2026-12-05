@@ -26,7 +26,7 @@
   },
   "tray": {
     "tooltip": "Amical",
-    "openConsole": "コンソールを開く",
+    "openConsole": "Amicalを開く",
     "copyLastTranscript": "最後の文字起こしをコピー",
     "about": "Amicalについて",
     "quit": "終了"

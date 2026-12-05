@@ -26,7 +26,7 @@
   },
   "tray": {
     "tooltip": "Amical",
-    "openConsole": "Open Console",
+    "openConsole": "Open Amical",
     "copyLastTranscript": "Copy Last Transcript",
     "about": "About",
     "quit": "Quit"

@@ -26,7 +26,7 @@
   },
   "tray": {
     "tooltip": "Amical",
-    "openConsole": "Konsole öffnen",
+    "openConsole": "Amical öffnen",
     "copyLastTranscript": "Letzte Transkription kopieren",
     "about": "Über",
     "quit": "Beenden"

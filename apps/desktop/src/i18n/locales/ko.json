@@ -26,7 +26,7 @@
   },
   "tray": {
     "tooltip": "Amical",
-    "openConsole": "콘솔 열기",
+    "openConsole": "Amical 열기",
     "copyLastTranscript": "마지막 받아쓰기 내용 복사",
     "about": "정보",
     "quit": "종료"
