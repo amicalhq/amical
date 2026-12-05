@@ -904,7 +904,8 @@
         "handsFreeUpdated": "Hands-free mode shortcut updated",
         "pasteLastTranscriptUpdated": "Paste last transcript shortcut updated",
         "newNoteUpdated": "New note shortcut updated",
-        "draftModeUpdated": "Draft shortcut updated"
+        "draftModeUpdated": "Draft shortcut updated",
+        "reset": "Shortcuts reset to defaults"
       },
       "pushToTalk": {
         "label": "Push to talk",
@@ -949,6 +950,15 @@
         "clear": "Clear shortcut",
         "cancel": "Cancel editing",
         "add": "Add shortcut"
+      },
+      "reset": {
+        "button": "Reset to defaults",
+        "dialog": {
+          "title": "Reset all shortcuts?",
+          "description": "This replaces all your shortcuts with the defaults.",
+          "confirm": "Reset",
+          "cancel": "Cancel"
+        }
       }
     },
     "notes": {

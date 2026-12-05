@@ -289,6 +289,19 @@ export const settingsRouter = createRouter({
       return { success: true as const, warning: result.warning };
     }),
 
+  // Replace all shortcut bindings with the platform defaults
+  resetShortcuts: procedure.mutation(async ({ ctx }) => {
+    const shortcutManager = ctx.services.shortcutManager;
+    if (!shortcutManager) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "ShortcutManager not available",
+      });
+    }
+    await shortcutManager.resetShortcutsToDefaults();
+    return true;
+  }),
+
   // Set shortcut recording state
   setShortcutRecordingState: procedure
     .input(z.boolean())

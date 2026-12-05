@@ -907,7 +907,8 @@
         "handsFreeUpdated": "Tastenkürzel für Freisprechmodus aktualisiert",
         "pasteLastTranscriptUpdated": "Tastenkürzel zum Einfügen der letzten Transkription aktualisiert",
         "newNoteUpdated": "Tastenkürzel für neue Notiz aktualisiert",
-        "draftModeUpdated": "Entwurf-Tastenkürzel aktualisiert"
+        "draftModeUpdated": "Entwurf-Tastenkürzel aktualisiert",
+        "reset": "Tastenkürzel auf Standard zurückgesetzt"
       },
       "pushToTalk": {
         "label": "Push-to-Talk",
@@ -952,6 +953,15 @@
         "clear": "Tastenkürzel entfernen",
         "cancel": "Bearbeitung abbrechen",
         "add": "Tastenkürzel hinzufügen"
+      },
+      "reset": {
+        "button": "Auf Standard zurücksetzen",
+        "dialog": {
+          "title": "Alle Tastenkürzel zurücksetzen?",
+          "description": "Dadurch werden alle deine Tastenkürzel durch die Standardwerte ersetzt.",
+          "confirm": "Zurücksetzen",
+          "cancel": "Abbrechen"
+        }
       }
     },
     "notes": {

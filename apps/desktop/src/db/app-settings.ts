@@ -41,7 +41,7 @@ import { DEFAULT_HISTORY_RETENTION_PERIOD } from "../constants/history-retention
 const SETTINGS_ID = 1;
 
 // Platform-specific default shortcuts (keycode array format)
-const getDefaultShortcuts = () => {
+export const getDefaultShortcuts = () => {
   if (isMacOS()) {
     return {
       pushToTalk: [[MAC_KEYCODES.FN]],

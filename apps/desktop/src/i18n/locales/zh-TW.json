@@ -907,7 +907,8 @@
         "handsFreeUpdated": "免持模式快捷鍵已更新",
         "pasteLastTranscriptUpdated": "貼上最後一次轉錄內容的快捷鍵已更新",
         "newNoteUpdated": "建立新筆記的快捷鍵已更新",
-        "draftModeUpdated": "草稿快捷鍵已更新"
+        "draftModeUpdated": "草稿快捷鍵已更新",
+        "reset": "快捷鍵已重設為預設值"
       },
       "pushToTalk": {
         "label": "按住說話",
@@ -952,6 +953,15 @@
         "clear": "清除快捷鍵",
         "cancel": "取消編輯",
         "add": "新增快捷鍵"
+      },
+      "reset": {
+        "button": "重設為預設值",
+        "dialog": {
+          "title": "要重設所有快捷鍵嗎？",
+          "description": "這會將所有快捷鍵換成預設值。",
+          "confirm": "重設",
+          "cancel": "取消"
+        }
       }
     },
     "notes": {

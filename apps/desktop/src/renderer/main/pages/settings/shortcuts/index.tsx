@@ -8,6 +8,15 @@ import { Info, Plus } from "lucide-react";
 import { ShortcutInput } from "@/components/shortcut-input";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -115,6 +124,7 @@ export function ShortcutsSettingsPage() {
   const [shortcuts, setShortcuts] = useState<ShortcutsConfig>(EMPTY_SHORTCUTS);
   const [recordingBinding, setRecordingBinding] =
     useState<RecordingBinding>(null);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   // tRPC queries and mutations
   const shortcutsQuery = api.settings.getShortcuts.useQuery();
@@ -179,6 +189,18 @@ export function ShortcutsSettingsPage() {
       toast.error(t("errors.generic"));
       restoreCachedShortcuts();
     },
+  });
+
+  const resetShortcutsMutation = api.settings.resetShortcuts.useMutation({
+    onSuccess: () => {
+      utils.settings.getShortcuts.invalidate();
+      toast.success(t("settings.shortcuts.toast.reset"));
+    },
+    onError: (error) => {
+      console.error(error);
+      toast.error(t("errors.generic"));
+    },
+    onSettled: () => setResetDialogOpen(false),
   });
 
   // Load shortcuts when query data is available
@@ -332,6 +354,43 @@ export function ShortcutsSettingsPage() {
             </div>
           </CardContent>
         </Card>
+
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={
+              recordingBinding !== null || resetShortcutsMutation.isPending
+            }
+            onClick={() => setResetDialogOpen(true)}
+          >
+            {t("settings.shortcuts.reset.button")}
+          </Button>
+        </div>
+
+        <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t("settings.shortcuts.reset.dialog.title")}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t("settings.shortcuts.reset.dialog.description")}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>
+                {t("settings.shortcuts.reset.dialog.cancel")}
+              </AlertDialogCancel>
+              <Button
+                disabled={resetShortcutsMutation.isPending}
+                onClick={() => resetShortcutsMutation.mutate()}
+              >
+                {t("settings.shortcuts.reset.dialog.confirm")}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {isWindows && (
           <Card>

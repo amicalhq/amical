@@ -14,6 +14,7 @@ import {
   updateSettingsSection,
   getAppSettings,
   updateAppSettings,
+  getDefaultShortcuts,
 } from "../db/app-settings";
 import type { AppSettingsData } from "../db/schema";
 import {
@@ -336,6 +337,15 @@ export class SettingsService extends EventEmitter {
       draftMode: normalized.draftMode.length ? normalized.draftMode : undefined,
     };
     await updateSettingsSection("shortcuts", dataToStore);
+  }
+
+  /**
+   * Replace every shortcut with the platform defaults and return them.
+   */
+  async resetShortcuts(): Promise<ShortcutsConfig> {
+    const defaults = getDefaultShortcuts();
+    await this.setShortcuts(defaults);
+    return defaults;
   }
 
   /**

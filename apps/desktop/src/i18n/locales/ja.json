@@ -907,7 +907,8 @@
         "handsFreeUpdated": "ハンズフリーモードのショートカットを更新しました",
         "pasteLastTranscriptUpdated": "最新の文字起こしを貼り付けるショートカットを更新しました",
         "newNoteUpdated": "新規ノートのショートカットを更新しました",
-        "draftModeUpdated": "下書きのショートカットを更新しました"
+        "draftModeUpdated": "下書きのショートカットを更新しました",
+        "reset": "ショートカットをデフォルトに戻しました"
       },
       "pushToTalk": {
         "label": "プッシュトゥトーク",
@@ -952,6 +953,15 @@
         "clear": "ショートカットを解除",
         "cancel": "編集をキャンセル",
         "add": "ショートカットを追加"
+      },
+      "reset": {
+        "button": "デフォルトに戻す",
+        "dialog": {
+          "title": "すべてのショートカットをリセットしますか？",
+          "description": "すべてのショートカットがデフォルトに置き換わります。",
+          "confirm": "リセット",
+          "cancel": "キャンセル"
+        }
       }
     },
     "notes": {

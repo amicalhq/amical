@@ -907,7 +907,8 @@
         "handsFreeUpdated": "Atajo de modo manos libres actualizado",
         "pasteLastTranscriptUpdated": "Atajo de pegar última transcripción actualizado",
         "newNoteUpdated": "Atajo de nueva nota actualizado",
-        "draftModeUpdated": "Atajo de Borrador actualizado"
+        "draftModeUpdated": "Atajo de Borrador actualizado",
+        "reset": "Atajos restablecidos a los predeterminados"
       },
       "pushToTalk": {
         "label": "Pulsar para hablar",
@@ -952,6 +953,15 @@
         "clear": "Quitar atajo",
         "cancel": "Cancelar edición",
         "add": "Añadir atajo"
+      },
+      "reset": {
+        "button": "Restablecer valores predeterminados",
+        "dialog": {
+          "title": "¿Restablecer todos los atajos?",
+          "description": "Esto reemplaza todos tus atajos por los predeterminados.",
+          "confirm": "Restablecer",
+          "cancel": "Cancelar"
+        }
       }
     },
     "notes": {
