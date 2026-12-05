@@ -27,6 +27,7 @@
   "tray": {
     "tooltip": "Amical",
     "openConsole": "開啟主控台",
+    "copyLastTranscript": "複製最後的轉錄",
     "about": "關於",
     "quit": "結束"
   },

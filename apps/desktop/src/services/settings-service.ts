@@ -337,6 +337,7 @@ export class SettingsService extends EventEmitter {
       draftMode: normalized.draftMode.length ? normalized.draftMode : undefined,
     };
     await updateSettingsSection("shortcuts", dataToStore);
+    this.emit("shortcuts-changed", normalized);
   }
 
   /**

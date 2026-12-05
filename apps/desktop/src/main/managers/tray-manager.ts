@@ -1,14 +1,38 @@
-import { app, Tray, Menu, nativeImage } from "electron";
+import {
+  app,
+  Tray,
+  Menu,
+  nativeImage,
+  clipboard,
+  type MenuItemConstructorOptions,
+} from "electron";
 import * as path from "path";
 import { logger } from "../logger";
 import type { WindowManager } from "../core/window-manager";
+import type { SettingsService } from "../../services/settings-service";
+import type { DesktopRecordingLifecycle } from "../lifecycle/live";
+import { getLatestTranscription } from "../../db/transcriptions";
+import { formatShortcut } from "../../utils/keycode-map";
 import { isMacOS, isWindows } from "../../utils/platform";
 import { initMainI18n } from "../../i18n/main";
+
+type Translate = Awaited<ReturnType<typeof initMainI18n>>["t"];
+
+export interface TrayDependencies {
+  settingsService: SettingsService;
+  recordingLifecycle: DesktopRecordingLifecycle;
+}
 
 export class TrayManager {
   private static instance: TrayManager | null = null;
   private tray: Tray | null = null;
   private windowManager: WindowManager | null = null;
+  private deps: TrayDependencies | null = null;
+  private t: Translate | null = null;
+  private recordingIdle = true;
+  private rebuildInFlight = false;
+  private rebuildQueued = false;
+  private unsubscribers: Array<() => void> = [];
 
   private constructor() {}
 
@@ -21,11 +45,13 @@ export class TrayManager {
 
   async initialize(
     windowManager: WindowManager,
-    locale?: string | null,
+    locale: string | null | undefined,
+    deps: TrayDependencies,
   ): Promise<void> {
     this.windowManager = windowManager;
+    this.deps = deps;
     const i18n = await initMainI18n(locale);
-    const t = i18n.t.bind(i18n);
+    this.t = i18n.t.bind(i18n);
 
     // Create tray icon
     const iconPath = this.getIconPath();
@@ -47,46 +73,158 @@ export class TrayManager {
     this.tray = new Tray(icon);
 
     // Set tooltip
-    this.tray.setToolTip(t("tray.tooltip"));
-
-    // Click and double-click can arrive before async window creation finishes.
-    let openingWindow = false;
-    const openWindow = async () => {
-      if (!this.windowManager || openingWindow) {
-        return;
-      }
-      openingWindow = true;
-      try {
-        logger.main.info("Open console requested from tray");
-        // During onboarding, focus the wizard instead of opening the main
-        // window beside it (same guard as activate / second-instance).
-        const onboardingWindow = this.windowManager.getOnboardingWindow();
-        if (onboardingWindow && !onboardingWindow.isDestroyed()) {
-          if (onboardingWindow.isMinimized()) {
-            onboardingWindow.restore();
-          }
-          onboardingWindow.show();
-          onboardingWindow.focus();
-          return;
-        }
-        await this.windowManager.createOrShowMainWindow();
-      } catch (error) {
-        logger.main.error("Failed to open window from tray", error);
-      } finally {
-        openingWindow = false;
-      }
-    };
+    this.tray.setToolTip(this.t("tray.tooltip"));
 
     if (isWindows()) {
-      this.tray.on("click", openWindow);
-      this.tray.on("double-click", openWindow);
+      this.tray.on("click", this.openWindow);
+      this.tray.on("double-click", this.openWindow);
     }
 
-    // Create context menu
-    const contextMenu = Menu.buildFromTemplate([
+    // The menu shows the dictation shortcut and the last transcript, so
+    // rebuild it when either can change.
+    const onShortcutsChanged = () => this.requestMenuRebuild();
+    deps.settingsService.on("shortcuts-changed", onShortcutsChanged);
+    this.recordingIdle =
+      deps.recordingLifecycle.getSnapshot().projection.publicState === "idle";
+    const unsubscribeRecording = deps.recordingLifecycle.onSnapshot(
+      (snapshot) => {
+        const idle = snapshot.projection.publicState === "idle";
+        if (idle === this.recordingIdle) return;
+        this.recordingIdle = idle;
+        this.requestMenuRebuild();
+      },
+    );
+    this.unsubscribers = [
+      () => deps.settingsService.off("shortcuts-changed", onShortcutsChanged),
+      unsubscribeRecording,
+    ];
+
+    this.requestMenuRebuild();
+
+    logger.main.info("Tray initialized successfully");
+  }
+
+  // During onboarding, focus the wizard instead of opening the main window
+  // beside it (same guard as activate / second-instance). Returns true when
+  // the wizard took the request.
+  private focusOnboardingWindow(): boolean {
+    const onboardingWindow = this.windowManager?.getOnboardingWindow();
+    if (!onboardingWindow || onboardingWindow.isDestroyed()) {
+      return false;
+    }
+    if (onboardingWindow.isMinimized()) {
+      onboardingWindow.restore();
+    }
+    onboardingWindow.show();
+    onboardingWindow.focus();
+    return true;
+  }
+
+  // Click and double-click can arrive before async window creation finishes.
+  private openingWindow = false;
+  private openWindow = async () => {
+    if (!this.windowManager || this.openingWindow) {
+      return;
+    }
+    this.openingWindow = true;
+    try {
+      logger.main.info("Open console requested from tray");
+      if (this.focusOnboardingWindow()) {
+        return;
+      }
+      await this.windowManager.createOrShowMainWindow();
+    } catch (error) {
+      logger.main.error("Failed to open window from tray", error);
+    } finally {
+      this.openingWindow = false;
+    }
+  };
+
+  private openSettings = () => {
+    if (!this.windowManager || this.focusOnboardingWindow()) {
+      return;
+    }
+    void this.windowManager.navigateMainWindow("/settings/preferences");
+  };
+
+  private copyLastTranscript = async () => {
+    try {
+      const latest = await getLatestTranscription();
+      if (!latest?.text?.trim()) {
+        return;
+      }
+      clipboard.writeText(latest.text);
+      logger.main.info("Copied last transcript from tray");
+    } catch (error) {
+      logger.main.error("Failed to copy last transcript from tray", error);
+    }
+  };
+
+  // Coalesce rebuilds: one runs at a time, and requests that arrive meanwhile
+  // collapse into one more run with fresh data.
+  private requestMenuRebuild(): void {
+    if (this.rebuildInFlight) {
+      this.rebuildQueued = true;
+      return;
+    }
+    this.rebuildInFlight = true;
+    void this.rebuildMenu()
+      .catch((error) => {
+        logger.main.error("Failed to rebuild tray menu", error);
+      })
+      .finally(() => {
+        this.rebuildInFlight = false;
+        if (this.rebuildQueued) {
+          this.rebuildQueued = false;
+          this.requestMenuRebuild();
+        }
+      });
+  }
+
+  private async rebuildMenu(): Promise<void> {
+    const { tray, t, deps } = this;
+    if (!tray || !t || !deps) {
+      return;
+    }
+
+    const [shortcuts, latest] = await Promise.all([
+      deps.settingsService.getShortcuts(),
+      getLatestTranscription().catch((error) => {
+        logger.main.warn("Failed to read last transcript for tray", error);
+        return null;
+      }),
+    ]);
+
+    const pushToTalk = shortcuts.pushToTalk[0];
+    const dictateHint = pushToTalk?.length
+      ? t("widget.hint.dictate", { keys: formatShortcut(pushToTalk) })
+      : null;
+
+    // Never destroy and recreate the Tray to refresh it (see cleanup()).
+    tray.setToolTip(
+      dictateHint ? `${t("tray.tooltip")} · ${dictateHint}` : t("tray.tooltip"),
+    );
+
+    const template: MenuItemConstructorOptions[] = [
+      ...(dictateHint
+        ? [
+            { label: dictateHint, enabled: false },
+            { type: "separator" as const },
+          ]
+        : []),
       {
         label: t("tray.openConsole"),
-        click: openWindow,
+        click: this.openWindow,
+      },
+      {
+        label: t("menu.settings"),
+        click: this.openSettings,
+      },
+      { type: "separator" as const },
+      {
+        label: t("tray.copyLastTranscript"),
+        enabled: Boolean(latest?.text?.trim()),
+        click: () => void this.copyLastTranscript(),
       },
       { type: "separator" as const },
       ...(isMacOS()
@@ -111,12 +249,9 @@ export class TrayManager {
           app.quit();
         },
       },
-    ]);
+    ];
 
-    // Set the context menu
-    this.tray.setContextMenu(contextMenu);
-
-    logger.main.info("Tray initialized successfully");
+    tray.setContextMenu(Menu.buildFromTemplate(template));
   }
 
   private getIconPath(): string {
@@ -136,6 +271,10 @@ export class TrayManager {
   }
 
   cleanup(): void {
+    for (const unsubscribe of this.unsubscribers) {
+      unsubscribe();
+    }
+    this.unsubscribers = [];
     //! DO NOT MANUALLY DESTROY, THIS RESETS THE TRAY POSITION
     //! EVEN IF IT SHOULDN'T
     /* if (this.tray && !this.tray.isDestroyed()) {

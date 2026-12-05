@@ -159,7 +159,10 @@ export class AppManager {
     const locale = await this.setupMenu();
 
     // Initialize tray
-    await this.trayManager.initialize(this.windowManager, locale);
+    await this.trayManager.initialize(this.windowManager, locale, {
+      settingsService: this.settingsService,
+      recordingLifecycle: this.recordingLifecycle,
+    });
 
     // Setup IPC handlers
     ipcMain.handle("open-external", async (_event, url: string) => {
