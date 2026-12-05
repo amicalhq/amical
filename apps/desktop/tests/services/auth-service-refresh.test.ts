@@ -394,6 +394,19 @@ describe("AuthService refresh fencing", () => {
     expect((await getSettingsSection("auth"))?.userInfo?.sub).toBe("user-1");
   });
 
+  it("opens sign-up with prompt=create and sign-in with prompt=select_account", async () => {
+    const { shell } = await import("electron");
+    const openExternal = vi.mocked(shell.openExternal);
+    const prompts: (string | null)[] = [];
+    for (const signUp of [true, false]) {
+      openExternal.mockClear();
+      await runAuthEffect(authService.login({ signUp }));
+      const url = new URL(String(openExternal.mock.calls[0]?.[0]));
+      prompts.push(url.searchParams.get("prompt"));
+    }
+    expect(prompts).toEqual(["create", "select_account"]);
+  });
+
   it("does not persist a refreshed token for another subject", async () => {
     fetchMock.mockResolvedValue({
       ok: true,

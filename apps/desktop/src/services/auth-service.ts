@@ -321,8 +321,11 @@ export class AuthService extends EventEmitter {
     });
   }
 
-  /** Start the OAuth login flow. */
-  login(): Effect.Effect<void, AuthServiceFailure> {
+  /** Start the OAuth login flow. `signUp` sends prompt=create: the auth server
+   * opens sign-up without a browser session, and the account chooser with one. */
+  login(options?: {
+    signUp?: boolean;
+  }): Effect.Effect<void, AuthServiceFailure> {
     return Effect.gen({ self: this }, function* () {
       yield* this.advanceGenerationAndAbortRefresh();
       const authUrl = yield* Effect.try({
@@ -340,7 +343,7 @@ export class AuthService extends EventEmitter {
             redirect_uri: this.config.redirectUri,
             response_type: "code",
             scope: "openid profile email offline_access",
-            prompt: "select_account",
+            prompt: options?.signUp ? "create" : "select_account",
             state,
             code_challenge: challenge,
             code_challenge_method: "S256",

@@ -38,17 +38,19 @@ export const authRouter = createRouter({
   }),
 
   // Initiate login flow
-  login: procedure.mutation(async ({ ctx }) => {
-    const authService = ctx.services.authService;
+  login: procedure
+    .input(z.object({ signUp: z.boolean().optional() }).optional())
+    .mutation(async ({ ctx, input }) => {
+      const authService = ctx.services.authService;
 
-    await runAuthEffect(authService.login());
+      await runAuthEffect(authService.login(input));
 
-    // The actual authentication will complete via the deep link callback
-    return {
-      success: true,
-      message: "Login initiated - please complete in your browser",
-    };
-  }),
+      // The actual authentication will complete via the deep link callback
+      return {
+        success: true,
+        message: "Login initiated - please complete in your browser",
+      };
+    }),
 
   // `returnPath` starts with "/", so the fallback URL stays on the web app.
   openWebSession: procedure

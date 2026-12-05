@@ -133,7 +133,7 @@ export function SignInScreen({ onNext, onBack }: SignInScreenProps) {
             <ObButton
               className="w-full justify-center"
               disabled={loading || logout.isBusy}
-              onClick={() => loginMutation.mutate()}
+              onClick={() => loginMutation.mutate({ signUp: true })}
             >
               {loading ? (
                 <Loader2 className="animate-spin" size={16} />
