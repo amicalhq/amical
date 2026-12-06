@@ -541,6 +541,30 @@ importers:
         specifier: ^8.70.0
         version: 8.70.0(@typescript/typescript6@6.0.2)(eslint@9.39.5(jiti@2.5.1)(supports-color@8.1.1))(supports-color@8.1.1)
 
+  packages/llama-wrapper:
+    dependencies:
+      cmake-js:
+        specifier: ^7.4.0
+        version: 7.4.0(supports-color@8.1.1)
+      node-api-headers:
+        specifier: ^1.5.0
+        version: 1.5.0
+    devDependencies:
+      '@amical/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^24.10.1
+        version: 24.10.1
+      '@typescript/native':
+        specifier: npm:typescript@7.0.2
+        version: typescript@7.0.2
+      typescript:
+        specifier: npm:@typescript/typescript6@6.0.2
+        version: '@typescript/typescript6@6.0.2'
+
+  packages/llama-wrapper/addon: {}
+
   packages/native-helpers/swift-helper: {}
 
   packages/native-helpers/windows-helper: {}

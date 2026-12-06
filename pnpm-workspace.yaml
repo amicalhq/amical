@@ -3,6 +3,7 @@ packages:
   - "packages/*"
   - "packages/**"
   - "!packages/**/whisper.cpp/**"
+  - "!packages/**/llama.cpp/**"
   - "!apps/www"
 
 # Electron Forge needs a hoisted node_modules layout.

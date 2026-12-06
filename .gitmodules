@@ -2,3 +2,6 @@
 	path = packages/whisper-wrapper/whisper.cpp
 	url = https://github.com/ggerganov/whisper.cpp.git
 	ignore = dirty
+[submodule "packages/llama-wrapper/llama.cpp"]
+	path = packages/llama-wrapper/llama.cpp
+	url = https://github.com/ggml-org/llama.cpp.git

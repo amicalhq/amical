@@ -36,6 +36,7 @@ out/
 build
 dist
 packages/whisper-wrapper/native/
+packages/llama-wrapper/native/
 packages/native-helpers/windows-helper-tests/bin/
 packages/native-helpers/windows-helper-tests/obj/
 

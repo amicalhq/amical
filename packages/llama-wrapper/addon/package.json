@@ -1,0 +1,9 @@
+{
+  "name": "@amical/llama-node-addon",
+  "private": true,
+  "binary": {
+    "napi_versions": [
+      8
+    ]
+  }
+}
