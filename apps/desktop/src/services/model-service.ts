@@ -2,6 +2,9 @@ import { EventEmitter } from "events";
 import * as fs from "fs";
 import * as path from "path";
 import * as crypto from "crypto";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
+import type { ReadableStream as NodeReadableStream } from "stream/web";
 import { app } from "electron";
 import {
   AvailableLanguageModel,
@@ -75,6 +78,11 @@ type FetchedModel = Pick<
   Partial<DBModel>;
 
 const PROVIDER_REQUEST_TIMEOUT_MS = 10_000;
+
+// A download goes to "<file>.part" and gets its real name only when it is
+// complete and verified, so the startup sync never takes a partial download
+// for an installed model.
+const PARTIAL_DOWNLOAD_SUFFIX = ".part";
 
 // Best-first order for picking a local model automatically: at startup, after
 // logout or deletion, and when transcribing with no model selected.
@@ -318,6 +326,7 @@ class ModelService extends EventEmitter {
   );
 
   private async initialize(): Promise<void> {
+    this.removePartialDownloads();
     try {
       // Sync local model records with the files on disk
       const syncResult = await syncLocalModelFiles(
@@ -492,6 +501,22 @@ class ModelService extends EventEmitter {
     });
   }
 
+  /** Partial downloads stay behind when the app stops during a download. */
+  private removePartialDownloads(): void {
+    try {
+      for (const file of fs.readdirSync(this.modelsDirectory)) {
+        if (file.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) {
+          fs.rmSync(path.join(this.modelsDirectory, file), { force: true });
+          logger.main.info("Removed partial model download", { file });
+        }
+      }
+    } catch (error) {
+      logger.main.warn("Could not remove partial model downloads", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   private ensureModelsDirectory(): void {
     if (!fs.existsSync(this.modelsDirectory)) {
       fs.mkdirSync(this.modelsDirectory, { recursive: true });
@@ -567,6 +592,7 @@ class ModelService extends EventEmitter {
 
     const abortController = new AbortController();
     const downloadPath = path.join(this.modelsDirectory, model.filename);
+    const partialPath = downloadPath + PARTIAL_DOWNLOAD_SUFFIX;
 
     const progress: DownloadProgress = {
       modelId,
@@ -604,47 +630,48 @@ class ModelService extends EventEmitter {
         parseInt(response.headers.get("content-length") || "0") || model.size;
       progress.totalBytes = totalBytes;
 
-      const fileStream = fs.createWriteStream(downloadPath);
+      if (!response.body) {
+        throw new Error("Failed to get response body");
+      }
+
       let bytesDownloaded = 0;
       let lastProgressEmit = 0;
+      const emitProgress = () =>
+        this.emit("download-progress", modelId, { ...progress });
 
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("Failed to get response reader");
-      }
+      // Resolves only when all data is on disk. It waits while the disk is
+      // slower than the network; a cancel or a write error rejects it.
+      await pipeline(
+        Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>),
+        async function* (source: AsyncIterable<Uint8Array>) {
+          for await (const chunk of source) {
+            bytesDownloaded += chunk.length;
 
-      while (true) {
-        const { done, value } = await reader.read();
+            progress.bytesDownloaded = bytesDownloaded;
+            progress.progress = Math.round(
+              (bytesDownloaded / totalBytes) * 100,
+            );
 
-        if (done) break;
+            // Emit progress every 1% or 1MB to avoid too many events
+            const progressPercent = progress.progress;
+            if (
+              progressPercent - lastProgressEmit >= 1 ||
+              bytesDownloaded - (lastProgressEmit * totalBytes) / 100 >=
+                1024 * 1024
+            ) {
+              emitProgress();
+              lastProgressEmit = progressPercent;
+            }
 
-        if (abortController.signal.aborted) {
-          fileStream.close();
-          fs.unlinkSync(downloadPath);
-          throw new Error("Download cancelled");
-        }
-
-        fileStream.write(value);
-        bytesDownloaded += value.length;
-
-        progress.bytesDownloaded = bytesDownloaded;
-        progress.progress = Math.round((bytesDownloaded / totalBytes) * 100);
-
-        // Emit progress every 1% or 1MB to avoid too many events
-        const progressPercent = progress.progress;
-        if (
-          progressPercent - lastProgressEmit >= 1 ||
-          bytesDownloaded - (lastProgressEmit * totalBytes) / 100 >= 1024 * 1024
-        ) {
-          this.emit("download-progress", modelId, { ...progress });
-          lastProgressEmit = progressPercent;
-        }
-      }
-
-      fileStream.end();
+            yield chunk;
+          }
+        },
+        fs.createWriteStream(partialPath),
+        { signal: abortController.signal },
+      );
 
       // Get actual file size (no validation against expected size)
-      const stats = fs.statSync(downloadPath);
+      const stats = fs.statSync(partialPath);
       logger.main.info("Download completed", {
         modelId,
         expectedSize: totalBytes,
@@ -654,14 +681,15 @@ class ModelService extends EventEmitter {
 
       // Verify checksum if provided
       if (model.checksum) {
-        const fileChecksum = await this.calculateFileChecksum(downloadPath);
+        const fileChecksum = await this.calculateFileChecksum(partialPath);
         if (fileChecksum !== model.checksum) {
-          fs.unlinkSync(downloadPath);
           throw new Error(
             `Checksum mismatch. Expected: ${model.checksum}, Got: ${fileChecksum}`,
           );
         }
       }
+
+      fs.renameSync(partialPath, downloadPath);
 
       // Create/update model record in database with download info
       await upsertModel({
@@ -727,9 +755,7 @@ class ModelService extends EventEmitter {
       // Clean up on error
       this.state.activeDownloads.delete(modelId);
 
-      if (fs.existsSync(downloadPath)) {
-        fs.unlinkSync(downloadPath);
-      }
+      fs.rmSync(partialPath, { force: true });
 
       const err = error instanceof Error ? error : new Error(String(error));
 
@@ -767,9 +793,8 @@ class ModelService extends EventEmitter {
 
   /**
    * After a local language model download: make it the default language
-   * model when none is set. A formatter without its own model follows the
-   * default, so this also makes it the formatting model only when formatting
-   * had no model. Formatting stays on or off as it was.
+   * model when none is set. A formatter with no model of its own uses the
+   * default. Formatting stays on or off as it was.
    */
   private async autoSelectDownloadedLanguageModel(
     model: DBModel,
