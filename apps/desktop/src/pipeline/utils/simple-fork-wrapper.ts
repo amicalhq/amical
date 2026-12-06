@@ -1,8 +1,8 @@
 import { spawn, ChildProcess } from "child_process";
 import { app } from "electron";
 import * as path from "path";
-import { logger } from "../../../main/logger";
-import { WorkerCrashed } from "../../../types/errors";
+import { logger } from "../../main/logger";
+import { WorkerCrashed } from "../../types/errors";
 
 interface WorkerMessage {
   id: number;
@@ -23,6 +23,29 @@ interface WorkerLogMessage {
   args?: unknown[];
 }
 
+/** Built worker script: next to main.js when packaged, .vite/build in dev. */
+function workerScriptPath(fileName: string): string {
+  return app.isPackaged
+    ? path.join(__dirname, fileName)
+    : path.join(process.cwd(), ".vite/build", fileName);
+}
+
+/** The bundled plain Node binary that runs worker scripts. */
+function bundledNodeBinaryPath(): string {
+  const binaryName = process.platform === "win32" ? "node.exe" : "node";
+
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, binaryName);
+  }
+
+  return path.join(
+    __dirname,
+    "../../node-binaries",
+    `${process.platform}-${process.arch}`,
+    binaryName,
+  );
+}
+
 export class SimpleForkWrapper {
   private worker: ChildProcess | null = null;
   private messageId = 0;
@@ -34,10 +57,13 @@ export class SimpleForkWrapper {
     }
   >();
 
-  constructor(
-    private workerPath: string,
-    private nodeBinaryPath: string,
-  ) {}
+  private readonly workerPath: string;
+  private readonly nodeBinaryPath = bundledNodeBinaryPath();
+
+  /** @param workerFileName built worker script, e.g. "whisper-worker-fork.js" */
+  constructor(workerFileName: string) {
+    this.workerPath = workerScriptPath(workerFileName);
+  }
 
   async initialize(): Promise<void> {
     if (this.worker) return;
@@ -72,6 +98,15 @@ export class SimpleForkWrapper {
       env: workerEnv,
       stdio: ["pipe", "pipe", "pipe", "ipc"],
       cwd: app.isPackaged ? process.resourcesPath : process.cwd(),
+    });
+
+    // Read the pipes: a child blocks when a pipe nobody reads is full.
+    // Native libraries print their own logs to stderr.
+    this.worker.stdout?.resume();
+    this.worker.stderr?.on("data", (chunk: Buffer) => {
+      logger.transcription.debug(
+        `[worker stderr] ${chunk.toString().trimEnd()}`,
+      );
     });
 
     this.worker.on("message", (msg: WorkerResponse | WorkerLogMessage) => {

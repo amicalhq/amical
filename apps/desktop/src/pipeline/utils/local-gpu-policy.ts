@@ -8,7 +8,7 @@ export interface GraphicsControllerInfo {
   vendor?: string | null;
 }
 
-export interface WhisperGpuDecision {
+export interface LocalGpuDecision {
   useGpu: boolean;
   reason: string;
 }
@@ -53,11 +53,11 @@ function parseMacGraphicsControllers(stdout: string): GraphicsControllerInfo[] {
   }));
 }
 
-export function decideWhisperGpuUse(
+export function decideLocalGpuUse(
   controllers: readonly GraphicsControllerInfo[],
   platform = process.platform,
   arch = process.arch,
-): WhisperGpuDecision {
+): LocalGpuDecision {
   if (platform !== "darwin" || arch !== "x64") {
     return {
       useGpu: true,
@@ -94,32 +94,43 @@ export function decideWhisperGpuUse(
   };
 }
 
-export async function resolveWhisperGpuDecision(): Promise<WhisperGpuDecision> {
-  if (process.platform !== "darwin" || process.arch !== "x64") {
-    return decideWhisperGpuUse([], process.platform, process.arch);
-  }
+let cachedDecision: Promise<LocalGpuDecision> | null = null;
 
-  try {
-    const { stdout } = await execFileAsync(
-      "/usr/sbin/system_profiler",
-      ["SPDisplaysDataType", "-json"],
-      {
-        maxBuffer: 1024 * 1024,
-        timeout: 5000,
-      },
-    );
-
-    return decideWhisperGpuUse(
-      parseMacGraphicsControllers(stdout),
-      process.platform,
-      process.arch,
-    );
-  } catch (error) {
+/**
+ * Kept for the process after a successful probe: the graphics hardware does
+ * not change. After a failed probe, the next call probes again, so callers
+ * ask only when a worker starts.
+ */
+export function resolveLocalGpuDecision(): Promise<LocalGpuDecision> {
+  cachedDecision ??= probeLocalGpuDecision().catch((error) => {
+    cachedDecision = null;
     return {
       useGpu: true,
       reason: `GPU enabled because graphics probing failed: ${
         error instanceof Error ? error.message : String(error)
       }`,
     };
+  });
+  return cachedDecision;
+}
+
+async function probeLocalGpuDecision(): Promise<LocalGpuDecision> {
+  if (process.platform !== "darwin" || process.arch !== "x64") {
+    return decideLocalGpuUse([], process.platform, process.arch);
   }
+
+  const { stdout } = await execFileAsync(
+    "/usr/sbin/system_profiler",
+    ["SPDisplaysDataType", "-json"],
+    {
+      maxBuffer: 1024 * 1024,
+      timeout: 5000,
+    },
+  );
+
+  return decideLocalGpuUse(
+    parseMacGraphicsControllers(stdout),
+    process.platform,
+    process.arch,
+  );
 }

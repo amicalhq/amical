@@ -8,9 +8,11 @@ import type {
 } from "../../core/pipeline-types";
 import { logger } from "../../../main/logger";
 import { ModelService } from "../../../services/model-service";
-import { SimpleForkWrapper } from "./simple-fork-wrapper";
+import { SimpleForkWrapper } from "../../utils/simple-fork-wrapper";
+// Decided here, not in the worker: the llama engine uses the same policy, and
+// a worker must not import a module that the main process also imports.
+import { resolveLocalGpuDecision } from "../../utils/local-gpu-policy";
 import * as path from "path";
-import { app } from "electron";
 import {
   EngineDisposed,
   LocalTranscriptionFailed,
@@ -297,6 +299,8 @@ export class WhisperProvider implements TranscriptionEngine {
 
   private readonly resourceMutex = new Mutex();
   private workerWrapper: SimpleForkWrapper | null = null;
+  // Taken when the worker starts; used for each model the worker loads.
+  private workerUseGpu = true;
   private disposed = false;
   private disposalPromise: Promise<void> | null = null;
 
@@ -360,15 +364,13 @@ export class WhisperProvider implements TranscriptionEngine {
 
     let worker = this.workerWrapper;
     if (!worker) {
-      const workerPath = app.isPackaged
-        ? path.join(__dirname, "whisper-worker-fork.js")
-        : path.join(process.cwd(), ".vite/build/whisper-worker-fork.js");
-
+      const gpu = await resolveLocalGpuDecision();
+      this.workerUseGpu = gpu.useGpu;
       logger.transcription.info(
-        `Initializing Whisper worker at: ${workerPath}`,
+        `Initializing Whisper worker (local model GPU ${gpu.useGpu ? "enabled" : "disabled"}: ${gpu.reason})`,
       );
 
-      worker = new SimpleForkWrapper(workerPath, this.getNodeBinaryPath());
+      worker = new SimpleForkWrapper("whisper-worker-fork.js");
 
       try {
         await worker.initialize();
@@ -396,7 +398,11 @@ export class WhisperProvider implements TranscriptionEngine {
     }
 
     try {
-      await worker.exec("initializeModel", [model.path, model.engine]);
+      await worker.exec("initializeModel", [
+        model.path,
+        model.engine,
+        this.workerUseGpu,
+      ]);
     } catch (error) {
       if (this.workerWrapper === worker) {
         this.workerWrapper = null;
@@ -502,23 +508,6 @@ export class WhisperProvider implements TranscriptionEngine {
 
     logger.transcription.debug("Generated initial prompt: empty");
     return "";
-  }
-
-  private getNodeBinaryPath(): string {
-    const platform = process.platform;
-    const arch = process.arch;
-    const binaryName = platform === "win32" ? "node.exe" : "node";
-
-    if (app.isPackaged) {
-      return path.join(process.resourcesPath, binaryName);
-    }
-
-    return path.join(
-      __dirname,
-      "../../node-binaries",
-      `${platform}-${arch}`,
-      binaryName,
-    );
   }
 
   dispose(): Promise<void> {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { decideWhisperGpuUse } from "../../src/pipeline/providers/transcription/whisper-gpu-policy";
+import { decideLocalGpuUse } from "../../src/pipeline/utils/local-gpu-policy";
 
-describe("decideWhisperGpuUse", () => {
+describe("decideLocalGpuUse", () => {
   it("disables GPU on Intel-only macOS x64 graphics", () => {
-    const decision = decideWhisperGpuUse(
+    const decision = decideLocalGpuUse(
       [
         {
           vendor: "Intel",
@@ -18,7 +18,7 @@ describe("decideWhisperGpuUse", () => {
   });
 
   it("keeps GPU enabled when an AMD controller is present on macOS x64", () => {
-    const decision = decideWhisperGpuUse(
+    const decision = decideLocalGpuUse(
       [
         {
           vendor: "Intel",
@@ -37,7 +37,7 @@ describe("decideWhisperGpuUse", () => {
   });
 
   it("keeps GPU enabled for AMD Radeon HD graphics on macOS x64", () => {
-    const decision = decideWhisperGpuUse(
+    const decision = decideLocalGpuUse(
       [
         {
           vendor: "AMD",
@@ -52,7 +52,7 @@ describe("decideWhisperGpuUse", () => {
   });
 
   it("keeps GPU enabled on non-x64 macOS", () => {
-    const decision = decideWhisperGpuUse(
+    const decision = decideLocalGpuUse(
       [
         {
           vendor: "Intel",
@@ -67,7 +67,7 @@ describe("decideWhisperGpuUse", () => {
   });
 
   it("keeps GPU enabled on non-macOS platforms", () => {
-    const decision = decideWhisperGpuUse(
+    const decision = decideLocalGpuUse(
       [
         {
           vendor: "Intel",
@@ -82,7 +82,7 @@ describe("decideWhisperGpuUse", () => {
   });
 
   it("keeps GPU enabled if graphics probing returns no controllers", () => {
-    const decision = decideWhisperGpuUse([], "darwin", "x64");
+    const decision = decideLocalGpuUse([], "darwin", "x64");
 
     expect(decision.useGpu).toBe(true);
   });

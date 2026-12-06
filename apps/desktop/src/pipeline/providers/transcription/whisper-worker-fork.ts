@@ -7,7 +7,6 @@
 // are fine.
 import { Parakeet, Whisper } from "@amical/whisper-wrapper";
 import { shouldDropSegment } from "../../utils/segment-filter";
-import { resolveWhisperGpuDecision } from "./whisper-gpu-policy";
 import type { LocalSpeechEngine } from "../../../constants/models";
 
 // Type definitions for IPC communication
@@ -70,6 +69,7 @@ const methods = {
   async initializeModel(
     modelPath: string,
     engine: LocalSpeechEngine,
+    useGpu: boolean,
   ): Promise<void> {
     if (loaded?.path === modelPath) {
       return; // Already initialized with same model
@@ -78,18 +78,13 @@ const methods = {
     await freeLoadedModel();
 
     // Parakeet runs on the same ggml GPU backends as Whisper.
-    const gpuDecision = await resolveWhisperGpuDecision();
-    logger.transcription.info(
-      `Local model GPU ${gpuDecision.useGpu ? "enabled" : "disabled"}: ${gpuDecision.reason}`,
-    );
-
     let model: Whisper | Parakeet;
     try {
       // The constructors load the model file.
       model =
         engine === "parakeet"
-          ? new Parakeet(modelPath, { gpu: gpuDecision.useGpu })
-          : new Whisper(modelPath, { gpu: gpuDecision.useGpu });
+          ? new Parakeet(modelPath, { gpu: useGpu })
+          : new Whisper(modelPath, { gpu: useGpu });
     } catch (e) {
       logger.transcription.error(`Failed to load ${engine} model:`, e);
       throw e;
