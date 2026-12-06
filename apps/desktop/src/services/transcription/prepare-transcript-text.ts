@@ -4,6 +4,9 @@ import {
   type RemoteFormattingProviderType,
 } from "../../pipeline/providers/formatting/remote-formatting-provider-registry";
 import { PROVIDER_TYPES } from "../../constants/provider-types";
+import { findAvailableLanguageModel } from "../../constants/models";
+import type { Model } from "../../db/schema";
+import type { LocalLlamaEngine } from "../../pipeline/providers/formatting/local-llama-engine";
 import { logger } from "../../main/logger";
 import { normalizeTranscriptionBoundaries } from "../../utils/boundary-spacing";
 import { countWords } from "../../utils/dictation-stats";
@@ -29,6 +32,7 @@ export interface PrepareTranscriptTextDependencies {
   settingsService: SettingsService;
   modelService: Pick<ModelService, "getSyncedProviderModels">;
   createFormattingProvider?: FormattingProviderFactory;
+  localLlama?: Pick<LocalLlamaEngine, "formatter">;
 }
 
 export interface PrepareTranscriptTextInput {
@@ -47,6 +51,17 @@ export interface PreparedTranscriptText {
   formattingModel?: string;
   formattingDuration?: number;
   formattingActivity?: ActivityModel;
+}
+
+function createLocalLlamaFormatter(
+  model: Model,
+  engine: Pick<LocalLlamaEngine, "formatter"> | undefined,
+): FormattingProvider | null {
+  const chatFormat = findAvailableLanguageModel(model.id)?.chatFormat;
+  if (!engine || !model.localPath || !chatFormat) {
+    return null;
+  }
+  return engine.formatter({ path: model.localPath, chatFormat });
 }
 
 async function formatWithProvider(
@@ -144,11 +159,14 @@ export async function prepareTranscriptText(
               ? (await dependencies.settingsService.getOpenAICompatibleConfig())
                   ?.baseURL
               : undefined;
-        const provider = await createFormattingProvider(
-          dependencies.settingsService,
-          model.providerType as RemoteFormattingProviderType,
-          model.id,
-        );
+        const provider =
+          model.providerType === PROVIDER_TYPES.localLlama
+            ? createLocalLlamaFormatter(model, dependencies.localLlama)
+            : await createFormattingProvider(
+                dependencies.settingsService,
+                model.providerType as RemoteFormattingProviderType,
+                model.id,
+              );
 
         if (!provider) {
           logger.transcription.warn(
@@ -176,7 +194,12 @@ export async function prepareTranscriptText(
               model.type,
               model.id,
             );
-            if (
+            if (model.providerType === PROVIDER_TYPES.localLlama) {
+              formattingActivity = activityModelForProvider(
+                PROVIDER_TYPES.localLlama,
+                model.id,
+              );
+            } else if (
               model.providerType === PROVIDER_TYPES.ollama ||
               model.providerType === PROVIDER_TYPES.openAICompatible
             ) {

@@ -4,10 +4,13 @@ import * as path from "path";
 import * as crypto from "crypto";
 import { app } from "electron";
 import {
+  AvailableLanguageModel,
   AvailableWhisperModel,
   DownloadProgress,
   ModelManagerState,
+  AVAILABLE_LANGUAGE_MODELS,
   AVAILABLE_MODELS,
+  findAvailableLanguageModel,
 } from "../constants/models";
 import { Model as DBModel, NewModel } from "../db/schema";
 import {
@@ -15,7 +18,8 @@ import {
   getDownloadedWhisperModels,
   removeModel,
   modelExists,
-  syncLocalWhisperModels,
+  syncLocalModelFiles,
+  type LocalModelTarget,
   getAllModels,
   syncModelsForProviderInstance,
   removeModelsForProviderInstance,
@@ -56,6 +60,7 @@ import {
   getSystemProviderInstanceId,
 } from "../constants/provider-types";
 import {
+  getModelSelectionKey,
   getSpeechModelIdFromStoredSelection,
   getSpeechModelSelectionKey,
   isAmicalCloudSelectionValue,
@@ -82,6 +87,54 @@ const LOCAL_MODEL_PREFERENCE = [
   "whisper-tiny",
   "parakeet-tdt-0.6b-v3",
 ];
+
+const LOCAL_SPEECH_TARGET: LocalModelTarget = {
+  providerType: PROVIDER_TYPES.localWhisper,
+  providerInstanceId: getSystemProviderInstanceId(PROVIDER_TYPES.localWhisper),
+  provider: "local-whisper",
+  type: "speech",
+  fileExtension: ".bin",
+};
+
+const LOCAL_LANGUAGE_TARGET: LocalModelTarget = {
+  providerType: PROVIDER_TYPES.localLlama,
+  providerInstanceId: getSystemProviderInstanceId(PROVIDER_TYPES.localLlama),
+  provider: getProviderDisplayName(PROVIDER_TYPES.localLlama),
+  type: "language",
+  fileExtension: ".gguf",
+};
+
+/** A downloadable model from either local catalog, with where it is recorded. */
+function findLocalCatalogModel(modelId: string):
+  | {
+      model: AvailableWhisperModel | AvailableLanguageModel;
+      target: LocalModelTarget;
+    }
+  | undefined {
+  const speech = AVAILABLE_MODELS.find((m) => m.id === modelId);
+  if (speech) {
+    return { model: speech, target: LOCAL_SPEECH_TARGET };
+  }
+  const language = findAvailableLanguageModel(modelId);
+  return language
+    ? { model: language, target: LOCAL_LANGUAGE_TARGET }
+    : undefined;
+}
+
+function syncRecordsFor(
+  catalog: Array<AvailableWhisperModel | AvailableLanguageModel>,
+) {
+  return catalog.map((model) => ({
+    id: model.id,
+    name: model.name,
+    description: model.description,
+    size: model.sizeFormatted,
+    checksum: model.checksum,
+    speed: model.speed,
+    accuracy: model.accuracy,
+    filename: model.filename,
+  }));
+}
 
 function getProviderIdentity(provider: RemoteProvider) {
   const providerType = getRemoteProviderType(provider);
@@ -266,27 +319,23 @@ class ModelService extends EventEmitter {
 
   private async initialize(): Promise<void> {
     try {
-      // Sync Whisper models with filesystem
-      const whisperModelsData = AVAILABLE_MODELS.map((model) => ({
-        id: model.id,
-        name: model.name,
-        description: model.description,
-        size: model.sizeFormatted,
-        checksum: model.checksum,
-        speed: model.speed,
-        accuracy: model.accuracy,
-        filename: model.filename,
-      }));
-
-      const syncResult = await syncLocalWhisperModels(
+      // Sync local model records with the files on disk
+      const syncResult = await syncLocalModelFiles(
         this.modelsDirectory,
-        whisperModelsData,
+        LOCAL_SPEECH_TARGET,
+        syncRecordsFor(AVAILABLE_MODELS),
+      );
+      const languageSyncResult = await syncLocalModelFiles(
+        this.modelsDirectory,
+        LOCAL_LANGUAGE_TARGET,
+        syncRecordsFor(AVAILABLE_LANGUAGE_MODELS),
       );
 
       logger.main.info("Model manager initialized", {
         added: syncResult.added,
         updated: syncResult.updated,
         removed: syncResult.removed,
+        language: languageSyncResult,
       });
 
       // Restore selected model from settings and validate availability
@@ -457,6 +506,10 @@ class ModelService extends EventEmitter {
     return AVAILABLE_MODELS;
   }
 
+  getAvailableLanguageModels(): AvailableLanguageModel[] {
+    return AVAILABLE_LANGUAGE_MODELS;
+  }
+
   // Get downloaded models from database
   async getDownloadedModels(): Promise<Record<string, DBModel>> {
     const models = await getDownloadedWhisperModels();
@@ -478,7 +531,11 @@ class ModelService extends EventEmitter {
   // Check if a model is downloaded
   // Since we only store downloaded models, just check if it exists in DB
   async isModelDownloaded(modelId: string): Promise<boolean> {
-    const models = await getModelsByProvider("local-whisper");
+    const target = findLocalCatalogModel(modelId)?.target;
+    if (!target) {
+      return false;
+    }
+    const models = await getModelsByProvider(target.providerType);
     return models.some((m) => m.id === modelId);
   }
 
@@ -494,10 +551,11 @@ class ModelService extends EventEmitter {
 
   // Download a model
   async downloadModel(modelId: string): Promise<void> {
-    const model = AVAILABLE_MODELS.find((m) => m.id === modelId);
-    if (!model) {
+    const found = findLocalCatalogModel(modelId);
+    if (!found) {
       throw new Error(`Model not found: ${modelId}`);
     }
+    const { model, target } = found;
 
     if (await this.isModelDownloaded(modelId)) {
       throw new Error(`Model already downloaded: ${modelId}`);
@@ -608,13 +666,11 @@ class ModelService extends EventEmitter {
       // Create/update model record in database with download info
       await upsertModel({
         id: model.id,
-        providerType: PROVIDER_TYPES.localWhisper,
-        providerInstanceId: getSystemProviderInstanceId(
-          PROVIDER_TYPES.localWhisper,
-        ),
-        provider: "local-whisper",
+        providerType: target.providerType,
+        providerInstanceId: target.providerInstanceId,
+        provider: target.provider,
         name: model.name,
-        type: "speech",
+        type: target.type,
         size: model.sizeFormatted,
         description: model.description,
         checksum: model.checksum,
@@ -628,9 +684,9 @@ class ModelService extends EventEmitter {
       });
 
       // Get the updated model from database
-      const downloadedModel = await getModelsByProvider("local-whisper").then(
-        (models) => models.find((m) => m.id === model.id),
-      );
+      const downloadedModel = await getModelsByProvider(
+        target.providerType,
+      ).then((models) => models.find((m) => m.id === model.id));
 
       if (!downloadedModel) {
         throw new Error("Failed to retrieve downloaded model from database");
@@ -645,19 +701,25 @@ class ModelService extends EventEmitter {
         size: stats.size,
       });
 
-      // Auto-select if this is the first model
-      const allDownloadedModels = await this.getValidDownloadedModels();
-      const downloadedModelCount = Object.keys(allDownloadedModels).length;
-      const currentSelection =
-        await this.settingsService.getDefaultSpeechModel();
+      if (target.type === "language") {
+        await this.autoSelectDownloadedLanguageModel(downloadedModel);
+      } else {
+        // Auto-select if this is the first model
+        const allDownloadedModels = await this.getValidDownloadedModels();
+        const downloadedModelCount = Object.keys(allDownloadedModels).length;
+        const currentSelection =
+          await this.settingsService.getDefaultSpeechModel();
 
-      if (downloadedModelCount === 1 && !currentSelection) {
-        await this.applySpeechModelSelection(
-          modelId,
-          "auto-first-download",
-          null,
-        );
-        logger.main.info("Auto-selected first downloaded model", { modelId });
+        if (downloadedModelCount === 1 && !currentSelection) {
+          await this.applySpeechModelSelection(
+            modelId,
+            "auto-first-download",
+            null,
+          );
+          logger.main.info("Auto-selected first downloaded model", {
+            modelId,
+          });
+        }
       }
 
       this.emit("download-complete", modelId, downloadedModel);
@@ -703,34 +765,51 @@ class ModelService extends EventEmitter {
     this.emit("download-cancelled", modelId);
   }
 
+  /**
+   * After a local language model download: make it the default language
+   * model when none is set. A formatter without its own model follows the
+   * default, so this also makes it the formatting model only when formatting
+   * had no model. Formatting stays on or off as it was.
+   */
+  private async autoSelectDownloadedLanguageModel(
+    model: DBModel,
+  ): Promise<void> {
+    const selection = getModelSelectionKey(
+      model.providerInstanceId,
+      model.type,
+      model.id,
+    );
+
+    if (!(await this.getDefaultLanguageModel())) {
+      await this.settingsService.setDefaultLanguageModel(selection);
+      this.emit(
+        "selection-changed",
+        null,
+        selection,
+        "auto-first-download",
+        "language",
+      );
+      logger.main.info("Auto-selected default language model", {
+        modelId: model.id,
+      });
+    }
+  }
+
   // Delete a downloaded model
   async deleteModel(modelId: string): Promise<void> {
-    const models = await getModelsByProvider("local-whisper");
+    const target = findLocalCatalogModel(modelId)?.target;
+    const models = target ? await getModelsByProvider(target.providerType) : [];
     const downloadedModel = models.find((m) => m.id === modelId);
 
-    if (!downloadedModel) {
+    if (!target || !downloadedModel) {
       throw new Error(`Model not found: ${modelId}`);
     }
 
-    // Check if this is the selected model BEFORE deletion
-    const currentSelection = await this.getSelectedModel();
-    const wasSelected = currentSelection === modelId;
+    // Check if this is the selected speech model BEFORE deletion
+    const wasSelected =
+      target.type === "speech" && (await this.getSelectedModel()) === modelId;
 
-    // Delete file
-    if (downloadedModel.localPath && fs.existsSync(downloadedModel.localPath)) {
-      fs.unlinkSync(downloadedModel.localPath);
-      logger.main.info("Deleted model file", {
-        modelId,
-        path: downloadedModel.localPath,
-      });
-    }
-
-    // Remove the model record from database (we only store downloaded models)
-    await removeModel(
-      downloadedModel.providerInstanceId,
-      "speech",
-      downloadedModel.id,
-    );
+    await this.deleteLocalModelFile(downloadedModel, target);
 
     // Handle selection update if needed
     if (wasSelected) {
@@ -763,10 +842,36 @@ class ModelService extends EventEmitter {
       }
     }
 
-    this.emit("model-deleted", modelId);
-
     // Validate all default models after deletion
     await this.validateAndClearInvalidDefaults();
+    await this.validateAndNormalizeFormatterConfigSelections();
+
+    // After the checks, so that listeners read the new defaults.
+    this.emit("model-deleted", modelId);
+  }
+
+  /**
+   * Delete the file, then the record (we only store downloaded models). If
+   * the file delete fails (on Windows, while the file is open), the model
+   * stays installed.
+   */
+  private async deleteLocalModelFile(
+    downloadedModel: DBModel,
+    target: LocalModelTarget,
+  ): Promise<void> {
+    if (downloadedModel.localPath && fs.existsSync(downloadedModel.localPath)) {
+      fs.unlinkSync(downloadedModel.localPath);
+      logger.main.info("Deleted model file", {
+        modelId: downloadedModel.id,
+        path: downloadedModel.localPath,
+      });
+    }
+
+    await removeModel(
+      downloadedModel.providerInstanceId,
+      target.type,
+      downloadedModel.id,
+    );
   }
 
   // Calculate file checksum (SHA-1)

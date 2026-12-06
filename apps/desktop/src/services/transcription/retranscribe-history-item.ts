@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import type { TranscriptionEngine } from "../../pipeline/core/pipeline-types";
+import type { LocalLlamaEngine } from "../../pipeline/providers/formatting/local-llama-engine";
 import {
   getTranscriptionById,
   updateTranscription,
@@ -23,6 +24,7 @@ export interface RetranscribeHistoryItemDependencies {
   settingsService: SettingsService;
   modelService: ModelService;
   telemetryService: TelemetryService;
+  localLlama?: LocalLlamaEngine;
   processVadFrames(frames: Float32Array[]): Promise<number[]>;
   engineForSelectedModel(selectedModelId: string | null): TranscriptionEngine;
   withTranscriptionLock<T>(work: () => Promise<T>): Promise<T>;
@@ -147,6 +149,7 @@ export async function retranscribeHistoryItem(
     {
       settingsService: dependencies.settingsService,
       modelService: dependencies.modelService,
+      localLlama: dependencies.localLlama,
     },
   );
   const completeTranscription = prepared.text;

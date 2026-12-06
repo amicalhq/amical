@@ -41,6 +41,9 @@ importers:
       '@amical/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      '@amical/llama-wrapper':
+        specifier: workspace:*
+        version: link:../../packages/llama-wrapper
       '@amical/types':
         specifier: workspace:*
         version: link:../../packages/types

@@ -3,6 +3,7 @@ import {
   TranscriptionEngine,
 } from "../pipeline/core/pipeline-types";
 import { WhisperProvider } from "../pipeline/providers/transcription/whisper-provider";
+import { LocalLlamaEngine } from "../pipeline/providers/formatting/local-llama-engine";
 import { AmicalCloudProvider } from "../pipeline/providers/transcription/amical-cloud-provider";
 import { ModelService } from "../services/model-service";
 import { SettingsService } from "../services/settings-service";
@@ -149,6 +150,7 @@ export type ResolvedStreamingSession = {
 export class TranscriptionService {
   private whisperEngine: WhisperProvider;
   private cloudEngine: AmicalCloudProvider;
+  private localLlama = new LocalLlamaEngine();
   private activeLiveSession: LiveTranscriptionSession | null = null;
   private historyRetryInProgress = false;
   private vadService: VADService | null;
@@ -1110,6 +1112,7 @@ export class TranscriptionService {
             {
               settingsService: service.settingsService,
               modelService: service.modelService,
+              localLlama: service.localLlama,
             },
           ),
         catch: toDependencyFailure,
@@ -1187,6 +1190,7 @@ export class TranscriptionService {
         settingsService: this.settingsService,
         modelService: this.modelService,
         telemetryService: this.telemetryService,
+        localLlama: this.localLlama,
         processVadFrames: (frames) => this.processHistoryVadFrames(frames),
         engineForSelectedModel: (selectedModelId) =>
           this.engineForSelectedModel(selectedModelId),
@@ -1228,6 +1232,14 @@ export class TranscriptionService {
   }
 
   /**
+   * Stop the local language model worker, for example before its model file
+   * is deleted (Windows cannot delete a file another process has open).
+   */
+  async releaseLocalLanguageModel(): Promise<void> {
+    await this.localLlama.release();
+  }
+
+  /**
    * Cleanup method
    */
   async dispose(): Promise<void> {
@@ -1238,6 +1250,7 @@ export class TranscriptionService {
     }
     await this.whisperEngine.dispose();
     await this.cloudEngine.dispose();
+    await this.localLlama.dispose();
     // VAD service is managed by ServiceManager
     logger.transcription.info("Transcription service disposed");
   }

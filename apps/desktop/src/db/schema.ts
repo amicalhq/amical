@@ -299,7 +299,7 @@ export const models = sqliteTable(
     context: text("context"), // Context window (e.g., "32k", "128k")
     description: text("description"),
 
-    // Local model fields (only for downloaded Whisper models)
+    // Local model fields (only for downloaded local models)
     localPath: text("local_path"), // Where file is stored on disk
     sizeBytes: integer("size_bytes"), // Actual file size in bytes
     checksum: text("checksum"), // SHA-1 hash for verification

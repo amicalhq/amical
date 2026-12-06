@@ -379,6 +379,66 @@ export const AVAILABLE_MODELS: AvailableWhisperModel[] = [
   },
 ];
 
+/** Prompt format of a local language model (from its GGUF chat template). */
+export type LocalChatFormat = "gemma4";
+
+/** A downloadable language model run on this computer with llama.cpp. */
+export interface AvailableLanguageModel {
+  id: string;
+  name: string;
+  description: string;
+  downloadUrl: string;
+  filename: string;
+  checksum: string; // SHA-1
+  size: number; // bytes
+  sizeFormatted: string;
+  features: {
+    icon: string;
+    tooltip: string;
+  }[];
+  speed: number;
+  accuracy: number;
+  chatFormat: LocalChatFormat;
+}
+
+export const AVAILABLE_LANGUAGE_MODELS: AvailableLanguageModel[] = [
+  {
+    id: "gemma-4-e2b",
+    name: "Gemma 4 E2B",
+    description: "Small, fast model for formatting on this computer.",
+    downloadUrl:
+      "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/gemma-4-E2B-it-Q4_0.gguf",
+    filename: "gemma-4-E2B-it-Q4_0.gguf",
+    checksum: "affcd6d0a85be392f7501d564ce82e3f9af7a55b",
+    size: 2841481184,
+    sizeFormatted: "~2.8 GB",
+    features: [
+      {
+        icon: "languages",
+        tooltip: "Multilingual",
+      },
+      {
+        icon: "cpu",
+        tooltip: "Uses the GPU when available",
+      },
+      {
+        icon: "memory-stick",
+        tooltip: "Needs about 3 GB of memory while in use",
+      },
+    ],
+    speed: 4.0,
+    accuracy: 3.5,
+    chatFormat: "gemma4",
+  },
+];
+
+/** The downloadable local language model with this id, if any. */
+export function findAvailableLanguageModel(
+  modelId: string,
+): AvailableLanguageModel | undefined {
+  return AVAILABLE_LANGUAGE_MODELS.find((model) => model.id === modelId);
+}
+
 /** Runtime for a local speech model id. Unknown ids and Whisper → whisper. */
 export function localSpeechEngine(modelId: string): LocalSpeechEngine {
   return AVAILABLE_MODELS.find((model) => model.id === modelId)?.type ===

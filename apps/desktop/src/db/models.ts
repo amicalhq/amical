@@ -223,12 +223,21 @@ export async function getModelsByIds(
     .where(or(...conditions));
 }
 
+/** Where the downloaded files of one kind of local model are recorded. */
+export interface LocalModelTarget {
+  providerType: string;
+  providerInstanceId: string;
+  provider: string; // value of the provider column ("local-whisper", "Local")
+  type: "speech" | "language";
+  fileExtension: string;
+}
+
 /**
- * Sync Local Whisper models with filesystem
- * Scans the models directory and syncs database records with actual files
+ * Sync local model records with the files in the models directory
  */
-export async function syncLocalWhisperModels(
+export async function syncLocalModelFiles(
   modelsDirectory: string,
+  target: LocalModelTarget,
   availableModels: Array<{
     id: string;
     name: string;
@@ -247,16 +256,14 @@ export async function syncLocalWhisperModels(
   let updated = 0;
   let removed = 0;
 
-  // Get all existing whisper models from DB
-  const existingModels = await getModelsByProvider("local-whisper");
+  const existingModels = await getModelsByProvider(target.providerType);
   const existingModelMap = new Map(existingModels.map((m) => [m.id, m]));
 
-  // Scan the models directory for .bin files
   const modelFiles = new Set<string>();
   if (fs.existsSync(modelsDirectory)) {
     const files = fs.readdirSync(modelsDirectory);
     for (const file of files) {
-      if (file.endsWith(".bin")) {
+      if (file.endsWith(target.fileExtension)) {
         modelFiles.add(file);
       }
     }
@@ -293,11 +300,11 @@ export async function syncLocalWhisperModels(
         // Add new record for found file
         await upsertModel({
           id: model.id,
-          providerType: "local-whisper",
-          providerInstanceId: "system-local-whisper",
-          provider: "local-whisper",
+          providerType: target.providerType,
+          providerInstanceId: target.providerInstanceId,
+          provider: target.provider,
           name: model.name,
-          type: "speech",
+          type: target.type,
           size: model.size,
           description: model.description,
           checksum: model.checksum,
@@ -318,7 +325,7 @@ export async function syncLocalWhisperModels(
       // File doesn't exist but we have a record with download info - remove it
       await removeModel(
         existingRecord.providerInstanceId,
-        "speech",
+        target.type,
         existingRecord.id,
       );
       removed++;
@@ -331,7 +338,7 @@ export async function syncLocalWhisperModels(
   // Remove any remaining records that don't have corresponding available models
   // (these would be orphaned records)
   for (const [, model] of existingModelMap) {
-    await removeModel(model.providerInstanceId, "speech", model.id);
+    await removeModel(model.providerInstanceId, target.type, model.id);
     removed++;
   }
 

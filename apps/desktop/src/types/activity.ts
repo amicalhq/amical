@@ -115,6 +115,7 @@ export function executionForProviderType(
 ): DictationExecution {
   switch (providerType) {
     case PROVIDER_TYPES.localWhisper:
+    case PROVIDER_TYPES.localLlama:
       return "local";
     case PROVIDER_TYPES.amical:
       return "amical_cloud";
@@ -131,7 +132,9 @@ export function activityModelForProvider(
     provider:
       providerType === PROVIDER_TYPES.localWhisper
         ? "whisper-cpp"
-        : providerType,
+        : providerType === PROVIDER_TYPES.localLlama
+          ? "llama-cpp"
+          : providerType,
     model,
     execution: executionForProviderType(providerType),
   });

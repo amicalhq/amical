@@ -2,9 +2,11 @@ import { observable } from "@trpc/server/observable";
 import { z } from "zod";
 import { createRouter, procedure } from "../trpc";
 import type { Context } from "../context";
-import type {
-  AvailableWhisperModel,
-  DownloadProgress,
+import {
+  findAvailableLanguageModel,
+  type AvailableLanguageModel,
+  type AvailableWhisperModel,
+  type DownloadProgress,
 } from "../../constants/models";
 import type { AppSettingsData, Model } from "../../db/schema";
 import type { ValidationResult } from "../../types/providers";
@@ -179,6 +181,14 @@ export const modelsRouter = createRouter({
       return models;
     }),
 
+  // Downloadable local language models (llama.cpp)
+  getAvailableLanguageModels: procedure.query(
+    async ({ ctx }): Promise<AvailableLanguageModel[]> => {
+      const modelService = ctx.services.modelService;
+      return modelService?.getAvailableLanguageModels() || [];
+    },
+  ),
+
   // Legacy endpoints (kept for backward compatibility)
   getAvailableModels: procedure.query(
     async ({ ctx }): Promise<AvailableWhisperModel[]> => {
@@ -280,6 +290,10 @@ export const modelsRouter = createRouter({
       const modelService = ctx.services.modelService;
       if (!modelService) {
         throw new Error("Model manager service not initialized");
+      }
+      // The llama worker keeps the model file open (memory-mapped).
+      if (findAvailableLanguageModel(input.modelId)) {
+        await ctx.services.transcriptionService?.releaseLocalLanguageModel();
       }
       return modelService.deleteModel(input.modelId);
     }),

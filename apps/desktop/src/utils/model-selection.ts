@@ -142,6 +142,15 @@ export function getSpeechModelSelectionKey(modelId: string): string {
   );
 }
 
+/** Selection key of a downloadable local language model (llama.cpp). */
+export function getLocalLanguageModelSelectionKey(modelId: string): string {
+  return getModelSelectionKey(
+    getSystemProviderInstanceId(PROVIDER_TYPES.localLlama),
+    "language",
+    modelId,
+  );
+}
+
 export function getSpeechModelIdFromStoredSelection(
   value: string | null | undefined,
 ): string | undefined {

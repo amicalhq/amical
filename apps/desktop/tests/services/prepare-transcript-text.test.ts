@@ -324,6 +324,51 @@ describe("prepareTranscriptText", () => {
       execution: "provider_cloud",
     });
   });
+
+  it("formats with a downloaded local language model on this computer", async () => {
+    const format = vi.fn(async () => "Formatted locally.");
+    const formatter = vi.fn(() => ({ name: "local-llama", format }));
+    const createFormattingProvider = vi.fn();
+    const modelId = "system-local-llama::language::gemma-4-e2b";
+
+    const result = await prepareTranscriptText(
+      {
+        text: "formatted locally",
+        usedCloudProvider: false,
+        context: createContext(),
+      },
+      {
+        ...createDependencies({
+          formatterConfig: { enabled: true, modelId },
+          models: [
+            createFormatterModel({
+              id: "gemma-4-e2b",
+              providerType: PROVIDER_TYPES.localLlama,
+              providerInstanceId: "system-local-llama",
+              provider: "Local",
+              localPath: "/models/gemma-4-E2B-it-Q4_0.gguf",
+            }),
+          ],
+          createFormattingProvider:
+            createFormattingProvider as PrepareTranscriptTextDependencies["createFormattingProvider"],
+        }),
+        localLlama: { formatter },
+      },
+    );
+
+    expect(formatter).toHaveBeenCalledWith({
+      path: "/models/gemma-4-E2B-it-Q4_0.gguf",
+      chatFormat: "gemma4",
+    });
+    expect(createFormattingProvider).not.toHaveBeenCalled();
+    expect(result.text).toBe("Formatted locally. ");
+    expect(result.formattingModel).toBe(modelId);
+    expect(result.formattingActivity).toEqual({
+      provider: "llama-cpp",
+      model: "gemma-4-e2b",
+      execution: "local",
+    });
+  });
 });
 
 describe("transcription result helpers", () => {
