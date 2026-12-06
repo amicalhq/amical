@@ -29,13 +29,15 @@ import {
   type ActivityModel,
 } from "../../types/activity";
 
-type FormattingProviderFactory = typeof createRemoteFormattingProvider;
+export type FormattingProviderFactory = (
+  settingsService: SettingsService,
+  model: Model,
+) => Promise<FormattingProvider | null>;
 
 export interface PrepareTranscriptTextDependencies {
   settingsService: SettingsService;
   modelService: Pick<ModelService, "getSyncedProviderModels">;
-  createFormattingProvider?: FormattingProviderFactory;
-  localLlama?: Pick<LocalLlamaEngine, "formatter">;
+  createFormattingProvider: FormattingProviderFactory;
 }
 
 export interface PrepareTranscriptTextInput {
@@ -61,15 +63,29 @@ type FormatterModelDependencies = Pick<
   "settingsService" | "modelService"
 >;
 
-async function findLanguageModel(
+/**
+ * The language model a formatter selection points to: the selected model,
+ * else the default language model. Shared by formatting and prewarm, so both
+ * pick the same model.
+ */
+async function resolveFormatterLanguageModel(
   dependencies: FormatterModelDependencies,
-  modelId: string,
-): Promise<Model | undefined> {
+  configuredModelId: string | undefined,
+): Promise<{ modelId?: string; model?: Model }> {
+  const modelId =
+    configuredModelId ||
+    (await dependencies.settingsService.getDefaultLanguageModel());
+  if (!modelId) {
+    return {};
+  }
   const allModels = await dependencies.modelService.getSyncedProviderModels();
-  return findModelBySelectionValue(
-    allModels.filter((entry) => entry.type === "language"),
+  return {
     modelId,
-  );
+    model: findModelBySelectionValue(
+      allModels.filter((entry) => entry.type === "language"),
+      modelId,
+    ),
+  };
 }
 
 function localLlamaModelFor(model: Model): LocalLlamaModel | null {
@@ -91,23 +107,31 @@ export async function findLocalFormattingModel(
   ) {
     return null;
   }
-  const modelId =
-    formatterConfig.modelId ||
-    (await dependencies.settingsService.getDefaultLanguageModel());
-  const model = modelId
-    ? await findLanguageModel(dependencies, modelId)
-    : undefined;
+  const { model } = await resolveFormatterLanguageModel(
+    dependencies,
+    formatterConfig.modelId,
+  );
   return model?.providerType === PROVIDER_TYPES.localLlama
     ? localLlamaModelFor(model)
     : null;
 }
 
-function createLocalLlamaFormatter(
-  model: Model,
-  engine: Pick<LocalLlamaEngine, "formatter"> | undefined,
-): FormattingProvider | null {
-  const localModel = localLlamaModelFor(model);
-  return engine && localModel ? engine.formatter(localModel) : null;
+/** Creates the formatter of a language model: a local model runs on the
+ * llama engine, the others call their provider. */
+export function formattingProviderFactory(
+  localLlama: Pick<LocalLlamaEngine, "formatter">,
+): FormattingProviderFactory {
+  return async (settingsService, model) => {
+    if (model.providerType !== PROVIDER_TYPES.localLlama) {
+      return createRemoteFormattingProvider(
+        settingsService,
+        model.providerType as RemoteFormattingProviderType,
+        model.id,
+      );
+    }
+    const localModel = localLlamaModelFor(model);
+    return localModel ? localLlama.formatter(localModel) : null;
+  };
 }
 
 async function formatWithProvider(
@@ -175,24 +199,20 @@ export async function prepareTranscriptText(
       );
     }
   } else {
-    const modelId =
-      formatterConfig.modelId ||
-      (await dependencies.settingsService.getDefaultLanguageModel());
+    const { modelId, model } = await resolveFormatterLanguageModel(
+      dependencies,
+      formatterConfig.modelId,
+    );
     if (!modelId) {
       logger.transcription.debug(
         "Formatting skipped: no default language model",
       );
     } else {
-      const model = await findLanguageModel(dependencies, modelId);
-
       if (!model) {
         logger.transcription.warn("Formatting skipped: model not found", {
           modelId,
         });
       } else if (model.providerType !== PROVIDER_TYPES.localWhisper) {
-        const createFormattingProvider =
-          dependencies.createFormattingProvider ??
-          createRemoteFormattingProvider;
         const activityEndpoint =
           model.providerType === PROVIDER_TYPES.ollama
             ? (await dependencies.settingsService.getOllamaConfig())?.url
@@ -200,14 +220,10 @@ export async function prepareTranscriptText(
               ? (await dependencies.settingsService.getOpenAICompatibleConfig())
                   ?.baseURL
               : undefined;
-        const provider =
-          model.providerType === PROVIDER_TYPES.localLlama
-            ? createLocalLlamaFormatter(model, dependencies.localLlama)
-            : await createFormattingProvider(
-                dependencies.settingsService,
-                model.providerType as RemoteFormattingProviderType,
-                model.id,
-              );
+        const provider = await dependencies.createFormattingProvider(
+          dependencies.settingsService,
+          model,
+        );
 
         if (!provider) {
           logger.transcription.warn(

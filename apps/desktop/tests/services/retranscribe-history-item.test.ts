@@ -93,6 +93,7 @@ function makeDependencies(
     telemetryService: {
       trackTranscriptionCompleted: vi.fn(),
     } as unknown as RetranscribeHistoryItemDependencies["telemetryService"],
+    createFormattingProvider: vi.fn(async () => null),
     processVadFrames: vi.fn(async (frames: Float32Array[]) =>
       frames.map((_, index) => index / 10),
     ),

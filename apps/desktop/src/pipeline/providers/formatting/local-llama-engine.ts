@@ -40,9 +40,10 @@ export interface LocalLlamaModel {
  */
 export class LocalLlamaEngine {
   private worker: SimpleForkWrapper | null = null;
+  // Taken when the worker starts; used for each model the worker loads.
+  private workerUseGpu = true;
   private idleTimer: NodeJS.Timeout | null = null;
   private disposed = false;
-  private useGpu: Promise<boolean> | null = null;
   // Stop the worker (and free the model's ~3 GB) after this long without
   // use; null = keep it loaded.
   private idleUnloadMs: number | null =
@@ -50,37 +51,24 @@ export class LocalLlamaEngine {
   private readonly mutex = new Mutex();
 
   /** @param isBusy while true (e.g. during a recording), never unload. */
-  constructor(private readonly isBusy: () => boolean = () => false) {}
+  constructor(private readonly isBusy: () => boolean) {}
 
   /** Load the model ahead of use, for example while the user speaks. */
   prewarm(model: LocalLlamaModel): Promise<void> {
-    return this.mutex.runExclusive(async () => {
-      if (this.disposed) {
-        return;
-      }
-      this.clearIdleTimer();
-      try {
-        await this.loadModel(model);
-      } catch (error) {
-        await this.stopWorker();
-        throw error;
-      } finally {
-        this.armIdleTimer();
-      }
-    });
+    return this.withModel(model, async () => {});
   }
 
   formatter(model: LocalLlamaModel): FormattingProvider {
     return {
       name: "local-llama",
-      format: (params) => this.format(model, params),
+      format: (params) =>
+        this.withModel(model, (worker) => this.format(worker, model, params)),
     };
   }
 
   /** Unload after this many idle minutes; 0 = keep the model loaded. */
   setIdleUnloadMinutes(minutes: number): void {
     this.idleUnloadMs = minutes > 0 ? minutes * MINUTE_MS : null;
-    this.clearIdleTimer();
     this.armIdleTimer();
   }
 
@@ -94,53 +82,23 @@ export class LocalLlamaEngine {
     await this.release();
   }
 
-  private format(model: LocalLlamaModel, params: FormatParams) {
+  /**
+   * Run work with the model loaded, one call at a time. The idle timer is
+   * paused during the work; on an error the worker is stopped, so the next
+   * call starts clean (the worker may have crashed or lost the model).
+   */
+  private withModel<T>(
+    model: LocalLlamaModel,
+    work: (worker: SimpleForkWrapper) => Promise<T>,
+  ): Promise<T> {
     return this.mutex.runExclusive(async () => {
       if (this.disposed) {
         throw new Error("Local language model engine is disposed");
       }
       this.clearIdleTimer();
       try {
-        const worker = await this.loadModel(model);
-        const { systemPrompt, userPrompt } = constructFormatterPrompt(
-          params.context,
-        );
-        const prompt = buildLocalLlamaPrompt(
-          model.chatFormat,
-          systemPrompt,
-          userPrompt(params.text),
-        );
-        const inputTokens = await worker.exec<number>("countTokens", [
-          params.text,
-        ]);
-        const result = await worker.exec<GenerateResult>("generate", [
-          prompt,
-          outputTokenLimit(inputTokens),
-        ]);
-        logger.pipeline.debug("Local formatting timings", {
-          promptTokens: result.promptTokens,
-          promptMs: Math.round(result.promptMs),
-          generatedTokens: result.generatedTokens,
-          generateMs: Math.round(result.generateMs),
-          stopReason: result.stopReason,
-        });
-
-        const extraction = extractFormattedText(
-          LOCAL_LLAMA_PREFILL + result.text,
-          params.text,
-        );
-        if (extraction.usedFallback) {
-          logger.pipeline.warn(
-            {
-              reason: extraction.reason,
-              rawResponseLength: result.text.length,
-            },
-            "Formatting XML extraction failed, returning original text",
-          );
-        }
-        return extraction.text;
+        return await work(await this.loadModel(model));
       } catch (error) {
-        // Start clean next time: the worker may have crashed or lost the model.
         await this.stopWorker();
         throw error;
       } finally {
@@ -149,18 +107,60 @@ export class LocalLlamaEngine {
     });
   }
 
+  private async format(
+    worker: SimpleForkWrapper,
+    model: LocalLlamaModel,
+    params: FormatParams,
+  ): Promise<string> {
+    const { systemPrompt, userPrompt } = constructFormatterPrompt(
+      params.context,
+    );
+    const prompt = buildLocalLlamaPrompt(
+      model.chatFormat,
+      systemPrompt,
+      userPrompt(params.text),
+    );
+    const inputTokens = await worker.exec<number>("countTokens", [params.text]);
+    const result = await worker.exec<GenerateResult>("generate", [
+      prompt,
+      outputTokenLimit(inputTokens),
+    ]);
+    logger.pipeline.debug("Local formatting timings", {
+      promptTokens: result.promptTokens,
+      promptMs: Math.round(result.promptMs),
+      generatedTokens: result.generatedTokens,
+      generateMs: Math.round(result.generateMs),
+      stopReason: result.stopReason,
+    });
+
+    const extraction = extractFormattedText(
+      LOCAL_LLAMA_PREFILL + result.text,
+      params.text,
+    );
+    if (extraction.usedFallback) {
+      logger.pipeline.warn(
+        {
+          reason: extraction.reason,
+          rawResponseLength: result.text.length,
+        },
+        "Formatting XML extraction failed, returning original text",
+      );
+    }
+    return extraction.text;
+  }
+
   /** Starts the worker if needed; the worker skips loading the same model. */
   private async loadModel(model: LocalLlamaModel): Promise<SimpleForkWrapper> {
-    const worker = (this.worker ??= new SimpleForkWrapper(
-      "llama-worker-fork.js",
-    ));
-    // Probed once: on Intel Macs this runs system_profiler.
-    this.useGpu ??= resolveLocalGpuDecision().then((gpu) => {
-      logger.pipeline.info(`Local language model GPU: ${gpu.reason}`);
-      return gpu.useGpu;
-    });
-    await worker.exec("loadModel", [model.path, await this.useGpu]);
-    return worker;
+    if (!this.worker) {
+      const gpu = await resolveLocalGpuDecision();
+      this.workerUseGpu = gpu.useGpu;
+      logger.pipeline.info(
+        `Starting local language model worker (GPU ${gpu.useGpu ? "enabled" : "disabled"}: ${gpu.reason})`,
+      );
+      this.worker = new SimpleForkWrapper("llama-worker-fork.js");
+    }
+    await this.worker.exec("loadModel", [model.path, this.workerUseGpu]);
+    return this.worker;
   }
 
   private async stopWorker(): Promise<void> {
@@ -170,8 +170,10 @@ export class LocalLlamaEngine {
     await worker?.terminate();
   }
 
+  /** (Re)start the idle timer; no timer without a worker or when kept loaded. */
   private armIdleTimer(): void {
-    if (this.disposed || !this.worker || this.idleUnloadMs === null) {
+    this.clearIdleTimer();
+    if (!this.worker || this.idleUnloadMs === null) {
       return;
     }
     this.idleTimer = setTimeout(() => {

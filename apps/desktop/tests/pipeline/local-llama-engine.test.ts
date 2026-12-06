@@ -1,0 +1,132 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const workerMocks = vi.hoisted(() => ({
+  construct: vi.fn(),
+  exec: vi.fn<(method: string, args: unknown[]) => Promise<unknown>>(),
+  terminate: vi.fn<() => Promise<void>>(),
+}));
+
+vi.mock("../../src/pipeline/utils/simple-fork-wrapper", () => ({
+  SimpleForkWrapper: class {
+    constructor(workerFileName: string) {
+      workerMocks.construct(workerFileName);
+    }
+
+    exec(method: string, args: unknown[]) {
+      return workerMocks.exec(method, args);
+    }
+
+    terminate() {
+      return workerMocks.terminate();
+    }
+  },
+}));
+
+vi.mock("../../src/pipeline/utils/local-gpu-policy", () => ({
+  resolveLocalGpuDecision: async () => ({ useGpu: false, reason: "test" }),
+}));
+
+import {
+  LocalLlamaEngine,
+  type LocalLlamaModel,
+} from "../../src/pipeline/providers/formatting/local-llama-engine";
+
+const MINUTE_MS = 60 * 1000;
+const model: LocalLlamaModel = {
+  path: "/models/gemma.gguf",
+  chatFormat: "gemma4",
+};
+const params = { text: "hello world", context: {} };
+
+describe("LocalLlamaEngine", () => {
+  let busy: boolean;
+  let engine: LocalLlamaEngine;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    busy = false;
+    engine = new LocalLlamaEngine(() => busy);
+    workerMocks.terminate.mockResolvedValue(undefined);
+    workerMocks.exec.mockImplementation(async (method) => {
+      switch (method) {
+        case "countTokens":
+          return 400;
+        case "generate":
+          return {
+            text: "Hello, world.</formatted_text>",
+            promptTokens: 500,
+            generatedTokens: 5,
+            promptMs: 1,
+            generateMs: 1,
+            stopReason: "eog",
+          };
+        default:
+          return undefined;
+      }
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("formats in one worker, with an output limit that scales with the input", async () => {
+    const formatter = engine.formatter(model);
+
+    await expect(formatter.format(params)).resolves.toBe("Hello, world.");
+    await expect(formatter.format(params)).resolves.toBe("Hello, world.");
+
+    expect(workerMocks.construct).toHaveBeenCalledExactlyOnceWith(
+      "llama-worker-fork.js",
+    );
+    expect(workerMocks.exec).toHaveBeenCalledWith("loadModel", [
+      model.path,
+      false,
+    ]);
+    // 400 input tokens × 1.15 + 64
+    expect(workerMocks.exec).toHaveBeenCalledWith("generate", [
+      expect.stringContaining("hello world"),
+      524,
+    ]);
+  });
+
+  it("stops the worker after a failed call; the next call starts a new one", async () => {
+    workerMocks.exec.mockRejectedValueOnce(new Error("model failed to load"));
+
+    await expect(engine.formatter(model).format(params)).rejects.toThrow(
+      "model failed to load",
+    );
+    expect(workerMocks.terminate).toHaveBeenCalledOnce();
+
+    await expect(engine.formatter(model).format(params)).resolves.toBe(
+      "Hello, world.",
+    );
+    expect(workerMocks.construct).toHaveBeenCalledTimes(2);
+  });
+
+  it("unloads after the idle time, not while busy, never when kept loaded", async () => {
+    vi.useFakeTimers();
+    engine.setIdleUnloadMinutes(0);
+    await engine.prewarm(model);
+    await vi.advanceTimersByTimeAsync(120 * MINUTE_MS);
+    expect(workerMocks.terminate).not.toHaveBeenCalled();
+
+    busy = true;
+    engine.setIdleUnloadMinutes(10);
+    await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
+    expect(workerMocks.terminate).not.toHaveBeenCalled();
+
+    busy = false;
+    await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
+    expect(workerMocks.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("rejects calls after dispose", async () => {
+    await engine.prewarm(model);
+    await engine.dispose();
+
+    expect(workerMocks.terminate).toHaveBeenCalledOnce();
+    await expect(engine.prewarm(model)).rejects.toThrow("disposed");
+    expect(workerMocks.construct).toHaveBeenCalledOnce();
+  });
+});

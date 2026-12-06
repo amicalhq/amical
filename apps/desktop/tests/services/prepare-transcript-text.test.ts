@@ -5,6 +5,7 @@ import type { SettingsService } from "../../src/services/settings-service";
 import {
   accumulateTranscriptionResult,
   findLocalFormattingModel,
+  formattingProviderFactory,
   mergeDetectedLanguage,
   prepareTranscriptText,
   type PrepareTranscriptTextDependencies,
@@ -44,6 +45,15 @@ function createFormatterModel(
     ...overrides,
   };
 }
+
+const localModel = createFormatterModel({
+  id: "gemma-4-e2b",
+  providerType: PROVIDER_TYPES.localLlama,
+  providerInstanceId: "system-local-llama",
+  provider: "Local",
+  localPath: "/models/gemma-4-E2B-it-Q4_0.gguf",
+});
+const localKey = "system-local-llama::language::gemma-4-e2b";
 
 function createContext(
   overrides: Partial<DictationContext> = {},
@@ -94,7 +104,8 @@ function createDependencies(options?: {
   return {
     settingsService,
     modelService,
-    createFormattingProvider: options?.createFormattingProvider,
+    createFormattingProvider:
+      options?.createFormattingProvider ?? vi.fn(async () => null),
   };
 }
 
@@ -329,8 +340,6 @@ describe("prepareTranscriptText", () => {
   it("formats with a downloaded local language model on this computer", async () => {
     const format = vi.fn(async () => "Formatted locally.");
     const formatter = vi.fn(() => ({ name: "local-llama", format }));
-    const createFormattingProvider = vi.fn();
-    const modelId = "system-local-llama::language::gemma-4-e2b";
 
     const result = await prepareTranscriptText(
       {
@@ -338,32 +347,19 @@ describe("prepareTranscriptText", () => {
         usedCloudProvider: false,
         context: createContext(),
       },
-      {
-        ...createDependencies({
-          formatterConfig: { enabled: true, modelId },
-          models: [
-            createFormatterModel({
-              id: "gemma-4-e2b",
-              providerType: PROVIDER_TYPES.localLlama,
-              providerInstanceId: "system-local-llama",
-              provider: "Local",
-              localPath: "/models/gemma-4-E2B-it-Q4_0.gguf",
-            }),
-          ],
-          createFormattingProvider:
-            createFormattingProvider as PrepareTranscriptTextDependencies["createFormattingProvider"],
-        }),
-        localLlama: { formatter },
-      },
+      createDependencies({
+        formatterConfig: { enabled: true, modelId: localKey },
+        models: [localModel],
+        createFormattingProvider: formattingProviderFactory({ formatter }),
+      }),
     );
 
     expect(formatter).toHaveBeenCalledWith({
       path: "/models/gemma-4-E2B-it-Q4_0.gguf",
       chatFormat: "gemma4",
     });
-    expect(createFormattingProvider).not.toHaveBeenCalled();
     expect(result.text).toBe("Formatted locally. ");
-    expect(result.formattingModel).toBe(modelId);
+    expect(result.formattingModel).toBe(localKey);
     expect(result.formattingActivity).toEqual({
       provider: "llama-cpp",
       model: "gemma-4-e2b",
@@ -373,15 +369,6 @@ describe("prepareTranscriptText", () => {
 });
 
 describe("findLocalFormattingModel", () => {
-  const localModel = createFormatterModel({
-    id: "gemma-4-e2b",
-    providerType: PROVIDER_TYPES.localLlama,
-    providerInstanceId: "system-local-llama",
-    provider: "Local",
-    localPath: "/models/gemma-4-E2B-it-Q4_0.gguf",
-  });
-  const localKey = "system-local-llama::language::gemma-4-e2b";
-
   it("finds the downloaded local model that formatting will use", async () => {
     await expect(
       findLocalFormattingModel(

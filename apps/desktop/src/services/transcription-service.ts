@@ -42,6 +42,7 @@ import { loadDictationContext } from "./transcription/load-dictation-context";
 import {
   accumulateTranscriptionResult,
   findLocalFormattingModel,
+  formattingProviderFactory,
   mergeDetectedLanguage,
   prepareTranscriptText,
 } from "./transcription/prepare-transcript-text";
@@ -164,6 +165,9 @@ export class TranscriptionService {
   // Never unloads during a recording or a history retry.
   private localLlama = new LocalLlamaEngine(
     () => this.activeLiveSession !== null || this.historyRetryInProgress,
+  );
+  private readonly createFormattingProvider = formattingProviderFactory(
+    this.localLlama,
   );
   private activeLiveSession: LiveTranscriptionSession | null = null;
   private historyRetryInProgress = false;
@@ -1181,7 +1185,7 @@ export class TranscriptionService {
             {
               settingsService: service.settingsService,
               modelService: service.modelService,
-              localLlama: service.localLlama,
+              createFormattingProvider: service.createFormattingProvider,
             },
           ),
         catch: toDependencyFailure,
@@ -1259,7 +1263,7 @@ export class TranscriptionService {
         settingsService: this.settingsService,
         modelService: this.modelService,
         telemetryService: this.telemetryService,
-        localLlama: this.localLlama,
+        createFormattingProvider: this.createFormattingProvider,
         processVadFrames: (frames) => this.processHistoryVadFrames(frames),
         engineForSelectedModel: (selectedModelId) =>
           this.engineForSelectedModel(selectedModelId),
