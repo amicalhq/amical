@@ -1288,6 +1288,7 @@
         },
         "actions": {
           "downloadTitle": "클릭하여 다운로드",
+          "downloadAria": "{{modelName}} 다운로드",
           "cancelDownloadTitle": "클릭하여 다운로드 취소",
           "cancelDownloadAria": "{{modelName}} 다운로드 취소",
           "deleteTitle": "클릭하여 모델 삭제",

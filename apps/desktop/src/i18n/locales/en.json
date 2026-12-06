@@ -1285,6 +1285,7 @@
         },
         "actions": {
           "downloadTitle": "Click to download",
+          "downloadAria": "Download {{modelName}}",
           "cancelDownloadTitle": "Click to cancel download",
           "cancelDownloadAria": "Cancel downloading {{modelName}}",
           "deleteTitle": "Click to delete model",

@@ -1288,6 +1288,7 @@
         },
         "actions": {
           "downloadTitle": "Haz clic para descargar",
+          "downloadAria": "Descargar {{modelName}}",
           "cancelDownloadTitle": "Haz clic para cancelar la descarga",
           "cancelDownloadAria": "Cancelar descarga de {{modelName}}",
           "deleteTitle": "Haz clic para eliminar el modelo",

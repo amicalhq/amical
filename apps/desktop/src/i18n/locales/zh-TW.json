@@ -1288,6 +1288,7 @@
         },
         "actions": {
           "downloadTitle": "點擊下載",
+          "downloadAria": "下載 {{modelName}}",
           "cancelDownloadTitle": "點擊取消下載",
           "cancelDownloadAria": "取消下載 {{modelName}}",
           "deleteTitle": "點擊刪除模型",
