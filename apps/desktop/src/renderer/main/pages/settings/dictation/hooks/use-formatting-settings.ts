@@ -6,10 +6,15 @@ import { useTranslation } from "react-i18next";
 
 import type { ComboboxOption } from "@/components/ui/combobox";
 import {
+  getLocalLanguageModelSelectionKey,
   getModelSelectionKey,
   getSpeechModelSelectionKey,
   resolveStoredModelSelectionValue,
 } from "@/utils/model-selection";
+import {
+  PROVIDER_TYPES,
+  getProviderDisplayName,
+} from "@/constants/provider-types";
 
 interface UseFormattingSettingsReturn {
   // State
@@ -41,6 +46,8 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
   const languageModelsQuery = api.models.getModels.useQuery({
     type: "language",
   });
+  const localLanguageModelsQuery =
+    api.models.getAvailableLanguageModels.useQuery();
   const speechModelQuery = api.models.getDefaultModel.useQuery({
     type: "speech",
   });
@@ -103,6 +110,11 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
       if (modelType === "speech") {
         utils.settings.getFormatterConfig.invalidate();
         utils.models.getDefaultModel.invalidate({ type: "speech" });
+      } else if (modelType === "language") {
+        // A local model download can pick the formatting model.
+        utils.settings.getFormatterConfig.invalidate();
+        utils.models.getModels.invalidate({ type: "language" });
+        utils.models.getDefaultModel.invalidate({ type: "language" });
       }
     },
     onError: (error) => {
@@ -162,13 +174,28 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
       label: `${model.name} (${model.provider})`,
     }));
 
-    return [...options, ...languageOptions];
+    // Local models that are not downloaded yet: shown, not selectable.
+    const localLabel = getProviderDisplayName(PROVIDER_TYPES.localLlama);
+    const downloadedValues = new Set(languageOptions.map((o) => o.value));
+    const notDownloadedLocalOptions = (localLanguageModelsQuery.data ?? [])
+      .map((local) => ({
+        value: getLocalLanguageModelSelectionKey(local.id),
+        label: `${local.name} (${localLabel})`,
+        disabled: true,
+        disabledReason: t(
+          "settings.dictation.formatting.disabledReason.notDownloaded",
+        ),
+      }))
+      .filter((option) => !downloadedValues.has(option.value));
+
+    return [...options, ...languageOptions, ...notDownloadedLocalOptions];
   }, [
     canUseCloudFormatting,
     isCloudSpeechSelected,
     isAuthenticated,
     cloudFormattingOptionValue,
     languageModels,
+    localLanguageModelsQuery.data,
     t,
   ]);
 

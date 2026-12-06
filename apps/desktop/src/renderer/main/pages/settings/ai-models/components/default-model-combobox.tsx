@@ -10,7 +10,7 @@ import {
   findModelBySelectionValue,
   getModelSelectionKey,
 } from "@/utils/model-selection";
-import { useLocalTranscriptionSupported } from "@/hooks/useLocalTranscriptionSupported";
+import { useLocalModelSupported } from "@/hooks/useLocalModelSupported";
 
 interface DefaultModelComboboxProps {
   modelType: "speech" | "language" | "embedding";
@@ -45,7 +45,7 @@ export default function DefaultModelCombobox({
   // Local (on-device) speech models require macOS 15+. Only relevant for the
   // speech picker, so the check is skipped for language/embedding.
   const { localSupported, isLoading: localSupportedLoading } =
-    useLocalTranscriptionSupported({ enabled: modelType === "speech" });
+    useLocalModelSupported({ enabled: modelType === "speech" });
 
   // Subscribe to model selection changes
   api.models.onSelectionChanged.useSubscription(undefined, {

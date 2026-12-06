@@ -895,7 +895,8 @@
         "disabledReason": {
           "cloudAndSignIn": "Amical Cloud文字起こしとログインが必要です",
           "cloud": "Amical Cloud文字起こしが必要です",
-          "signIn": "ログインが必要です"
+          "signIn": "ログインが必要です",
+          "notDownloaded": "未ダウンロードです。AIモデル › 言語 からダウンロードしてください。"
         },
         "manageLanguageModels": "言語モデルを管理",
         "modelLabel": "フォーマットモデル",
@@ -908,6 +909,7 @@
         "cloudReady": "Amical Cloudフォーマットを使用中。",
         "noLanguageModels": "フォーマットは実行されません - 言語モデルがありません。",
         "syncLanguageModels": "言語モデルを同期",
+        "downloadLocalModel": "ローカルモデルをダウンロード",
         "toast": {
           "saveFailed": "フォーマット設定の保存に失敗しました。もう一度お試しください。",
           "loginInBrowser": "ブラウザでログインを完了してください",
@@ -1319,6 +1321,20 @@
           "loginStartFailed": "ログインプロセスの開始に失敗しました",
           "downloadFailed": "ダウンロードに失敗しました: {{message}}",
           "loginSuccess": "ログインに成功しました！"
+        }
+      },
+      "language": {
+        "tabs": {
+          "local": "ローカル",
+          "providers": "プロバイダー"
+        },
+        "local": {
+          "description": "モデルをダウンロードすると、このコンピューター上で音声入力を整形できます。",
+          "table": {
+            "quality": "品質"
+          },
+          "default": "デフォルト",
+          "footnote": "整形に使用します。使用中は約 3 GB の空きメモリが必要です。"
         }
       }
     }

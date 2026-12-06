@@ -2,7 +2,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import {
   Tooltip,
@@ -132,12 +132,26 @@ export function FormattingSettings() {
                   <span>
                     {t("settings.dictation.formatting.noLanguageModels")}
                   </span>
-                  <Link to="/settings/ai-models" search={{ tab: "language" }}>
-                    <Button variant="outline" size="sm">
-                      <Plus className="w-4 h-4 mr-1" />
-                      {t("settings.dictation.formatting.syncLanguageModels")}
-                    </Button>
-                  </Link>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Link
+                      to="/settings/ai-models"
+                      search={{ tab: "language", languageTab: "local" }}
+                    >
+                      <Button variant="outline" size="sm">
+                        <Download className="w-4 h-4 mr-1" />
+                        {t("settings.dictation.formatting.downloadLocalModel")}
+                      </Button>
+                    </Link>
+                    <Link
+                      to="/settings/ai-models"
+                      search={{ tab: "language", languageTab: "providers" }}
+                    >
+                      <Button variant="outline" size="sm">
+                        <Plus className="w-4 h-4 mr-1" />
+                        {t("settings.dictation.formatting.syncLanguageModels")}
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               )}
             </div>

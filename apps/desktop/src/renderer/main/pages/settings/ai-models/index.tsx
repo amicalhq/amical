@@ -11,7 +11,7 @@ const routeApi = getRouteApi("/_app/settings/ai-models");
 export default function AIModelsSettingsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { tab } = routeApi.useSearch();
+  const { tab, languageTab } = routeApi.useSearch();
 
   return (
     <div>
@@ -38,7 +38,15 @@ export default function AIModelsSettingsPage() {
           <SpeechTab />
         </TabsContent>
         <TabsContent value="language">
-          <LanguageTab />
+          <LanguageTab
+            section={languageTab}
+            onSectionChange={(section) => {
+              navigate({
+                to: "/settings/ai-models",
+                search: { tab: "language", languageTab: section },
+              });
+            }}
+          />
         </TabsContent>
       </Tabs>
     </div>

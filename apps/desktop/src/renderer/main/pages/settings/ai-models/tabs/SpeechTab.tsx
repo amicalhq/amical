@@ -37,7 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { api } from "@/trpc/react";
-import { useLocalTranscriptionSupported } from "@/hooks/useLocalTranscriptionSupported";
+import { useLocalModelSupported } from "@/hooks/useLocalModelSupported";
 import { useTranslation } from "react-i18next";
 
 export default function SpeechTab() {
@@ -57,7 +57,7 @@ export default function SpeechTab() {
     api.models.isTranscriptionAvailable.useQuery();
   const selectedModelQuery = api.models.getSelectedModel.useQuery();
   const { localSupported, isLoading: localSupportedLoading } =
-    useLocalTranscriptionSupported();
+    useLocalModelSupported();
 
   const utils = api.useUtils();
   const modelActions = useLocalModelActions(() => {

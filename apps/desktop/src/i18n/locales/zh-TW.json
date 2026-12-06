@@ -895,7 +895,8 @@
         "disabledReason": {
           "cloudAndSignIn": "需要 Amical Cloud 轉錄並登入",
           "cloud": "需要 Amical Cloud 轉錄",
-          "signIn": "需要登入"
+          "signIn": "需要登入",
+          "notDownloaded": "尚未下載。請至 AI 模型 › 語言 下載。"
         },
         "manageLanguageModels": "管理語言模型",
         "modelLabel": "格式化模型",
@@ -908,6 +909,7 @@
         "cloudReady": "正在使用 Amical Cloud 格式化。",
         "noLanguageModels": "缺少可用的語言模型，無法進行格式化。",
         "syncLanguageModels": "同步語言模型",
+        "downloadLocalModel": "下載本機模型",
         "toast": {
           "saveFailed": "無法儲存格式設定，請稍後再試。",
           "loginInBrowser": "請在瀏覽器中完成登入",
@@ -1319,6 +1321,20 @@
           "loginStartFailed": "啟動登入程序時發生錯誤",
           "downloadFailed": "下載發生錯誤：{{message}}",
           "loginSuccess": "順利完成登入！"
+        }
+      },
+      "language": {
+        "tabs": {
+          "local": "本機",
+          "providers": "供應商"
+        },
+        "local": {
+          "description": "下載模型後，即可在這台電腦上格式化您的聽寫內容。",
+          "table": {
+            "quality": "品質"
+          },
+          "default": "預設",
+          "footnote": "用於格式化。使用時需要約 3 GB 的可用記憶體。"
         }
       }
     }

@@ -21,7 +21,7 @@ import {
   WorkerInitFailed,
   isLocalWhisperError,
 } from "../../../types/errors";
-import { isLocalTranscriptionSupported } from "../../../utils/os-version";
+import { isLocalModelSupported } from "../../../utils/os-version";
 import { extractSpeechFromVad } from "../../utils/vad-audio-filter";
 import { buildWhisperPrompt } from "./whisper-prompt";
 import { baseLanguageCode } from "../../../constants/languages";
@@ -356,7 +356,7 @@ export class WhisperProvider implements TranscriptionEngine {
     // On-device transcription requires macOS 15+ (the bundled bindings only
     // load there). Refuse before forking the worker so the native binding is
     // never loaded on an unsupported OS.
-    if (!isLocalTranscriptionSupported()) {
+    if (!isLocalModelSupported()) {
       throw new LocalTranscriptionUnsupported({
         message: "Local transcription requires macOS 15 or later.",
       });

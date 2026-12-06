@@ -895,7 +895,8 @@
         "disabledReason": {
           "cloudAndSignIn": "Requiere transcripción de Amical Cloud e inicio de sesión",
           "cloud": "Requiere transcripción de Amical Cloud",
-          "signIn": "Requiere iniciar sesión"
+          "signIn": "Requiere iniciar sesión",
+          "notDownloaded": "No descargado. Descárgalo en Modelos de IA › Lenguaje."
         },
         "manageLanguageModels": "Administrar modelos de lenguaje",
         "modelLabel": "Modelo de formato",
@@ -908,6 +909,7 @@
         "cloudReady": "Usando formato de Amical Cloud.",
         "noLanguageModels": "El formato no se ejecutará: no hay modelo de lenguaje disponible.",
         "syncLanguageModels": "Sincronizar modelos de lenguaje",
+        "downloadLocalModel": "Descargar modelo local",
         "toast": {
           "saveFailed": "No se pudo guardar la configuración de formato. Por favor, inténtalo de nuevo.",
           "loginInBrowser": "Completa el inicio de sesión en tu navegador",
@@ -1319,6 +1321,20 @@
           "loginStartFailed": "No se pudo iniciar el proceso de inicio de sesión",
           "downloadFailed": "La descarga falló: {{message}}",
           "loginSuccess": "¡Inicio de sesión exitoso!"
+        }
+      },
+      "language": {
+        "tabs": {
+          "local": "Local",
+          "providers": "Proveedores"
+        },
+        "local": {
+          "description": "Descarga un modelo para formatear tus dictados en este equipo.",
+          "table": {
+            "quality": "Calidad"
+          },
+          "default": "Predeterminado",
+          "footnote": "Se usa para formatear. Necesita unos 3 GB de memoria libre mientras se usa."
         }
       }
     }

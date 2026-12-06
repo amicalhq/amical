@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   getMacOSMajorVersion,
-  isLocalTranscriptionSupported,
+  isLocalModelSupported,
 } from "../../src/utils/os-version";
 
 type MutableProc = { getSystemVersion?: () => string };
@@ -65,39 +65,39 @@ describe("getMacOSMajorVersion", () => {
   });
 });
 
-describe("isLocalTranscriptionSupported", () => {
+describe("isLocalModelSupported", () => {
   it("is false on macOS 14", () => {
     mockEnv("darwin", "14.6.0");
-    expect(isLocalTranscriptionSupported()).toBe(false);
+    expect(isLocalModelSupported()).toBe(false);
   });
 
   it("is true on macOS 15", () => {
     mockEnv("darwin", "15.0.0");
-    expect(isLocalTranscriptionSupported()).toBe(true);
+    expect(isLocalModelSupported()).toBe(true);
   });
 
   it("is true on macOS 26 (Tahoe)", () => {
     mockEnv("darwin", "26.0.0");
-    expect(isLocalTranscriptionSupported()).toBe(true);
+    expect(isLocalModelSupported()).toBe(true);
   });
 
   it("is true on Windows", () => {
     mockEnv("win32");
-    expect(isLocalTranscriptionSupported()).toBe(true);
+    expect(isLocalModelSupported()).toBe(true);
   });
 
   it("is true on Linux", () => {
     mockEnv("linux");
-    expect(isLocalTranscriptionSupported()).toBe(true);
+    expect(isLocalModelSupported()).toBe(true);
   });
 
   it("is false (fail closed) when the version is unparseable on macOS", () => {
     mockEnv("darwin", "");
-    expect(isLocalTranscriptionSupported()).toBe(false);
+    expect(isLocalModelSupported()).toBe(false);
   });
 
   it("is false (fail closed) on macOS when getSystemVersion is unavailable", () => {
     mockEnv("darwin", undefined);
-    expect(isLocalTranscriptionSupported()).toBe(false);
+    expect(isLocalModelSupported()).toBe(false);
   });
 });

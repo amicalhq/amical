@@ -892,7 +892,8 @@
         "disabledReason": {
           "cloudAndSignIn": "Requires Amical Cloud transcription and sign in",
           "cloud": "Requires Amical Cloud transcription",
-          "signIn": "Requires sign in"
+          "signIn": "Requires sign in",
+          "notDownloaded": "Not downloaded. Download it in AI Models › Language."
         },
         "manageLanguageModels": "Manage language models",
         "modelLabel": "Formatting model",
@@ -905,6 +906,7 @@
         "cloudReady": "Using Amical Cloud formatting.",
         "noLanguageModels": "Formatting won't run - no language model available.",
         "syncLanguageModels": "Sync language models",
+        "downloadLocalModel": "Download local model",
         "toast": {
           "saveFailed": "Failed to save formatting settings. Please try again.",
           "loginInBrowser": "Complete sign-in in your browser",
@@ -1316,6 +1318,20 @@
           "loginStartFailed": "Failed to start sign-in process",
           "downloadFailed": "Download failed: {{message}}",
           "loginSuccess": "Sign-in successful!"
+        }
+      },
+      "language": {
+        "tabs": {
+          "local": "Local",
+          "providers": "Providers"
+        },
+        "local": {
+          "description": "Download a model to format your dictations on this computer.",
+          "table": {
+            "quality": "Quality"
+          },
+          "default": "Default",
+          "footnote": "Used for formatting. Needs about 3 GB of free memory while in use."
         }
       }
     }

@@ -37,7 +37,7 @@ vi.mock("../../src/pipeline/utils/local-gpu-policy", () => ({
 }));
 
 vi.mock("../../src/utils/os-version", () => ({
-  isLocalTranscriptionSupported: () => true,
+  isLocalModelSupported: () => true,
 }));
 
 vi.mock("electron", () => ({

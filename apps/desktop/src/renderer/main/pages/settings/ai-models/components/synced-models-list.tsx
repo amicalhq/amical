@@ -116,7 +116,10 @@ export default function SyncedModelsList({
   // Load synced models
   useEffect(() => {
     if (syncedModelsQuery.data) {
-      let filteredModels = syncedModelsQuery.data;
+      // Downloaded local models are listed in the Local tab.
+      let filteredModels = syncedModelsQuery.data.filter(
+        (model) => model.providerType !== PROVIDER_TYPES.localLlama,
+      );
 
       // For embedding models, only show Ollama models
       if (modelType === "embedding") {

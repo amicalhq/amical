@@ -895,7 +895,8 @@
         "disabledReason": {
           "cloudAndSignIn": "Amical Cloud 음성 인식 및 로그인이 필요합니다",
           "cloud": "Amical Cloud 음성 인식이 필요합니다",
-          "signIn": "로그인이 필요합니다"
+          "signIn": "로그인이 필요합니다",
+          "notDownloaded": "다운로드되지 않았습니다. AI 모델 › 언어에서 다운로드하세요."
         },
         "manageLanguageModels": "언어 모델 관리",
         "modelLabel": "문장 정리 모델",
@@ -908,6 +909,7 @@
         "cloudReady": "Amical Cloud의 문장 정리 기능을 사용 중입니다.",
         "noLanguageModels": "사용 가능한 언어 모델이 없어 문장 정리 기능을 사용할 수 없습니다.",
         "syncLanguageModels": "언어 모델 동기화",
+        "downloadLocalModel": "로컬 모델 다운로드",
         "toast": {
           "saveFailed": "문장 정리 설정 저장에 실패했습니다. 다시 시도해 주세요.",
           "loginInBrowser": "브라우저에서 로그인을 완료하세요",
@@ -1319,6 +1321,20 @@
           "loginStartFailed": "로그인 시작에 실패했습니다",
           "downloadFailed": "다운로드 실패: {{message}}",
           "loginSuccess": "로그인 성공!"
+        }
+      },
+      "language": {
+        "tabs": {
+          "local": "로컬",
+          "providers": "제공업체"
+        },
+        "local": {
+          "description": "모델을 다운로드하면 이 컴퓨터에서 받아쓴 내용을 정리할 수 있습니다.",
+          "table": {
+            "quality": "품질"
+          },
+          "default": "기본값",
+          "footnote": "서식 정리에 사용됩니다. 사용 중에는 약 3GB의 여유 메모리가 필요합니다."
         }
       }
     }

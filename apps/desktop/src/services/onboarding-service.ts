@@ -14,7 +14,7 @@ import type { SettingsService } from "./settings-service";
 import type { TelemetryService } from "./telemetry-service";
 import type { ModelService } from "./model-service";
 import type { AppSettingsData } from "../db/schema";
-import { isLocalTranscriptionSupported } from "../utils/os-version";
+import { isLocalModelSupported } from "../utils/os-version";
 import {
   OnboardingScreen,
   FeatureInterest,
@@ -601,7 +601,7 @@ export class OnboardingService extends EventEmitter {
 
     // Local (on-device) models can't run on macOS < 15 — never recommend them
     // there, so the "Recommended" badge doesn't land on a disabled option.
-    if (!isLocalTranscriptionSupported()) {
+    if (!isLocalModelSupported()) {
       return {
         suggested: "cloud" as ModelType,
         reason:

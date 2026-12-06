@@ -895,7 +895,8 @@
         "disabledReason": {
           "cloudAndSignIn": "Erfordert Amical Cloud-Transkription und Anmeldung",
           "cloud": "Erfordert Amical Cloud-Transkription",
-          "signIn": "Erfordert Anmeldung"
+          "signIn": "Erfordert Anmeldung",
+          "notDownloaded": "Nicht heruntergeladen. Lade es unter KI-Modelle › Sprachmodelle herunter."
         },
         "manageLanguageModels": "Sprachmodelle verwalten",
         "modelLabel": "Formatierungsmodell",
@@ -908,6 +909,7 @@
         "cloudReady": "Amical Cloud-Formatierung wird verwendet.",
         "noLanguageModels": "Formatierung wird nicht ausgeführt – kein Sprachmodell verfügbar.",
         "syncLanguageModels": "Sprachmodelle synchronisieren",
+        "downloadLocalModel": "Lokales Modell herunterladen",
         "toast": {
           "saveFailed": "Formatierungseinstellungen konnten nicht gespeichert werden. Bitte versuche es erneut.",
           "loginInBrowser": "Schließe die Anmeldung in deinem Browser ab",
@@ -1319,6 +1321,20 @@
           "loginStartFailed": "Anmeldevorgang konnte nicht gestartet werden",
           "downloadFailed": "Download fehlgeschlagen: {{message}}",
           "loginSuccess": "Anmeldung erfolgreich!"
+        }
+      },
+      "language": {
+        "tabs": {
+          "local": "Lokal",
+          "providers": "Anbieter"
+        },
+        "local": {
+          "description": "Lade ein Modell herunter, um deine Diktate auf diesem Computer zu formatieren.",
+          "table": {
+            "quality": "Qualität"
+          },
+          "default": "Standard",
+          "footnote": "Wird zum Formatieren verwendet. Benötigt während der Nutzung etwa 3 GB freien Arbeitsspeicher."
         }
       }
     }

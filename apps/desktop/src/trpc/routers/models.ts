@@ -10,7 +10,7 @@ import {
 } from "../../constants/models";
 import type { AppSettingsData, Model } from "../../db/schema";
 import type { ValidationResult } from "../../types/providers";
-import { isLocalTranscriptionSupported } from "../../utils/os-version";
+import { isLocalModelSupported } from "../../utils/os-version";
 import { removeModel } from "../../db/models";
 import {
   REMOTE_PROVIDERS,
@@ -245,10 +245,10 @@ export const modelsRouter = createRouter({
     return modelService ? await modelService.isAvailable() : false;
   }),
 
-  // Whether on-device (local whisper) transcription is supported on this OS.
+  // Whether local models (speech and language) can run on this OS.
   // false on macOS < 15 (bindings are built for macOS 15+); true elsewhere.
-  isLocalTranscriptionSupported: procedure.query(
-    async (): Promise<boolean> => isLocalTranscriptionSupported(),
+  isLocalModelSupported: procedure.query(
+    async (): Promise<boolean> => isLocalModelSupported(),
   ),
 
   getTranscriptionModels: procedure.query(async ({ ctx }) => {

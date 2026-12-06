@@ -2,8 +2,9 @@
  * macOS version utilities (main process only).
  *
  * The bundled on-device whisper.cpp bindings are built for macOS 15+ only; on
- * older versions the native binding fails to load. These helpers gate the local
- * transcription option behind that minimum.
+ * older versions the native binding fails to load. These helpers gate local
+ * models (speech and language) behind that minimum; the llama.cpp addon is not
+ * tested on older versions either.
  *
  * Kept separate from utils/platform.ts because `process.getSystemVersion()` is
  * an Electron main-process API, whereas platform.ts is imported by the renderer.
@@ -25,10 +26,10 @@ export function getMacOSMajorVersion(): number | null {
 }
 
 /**
- * Whether on-device (local whisper) transcription is supported on this machine.
+ * Whether local models (speech and language) can run on this machine.
  * macOS < 15 → false. Non-macOS platforms are unaffected → true.
  */
-export function isLocalTranscriptionSupported(): boolean {
+export function isLocalModelSupported(): boolean {
   if (process.platform !== "darwin") return true;
   const major = getMacOSMajorVersion();
   return major !== null && major >= MIN_MACOS_MAJOR_FOR_LOCAL;

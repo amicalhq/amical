@@ -4,7 +4,7 @@ import { NavigationButtons } from "../shared/NavigationButtons";
 import { Tile } from "../shared/ui";
 import { cn } from "@/lib/utils";
 import { useSystemRecommendation } from "../../hooks/useSystemRecommendation";
-import { useLocalTranscriptionSupported } from "@/hooks/useLocalTranscriptionSupported";
+import { useLocalModelSupported } from "@/hooks/useLocalModelSupported";
 import {
   ModelType,
   OnboardingScreen,
@@ -71,7 +71,7 @@ export function ModelSelectionScreen({
 }: ModelSelectionScreenProps) {
   const { t } = useTranslation();
   const { recommendation } = useSystemRecommendation();
-  const { localSupported } = useLocalTranscriptionSupported();
+  const { localSupported } = useLocalModelSupported();
 
   // Product decision: the UI recommends Cloud for now regardless of hardware.
   // The system recommendation rides along in telemetry only (suggested +
