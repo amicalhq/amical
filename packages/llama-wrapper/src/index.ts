@@ -50,6 +50,11 @@ export class Llama {
     return binding.generate(this.ctx, options);
   }
 
+  /** Number of tokens in text, without special tokens. */
+  countTokens(text: string): number {
+    return binding.countTokens(this.ctx, text);
+  }
+
   free(): void {
     binding.free(this.ctx);
   }

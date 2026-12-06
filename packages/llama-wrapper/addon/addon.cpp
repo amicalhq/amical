@@ -173,7 +173,9 @@ Napi::Value init_model(const Napi::CallbackInfo& info) {
 
   const int n_threads = default_threads();
   llama_context_params cparams = llama_context_default_params();
-  cparams.n_ctx = 4096;  // formatter prompt ~1.2k tokens + output
+  // Formatter prompt ~1.2k tokens + context text + input + output (about
+  // the input length). Room for long dictations; KV cache ~150 MB.
+  cparams.n_ctx = 8192;
   cparams.n_threads = n_threads;
   cparams.n_threads_batch = n_threads;
   // generate() reads logits for one token only. The default (n_batch)
@@ -198,6 +200,20 @@ Napi::Value init_model(const Napi::CallbackInfo& info) {
       free_handle(ptr);
       delete ptr;
     });
+}
+
+// Number of tokens in text, without special tokens (e.g. to size the output).
+Napi::Value count_tokens(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  if (info.Length() < 2 || !info[1].IsString()) {
+    throw Napi::TypeError::New(env, "Expected arguments (handle, text)");
+  }
+  LlamaHandle* handle = live_handle(info);
+  std::string text = info[1].As<Napi::String>();
+  const llama_vocab* vocab = llama_model_get_vocab(handle->model);
+  const int32_t n =
+    -llama_tokenize(vocab, text.c_str(), static_cast<int32_t>(text.size()), nullptr, 0, false, false);
+  return Napi::Number::New(env, n);
 }
 
 // Run one greedy completion from an empty context. The prompt must already
@@ -305,6 +321,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
 
   exports.Set("init", Napi::Function::New(env, init_model));
   exports.Set("generate", Napi::Function::New(env, generate));
+  exports.Set("countTokens", Napi::Function::New(env, count_tokens));
   exports.Set("free", Napi::Function::New(env, free_model));
   return exports;
 }

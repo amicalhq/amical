@@ -18,7 +18,14 @@ import {
 
 // Stop the worker (and free the model's ~3 GB) after this long without use.
 const IDLE_UNLOAD_MS = 10 * 60 * 1000;
-const MAX_OUTPUT_TOKENS = 1024;
+
+/**
+ * The formatted text is about as long as the input; the limit only stops a
+ * runaway generation. The addon also caps it by the free context.
+ */
+function outputTokenLimit(inputTokens: number): number {
+  return Math.max(256, Math.ceil(inputTokens * 1.15) + 64);
+}
 
 export interface LocalLlamaModel {
   path: string;
@@ -90,9 +97,12 @@ export class LocalLlamaEngine {
           systemPrompt,
           userPrompt(params.text),
         );
+        const inputTokens = await worker.exec<number>("countTokens", [
+          params.text,
+        ]);
         const result = await worker.exec<GenerateResult>("generate", [
           prompt,
-          MAX_OUTPUT_TOKENS,
+          outputTokenLimit(inputTokens),
         ]);
         logger.pipeline.debug("Local formatting timings", {
           promptTokens: result.promptTokens,

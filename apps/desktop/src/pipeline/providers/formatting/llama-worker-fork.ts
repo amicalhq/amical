@@ -47,6 +47,13 @@ const methods = {
     }
     return loaded.llama.generate({ prompt, maxTokens });
   },
+
+  countTokens(text: string): number {
+    if (!loaded) {
+      throw new Error("Local language model is not loaded");
+    }
+    return loaded.llama.countTokens(text);
+  },
 };
 
 process.on("message", (message: WorkerMessage) => {
