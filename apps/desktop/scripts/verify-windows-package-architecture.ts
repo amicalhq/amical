@@ -27,6 +27,7 @@ const requiredNames = new Set([
   "windowshelper.exe",
   `win32-${arch}.node`,
   "whisper.node",
+  "llama.node",
   "onnxruntime_binding.node",
   "directml.dll",
   "dxcompiler.dll",

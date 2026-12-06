@@ -24,9 +24,13 @@ const pkgDir = path.resolve(__dirname, "..");
 const addonDir = path.join(pkgDir, "addon");
 const whisperDir = path.join(pkgDir, "whisper.cpp");
 
-if (!fs.existsSync(addonDir) || !fs.existsSync(whisperDir)) {
+// An uninitialized submodule is an empty directory, so check for a file.
+if (
+  !fs.existsSync(addonDir) ||
+  !fs.existsSync(path.join(whisperDir, "CMakeLists.txt"))
+) {
   console.error(
-    "whisper.cpp sources not found. Please add them to packages/whisper-wrapper/whisper.cpp",
+    "whisper.cpp sources not found. Run: git submodule update --init packages/whisper-wrapper/whisper.cpp",
   );
   process.exit(1);
 }

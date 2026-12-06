@@ -24,9 +24,13 @@ const pkgDir = path.resolve(__dirname, "..");
 const addonDir = path.join(pkgDir, "addon");
 const llamaDir = path.join(pkgDir, "llama.cpp");
 
-if (!fs.existsSync(addonDir) || !fs.existsSync(llamaDir)) {
+// An uninitialized submodule is an empty directory, so check for a file.
+if (
+  !fs.existsSync(addonDir) ||
+  !fs.existsSync(path.join(llamaDir, "CMakeLists.txt"))
+) {
   console.error(
-    "llama.cpp sources not found. Please add them to packages/llama-wrapper/llama.cpp",
+    "llama.cpp sources not found. Run: git submodule update --init packages/llama-wrapper/llama.cpp",
   );
   process.exit(1);
 }

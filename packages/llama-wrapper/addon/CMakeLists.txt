@@ -19,6 +19,10 @@ set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_APP OFF CACHE BOOL "" FORCE)
+# The Vulkan backend builds a helper tool as an ExternalProject. Its default
+# directory, deep inside the llama.cpp build tree, goes past the Windows
+# 260-character path limit that MSBuild has. EP_BASE moves it to <build>/ep.
+set_property(DIRECTORY PROPERTY EP_BASE "${CMAKE_BINARY_DIR}/ep")
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../llama.cpp llamacpp EXCLUDE_FROM_ALL)
 
 add_library(llama_node SHARED ${CMAKE_CURRENT_SOURCE_DIR}/addon.cpp)

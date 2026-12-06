@@ -152,7 +152,7 @@ Linux is not supported because the app does not yet have a Linux native helper.
 
 ### Set up the repository
 
-Clone with submodules so the Whisper sources are available:
+Clone with submodules so the whisper.cpp and llama.cpp sources are available:
 
 ```bash
 git clone --recurse-submodules https://github.com/amicalhq/amical.git
@@ -174,7 +174,8 @@ pnpm install --frozen-lockfile
 pnpm --filter @amical/desktop download-node
 ```
 
-`pnpm install` compiles the native Whisper addon, so it can take a few minutes.
+`pnpm install` compiles the native Whisper and llama.cpp addons, so it can take a
+few minutes.
 It also applies the repository's patches inside the `whisper.cpp` submodule.
 Seeing that submodule marked as modified in `git status` afterward is expected.
 

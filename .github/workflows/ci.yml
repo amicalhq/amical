@@ -141,8 +141,8 @@ jobs:
         if: matrix.os == 'macos'
         run: swift test --package-path packages/native-helpers/swift-helper
 
-      - name: Build whisper wrapper JS
-        run: pnpm --filter @amical/whisper-wrapper build
+      - name: Build whisper and llama wrapper JS
+        run: pnpm --filter @amical/whisper-wrapper --filter @amical/llama-wrapper build
 
       - name: Build whisper native binaries
         env:
@@ -155,8 +155,16 @@ jobs:
           GGML_NATIVE: OFF
         run: pnpm --filter @amical/whisper-wrapper build:native:vulkan
 
-      - name: Smoke test whisper native binary
-        run: pnpm --filter @amical/whisper-wrapper test:load
+      - name: Build llama native binaries (vulkan)
+        # pnpm install already built the default llama variants (postinstall).
+        if: matrix.os == 'windows' && matrix.arch == 'x64'
+        env:
+          GGML_NATIVE: OFF
+          LLAMA_TARGETS: win32-x64-vulkan
+        run: pnpm --filter @amical/llama-wrapper build:native
+
+      - name: Smoke test whisper and llama native binaries
+        run: pnpm --filter @amical/whisper-wrapper --filter @amical/llama-wrapper test:load
 
       - name: Download Node.js binaries
         working-directory: apps/desktop

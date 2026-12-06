@@ -40,6 +40,7 @@ function createPackage(arch: "x64" | "arm64") {
     "node.exe",
     "WindowsHelper.exe",
     "whisper.node",
+    "llama.node",
     "onnxruntime_binding.node",
     "DirectML.dll",
     "dxcompiler.dll",

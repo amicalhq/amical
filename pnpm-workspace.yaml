@@ -31,6 +31,7 @@ allowBuilds:
   "electron": true
   "electron-winstaller": true
   "@amical/whisper-wrapper": true
+  "@amical/llama-wrapper": true
   "macos-alias": true
   "fs-xattr": true
   "onnxruntime-node": true
