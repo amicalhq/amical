@@ -27,7 +27,7 @@ export interface LocalLlamaModel {
 
 /**
  * Runs local language models in the llama worker process. One model is
- * loaded at a time, on first use; calls run one after another.
+ * loaded at a time, on prewarm or first use; calls run one after another.
  */
 export class LocalLlamaEngine {
   private worker: SimpleForkWrapper | null = null;
@@ -35,6 +35,27 @@ export class LocalLlamaEngine {
   private disposed = false;
   private useGpu: Promise<boolean> | null = null;
   private readonly mutex = new Mutex();
+
+  /** @param isBusy while true (e.g. during a recording), never unload. */
+  constructor(private readonly isBusy: () => boolean = () => false) {}
+
+  /** Load the model ahead of use, for example while the user speaks. */
+  prewarm(model: LocalLlamaModel): Promise<void> {
+    return this.mutex.runExclusive(async () => {
+      if (this.disposed) {
+        return;
+      }
+      this.clearIdleTimer();
+      try {
+        await this.loadModel(model);
+      } catch (error) {
+        await this.stopWorker();
+        throw error;
+      } finally {
+        this.armIdleTimer();
+      }
+    });
+  }
 
   formatter(model: LocalLlamaModel): FormattingProvider {
     return {
@@ -60,16 +81,7 @@ export class LocalLlamaEngine {
       }
       this.clearIdleTimer();
       try {
-        // The worker starts on first use and skips loading the same model.
-        const worker = (this.worker ??= new SimpleForkWrapper(
-          "llama-worker-fork.js",
-        ));
-        // Probed once: on Intel Macs this runs system_profiler.
-        this.useGpu ??= resolveLocalGpuDecision().then((gpu) => {
-          logger.pipeline.info(`Local language model GPU: ${gpu.reason}`);
-          return gpu.useGpu;
-        });
-        await worker.exec("loadModel", [model.path, await this.useGpu]);
+        const worker = await this.loadModel(model);
         const { systemPrompt, userPrompt } = constructFormatterPrompt(
           params.context,
         );
@@ -114,6 +126,20 @@ export class LocalLlamaEngine {
     });
   }
 
+  /** Starts the worker if needed; the worker skips loading the same model. */
+  private async loadModel(model: LocalLlamaModel): Promise<SimpleForkWrapper> {
+    const worker = (this.worker ??= new SimpleForkWrapper(
+      "llama-worker-fork.js",
+    ));
+    // Probed once: on Intel Macs this runs system_profiler.
+    this.useGpu ??= resolveLocalGpuDecision().then((gpu) => {
+      logger.pipeline.info(`Local language model GPU: ${gpu.reason}`);
+      return gpu.useGpu;
+    });
+    await worker.exec("loadModel", [model.path, await this.useGpu]);
+    return worker;
+  }
+
   private async stopWorker(): Promise<void> {
     this.clearIdleTimer();
     const worker = this.worker;
@@ -127,6 +153,10 @@ export class LocalLlamaEngine {
     }
     this.idleTimer = setTimeout(() => {
       this.idleTimer = null;
+      if (this.isBusy()) {
+        this.armIdleTimer();
+        return;
+      }
       logger.pipeline.info("Unloading idle local language model");
       void this.release();
     }, IDLE_UNLOAD_MS);

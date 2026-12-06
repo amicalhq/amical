@@ -4,6 +4,7 @@ import type { ModelService } from "../../src/services/model-service";
 import type { SettingsService } from "../../src/services/settings-service";
 import {
   accumulateTranscriptionResult,
+  findLocalFormattingModel,
   mergeDetectedLanguage,
   prepareTranscriptText,
   type PrepareTranscriptTextDependencies,
@@ -368,6 +369,48 @@ describe("prepareTranscriptText", () => {
       model: "gemma-4-e2b",
       execution: "local",
     });
+  });
+});
+
+describe("findLocalFormattingModel", () => {
+  const localModel = createFormatterModel({
+    id: "gemma-4-e2b",
+    providerType: PROVIDER_TYPES.localLlama,
+    providerInstanceId: "system-local-llama",
+    provider: "Local",
+    localPath: "/models/gemma-4-E2B-it-Q4_0.gguf",
+  });
+  const localKey = "system-local-llama::language::gemma-4-e2b";
+
+  it("finds the downloaded local model that formatting will use", async () => {
+    await expect(
+      findLocalFormattingModel(
+        createDependencies({
+          formatterConfig: { enabled: true, modelId: localKey },
+          models: [localModel],
+        }),
+      ),
+    ).resolves.toEqual({
+      path: "/models/gemma-4-E2B-it-Q4_0.gguf",
+      chatFormat: "gemma4",
+    });
+  });
+
+  it("finds nothing when formatting is off or uses another model", async () => {
+    for (const formatterConfig of [
+      { enabled: false, modelId: localKey },
+      { enabled: true, modelId: getSpeechModelSelectionKey("amical-cloud") },
+      { enabled: true, modelId: "formatter-model" },
+    ]) {
+      await expect(
+        findLocalFormattingModel(
+          createDependencies({
+            formatterConfig,
+            models: [localModel, createFormatterModel()],
+          }),
+        ),
+      ).resolves.toBeNull();
+    }
   });
 });
 

@@ -38,6 +38,7 @@ import type {
 import { loadDictationContext } from "./transcription/load-dictation-context";
 import {
   accumulateTranscriptionResult,
+  findLocalFormattingModel,
   mergeDetectedLanguage,
   prepareTranscriptText,
 } from "./transcription/prepare-transcript-text";
@@ -150,7 +151,10 @@ export type ResolvedStreamingSession = {
 export class TranscriptionService {
   private whisperEngine: WhisperProvider;
   private cloudEngine: AmicalCloudProvider;
-  private localLlama = new LocalLlamaEngine();
+  // Never unloads during a recording or a history retry.
+  private localLlama = new LocalLlamaEngine(
+    () => this.activeLiveSession !== null || this.historyRetryInProgress,
+  );
   private activeLiveSession: LiveTranscriptionSession | null = null;
   private historyRetryInProgress = false;
   private vadService: VADService | null;
@@ -196,8 +200,27 @@ export class TranscriptionService {
    * Idempotent and cheap when already warm. Safe to fire-and-forget.
    */
   async warmupActiveProvider(): Promise<void> {
+    // Not awaited: the local formatting model loads in its own worker while
+    // the user speaks, and must not delay or lengthen the provider warmup.
+    void this.prewarmLocalFormatter();
     const engine = await this.selectEngine();
     await engine.warmup?.();
+  }
+
+  private async prewarmLocalFormatter(): Promise<void> {
+    try {
+      const model = await findLocalFormattingModel({
+        settingsService: this.settingsService,
+        modelService: this.modelService,
+      });
+      if (model) {
+        await this.localLlama.prewarm(model);
+      }
+    } catch (error) {
+      logger.transcription.warn("Local formatting model prewarm failed", {
+        error,
+      });
+    }
   }
 
   beginStreamingSession(

@@ -6,7 +6,10 @@ import {
 import { PROVIDER_TYPES } from "../../constants/provider-types";
 import { findAvailableLanguageModel } from "../../constants/models";
 import type { Model } from "../../db/schema";
-import type { LocalLlamaEngine } from "../../pipeline/providers/formatting/local-llama-engine";
+import type {
+  LocalLlamaEngine,
+  LocalLlamaModel,
+} from "../../pipeline/providers/formatting/local-llama-engine";
 import { logger } from "../../main/logger";
 import { normalizeTranscriptionBoundaries } from "../../utils/boundary-spacing";
 import { countWords } from "../../utils/dictation-stats";
@@ -53,15 +56,58 @@ export interface PreparedTranscriptText {
   formattingActivity?: ActivityModel;
 }
 
+type FormatterModelDependencies = Pick<
+  PrepareTranscriptTextDependencies,
+  "settingsService" | "modelService"
+>;
+
+async function findLanguageModel(
+  dependencies: FormatterModelDependencies,
+  modelId: string,
+): Promise<Model | undefined> {
+  const allModels = await dependencies.modelService.getSyncedProviderModels();
+  return findModelBySelectionValue(
+    allModels.filter((entry) => entry.type === "language"),
+    modelId,
+  );
+}
+
+function localLlamaModelFor(model: Model): LocalLlamaModel | null {
+  const chatFormat = findAvailableLanguageModel(model.id)?.chatFormat;
+  return model.localPath && chatFormat
+    ? { path: model.localPath, chatFormat }
+    : null;
+}
+
+/** The downloaded local model that formatting will use, if any. */
+export async function findLocalFormattingModel(
+  dependencies: FormatterModelDependencies,
+): Promise<LocalLlamaModel | null> {
+  const formatterConfig =
+    await dependencies.settingsService.getFormatterConfig();
+  if (
+    !formatterConfig?.enabled ||
+    isAmicalCloudSelectionValue(formatterConfig.modelId)
+  ) {
+    return null;
+  }
+  const modelId =
+    formatterConfig.modelId ||
+    (await dependencies.settingsService.getDefaultLanguageModel());
+  const model = modelId
+    ? await findLanguageModel(dependencies, modelId)
+    : undefined;
+  return model?.providerType === PROVIDER_TYPES.localLlama
+    ? localLlamaModelFor(model)
+    : null;
+}
+
 function createLocalLlamaFormatter(
   model: Model,
   engine: Pick<LocalLlamaEngine, "formatter"> | undefined,
 ): FormattingProvider | null {
-  const chatFormat = findAvailableLanguageModel(model.id)?.chatFormat;
-  if (!engine || !model.localPath || !chatFormat) {
-    return null;
-  }
-  return engine.formatter({ path: model.localPath, chatFormat });
+  const localModel = localLlamaModelFor(model);
+  return engine && localModel ? engine.formatter(localModel) : null;
 }
 
 async function formatWithProvider(
@@ -137,12 +183,7 @@ export async function prepareTranscriptText(
         "Formatting skipped: no default language model",
       );
     } else {
-      const allModels =
-        await dependencies.modelService.getSyncedProviderModels();
-      const model = findModelBySelectionValue(
-        allModels.filter((entry) => entry.type === "language"),
-        modelId,
-      );
+      const model = await findLanguageModel(dependencies, modelId);
 
       if (!model) {
         logger.transcription.warn("Formatting skipped: model not found", {
