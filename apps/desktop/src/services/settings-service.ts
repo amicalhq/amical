@@ -200,6 +200,7 @@ export class SettingsService extends EventEmitter {
    */
   async setFormatterConfig(config: FormatterConfig): Promise<void> {
     await updateSettingsSection("formatterConfig", config);
+    this.emit("formatter-config-changed", config);
   }
 
   /**
@@ -255,6 +256,7 @@ export class SettingsService extends EventEmitter {
     transcriptionSettings: AppSettingsData["transcription"],
   ): Promise<void> {
     await updateSettingsSection("transcription", transcriptionSettings);
+    this.emit("transcription-settings-changed", transcriptionSettings);
   }
 
   /**
@@ -597,6 +599,7 @@ export class SettingsService extends EventEmitter {
       ...currentConfig,
       defaultLanguageModel: modelId,
     });
+    this.emit("default-language-model-changed", modelId);
   }
 
   /**

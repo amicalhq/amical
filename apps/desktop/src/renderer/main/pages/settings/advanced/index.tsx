@@ -35,31 +35,17 @@ import { useTranslation } from "react-i18next";
 
 export default function AdvancedSettingsPage() {
   const { t } = useTranslation();
-  const [preloadWhisperModel, setPreloadWhisperModel] = useState(true);
   const [preserveClipboard, setPreserveClipboard] = useState(true);
   const [isResetting, setIsResetting] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
   // tRPC queries and mutations
-  const settingsQuery = api.settings.getSettings.useQuery();
   const preferencesQuery = api.settings.getPreferences.useQuery();
   const telemetryQuery = api.settings.getTelemetrySettings.useQuery();
   const dataPathQuery = api.settings.getDataPath.useQuery();
   const logFilePathQuery = api.settings.getLogFilePath.useQuery();
   const machineIdQuery = api.settings.getMachineId.useQuery();
   const utils = api.useUtils();
-
-  const updateTranscriptionSettingsMutation =
-    api.settings.updateTranscriptionSettings.useMutation({
-      onSuccess: () => {
-        utils.settings.getSettings.invalidate();
-        toast.success(t("settings.advanced.toast.settingsUpdated"));
-      },
-      onError: (error) => {
-        console.error("Failed to update transcription settings:", error);
-        toast.error(t("settings.advanced.toast.settingsUpdateFailed"));
-      },
-    });
 
   const updatePreferencesMutation = api.settings.updatePreferences.useMutation({
     onSuccess: () => {
@@ -158,27 +144,11 @@ export default function AdvancedSettingsPage() {
     },
   });
 
-  // Load settings when query data is available
-  useEffect(() => {
-    if (settingsQuery.data?.transcription) {
-      setPreloadWhisperModel(
-        settingsQuery.data.transcription.preloadWhisperModel !== false,
-      );
-    }
-  }, [settingsQuery.data]);
-
   useEffect(() => {
     if (preferencesQuery.data) {
       setPreserveClipboard(preferencesQuery.data.preserveClipboard ?? true);
     }
   }, [preferencesQuery.data]);
-
-  const handlePreloadWhisperModelChange = (checked: boolean) => {
-    setPreloadWhisperModel(checked);
-    updateTranscriptionSettingsMutation.mutate({
-      preloadWhisperModel: checked,
-    });
-  };
 
   const handlePreserveClipboardChange = (checked: boolean) => {
     setPreserveClipboard(checked);
@@ -220,22 +190,6 @@ export default function AdvancedSettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <Label htmlFor="preload-whisper">
-                {t("settings.advanced.preloadModel.label")}
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                {t("settings.advanced.preloadModel.description")}
-              </p>
-            </div>
-            <Switch
-              id="preload-whisper"
-              checked={preloadWhisperModel}
-              onCheckedChange={handlePreloadWhisperModelChange}
-            />
-          </div>
-
           <div className="flex items-center justify-between">
             <div>
               <Label htmlFor="preserve-clipboard">

@@ -649,10 +649,6 @@
       "description": "高度な設定オプションと実験的機能",
       "cardTitle": "詳細設定",
       "cardDescription": "高度な設定オプション",
-      "preloadModel": {
-        "label": "Whisperモデルをプリロード",
-        "description": "起動時にAIモデルを読み込み、文字起こしを高速化"
-      },
       "preserveClipboard": {
         "label": "クリップボードの内容を保持",
         "description": "文字起こしを貼り付けた後、もともとクリップボードにあった内容を復元します。"
@@ -1321,6 +1317,10 @@
           "loginStartFailed": "ログインプロセスの開始に失敗しました",
           "downloadFailed": "ダウンロードに失敗しました: {{message}}",
           "loginSuccess": "ログインに成功しました！"
+        },
+        "loadAtStartup": {
+          "label": "起動時に音声モデルを読み込む",
+          "description": "Amical の起動時にローカル音声モデルを読み込み、文字起こしを高速化します。"
         }
       },
       "language": {
@@ -1334,7 +1334,17 @@
             "quality": "品質"
           },
           "default": "デフォルト",
-          "footnote": "整形に使用します。使用中は約 3 GB の空きメモリが必要です。"
+          "footnote": "整形に使用します。使用中は約 3 GB の空きメモリが必要です。",
+          "keepInMemory": {
+            "label": "メモリに保持",
+            "description": "解放するとメモリが空きます。音声入力を開始すると、モデルは再度読み込まれます。",
+            "options": {
+              "always": "常に保持（起動時に読み込む）",
+              "minutes10": "10分後に解放",
+              "minutes30": "30分後に解放",
+              "hour1": "1時間後に解放"
+            }
+          }
         }
       }
     }

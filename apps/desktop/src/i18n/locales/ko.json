@@ -649,10 +649,6 @@
       "description": "고급 설정 옵션 및 실험적 기능",
       "cardTitle": "고급 설정",
       "cardDescription": "고급 설정 옵션",
-      "preloadModel": {
-        "label": "Whisper 모델 미리 불러오기",
-        "description": "음성 인식을 더 빠르게 시작할 수 있도록 앱 실행 시 AI 모델을 미리 불러옵니다"
-      },
       "preserveClipboard": {
         "label": "클립보드 내용 유지",
         "description": "받아쓴 내용을 붙여넣은 후, 이전에 클립보드에 있던 내용을 복원합니다."
@@ -1321,6 +1317,10 @@
           "loginStartFailed": "로그인 시작에 실패했습니다",
           "downloadFailed": "다운로드 실패: {{message}}",
           "loginSuccess": "로그인 성공!"
+        },
+        "loadAtStartup": {
+          "label": "시작 시 음성 모델 불러오기",
+          "description": "Amical을 시작할 때 로컬 음성 모델을 불러와 음성 인식을 더 빠르게 시작합니다."
         }
       },
       "language": {
@@ -1334,7 +1334,17 @@
             "quality": "품질"
           },
           "default": "기본값",
-          "footnote": "서식 정리에 사용됩니다. 사용 중에는 약 3GB의 여유 메모리가 필요합니다."
+          "footnote": "서식 정리에 사용됩니다. 사용 중에는 약 3GB의 여유 메모리가 필요합니다.",
+          "keepInMemory": {
+            "label": "메모리에 유지",
+            "description": "모델을 해제하면 메모리가 확보됩니다. 받아쓰기를 시작하면 모델을 다시 불러옵니다.",
+            "options": {
+              "always": "항상 유지 (시작 시 불러오기)",
+              "minutes10": "10분 후 해제",
+              "minutes30": "30분 후 해제",
+              "hour1": "1시간 후 해제"
+            }
+          }
         }
       }
     }

@@ -649,10 +649,6 @@
       "description": "Erweiterte Konfigurationsoptionen und experimentelle Funktionen",
       "cardTitle": "Erweiterte Einstellungen",
       "cardDescription": "Erweiterte Konfigurationsoptionen",
-      "preloadModel": {
-        "label": "Whisper-Modell vorladen",
-        "description": "KI-Modell beim Start laden für schnellere Transkription"
-      },
       "preserveClipboard": {
         "label": "Zwischenablage-Inhalt bewahren",
         "description": "Stelle nach dem Einfügen einer Transkription den vorherigen Inhalt der Zwischenablage wieder her."
@@ -1321,6 +1317,10 @@
           "loginStartFailed": "Anmeldevorgang konnte nicht gestartet werden",
           "downloadFailed": "Download fehlgeschlagen: {{message}}",
           "loginSuccess": "Anmeldung erfolgreich!"
+        },
+        "loadAtStartup": {
+          "label": "Spracherkennungsmodell beim Start laden",
+          "description": "Lädt das lokale Spracherkennungsmodell beim Start von Amical für schnellere Transkription."
         }
       },
       "language": {
@@ -1334,7 +1334,17 @@
             "quality": "Qualität"
           },
           "default": "Standard",
-          "footnote": "Wird zum Formatieren verwendet. Benötigt während der Nutzung etwa 3 GB freien Arbeitsspeicher."
+          "footnote": "Wird zum Formatieren verwendet. Benötigt während der Nutzung etwa 3 GB freien Arbeitsspeicher.",
+          "keepInMemory": {
+            "label": "Im Arbeitsspeicher behalten",
+            "description": "Entladen gibt Arbeitsspeicher frei. Das Modell wird wieder geladen, wenn du ein Diktat startest.",
+            "options": {
+              "always": "Immer (beim Start laden)",
+              "minutes10": "Nach 10 Minuten entladen",
+              "minutes30": "Nach 30 Minuten entladen",
+              "hour1": "Nach 1 Stunde entladen"
+            }
+          }
         }
       }
     }

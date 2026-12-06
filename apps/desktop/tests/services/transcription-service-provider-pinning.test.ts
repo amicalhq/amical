@@ -197,6 +197,8 @@ describe("TranscriptionService — provider session pinning", () => {
     };
     const settingsService = {
       getFormatterConfig: vi.fn(async () => ({ enabled: false })),
+      on: vi.fn(),
+      off: vi.fn(),
     };
     captureException = vi.fn();
     const telemetryService = new Proxy(

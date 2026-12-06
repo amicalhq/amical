@@ -25,6 +25,7 @@ import { LocalModelAction } from "./local-model-action";
 import { ModelFeatureIcons } from "./model-feature-icons";
 import { useLocalModelActions } from "../hooks/use-local-model-actions";
 import { DeleteModelDialog } from "./delete-model-dialog";
+import { LocalLanguageModelMemorySetting } from "./local-language-model-memory-setting";
 
 /** Downloadable language models run on this computer (llama.cpp). */
 const PROVIDER_LABEL = getProviderDisplayName(PROVIDER_TYPES.localLlama);
@@ -195,6 +196,7 @@ export default function LocalLanguageModels() {
       <p className="text-xs text-muted-foreground mt-2">
         {t("settings.aiModels.language.local.footnote")}
       </p>
+      <LocalLanguageModelMemorySetting />
 
       <DeleteModelDialog {...modelActions.deleteDialog} />
     </div>

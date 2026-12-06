@@ -432,6 +432,15 @@ export const AVAILABLE_LANGUAGE_MODELS: AvailableLanguageModel[] = [
   },
 ];
 
+/**
+ * How long a local language model may stay unused before it is unloaded.
+ * 0 = keep it loaded (and load it at startup).
+ */
+export const LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES = [0, 10, 30, 60] as const;
+export type LocalLanguageModelUnloadMinutes =
+  (typeof LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES)[number];
+export const DEFAULT_LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES: LocalLanguageModelUnloadMinutes = 10;
+
 /** The downloadable local language model with this id, if any. */
 export function findAvailableLanguageModel(
   modelId: string,

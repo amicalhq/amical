@@ -9,6 +9,7 @@ import { LocalModelAction } from "../components/local-model-action";
 import { ModelFeatureIcons } from "../components/model-feature-icons";
 import { DeleteModelDialog } from "../components/delete-model-dialog";
 import { useLocalModelActions } from "../hooks/use-local-model-actions";
+import { SpeechModelStartupSetting } from "../components/speech-model-startup-setting";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   Table,
@@ -328,6 +329,7 @@ export default function SpeechTab() {
               </TooltipProvider>
             </div>
           </div>
+          <SpeechModelStartupSetting />
         </CardContent>
       </Card>
 

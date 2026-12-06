@@ -649,10 +649,6 @@
       "description": "進階設定與實驗性功能",
       "cardTitle": "進階設定",
       "cardDescription": "進階設定與管理選項",
-      "preloadModel": {
-        "label": "預載 Whisper 模型",
-        "description": "啟動時載入 AI 模型以獲得更快的轉錄速度"
-      },
       "preserveClipboard": {
         "label": "保留原有剪貼簿內容",
         "description": "貼上轉錄內容後，恢復先前在剪貼簿中的內容。"
@@ -1321,6 +1317,10 @@
           "loginStartFailed": "啟動登入程序時發生錯誤",
           "downloadFailed": "下載發生錯誤：{{message}}",
           "loginSuccess": "順利完成登入！"
+        },
+        "loadAtStartup": {
+          "label": "啟動時載入語音模型",
+          "description": "在 Amical 啟動時載入本機語音模型，以加快轉錄速度。"
         }
       },
       "language": {
@@ -1334,7 +1334,17 @@
             "quality": "品質"
           },
           "default": "預設",
-          "footnote": "用於格式化。使用時需要約 3 GB 的可用記憶體。"
+          "footnote": "用於格式化。使用時需要約 3 GB 的可用記憶體。",
+          "keepInMemory": {
+            "label": "保留在記憶體中",
+            "description": "卸載可釋放記憶體。開始聽寫時會重新載入模型。",
+            "options": {
+              "always": "一律保留（啟動時載入）",
+              "minutes10": "閒置 10 分鐘後卸載",
+              "minutes30": "閒置 30 分鐘後卸載",
+              "hour1": "閒置 1 小時後卸載"
+            }
+          }
         }
       }
     }

@@ -14,6 +14,7 @@ import {
   DEFAULT_HISTORY_RETENTION_PERIOD,
 } from "../../constants/history-retention";
 import { supportedLocales } from "../../i18n/shared";
+import { LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES } from "../../constants/models";
 import { getRelaunchArgs } from "../../main/launch-options";
 
 // FormatterConfig schema
@@ -138,7 +139,10 @@ export const settingsRouter = createRouter({
         confidenceThreshold: z.number().optional(),
         enablePunctuation: z.boolean().optional(),
         enableTimestamps: z.boolean().optional(),
-        preloadWhisperModel: z.boolean().optional(),
+        preloadSpeechModel: z.boolean().optional(),
+        localLanguageModelUnloadMinutes: z
+          .literal(LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES)
+          .optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -148,13 +152,13 @@ export const settingsRouter = createRouter({
           throw new Error("SettingsService not available");
         }
 
-        // Check if preloadWhisperModel setting is changing
+        // Check if preloadSpeechModel setting is changing
         const currentSettings =
           await settingsService.getTranscriptionSettings();
         const preloadChanged =
-          input.preloadWhisperModel !== undefined &&
+          input.preloadSpeechModel !== undefined &&
           currentSettings &&
-          input.preloadWhisperModel !== currentSettings.preloadWhisperModel;
+          input.preloadSpeechModel !== currentSettings.preloadSpeechModel;
 
         // Merge with existing settings to provide all required fields
         const mergedSettings = {

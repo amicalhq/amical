@@ -4,7 +4,10 @@ import type {
   FormatParams,
   FormattingProvider,
 } from "../../core/pipeline-types";
-import type { LocalChatFormat } from "../../../constants/models";
+import {
+  DEFAULT_LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES,
+  type LocalChatFormat,
+} from "../../../constants/models";
 import { logger } from "../../../main/logger";
 import { SimpleForkWrapper } from "../../utils/simple-fork-wrapper";
 // Same GPU policy as local transcription (same ggml Metal backend).
@@ -16,8 +19,7 @@ import {
   buildLocalLlamaPrompt,
 } from "./local-llama-prompt";
 
-// Stop the worker (and free the model's ~3 GB) after this long without use.
-const IDLE_UNLOAD_MS = 10 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
 /**
  * The formatted text is about as long as the input; the limit only stops a
@@ -41,6 +43,10 @@ export class LocalLlamaEngine {
   private idleTimer: NodeJS.Timeout | null = null;
   private disposed = false;
   private useGpu: Promise<boolean> | null = null;
+  // Stop the worker (and free the model's ~3 GB) after this long without
+  // use; null = keep it loaded.
+  private idleUnloadMs: number | null =
+    DEFAULT_LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES * MINUTE_MS;
   private readonly mutex = new Mutex();
 
   /** @param isBusy while true (e.g. during a recording), never unload. */
@@ -69,6 +75,13 @@ export class LocalLlamaEngine {
       name: "local-llama",
       format: (params) => this.format(model, params),
     };
+  }
+
+  /** Unload after this many idle minutes; 0 = keep the model loaded. */
+  setIdleUnloadMinutes(minutes: number): void {
+    this.idleUnloadMs = minutes > 0 ? minutes * MINUTE_MS : null;
+    this.clearIdleTimer();
+    this.armIdleTimer();
   }
 
   /** Stop the worker now, for example before the model file is deleted. */
@@ -158,7 +171,7 @@ export class LocalLlamaEngine {
   }
 
   private armIdleTimer(): void {
-    if (this.disposed || !this.worker) {
+    if (this.disposed || !this.worker || this.idleUnloadMs === null) {
       return;
     }
     this.idleTimer = setTimeout(() => {
@@ -169,7 +182,7 @@ export class LocalLlamaEngine {
       }
       logger.pipeline.info("Unloading idle local language model");
       void this.release();
-    }, IDLE_UNLOAD_MS);
+    }, this.idleUnloadMs);
     this.idleTimer.unref();
   }
 

@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import type { RemoteConfig } from "@/types/remote-config";
 import type { HistoryRetentionPeriod } from "../constants/history-retention";
+import type { LocalLanguageModelUnloadMinutes } from "../constants/models";
 import type { DictationActivity } from "../types/activity";
 
 // Transcriptions table
@@ -353,7 +354,10 @@ export interface AppSettingsData {
     confidenceThreshold: number;
     enablePunctuation: boolean;
     enableTimestamps: boolean;
-    preloadWhisperModel?: boolean;
+    preloadSpeechModel?: boolean;
+    /** Unload the local language model after this many idle minutes; 0 =
+     * keep it loaded and load it at startup. Default 10. */
+    localLanguageModelUnloadMinutes?: LocalLanguageModelUnloadMinutes;
   };
   recording?: {
     defaultFormat: "wav" | "mp3" | "flac";

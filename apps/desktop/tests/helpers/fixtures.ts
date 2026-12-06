@@ -55,7 +55,7 @@ export const defaultAppSettings: AppSettingsData = {
     confidenceThreshold: 0.7,
     enablePunctuation: true,
     enableTimestamps: false,
-    preloadWhisperModel: false,
+    preloadSpeechModel: false,
   },
   recording: {
     defaultFormat: "wav",

@@ -15,7 +15,10 @@ import { logger } from "../main/logger";
 import { VADService } from "./vad-service";
 import { Mutex } from "async-mutex";
 import { dialog } from "electron";
-import { AVAILABLE_MODELS } from "../constants/models";
+import {
+  AVAILABLE_MODELS,
+  DEFAULT_LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES,
+} from "../constants/models";
 import { isAmicalCloudSelectionValue } from "../utils/model-selection";
 import { Cause, Effect, Exit, Layer } from "effect";
 import {
@@ -145,6 +148,13 @@ export type ResolvedStreamingSession = {
   };
 };
 
+// Settings that decide whether the local formatting model should be loaded.
+const LOCAL_LANGUAGE_MODEL_SETTING_EVENTS = [
+  "formatter-config-changed",
+  "default-language-model-changed",
+  "transcription-settings-changed",
+] as const;
+
 /**
  * Service for audio transcription and optional formatting
  */
@@ -196,8 +206,9 @@ export class TranscriptionService {
 
   /**
    * Warm the active provider in advance of a session so first-chunk latency
-   * doesn't include model load (whisper) or token refresh (cloud).
-   * Idempotent and cheap when already warm. Safe to fire-and-forget.
+   * doesn't include model load (whisper) or token refresh (cloud). Also
+   * starts loading a local formatting model (not awaited). Idempotent and
+   * cheap when already warm. Safe to fire-and-forget.
    */
   async warmupActiveProvider(): Promise<void> {
     // Not awaited: the local formatting model loads in its own worker while
@@ -206,6 +217,36 @@ export class TranscriptionService {
     const engine = await this.selectEngine();
     await engine.warmup?.();
   }
+
+  /**
+   * Bring the local language model in line with the settings: apply the
+   * unload setting, free the model when formatting no longer uses it, and
+   * load it now when it is kept loaded ("always", which also covers startup).
+   * Runs at startup and whenever a setting it depends on changes.
+   */
+  private readonly applyLocalLanguageModelLoading = async (): Promise<void> => {
+    try {
+      const minutes =
+        (await this.settingsService.getTranscriptionSettings())
+          ?.localLanguageModelUnloadMinutes ??
+        DEFAULT_LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES;
+      this.localLlama.setIdleUnloadMinutes(minutes);
+      const model = await findLocalFormattingModel({
+        settingsService: this.settingsService,
+        modelService: this.modelService,
+      });
+      if (!model) {
+        await this.localLlama.release();
+      } else if (minutes === 0) {
+        await this.localLlama.prewarm(model);
+      }
+    } catch (error) {
+      logger.transcription.warn(
+        "Failed to apply local language model loading",
+        { error },
+      );
+    }
+  };
 
   private async prewarmLocalFormatter(): Promise<void> {
     try {
@@ -501,6 +542,12 @@ export class TranscriptionService {
   }
 
   private async initialize(): Promise<void> {
+    // Not awaited: a kept-loaded local language model loads in its own worker.
+    void this.applyLocalLanguageModelLoading();
+    for (const event of LOCAL_LANGUAGE_MODEL_SETTING_EVENTS) {
+      this.settingsService.on(event, this.applyLocalLanguageModelLoading);
+    }
+
     // Check if the selected model is a cloud model
     const selectedModelId = await this.modelService.getSelectedModel();
     const model = selectedModelId
@@ -510,23 +557,22 @@ export class TranscriptionService {
 
     // Only preload for local models
     if (!isCloudModel) {
-      // Check if we should preload Whisper model
+      // Check if we should preload the speech model
       const transcriptionSettings =
         await this.settingsService.getTranscriptionSettings();
-      const shouldPreload =
-        transcriptionSettings?.preloadWhisperModel !== false; // Default to true
+      const shouldPreload = transcriptionSettings?.preloadSpeechModel !== false; // Default to true
 
       if (shouldPreload) {
         // Check if models are available for preloading
         const hasModels = await this.isModelAvailable();
         if (hasModels) {
-          logger.transcription.info("Preloading Whisper model...");
-          await this.preloadWhisperModel();
+          logger.transcription.info("Preloading speech model...");
+          await this.preloadSpeechModel();
           this.modelWasPreloaded = true;
-          logger.transcription.info("Whisper model preloaded successfully");
+          logger.transcription.info("Speech model preloaded successfully");
         } else {
           logger.transcription.info(
-            "Whisper model preloading skipped - no models available",
+            "Speech model preloading skipped - no models available",
           );
           setTimeout(async () => {
             const onboardingCheck =
@@ -544,7 +590,7 @@ export class TranscriptionService {
           }, 2000); // Delay to ensure windows are ready
         }
       } else {
-        logger.transcription.info("Whisper model preloading disabled");
+        logger.transcription.info("Speech model preloading disabled");
       }
     } else {
       // Cloud model selected: warm auth so the first dictation's first chunk
@@ -565,13 +611,13 @@ export class TranscriptionService {
   /**
    * Preload Whisper model into memory
    */
-  async preloadWhisperModel(): Promise<void> {
+  async preloadSpeechModel(): Promise<void> {
     try {
       // This will trigger the model initialization in WhisperProvider
       await this.whisperEngine.preloadModel();
-      logger.transcription.info("Whisper model preloaded successfully");
+      logger.transcription.info("Speech model preloaded successfully");
     } catch (error) {
-      logger.transcription.error("Failed to preload Whisper model:", error);
+      logger.transcription.error("Failed to preload speech model:", error);
       throw error;
     }
   }
@@ -614,17 +660,17 @@ export class TranscriptionService {
           const transcriptionSettings =
             await this.settingsService.getTranscriptionSettings();
           const shouldPreload =
-            transcriptionSettings?.preloadWhisperModel !== false;
+            transcriptionSettings?.preloadSpeechModel !== false;
 
           if (shouldPreload) {
             const hasModels = await this.isModelAvailable();
             if (hasModels) {
               logger.transcription.info(
-                "Loading Whisper model after model change...",
+                "Loading speech model after model change...",
               );
               await this.whisperEngine.preloadModel();
               this.modelWasPreloaded = true;
-              logger.transcription.info("Whisper model loaded successfully");
+              logger.transcription.info("Speech model loaded successfully");
             } else {
               logger.transcription.info("No models available to preload");
             }
@@ -1270,6 +1316,9 @@ export class TranscriptionService {
     if (liveSession) {
       liveSession.requestAbort();
       this.retireLiveSession(liveSession);
+    }
+    for (const event of LOCAL_LANGUAGE_MODEL_SETTING_EVENTS) {
+      this.settingsService.off(event, this.applyLocalLanguageModelLoading);
     }
     await this.whisperEngine.dispose();
     await this.cloudEngine.dispose();

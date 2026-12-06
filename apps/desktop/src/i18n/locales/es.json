@@ -649,10 +649,6 @@
       "description": "Opciones de configuración avanzada y funciones experimentales",
       "cardTitle": "Configuración avanzada",
       "cardDescription": "Opciones de configuración avanzada",
-      "preloadModel": {
-        "label": "Precargar modelo Whisper",
-        "description": "Cargar el modelo de IA al iniciar para una transcripción más rápida"
-      },
       "preserveClipboard": {
         "label": "Conservar el contenido del portapapeles",
         "description": "Después de pegar una transcripción, restaura lo que antes estaba en el portapapeles."
@@ -1321,6 +1317,10 @@
           "loginStartFailed": "No se pudo iniciar el proceso de inicio de sesión",
           "downloadFailed": "La descarga falló: {{message}}",
           "loginSuccess": "¡Inicio de sesión exitoso!"
+        },
+        "loadAtStartup": {
+          "label": "Cargar el modelo de voz al iniciar",
+          "description": "Carga el modelo de voz local al iniciar Amical para una transcripción más rápida."
         }
       },
       "language": {
@@ -1334,7 +1334,17 @@
             "quality": "Calidad"
           },
           "default": "Predeterminado",
-          "footnote": "Se usa para formatear. Necesita unos 3 GB de memoria libre mientras se usa."
+          "footnote": "Se usa para formatear. Necesita unos 3 GB de memoria libre mientras se usa.",
+          "keepInMemory": {
+            "label": "Mantener en memoria",
+            "description": "Quitar el modelo de la memoria la libera. El modelo se vuelve a cargar cuando empiezas a dictar.",
+            "options": {
+              "always": "Siempre (cargar al iniciar)",
+              "minutes10": "Quitar de la memoria tras 10 minutos",
+              "minutes30": "Quitar de la memoria tras 30 minutos",
+              "hour1": "Quitar de la memoria tras 1 hora"
+            }
+          }
         }
       }
     }
