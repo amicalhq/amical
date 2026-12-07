@@ -217,11 +217,9 @@ export const transcriptionsRouter = createRouter({
         });
       }
 
-      const transcriptionService = ctx.services.transcriptionService;
-      if (!transcriptionService) {
-        throw new Error("Transcription service not available");
-      }
-      return await transcriptionService.retryTranscription(input.id);
+      return await ctx.services.transcriptionService.retryTranscription(
+        input.id,
+      );
     }),
 
   // Report a transcription issue (telemetry only)

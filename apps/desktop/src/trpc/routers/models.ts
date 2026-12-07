@@ -293,7 +293,7 @@ export const modelsRouter = createRouter({
       }
       // The llama worker keeps the model file open (memory-mapped).
       if (findAvailableLanguageModel(input.modelId)) {
-        await ctx.services.transcriptionService?.releaseLocalLanguageModel();
+        await ctx.services.transcriptionService.releaseLocalLanguageModel();
       }
       return modelService.deleteModel(input.modelId);
     }),
@@ -308,10 +308,7 @@ export const modelsRouter = createRouter({
       await modelService.setSelectedModel(input.modelId);
 
       // Notify transcription service about model change (fire-and-forget to avoid blocking UI)
-      const transcriptionService = ctx.services.transcriptionService;
-      if (transcriptionService) {
-        await transcriptionService.handleModelChange();
-      }
+      await ctx.services.transcriptionService.handleModelChange();
 
       return true;
     }),
@@ -454,13 +451,10 @@ export const modelsRouter = createRouter({
         case "speech": {
           await modelService.setSelectedModel(input.modelId);
           // Notify transcription service about model change (fire-and-forget to avoid blocking UI)
-          const transcriptionService = ctx.services.transcriptionService;
-          if (transcriptionService) {
-            transcriptionService.handleModelChange().catch((err) => {
-              const logger = ctx.logger;
-              logger?.main.error("Failed to handle model change:", err);
-            });
-          }
+          ctx.services.transcriptionService.handleModelChange().catch((err) => {
+            const logger = ctx.logger;
+            logger?.main.error("Failed to handle model change:", err);
+          });
           break;
         }
         case "language":

@@ -16,7 +16,6 @@ import {
   NetworkFailure,
   RateLimited,
   ServerRejected,
-  ServiceInitFailed,
   WIRE_TO_UI,
   WorkerCrashed,
   WorkerInitFailed,
@@ -62,7 +61,6 @@ describe("error model projection", () => {
       ],
       [new EngineDisposed(msg), ErrorCodes.WORKER_INITIALIZATION_FAILED],
       [new DependencyFailure({ ...msg, cause: null }), ErrorCodes.UNKNOWN],
-      [new ServiceInitFailed(msg), ErrorCodes.WORKER_INITIALIZATION_FAILED],
     ];
     for (const [variant, code] of rows) {
       expect(codeOf(variant)).toBe(code);

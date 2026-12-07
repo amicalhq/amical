@@ -61,10 +61,12 @@ import { TelemetryService } from "../../src/services/telemetry-service";
 import { FeatureFlagService } from "../../src/services/feature-flag-service";
 import { RemoteConfigService } from "../../src/services/remote-config-service";
 import { TranscriptionService } from "../../src/services/transcription-service";
+import { WhisperProvider } from "../../src/pipeline/providers/transcription/whisper-provider";
 import { ModelService } from "../../src/services/model-service";
 import { ActivityReportingService } from "../../src/services/activity-reporting-service";
 import { SettingsSyncService } from "../../src/services/settings-sync-service";
 import { ShortcutManager } from "../../src/main/managers/shortcut-manager";
+import { WorkerCrashed, WorkerInitFailed } from "../../src/types/errors";
 
 // vi.spyOn's Classes<Required<T>> key filter resolves to never for these
 // service classes; the spy itself is sound (method lookup happens at call
@@ -478,27 +480,62 @@ describe("app layer graph (pre-cutover)", () => {
     }
   });
 
-  it("continues boot with a null transcription tag when its init fails (non-fatal)", async () => {
-    spyOnMethod(
-      TranscriptionService.prototype,
-      "initialize",
-    ).mockImplementation(() => Promise.reject(new Error("whisper broke")));
-    const captureException = spyOnMethod(
-      TelemetryService.prototype,
-      "captureException",
-    );
+  it.each([
+    {
+      name: "a failed model load is captured",
+      error: new WorkerInitFailed({
+        message: "Failed to initialize whisper context",
+        cause: null,
+      }),
+      captured: true,
+    },
+    {
+      // The worker report (LocalWorkerFailed) already carries the crash.
+      name: "a worker crash is not captured twice",
+      error: new WorkerCrashed({
+        message: "Worker exited unexpectedly: code=1, signal=null",
+      }),
+      captured: false,
+    },
+  ])(
+    "keeps the transcription service when the preload fails: $name",
+    async ({ error, captured }) => {
+      spyOnMethod(
+        TranscriptionService.prototype,
+        "isModelAvailable",
+      ).mockResolvedValue(true);
+      const preload = spyOnMethod(
+        WhisperProvider.prototype,
+        "preloadModel",
+      ).mockRejectedValue(error);
+      const captureException = spyOnMethod(
+        TelemetryService.prototype,
+        "captureException",
+      );
 
-    const exit = await build();
+      const exit = await build();
 
-    // Verbatim old initializeAIServices semantics: swallowed failure,
-    // telemetry capture, boot continues with a null service.
-    expect(Exit.isSuccess(exit)).toBe(true);
-    expect(Context.get(builtCtx!, TranscriptionServiceTag)).toBeNull();
-    expect(captureException).toHaveBeenCalledWith(expect.any(Error), {
-      source: "service_manager",
-      stage: "initialize_ai_services",
-    });
-    expect(Context.get(builtCtx!, RecordingLifecycleTag)).toBeTruthy();
-    expect(Context.get(builtCtx!, ShortcutManagerTag)).toBeTruthy();
-  });
+      expect(Exit.isSuccess(exit)).toBe(true);
+      expect(preload).toHaveBeenCalled();
+      expect(Context.get(builtCtx!, TranscriptionServiceTag)).toBeInstanceOf(
+        TranscriptionService,
+      );
+      const preloadCaptures = captureException.mock.calls.filter(
+        ([capturedError]) => capturedError === error,
+      );
+      expect(preloadCaptures).toEqual(
+        captured
+          ? [
+              [
+                error,
+                {
+                  source: "transcription_service",
+                  stage: "preload_speech_model",
+                },
+              ],
+            ]
+          : [],
+      );
+    },
+  );
 });

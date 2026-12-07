@@ -113,7 +113,8 @@ real regressions, not flakes:
   recording drain < transcription dispose < native-helper stop, and
   {featureFlag, remoteConfig} shutdown < posthog shutdown — PostHog flushes
   last); no rollback on a partial build failure (releases run exactly once,
-  at cleanup); the non-fatal transcription init (null tag, boot continues).
+  at cleanup); a failed speech model preload keeps the transcription service
+  (a worker crash is not captured twice).
 - **`tests/main/app-runtime-failure.test.ts`** (facade level): a failed boot
   rethrows the ORIGINAL error (no FiberFailure wrapper — app.ts's dialog
   depends on it), the nullable accessors serve early refs for crash

@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { logger } from "../../logger";
 import { ErrorCodes } from "../../../types/error";
-import { codeOf, isDictationError, uiOf } from "../../../types/errors";
+import { codeOf, uiOf } from "../../../types/errors";
 import {
   reportDictationDefect,
   tracePhase,
@@ -153,17 +153,14 @@ export function createTranscriptionAdapter(
       } catch (error) {
         // A stale stream is still registered (should be impossible under the
         // serialized lifecycle); surface it as this session's failure. The
-        // ONLY catch with no triage upstream: an unknown throw here is a
-        // defect and captures once; a typed variant (the degraded stub) is a
-        // known outcome and never captures. finalize()'s catch never
-        // captures — its resolve input is triaged upstream.
+        // ONLY catch with no triage upstream, so the throw is a defect and
+        // captures once. finalize()'s catch never captures — its resolve
+        // input is triaged upstream.
         logger.transcription.error("Failed to open streaming session", {
           sessionId: session,
           error,
         });
-        if (!isDictationError(error)) {
-          reportDictationDefect(session, error);
-        }
+        reportDictationDefect(session, error);
         emitFinal(stt, { kind: "failure", cause: causeOf(error) });
         return;
       }

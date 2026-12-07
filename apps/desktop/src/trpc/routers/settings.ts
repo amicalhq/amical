@@ -175,13 +175,10 @@ export const settingsRouter = createRouter({
 
         // Handle model preloading change (fire-and-forget to avoid blocking UI)
         if (preloadChanged) {
-          const transcriptionService = ctx.services.transcriptionService;
-          if (transcriptionService) {
-            transcriptionService.handleModelChange().catch((err) => {
-              const logger = ctx.logger;
-              logger?.main.error("Failed to handle model change:", err);
-            });
-          }
+          ctx.services.transcriptionService.handleModelChange().catch((err) => {
+            const logger = ctx.logger;
+            logger?.main.error("Failed to handle model change:", err);
+          });
         }
 
         return true;

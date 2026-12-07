@@ -9,12 +9,3 @@ export class DependencyFailure extends Data.TaggedError("DependencyFailure")<{
   message: string;
   cause: unknown;
 }> {}
-
-/**
- * The transcription service failed to initialize at boot; sessions fail at
- * open. Cause-less by design: the original boot failure predates any worker
- * and is gone by the time the degraded stub throws.
- */
-export class ServiceInitFailed extends Data.TaggedError("ServiceInitFailed")<{
-  message: string;
-}> {}

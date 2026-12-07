@@ -58,6 +58,7 @@ import {
   isDictationError,
   tagOf,
   toDependencyFailure,
+  WorkerCrashed,
   type DictationError,
 } from "../types/errors";
 import {
@@ -452,11 +453,9 @@ export class TranscriptionService {
   }
 
   /**
-   * The service's layer. Non-fatal by design: a failed init leaves the tag
-   * null and boot continues — verbatim from the old container, including the
-   * telemetry capture and log lines. The dispose() release registers on the
-   * app scope only for the non-null case, so a failed init gets no
-   * finalizer, matching the old container. Composed into AppLive by
+   * The service's layer. initialize() catches its risky part (the speech
+   * model preload), so the service always exists; the dispose() release
+   * registers before initialize() runs. Composed into AppLive by
    * src/main/runtime/layers.ts.
    */
   static readonly Live: Layer.Layer<
@@ -481,47 +480,27 @@ export class TranscriptionService {
       const nativeBridge = yield* NativeBridgeTag;
       const onboardingService = yield* OnboardingServiceTag;
       const appScope = yield* AppScopeTag;
-      const service = yield* step(async () => {
-        try {
-          const transcriptionService = new TranscriptionService(
-            modelService,
-            vadService,
-            settingsService,
-            telemetryService,
-            authService,
-            nativeBridge,
-            onboardingService,
-          );
-          await transcriptionService.initialize();
-          logger.transcription.info("Transcription Service initialized", {
-            client: "Pipeline with Whisper",
-          });
-          up("transcriptionService");
-          return transcriptionService;
-        } catch (error) {
-          telemetryService.captureException(error, {
-            source: "service_manager",
-            stage: "initialize_ai_services",
-          });
-          logger.transcription.error(
-            "Error initializing Transcription Service:",
-            error,
-          );
-          logger.transcription.warn(
-            "Transcription will not work until configuration is fixed",
-          );
-          return null;
-        }
+      const service = new TranscriptionService(
+        modelService,
+        vadService,
+        settingsService,
+        telemetryService,
+        authService,
+        nativeBridge,
+        onboardingService,
+      );
+      // dispose() kills the Whisper fork and the cloud engine runtime.
+      yield* addRelease(
+        appScope,
+        "Disposing transcription service...",
+        "transcriptionService",
+        () => service.dispose(),
+      );
+      yield* step(() => service.initialize());
+      logger.transcription.info("Transcription Service initialized", {
+        client: "Pipeline with Whisper",
       });
-      if (service) {
-        // dispose() kills the Whisper fork and the cloud engine runtime.
-        yield* addRelease(
-          appScope,
-          "Disposing transcription service...",
-          "transcriptionService",
-          () => service.dispose(),
-        );
-      }
+      up("transcriptionService");
       return service;
     }),
   );
@@ -577,9 +556,24 @@ export class TranscriptionService {
         const hasModels = await this.isModelAvailable();
         if (hasModels) {
           logger.transcription.info("Preloading speech model...");
-          await this.preloadSpeechModel();
-          this.modelWasPreloaded = true;
-          logger.transcription.info("Speech model preloaded successfully");
+          try {
+            await this.whisperEngine.preloadModel();
+            this.modelWasPreloaded = true;
+            logger.transcription.info("Speech model preloaded successfully");
+          } catch (error) {
+            // Not fatal: the first dictation loads the model again. A worker
+            // crash is already reported with its reason (LocalWorkerFailed).
+            logger.transcription.error(
+              "Failed to preload speech model:",
+              error,
+            );
+            if (!(error instanceof WorkerCrashed)) {
+              this.telemetryService.captureException(error, {
+                source: "transcription_service",
+                stage: "preload_speech_model",
+              });
+            }
+          }
         } else {
           logger.transcription.info(
             "Speech model preloading skipped - no models available",
@@ -616,20 +610,6 @@ export class TranscriptionService {
     }
 
     logger.transcription.info("Transcription service initialized");
-  }
-
-  /**
-   * Preload Whisper model into memory
-   */
-  async preloadSpeechModel(): Promise<void> {
-    try {
-      // This will trigger the model initialization in WhisperProvider
-      await this.whisperEngine.preloadModel();
-      logger.transcription.info("Speech model preloaded successfully");
-    } catch (error) {
-      logger.transcription.error("Failed to preload speech model:", error);
-      throw error;
-    }
   }
 
   /**

@@ -9,11 +9,9 @@
  * Nullability is honest at the tag level where reality is nullable:
  * - NativeBridgeTag is `NativeBridge | null` — the bridge only exists on
  *   macOS/Windows (service-manager platform gate).
- * - TranscriptionServiceTag is `TranscriptionService | null` — its init
- *   failure is swallowed (non-fatal) and the container holds null.
- * VADService stays non-null: its constructor is empty and initialize() never
- * rejects (it degrades internally); the null branch in the old container was
- * dead code.
+ * VADService and TranscriptionService stay non-null: their initialize()
+ * catches its risky part (the onnxruntime load, the speech model preload)
+ * and the service degrades internally.
  *
  * WindowManager and the tRPC handler are graph services (knot 1 of the
  * de-facade program): construction lives in the graph; window-CREATION
@@ -124,7 +122,7 @@ export class VadServiceTag extends Context.Service<VadServiceTag, VADService>()(
 
 export class TranscriptionServiceTag extends Context.Service<
   TranscriptionServiceTag,
-  TranscriptionService | null
+  TranscriptionService
 >()("AmicalApp/TranscriptionService") {}
 
 export class RecordingLifecycleTag extends Context.Service<

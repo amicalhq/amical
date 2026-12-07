@@ -7,7 +7,7 @@ import type { ServiceMap } from "@/main/managers/service-manager";
  * The services object is the graph's frozen bundle (ServicesBundleTag) —
  * the tRPC handler layer depends on it, so a handler (and therefore any
  * request) structurally cannot exist before the whole graph does.
- * transcriptionService/nativeBridge are honestly `| null` per ServiceMap.
+ * nativeBridge is honestly `| null` per ServiceMap.
  */
 export type ContextServices = Readonly<ServiceMap>;
 

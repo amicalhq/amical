@@ -34,10 +34,7 @@ export interface ServiceMap {
   featureFlagService: FeatureFlagService;
   remoteConfigService: RemoteConfigService;
   modelService: ModelService;
-  // Honest nullability: transcription's init failure is non-fatal (the tag
-  // holds null so dictation can fail cleanly while the rest of the app
-  // works), and the bridge only exists on macOS/Windows.
-  transcriptionService: TranscriptionService | null;
+  transcriptionService: TranscriptionService;
   settingsService: SettingsService;
   authService: AuthService;
   settingsSyncService: SettingsSyncService;
@@ -45,6 +42,7 @@ export interface ServiceMap {
   usageService: UsageService;
   widgetFeedService: WidgetFeedService;
   vadService: VADService;
+  // The bridge only exists on macOS/Windows.
   nativeBridge: NativeBridge | null;
   autoUpdaterService: AutoUpdaterService;
   recordingLifecycle: DesktopRecordingLifecycle;

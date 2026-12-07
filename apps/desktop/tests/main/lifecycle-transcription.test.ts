@@ -14,7 +14,6 @@ import {
   IdleTimeout,
   NetworkFailure,
   ServerRejected,
-  ServiceInitFailed,
 } from "../../src/types/errors";
 import {
   _resetDictationTraceForTests,
@@ -550,28 +549,6 @@ describe("failure funnel pins", () => {
           source: "dictation",
           session_id: "s1",
         });
-      } finally {
-        _resetDictationTraceForTests();
-      }
-    });
-
-    it("a typed open-throw (the degraded stub) never captures", () => {
-      const captureException = vi.fn();
-      installDictationTrace({
-        trackDictationTrace: vi.fn(),
-        captureException,
-      });
-      try {
-        const h = makeOpenThrowHarness(
-          new ServiceInitFailed({
-            message: "Transcription service failed to initialize",
-          }),
-        );
-        h.adapter.open("s1");
-        expect(failureCauseOf(h.facts)).toBe(
-          ErrorCodes.WORKER_INITIALIZATION_FAILED,
-        );
-        expect(captureException).not.toHaveBeenCalled();
       } finally {
         _resetDictationTraceForTests();
       }

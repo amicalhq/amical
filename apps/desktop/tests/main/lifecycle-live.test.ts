@@ -253,7 +253,7 @@ describe("desktop live binding", () => {
             ),
             Layer.provide(Layer.succeed(ModelServiceTag, {} as ModelService)),
             Layer.provide(Layer.succeed(NativeBridgeTag, null)),
-            Layer.provide(Layer.succeed(TranscriptionServiceTag, null)),
+            Layer.provide(Layer.succeed(TranscriptionServiceTag, {} as never)),
             Layer.provide(Layer.succeed(RemoteConfigServiceTag, {} as never)),
             Layer.provide(Layer.succeed(WindowManagerTag, {} as never)),
           ),

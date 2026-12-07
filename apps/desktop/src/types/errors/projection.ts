@@ -109,10 +109,6 @@ export const projectCode = (error: DictationError): ErrorCode =>
     ),
     Match.tag("EngineDisposed", () => ErrorCodes.WORKER_INITIALIZATION_FAILED),
     Match.tag("DependencyFailure", () => ErrorCodes.UNKNOWN),
-    Match.tag(
-      "ServiceInitFailed",
-      () => ErrorCodes.WORKER_INITIALIZATION_FAILED,
-    ),
     Match.exhaustive,
   );
 
