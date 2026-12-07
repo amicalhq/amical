@@ -1,4 +1,8 @@
-import { hasTextToFormat } from "@amical/dictation-common-utils";
+import {
+  formatForInsertion,
+  hasTextToFormat,
+  insertionLanguageOptions,
+} from "@amical/dictation-common-utils";
 import type { FormattingProvider } from "../../pipeline/core/pipeline-types";
 import {
   createRemoteFormattingProvider,
@@ -14,7 +18,6 @@ import type {
 } from "../../pipeline/providers/formatting/local-llama-engine";
 import { buildFormatterPrompt } from "../../pipeline/providers/formatting/formatter-prompt";
 import { logger } from "../../main/logger";
-import { normalizeTranscriptionBoundaries } from "../../utils/boundary-spacing";
 import { countWords } from "../../utils/dictation-stats";
 import {
   findModelBySelectionValue,
@@ -331,17 +334,25 @@ export async function prepareTranscriptText(
     }
   }
 
+  const language = singleRequestedLanguage(input.context.languages);
+  const detectedLanguage = sanitizeDetectedLanguage(input.detectedLanguage);
+  // Fit the text to the cursor: case, end punctuation and edge spacing.
+  // Amical Cloud does this on the server.
   const textSelection =
     input.context.accessibilityContext?.context?.textSelection;
   const completeText = input.usedCloudProvider
     ? text
-    : normalizeTranscriptionBoundaries(
+    : formatForInsertion({
         text,
-        textSelection?.preSelectionText,
-        textSelection?.postSelectionText,
-      );
-  const language = singleRequestedLanguage(input.context.languages);
-  const detectedLanguage = sanitizeDetectedLanguage(input.detectedLanguage);
+        beforeText: textSelection?.preSelectionText,
+        afterText: textSelection?.postSelectionText,
+        selectedText: textSelection?.selectedText,
+        ...insertionLanguageOptions(
+          // A Draft is generated text, maybe in another language.
+          input.context.isInstruct ? undefined : (detectedLanguage ?? language),
+          input.context.vocabulary,
+        ),
+      }).text;
 
   return {
     text: completeText,

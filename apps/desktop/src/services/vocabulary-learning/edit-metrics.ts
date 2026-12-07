@@ -1,4 +1,4 @@
-import { stripIgnorableFormatChars } from "../../utils/boundary-spacing";
+import { stripIgnorableFormatChars } from "@amical/dictation-common-utils";
 import { align, isKept, tokenize, type Step } from "./candidates";
 import { graphemeList, levenshtein } from "./edit-tracker";
 
@@ -109,7 +109,8 @@ function countAlignedWords(steps: Step[], metrics: EditMetrics): void {
     else if (trailing) metrics.appended_word_count += i - pairs;
     else metrics.inserted_word_count += i - pairs;
     // The run removed dictated words, or added words inside the text.
-    if (d > 0 || (i > 0 && !leading && !trailing)) metrics.correction_run_count++;
+    if (d > 0 || (i > 0 && !leading && !trailing))
+      metrics.correction_run_count++;
   }
 
   // Junction: text added or removed at an edge forces a change on the next

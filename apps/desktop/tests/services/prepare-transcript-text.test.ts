@@ -160,6 +160,33 @@ describe("prepareTranscriptText", () => {
     expect(result.text).toBe("hello");
   });
 
+  it("fits a local transcript to the sentence before it, in its language", async () => {
+    const fit = async (text: string, before: string, languages: string[]) =>
+      (
+        await prepareTranscriptText(
+          {
+            text,
+            usedCloudProvider: false,
+            context: createContext({
+              languages,
+              accessibilityContext: {
+                context: { textSelection: { preSelectionText: before } },
+              } as DictationContext["accessibilityContext"],
+            }),
+          },
+          createDependencies(),
+        )
+      ).text;
+
+    expect(await fit("We should ship it.", "I think that", ["en"])).toBe(
+      " we should ship it. ",
+    );
+    // German nouns keep their capital.
+    expect(await fit("Bericht gelesen.", "Ich habe den", ["de"])).toBe(
+      " Bericht gelesen. ",
+    );
+  });
+
   it("recognizes formatting already performed by Amical Cloud and skips local boundary changes", async () => {
     const createFormattingProvider = vi.fn();
     const result = await prepareTranscriptText(
