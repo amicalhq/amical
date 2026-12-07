@@ -348,6 +348,7 @@
         "viewUsage": "查看使用量",
         "viewHistory": "查看歷史紀錄",
         "settings": "設定",
+        "dictationSettings": "聽寫設定",
         "aiModels": "AI 模型",
         "configureMicrophone": "設定麥克風",
         "upgradePlan": "升級方案",
@@ -439,7 +440,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "草稿需要語言模型",
-          "description": "請切換至 Amical Cloud 或設定預設語言模型以使用草稿。"
+          "description": "請切換至 Amical Cloud 或在聽寫設定中選擇格式化模型以使用草稿。"
         }
       }
     }
@@ -886,7 +887,7 @@
         "label": "格式化",
         "badge": "Alpha 測試",
         "description": "為您的轉錄內容加入標點符號與結構。",
-        "cloudOptionLabel": "Amical Cloud (Amical)",
+        "cloudOptionLabel": "Amical Cloud",
         "disabledTooltip": "同步語言模型或選擇 Amical Cloud 轉錄以啟用格式化。",
         "disabledReason": {
           "cloudAndSignIn": "需要 Amical Cloud 轉錄並登入",
@@ -898,12 +899,15 @@
         "modelLabel": "格式化模型",
         "modelDescription": "選擇用於格式化轉錄內容的模型。",
         "modelPlaceholder": "選擇一個模型...",
+        "localGroup": "在這台電腦上",
         "requiresCloudSpeech": "需要 Amical Cloud 轉錄。",
         "switchSpeechModel": "切換語音模型",
         "signInCloud": "登入以使用 Amical Cloud 格式化。",
         "signIn": "登入",
-        "cloudReady": "正在使用 Amical Cloud 格式化。",
+        "cloudReadyFallback": "正在使用 Amical Cloud 格式化。若變更語音模型，格式化將改用 {{model}}。",
+        "cloudReadyNoFallback": "正在使用 Amical Cloud 格式化。若變更語音模型，請選擇其他格式化模型。",
         "noLanguageModels": "缺少可用的語言模型，無法進行格式化。",
+        "noFormattingModel": "請選擇格式化模型，才能進行格式化。",
         "syncLanguageModels": "同步語言模型",
         "downloadLocalModel": "下載本機模型",
         "toast": {
@@ -1155,7 +1159,6 @@
       "defaultModels": {
         "default": "預設模型",
         "speech": "預設語音模型",
-        "language": "預設語言模型",
         "embedding": "預設嵌入模型"
       },
       "defaultModel": {
@@ -1215,13 +1218,8 @@
         "title": "已同步的模型",
         "toast": {
           "removed": "模型已成功移除！",
-          "removeFailed": "移除模型失敗，請再試一次。",
-          "defaultLanguageUpdated": "預設語言模型已更新！",
-          "defaultLanguageFailed": "設定預設語言模型失敗，請再試一次。",
-          "defaultEmbeddingUpdated": "預設嵌入模型已更新！",
-          "defaultEmbeddingFailed": "設定預設嵌入模型失敗，請再試一次。"
+          "removeFailed": "移除模型失敗，請再試一次。"
         },
-        "errorDefaultRemove": "請先選擇其他模型作為預設，再嘗試移除此模型。",
         "empty": {
           "title": "尚未同步模型。",
           "description": "連接提供者並同步模型後，模型就會顯示在這裡。"
@@ -1233,8 +1231,6 @@
           "context": "上下文範圍",
           "actions": "操作",
           "unknown": "未知",
-          "currentDefault": "目前的預設模型",
-          "setDefault": "設為預設模型",
           "remove": "移除模型"
         },
         "deleteDialog": {
@@ -1242,10 +1238,6 @@
           "description": "確定要從您的同步模型庫中移除「{{modelName}}」嗎？此操作無法撤銷。",
           "cancel": "取消",
           "confirm": "移除模型"
-        },
-        "errorDialog": {
-          "title": "無法移除該模型",
-          "confirm": "確認"
         }
       },
       "syncDialog": {
@@ -1328,12 +1320,16 @@
           "local": "本機",
           "providers": "供應商"
         },
+        "formattingModel": {
+          "description": "在此新增模型。請在 聽寫 › 格式化 中選擇要使用的模型。",
+          "change": "變更",
+          "none": "無"
+        },
         "local": {
           "description": "下載模型後，即可在這台電腦上格式化您的聽寫內容。",
           "table": {
             "quality": "品質"
           },
-          "default": "預設",
           "footnote": "用於格式化。使用時需要約 3 GB 的可用記憶體。",
           "keepInMemory": {
             "label": "保留在記憶體中",

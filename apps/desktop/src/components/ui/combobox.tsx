@@ -24,6 +24,21 @@ export interface ComboboxOption {
   label: string;
   disabled?: boolean;
   disabledReason?: string;
+  /** Heading of the group; consecutive options with the same group share it. */
+  group?: string;
+}
+
+function groupOptions(options: ComboboxOption[]) {
+  const groups: { heading?: string; options: ComboboxOption[] }[] = [];
+  for (const option of options) {
+    const last = groups.at(-1);
+    if (last && last.heading === option.group) {
+      last.options.push(option);
+    } else {
+      groups.push({ heading: option.group, options: [option] });
+    }
+  }
+  return groups;
 }
 
 export function Combobox({
@@ -64,34 +79,36 @@ export function Combobox({
           <CommandInput placeholder={placeholder} />
           <CommandList>
             <CommandEmpty>No option found.</CommandEmpty>
-            <CommandGroup>
-              {options.map((option) => (
-                <div key={option.value}>
-                  <CommandItem
-                    value={option.value}
-                    keywords={[option.label]}
-                    disabled={option.disabled}
-                    onSelect={() => {
-                      setOpen(false);
-                      onChange(option.value === value ? "" : option.value);
-                    }}
-                  >
-                    <CheckIcon
-                      className={cn(
-                        "mr-2 h-4 w-4",
-                        value === option.value ? "opacity-100" : "opacity-0",
-                      )}
-                    />
-                    {option.label}
-                  </CommandItem>
-                  {option.disabled && option.disabledReason && (
-                    <p className="text-[10px] text-muted-foreground px-2 pb-1 -mt-0.5">
-                      {option.disabledReason}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </CommandGroup>
+            {groupOptions(options).map((group, index) => (
+              <CommandGroup key={index} heading={group.heading}>
+                {group.options.map((option) => (
+                  <div key={option.value}>
+                    <CommandItem
+                      value={option.value}
+                      keywords={[option.label]}
+                      disabled={option.disabled}
+                      onSelect={() => {
+                        setOpen(false);
+                        onChange(option.value === value ? "" : option.value);
+                      }}
+                    >
+                      <CheckIcon
+                        className={cn(
+                          "mr-2 h-4 w-4",
+                          value === option.value ? "opacity-100" : "opacity-0",
+                        )}
+                      />
+                      {option.label}
+                    </CommandItem>
+                    {option.disabled && option.disabledReason && (
+                      <p className="text-[10px] text-muted-foreground px-2 pb-1 -mt-0.5">
+                        {option.disabledReason}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </CommandGroup>
+            ))}
           </CommandList>
         </Command>
       </PopoverContent>

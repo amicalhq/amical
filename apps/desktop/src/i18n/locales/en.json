@@ -345,6 +345,7 @@
         "viewUsage": "View Usage",
         "viewHistory": "View History",
         "settings": "Settings",
+        "dictationSettings": "Dictation Settings",
         "aiModels": "AI Models",
         "configureMicrophone": "Configure Microphone",
         "upgradePlan": "Upgrade plan",
@@ -436,7 +437,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "Draft needs a language model",
-          "description": "Switch to Amical Cloud, or set a default language model, to use Draft."
+          "description": "Switch to Amical Cloud, or choose a formatting model in Dictation settings, to use Draft."
         }
       }
     }
@@ -883,7 +884,7 @@
         "label": "Formatting",
         "badge": "Alpha",
         "description": "Apply punctuation and structure to your transcriptions.",
-        "cloudOptionLabel": "Amical Cloud (Amical)",
+        "cloudOptionLabel": "Amical Cloud",
         "disabledTooltip": "Sync a language model or select Amical Cloud transcription to enable formatting.",
         "disabledReason": {
           "cloudAndSignIn": "Requires Amical Cloud transcription and sign in",
@@ -895,12 +896,15 @@
         "modelLabel": "Formatting model",
         "modelDescription": "Choose the model used to format your transcription.",
         "modelPlaceholder": "Select a model...",
+        "localGroup": "On this computer",
         "requiresCloudSpeech": "Requires Amical Cloud transcription.",
         "switchSpeechModel": "Switch speech model",
         "signInCloud": "Sign in to use Amical Cloud formatting.",
         "signIn": "Sign in",
-        "cloudReady": "Using Amical Cloud formatting.",
+        "cloudReadyFallback": "Using Amical Cloud formatting. If you change the speech model, formatting uses {{model}}.",
+        "cloudReadyNoFallback": "Using Amical Cloud formatting. If you change the speech model, choose another formatting model.",
         "noLanguageModels": "Formatting won't run - no language model available.",
+        "noFormattingModel": "Formatting won't run - choose a formatting model.",
         "syncLanguageModels": "Sync language models",
         "downloadLocalModel": "Download local model",
         "toast": {
@@ -1152,7 +1156,6 @@
       "defaultModels": {
         "default": "Default Model",
         "speech": "Default Speech Model",
-        "language": "Default Language Model",
         "embedding": "Default Embedding Model"
       },
       "defaultModel": {
@@ -1212,13 +1215,8 @@
         "title": "Synced Models",
         "toast": {
           "removed": "Model removed successfully!",
-          "removeFailed": "Failed to remove model. Please try again.",
-          "defaultLanguageUpdated": "Default language model updated!",
-          "defaultLanguageFailed": "Failed to set default language model. Please try again.",
-          "defaultEmbeddingUpdated": "Default embedding model updated!",
-          "defaultEmbeddingFailed": "Failed to set default embedding model. Please try again."
+          "removeFailed": "Failed to remove model. Please try again."
         },
-        "errorDefaultRemove": "Please select another model as default before removing this model.",
         "empty": {
           "title": "No models synced yet.",
           "description": "Connect to a provider and sync models to see them here."
@@ -1230,8 +1228,6 @@
           "context": "Context",
           "actions": "Actions",
           "unknown": "Unknown",
-          "currentDefault": "Current default model",
-          "setDefault": "Set as default model",
           "remove": "Remove model"
         },
         "deleteDialog": {
@@ -1239,10 +1235,6 @@
           "description": "Are you sure you want to remove \"{{modelName}}\" from your synced models? This action cannot be undone.",
           "cancel": "Cancel",
           "confirm": "Remove Model"
-        },
-        "errorDialog": {
-          "title": "Cannot Remove Model",
-          "confirm": "OK"
         }
       },
       "syncDialog": {
@@ -1325,12 +1317,16 @@
           "local": "Local",
           "providers": "Providers"
         },
+        "formattingModel": {
+          "description": "Add models here. Choose which one to use in Dictation › Formatting.",
+          "change": "Change",
+          "none": "None"
+        },
         "local": {
           "description": "Download a model to format your dictations on this computer.",
           "table": {
             "quality": "Quality"
           },
-          "default": "Default",
           "footnote": "Used for formatting. Needs about 3 GB of free memory while in use.",
           "keepInMemory": {
             "label": "Keep in memory",

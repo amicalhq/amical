@@ -348,6 +348,7 @@
         "viewUsage": "Nutzung anzeigen",
         "viewHistory": "Verlauf anzeigen",
         "settings": "Einstellungen",
+        "dictationSettings": "Diktat-Einstellungen",
         "aiModels": "KI-Modelle",
         "configureMicrophone": "Mikrofon konfigurieren",
         "upgradePlan": "Tarif upgraden",
@@ -439,7 +440,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "Entwurf erfordert ein Sprachmodell",
-          "description": "Wechsle zu Amical Cloud oder lege ein Standard-Sprachmodell fest, um Entwurf zu nutzen."
+          "description": "Wechsle zu Amical Cloud oder wähle in den Diktat-Einstellungen ein Formatierungsmodell, um Entwurf zu nutzen."
         }
       }
     }
@@ -886,7 +887,7 @@
         "label": "Formatierung",
         "badge": "Alpha",
         "description": "Wende Zeichensetzung und Struktur auf deine Transkriptionen an.",
-        "cloudOptionLabel": "Amical Cloud (Amical)",
+        "cloudOptionLabel": "Amical Cloud",
         "disabledTooltip": "Synchronisiere ein Sprachmodell oder wähle Amical Cloud-Transkription, um die Formatierung zu aktivieren.",
         "disabledReason": {
           "cloudAndSignIn": "Erfordert Amical Cloud-Transkription und Anmeldung",
@@ -898,12 +899,15 @@
         "modelLabel": "Formatierungsmodell",
         "modelDescription": "Wähle das Modell, das zum Formatieren deiner Transkription verwendet wird.",
         "modelPlaceholder": "Modell auswählen...",
+        "localGroup": "Auf diesem Computer",
         "requiresCloudSpeech": "Erfordert Amical Cloud-Transkription.",
         "switchSpeechModel": "Spracherkennungsmodell wechseln",
         "signInCloud": "Melde dich an, um die Amical Cloud-Formatierung zu nutzen.",
         "signIn": "Anmelden",
-        "cloudReady": "Amical Cloud-Formatierung wird verwendet.",
+        "cloudReadyFallback": "Amical Cloud-Formatierung wird verwendet. Wenn du das Spracherkennungsmodell wechselst, wird zum Formatieren {{model}} verwendet.",
+        "cloudReadyNoFallback": "Amical Cloud-Formatierung wird verwendet. Wenn du das Spracherkennungsmodell wechselst, wähle ein anderes Formatierungsmodell.",
         "noLanguageModels": "Formatierung wird nicht ausgeführt – kein Sprachmodell verfügbar.",
+        "noFormattingModel": "Formatierung wird nicht ausgeführt – wähle ein Formatierungsmodell.",
         "syncLanguageModels": "Sprachmodelle synchronisieren",
         "downloadLocalModel": "Lokales Modell herunterladen",
         "toast": {
@@ -1155,7 +1159,6 @@
       "defaultModels": {
         "default": "Standardmodell",
         "speech": "Standardmodell für Spracherkennung",
-        "language": "Standard-Sprachmodell",
         "embedding": "Standard-Embedding-Modell"
       },
       "defaultModel": {
@@ -1215,13 +1218,8 @@
         "title": "Synchronisierte Modelle",
         "toast": {
           "removed": "Modell erfolgreich entfernt!",
-          "removeFailed": "Modell konnte nicht entfernt werden. Bitte versuche es erneut.",
-          "defaultLanguageUpdated": "Standard-Sprachmodell aktualisiert!",
-          "defaultLanguageFailed": "Standard-Sprachmodell konnte nicht festgelegt werden. Bitte versuche es erneut.",
-          "defaultEmbeddingUpdated": "Standard-Embedding-Modell aktualisiert!",
-          "defaultEmbeddingFailed": "Standard-Embedding-Modell konnte nicht festgelegt werden. Bitte versuche es erneut."
+          "removeFailed": "Modell konnte nicht entfernt werden. Bitte versuche es erneut."
         },
-        "errorDefaultRemove": "Bitte wähle ein anderes Modell als Standard aus, bevor du dieses Modell entfernst.",
         "empty": {
           "title": "Noch keine Modelle synchronisiert.",
           "description": "Verbinde dich mit einem Anbieter und synchronisiere Modelle, um sie hier zu sehen."
@@ -1233,8 +1231,6 @@
           "context": "Kontext",
           "actions": "Aktionen",
           "unknown": "Unbekannt",
-          "currentDefault": "Aktuelles Standardmodell",
-          "setDefault": "Als Standardmodell festlegen",
           "remove": "Modell entfernen"
         },
         "deleteDialog": {
@@ -1242,10 +1238,6 @@
           "description": "Möchtest du \"{{modelName}}\" wirklich aus deinen synchronisierten Modellen entfernen? Diese Aktion kann nicht rückgängig gemacht werden.",
           "cancel": "Abbrechen",
           "confirm": "Modell entfernen"
-        },
-        "errorDialog": {
-          "title": "Modell kann nicht entfernt werden",
-          "confirm": "OK"
         }
       },
       "syncDialog": {
@@ -1328,12 +1320,16 @@
           "local": "Lokal",
           "providers": "Anbieter"
         },
+        "formattingModel": {
+          "description": "Füge hier Modelle hinzu. Unter Diktat › Formatierung wählst du, welches verwendet wird.",
+          "change": "Ändern",
+          "none": "Keins"
+        },
         "local": {
           "description": "Lade ein Modell herunter, um deine Diktate auf diesem Computer zu formatieren.",
           "table": {
             "quality": "Qualität"
           },
-          "default": "Standard",
           "footnote": "Wird zum Formatieren verwendet. Benötigt während der Nutzung etwa 3 GB freien Arbeitsspeicher.",
           "keepInMemory": {
             "label": "Im Arbeitsspeicher behalten",

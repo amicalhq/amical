@@ -21,6 +21,8 @@ interface UseFormattingSettingsReturn {
   formattingEnabled: boolean;
   selectedModelId: string;
   formattingOptions: ComboboxOption[];
+  selectedModelLabel: string | undefined;
+  cloudFallbackLabel: string | undefined;
 
   // Derived booleans
   disableFormattingToggle: boolean;
@@ -29,6 +31,7 @@ interface UseFormattingSettingsReturn {
   showCloudRequiresAuth: boolean;
   showCloudReady: boolean;
   showNoLanguageModels: boolean;
+  showNoFormattingModel: boolean;
 
   // Handlers
   handleFormattingEnabledChange: (enabled: boolean) => void;
@@ -111,7 +114,7 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
         utils.settings.getFormatterConfig.invalidate();
         utils.models.getDefaultModel.invalidate({ type: "speech" });
       } else if (modelType === "language") {
-        // A local model download can pick the formatting model.
+        // Main filled or cleared the formatting model.
         utils.settings.getFormatterConfig.invalidate();
         utils.models.getModels.invalidate({ type: "language" });
         utils.models.getDefaultModel.invalidate({ type: "language" });
@@ -156,27 +159,42 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
       return undefined;
     };
 
-    const options: ComboboxOption[] = [
-      {
-        value: cloudFormattingOptionValue,
-        label: t("settings.dictation.formatting.cloudOptionLabel"),
-        disabled: !canUseCloudFormatting,
-        disabledReason: getCloudDisabledReason(),
-      },
-    ];
+    const cloudLabel = t("settings.dictation.formatting.cloudOptionLabel");
+    const localGroup = t("settings.dictation.formatting.localGroup");
+    const providersGroup = t("settings.aiModels.language.tabs.providers");
 
-    const languageOptions = languageModels.map((model) => ({
+    const cloudOption: ComboboxOption = {
+      value: cloudFormattingOptionValue,
+      label: cloudLabel,
+      disabled: !canUseCloudFormatting,
+      disabledReason: getCloudDisabledReason(),
+      group: cloudLabel,
+    };
+
+    const toOption = (
+      model: (typeof languageModels)[number],
+      group: string,
+    ) => ({
       value: getModelSelectionKey(
         model.providerInstanceId,
         model.type,
         model.id,
       ),
       label: `${model.name} (${model.provider})`,
-    }));
+      group,
+    });
+    const isLocal = (model: (typeof languageModels)[number]) =>
+      model.providerType === PROVIDER_TYPES.localLlama;
+    const localOptions = languageModels
+      .filter(isLocal)
+      .map((model) => toOption(model, localGroup));
+    const providerOptions = languageModels
+      .filter((model) => !isLocal(model))
+      .map((model) => toOption(model, providersGroup));
 
     // Local models that are not downloaded yet: shown, not selectable.
     const localLabel = getProviderDisplayName(PROVIDER_TYPES.localLlama);
-    const downloadedValues = new Set(languageOptions.map((o) => o.value));
+    const downloadedValues = new Set(localOptions.map((o) => o.value));
     const notDownloadedLocalOptions = (localLanguageModelsQuery.data ?? [])
       .map((local) => ({
         value: getLocalLanguageModelSelectionKey(local.id),
@@ -185,10 +203,16 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
         disabledReason: t(
           "settings.dictation.formatting.disabledReason.notDownloaded",
         ),
+        group: localGroup,
       }))
       .filter((option) => !downloadedValues.has(option.value));
 
-    return [...options, ...languageOptions, ...notDownloadedLocalOptions];
+    return [
+      cloudOption,
+      ...localOptions,
+      ...notDownloadedLocalOptions,
+      ...providerOptions,
+    ];
   }, [
     canUseCloudFormatting,
     isCloudSpeechSelected,
@@ -232,6 +256,27 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
     optionValues,
   ]);
 
+  const selectedModelLabel = formattingOptions.find(
+    (option) => option.value === selectedModelId,
+  )?.label;
+
+  // The model formatting goes back to when the speech model leaves Amical
+  // Cloud (same order as the main process: last other model, else default).
+  // Only downloaded or synced language models resolve, so never Amical Cloud.
+  const cloudFallbackLabel = useMemo(() => {
+    const value = resolveStoredModelSelectionValue(
+      languageModels,
+      formatterConfig?.fallbackModelId || defaultLanguageModelQuery.data,
+      "language",
+    );
+    return formattingOptions.find((option) => option.value === value)?.label;
+  }, [
+    defaultLanguageModelQuery.data,
+    formatterConfig?.fallbackModelId,
+    formattingOptions,
+    languageModels,
+  ]);
+
   // Inline state conditions
   const showCloudRequiresSpeech =
     selectedModelId === cloudFormattingOptionValue && !isCloudSpeechSelected;
@@ -245,6 +290,7 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
     !hasLanguageModels &&
     !canUseCloudFormatting &&
     selectedModelId !== cloudFormattingOptionValue;
+  const showNoFormattingModel = !selectedModelId && hasFormattingOptions;
 
   // Handlers
   const handleFormattingEnabledChange = useCallback(
@@ -311,6 +357,8 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
     formattingEnabled,
     selectedModelId,
     formattingOptions,
+    selectedModelLabel,
+    cloudFallbackLabel,
 
     // Derived booleans
     disableFormattingToggle,
@@ -319,6 +367,7 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
     showCloudRequiresAuth,
     showCloudReady,
     showNoLanguageModels,
+    showNoFormattingModel,
 
     // Handlers
     handleFormattingEnabledChange,

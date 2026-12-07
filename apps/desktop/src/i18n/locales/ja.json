@@ -348,6 +348,7 @@
         "viewUsage": "使用状況を表示",
         "viewHistory": "履歴を表示",
         "settings": "設定",
+        "dictationSettings": "音声入力の設定",
         "aiModels": "AIモデル",
         "configureMicrophone": "マイクを設定",
         "upgradePlan": "プランをアップグレード",
@@ -439,7 +440,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "下書きには言語モデルが必要です",
-          "description": "下書きを使うには、Amical Cloudに切り替えるか、デフォルト言語モデルを設定してください。"
+          "description": "下書きを使うには、Amical Cloudに切り替えるか、音声入力の設定でフォーマットモデルを選択してください。"
         }
       }
     }
@@ -886,7 +887,7 @@
         "label": "フォーマット",
         "badge": "アルファ",
         "description": "文字起こしに句読点と構造を適用します。",
-        "cloudOptionLabel": "Amical Cloud（Amical）",
+        "cloudOptionLabel": "Amical Cloud",
         "disabledTooltip": "フォーマットを有効にするには、言語モデルを同期するか、Amical Cloud文字起こしを選択してください。",
         "disabledReason": {
           "cloudAndSignIn": "Amical Cloud文字起こしとログインが必要です",
@@ -898,12 +899,15 @@
         "modelLabel": "フォーマットモデル",
         "modelDescription": "文字起こしのフォーマットに使用するモデルを選択してください。",
         "modelPlaceholder": "モデルを選択...",
+        "localGroup": "このコンピューター上",
         "requiresCloudSpeech": "Amical Cloud文字起こしが必要です。",
         "switchSpeechModel": "音声モデルを切り替え",
         "signInCloud": "Amical Cloudフォーマットを使用するにはログインしてください。",
         "signIn": "ログイン",
-        "cloudReady": "Amical Cloudフォーマットを使用中。",
+        "cloudReadyFallback": "Amical Cloudフォーマットを使用中。音声モデルを変更すると、フォーマットには{{model}}が使われます。",
+        "cloudReadyNoFallback": "Amical Cloudフォーマットを使用中。音声モデルを変更する場合は、別のフォーマットモデルを選択してください。",
         "noLanguageModels": "フォーマットは実行されません - 言語モデルがありません。",
+        "noFormattingModel": "フォーマットは実行されません - フォーマットモデルを選択してください。",
         "syncLanguageModels": "言語モデルを同期",
         "downloadLocalModel": "ローカルモデルをダウンロード",
         "toast": {
@@ -1155,7 +1159,6 @@
       "defaultModels": {
         "default": "デフォルトモデル",
         "speech": "デフォルト音声モデル",
-        "language": "デフォルト言語モデル",
         "embedding": "デフォルト埋め込みモデル"
       },
       "defaultModel": {
@@ -1215,13 +1218,8 @@
         "title": "同期済みモデル",
         "toast": {
           "removed": "モデルを削除しました！",
-          "removeFailed": "モデルの削除に失敗しました。もう一度お試しください。",
-          "defaultLanguageUpdated": "デフォルト言語モデルを更新しました！",
-          "defaultLanguageFailed": "デフォルト言語モデルの設定に失敗しました。もう一度お試しください。",
-          "defaultEmbeddingUpdated": "デフォルト埋め込みモデルを更新しました！",
-          "defaultEmbeddingFailed": "デフォルト埋め込みモデルの設定に失敗しました。もう一度お試しください。"
+          "removeFailed": "モデルの削除に失敗しました。もう一度お試しください。"
         },
-        "errorDefaultRemove": "このモデルを削除する前に、別のモデルをデフォルトに選択してください。",
         "empty": {
           "title": "まだモデルが同期されていません。",
           "description": "プロバイダーに接続してモデルを同期すると、ここに表示されます。"
@@ -1233,8 +1231,6 @@
           "context": "コンテキスト",
           "actions": "操作",
           "unknown": "不明",
-          "currentDefault": "現在のデフォルトモデル",
-          "setDefault": "デフォルトモデルに設定",
           "remove": "モデルを削除"
         },
         "deleteDialog": {
@@ -1242,10 +1238,6 @@
           "description": "「{{modelName}}」を同期済みモデルから削除してもよろしいですか？この操作は元に戻せません。",
           "cancel": "キャンセル",
           "confirm": "モデルを削除"
-        },
-        "errorDialog": {
-          "title": "モデルを削除できません",
-          "confirm": "OK"
         }
       },
       "syncDialog": {
@@ -1328,12 +1320,16 @@
           "local": "ローカル",
           "providers": "プロバイダー"
         },
+        "formattingModel": {
+          "description": "ここでモデルを追加します。使用するモデルは 音声入力 › フォーマット で選択します。",
+          "change": "変更",
+          "none": "なし"
+        },
         "local": {
           "description": "モデルをダウンロードすると、このコンピューター上で音声入力を整形できます。",
           "table": {
             "quality": "品質"
           },
-          "default": "デフォルト",
           "footnote": "整形に使用します。使用中は約 3 GB の空きメモリが必要です。",
           "keepInMemory": {
             "label": "メモリに保持",

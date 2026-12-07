@@ -348,8 +348,8 @@ export const ERROR_CODE_CONFIG: Record<ErrorCode, WidgetNotificationConfig> = {
       key: "widget.notifications.errorCode.draftRequiresLanguageModel.description",
     },
     primaryAction: {
-      label: { key: "widget.notifications.action.aiModels" },
-      navigateTo: "/settings/ai-models",
+      label: { key: "widget.notifications.action.dictationSettings" },
+      navigateTo: "/settings/dictation",
     },
   },
 };

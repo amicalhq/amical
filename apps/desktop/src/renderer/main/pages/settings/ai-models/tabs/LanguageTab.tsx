@@ -1,11 +1,13 @@
 "use client";
+import { Link } from "@tanstack/react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { Accordion } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SyncedModelsList from "../components/synced-models-list";
-import DefaultModelCombobox from "../components/default-model-combobox";
 import ProviderAccordion from "../components/provider-accordion";
 import LocalLanguageModels from "../components/local-language-models";
+import { useFormattingSettings } from "../../dictation/hooks/use-formatting-settings";
 import { useTranslation } from "react-i18next";
 import { REMOTE_PROVIDERS } from "@/constants/remote-providers";
 
@@ -19,14 +21,33 @@ export default function LanguageTab({
   onSectionChange: (section: LanguageSection) => void;
 }) {
   const { t } = useTranslation();
+  // The formatting model is chosen in Dictation; this tab only shows it.
+  const { selectedModelId, selectedModelLabel } = useFormattingSettings();
+
   return (
     <Card>
       <CardContent className="space-y-6 p-6">
-        {/* Default model picker */}
-        <DefaultModelCombobox
-          modelType="language"
-          title={t("settings.aiModels.defaultModels.language")}
-        />
+        <div className="flex items-center justify-between gap-4 border-b pb-5">
+          <div className="min-w-0">
+            <div className="text-sm font-medium">
+              {t("settings.dictation.formatting.modelLabel")}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("settings.aiModels.language.formattingModel.description")}
+            </p>
+          </div>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="truncate text-sm">
+              {selectedModelLabel ??
+                t("settings.aiModels.language.formattingModel.none")}
+            </span>
+            <Link to="/settings/dictation">
+              <Button variant="outline" size="sm">
+                {t("settings.aiModels.language.formattingModel.change")}
+              </Button>
+            </Link>
+          </div>
+        </div>
 
         <Tabs
           value={section}
@@ -43,7 +64,7 @@ export default function LanguageTab({
           </TabsList>
 
           <TabsContent value="local">
-            <LocalLanguageModels />
+            <LocalLanguageModels formattingModelId={selectedModelId} />
           </TabsContent>
 
           <TabsContent value="providers" className="space-y-6">
@@ -67,6 +88,7 @@ export default function LanguageTab({
             <SyncedModelsList
               modelType="language"
               title={t("settings.aiModels.syncedModels.title")}
+              formattingModelId={selectedModelId}
             />
           </TabsContent>
         </Tabs>

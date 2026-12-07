@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -18,8 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Check, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Trash2 } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -28,7 +28,6 @@ import {
 } from "@/components/ui/tooltip";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
-import ChangeDefaultModelDialog from "./change-default-model-dialog";
 import type { Model } from "@/db/schema";
 import { useTranslation } from "react-i18next";
 import { PROVIDER_TYPES } from "@/constants/provider-types";
@@ -40,26 +39,24 @@ import {
 interface SyncedModelsListProps {
   modelType: "language" | "embedding";
   title?: string;
+  /** Selection key of the formatting model, to mark its row. */
+  formattingModelId: string;
 }
 
 export default function SyncedModelsList({
   modelType,
   title,
+  formattingModelId,
 }: SyncedModelsListProps) {
   const { t } = useTranslation();
   const resolvedTitle = title ?? t("settings.aiModels.syncedModels.title");
 
   // Local state
   const [syncedModels, setSyncedModels] = useState<Model[]>([]);
-  const [defaultModel, setDefaultModel] = useState("");
 
   // Dialog states
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [modelToDelete, setModelToDelete] = useState<string>("");
-  const [changeDefaultDialogOpen, setChangeDefaultDialogOpen] = useState(false);
-  const [newDefaultModel, setNewDefaultModel] = useState<string>("");
-  const [errorDialogOpen, setErrorDialogOpen] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string>("");
 
   // tRPC queries and mutations
   const utils = api.useUtils();
@@ -81,19 +78,15 @@ export default function SyncedModelsList({
       },
     });
 
+  // Only clears the default when its model is removed; the default is not
+  // shown here.
   const setDefaultLanguageModelMutation =
     api.models.setDefaultLanguageModel.useMutation({
       onSuccess: () => {
         utils.models.getDefaultLanguageModel.invalidate();
-        toast.success(
-          t("settings.aiModels.syncedModels.toast.defaultLanguageUpdated"),
-        );
       },
       onError: (error) => {
-        console.error("Failed to set default language model:", error);
-        toast.error(
-          t("settings.aiModels.syncedModels.toast.defaultLanguageFailed"),
-        );
+        console.error("Failed to clear default language model:", error);
       },
     });
 
@@ -101,15 +94,9 @@ export default function SyncedModelsList({
     api.models.setDefaultEmbeddingModel.useMutation({
       onSuccess: () => {
         utils.models.getDefaultEmbeddingModel.invalidate();
-        toast.success(
-          t("settings.aiModels.syncedModels.toast.defaultEmbeddingUpdated"),
-        );
       },
       onError: (error) => {
-        console.error("Failed to set default embedding model:", error);
-        toast.error(
-          t("settings.aiModels.syncedModels.toast.defaultEmbeddingFailed"),
-        );
+        console.error("Failed to clear default embedding model:", error);
       },
     });
 
@@ -132,33 +119,13 @@ export default function SyncedModelsList({
     }
   }, [syncedModelsQuery.data, modelType]);
 
-  // Load default model based on type
-  useEffect(() => {
-    if (
-      modelType === "language" &&
-      defaultLanguageModelQuery.data !== undefined
-    ) {
-      setDefaultModel(defaultLanguageModelQuery.data || "");
-    } else if (
-      modelType === "embedding" &&
-      defaultEmbeddingModelQuery.data !== undefined
-    ) {
-      setDefaultModel(defaultEmbeddingModelQuery.data || "");
-    }
-  }, [
-    modelType,
-    defaultLanguageModelQuery.data,
-    defaultEmbeddingModelQuery.data,
-  ]);
+  const defaultModel =
+    modelType === "language"
+      ? defaultLanguageModelQuery.data
+      : defaultEmbeddingModelQuery.data;
 
   // Delete confirmation functions
   const openDeleteDialog = (modelId: string) => {
-    // Check if trying to remove the default model
-    if (modelId === defaultModel) {
-      setErrorMessage(t("settings.aiModels.syncedModels.errorDefaultRemove"));
-      setErrorDialogOpen(true);
-      return;
-    }
     setModelToDelete(modelId);
     setDeleteDialogOpen(true);
   };
@@ -174,21 +141,6 @@ export default function SyncedModelsList({
   const cancelDelete = () => {
     setDeleteDialogOpen(false);
     setModelToDelete("");
-  };
-
-  // Change default model functions
-  const openChangeDefaultDialog = (modelId: string) => {
-    setNewDefaultModel(modelId);
-    setChangeDefaultDialogOpen(true);
-  };
-
-  const confirmChangeDefault = () => {
-    if (modelType === "language") {
-      setDefaultLanguageModelMutation.mutate({ modelId: newDefaultModel });
-    } else {
-      setDefaultEmbeddingModelMutation.mutate({ modelId: newDefaultModel });
-    }
-    setNewDefaultModel("");
   };
 
   const handleRemoveModel = (modelId: string) => {
@@ -251,7 +203,17 @@ export default function SyncedModelsList({
                   return (
                     <TableRow key={selectionKey}>
                       <TableCell className="font-medium">
-                        {model.name}
+                        <div className="flex items-center gap-2">
+                          {model.name}
+                          {selectionKey === formattingModelId && (
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] px-1.5 py-0"
+                            >
+                              {t("settings.dictation.formatting.modelLabel")}
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>{model.provider}</TableCell>
                       <TableCell>
@@ -260,61 +222,26 @@ export default function SyncedModelsList({
                       </TableCell>
                       <TableCell>{model.context}</TableCell>
                       <TableCell>
-                        <div className="flex gap-2">
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  onClick={() =>
-                                    openChangeDefaultDialog(selectionKey)
-                                  }
-                                >
-                                  <Check
-                                    className={cn(
-                                      "w-4 h-4",
-                                      defaultModel === selectionKey
-                                        ? "text-green-500"
-                                        : "text-muted-foreground",
-                                    )}
-                                  />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>
-                                  {defaultModel === selectionKey
-                                    ? t(
-                                        "settings.aiModels.syncedModels.table.currentDefault",
-                                      )
-                                    : t(
-                                        "settings.aiModels.syncedModels.table.setDefault",
-                                      )}
-                                </p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  onClick={() => openDeleteDialog(selectionKey)}
-                                >
-                                  <Trash2 className="w-4 h-4 text-destructive" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>
-                                  {t(
-                                    "settings.aiModels.syncedModels.table.remove",
-                                  )}
-                                </p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </div>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => openDeleteDialog(selectionKey)}
+                              >
+                                <Trash2 className="w-4 h-4 text-destructive" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>
+                                {t(
+                                  "settings.aiModels.syncedModels.table.remove",
+                                )}
+                              </p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                       </TableCell>
                     </TableRow>
                   );
@@ -346,31 +273,6 @@ export default function SyncedModelsList({
             </Button>
             <Button variant="destructive" onClick={confirmDelete}>
               {t("settings.aiModels.syncedModels.deleteDialog.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <ChangeDefaultModelDialog
-        open={changeDefaultDialogOpen}
-        onOpenChange={setChangeDefaultDialogOpen}
-        selectedModel={findModelBySelectionValue(syncedModels, newDefaultModel)}
-        onConfirm={confirmChangeDefault}
-        modelType={modelType}
-      />
-
-      {/* Error Dialog */}
-      <Dialog open={errorDialogOpen} onOpenChange={setErrorDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {t("settings.aiModels.syncedModels.errorDialog.title")}
-            </DialogTitle>
-            <DialogDescription>{errorMessage}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={() => setErrorDialogOpen(false)}>
-              {t("settings.aiModels.syncedModels.errorDialog.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

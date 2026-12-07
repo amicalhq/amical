@@ -348,6 +348,7 @@
         "viewUsage": "사용량 보기",
         "viewHistory": "기록 보기",
         "settings": "설정",
+        "dictationSettings": "받아쓰기 설정",
         "aiModels": "AI 모델",
         "configureMicrophone": "마이크 설정",
         "upgradePlan": "요금제 업그레이드",
@@ -439,7 +440,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "초안 기능에는 언어 모델이 필요합니다",
-          "description": "초안을 사용하려면 Amical Cloud로 전환하거나 기본 언어 모델을 설정하세요."
+          "description": "초안을 사용하려면 Amical Cloud로 전환하거나 받아쓰기 설정에서 문장 정리 모델을 선택하세요."
         }
       }
     }
@@ -886,7 +887,7 @@
         "label": "문장 정리",
         "badge": "알파",
         "description": "받아쓴 내용에 문장 부호를 넣고 문장 구조를 정리합니다.",
-        "cloudOptionLabel": "Amical Cloud (Amical)",
+        "cloudOptionLabel": "Amical Cloud",
         "disabledTooltip": "문장 정리 기능을 사용하려면 언어 모델을 동기화하거나 Amical Cloud 음성 인식을 선택하세요.",
         "disabledReason": {
           "cloudAndSignIn": "Amical Cloud 음성 인식 및 로그인이 필요합니다",
@@ -898,12 +899,15 @@
         "modelLabel": "문장 정리 모델",
         "modelDescription": "받아쓴 문장을 정리할 모델을 선택하세요.",
         "modelPlaceholder": "모델 선택...",
+        "localGroup": "이 컴퓨터",
         "requiresCloudSpeech": "Amical Cloud 음성 인식이 필요합니다.",
         "switchSpeechModel": "음성 모델 전환",
         "signInCloud": "Amical Cloud의 문장 정리 기능을 사용하려면 로그인하세요.",
         "signIn": "로그인",
-        "cloudReady": "Amical Cloud의 문장 정리 기능을 사용 중입니다.",
+        "cloudReadyFallback": "Amical Cloud의 문장 정리 기능을 사용 중입니다. 음성 모델을 변경하면 문장 정리에 다음 모델을 사용합니다: {{model}}",
+        "cloudReadyNoFallback": "Amical Cloud의 문장 정리 기능을 사용 중입니다. 음성 모델을 변경하면 다른 문장 정리 모델을 선택하세요.",
         "noLanguageModels": "사용 가능한 언어 모델이 없어 문장 정리 기능을 사용할 수 없습니다.",
+        "noFormattingModel": "문장 정리 모델을 선택해야 문장 정리 기능을 사용할 수 있습니다.",
         "syncLanguageModels": "언어 모델 동기화",
         "downloadLocalModel": "로컬 모델 다운로드",
         "toast": {
@@ -1155,7 +1159,6 @@
       "defaultModels": {
         "default": "기본 모델",
         "speech": "기본 음성 모델",
-        "language": "기본 언어 모델",
         "embedding": "기본 임베딩 모델"
       },
       "defaultModel": {
@@ -1215,13 +1218,8 @@
         "title": "동기화된 모델",
         "toast": {
           "removed": "모델이 성공적으로 제거되었습니다!",
-          "removeFailed": "모델 제거에 실패했습니다. 다시 시도해 주세요.",
-          "defaultLanguageUpdated": "기본 언어 모델이 업데이트되었습니다!",
-          "defaultLanguageFailed": "기본 언어 모델 설정에 실패했습니다. 다시 시도해 주세요.",
-          "defaultEmbeddingUpdated": "기본 임베딩 모델이 업데이트되었습니다!",
-          "defaultEmbeddingFailed": "기본 임베딩 모델 설정에 실패했습니다. 다시 시도해 주세요."
+          "removeFailed": "모델 제거에 실패했습니다. 다시 시도해 주세요."
         },
-        "errorDefaultRemove": "이 모델을 제거하기 전에 다른 모델을 기본값으로 선택해 주세요.",
         "empty": {
           "title": "아직 동기화된 모델이 없습니다.",
           "description": "모델 제공 서비스에 연결하고 모델을 동기화하면 여기에 표시됩니다."
@@ -1233,8 +1231,6 @@
           "context": "컨텍스트",
           "actions": "작업",
           "unknown": "알 수 없음",
-          "currentDefault": "현재 기본 모델",
-          "setDefault": "기본 모델로 설정",
           "remove": "모델 제거"
         },
         "deleteDialog": {
@@ -1242,10 +1238,6 @@
           "description": "동기화된 모델 목록에서 \"{{modelName}}\" 모델을 제거하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
           "cancel": "취소",
           "confirm": "모델 제거"
-        },
-        "errorDialog": {
-          "title": "모델을 제거할 수 없습니다",
-          "confirm": "확인"
         }
       },
       "syncDialog": {
@@ -1328,12 +1320,16 @@
           "local": "로컬",
           "providers": "제공업체"
         },
+        "formattingModel": {
+          "description": "여기에서 모델을 추가하세요. 사용할 모델은 받아쓰기 › 문장 정리에서 선택합니다.",
+          "change": "변경",
+          "none": "없음"
+        },
         "local": {
           "description": "모델을 다운로드하면 이 컴퓨터에서 받아쓴 내용을 정리할 수 있습니다.",
           "table": {
             "quality": "품질"
           },
-          "default": "기본값",
           "footnote": "서식 정리에 사용됩니다. 사용 중에는 약 3GB의 여유 메모리가 필요합니다.",
           "keepInMemory": {
             "label": "메모리에 유지",

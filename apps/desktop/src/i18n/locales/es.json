@@ -348,6 +348,7 @@
         "viewUsage": "Ver uso",
         "viewHistory": "Ver historial",
         "settings": "Configuración",
+        "dictationSettings": "Configuración de Dictado",
         "aiModels": "Modelos de IA",
         "configureMicrophone": "Configurar micrófono",
         "upgradePlan": "Mejorar plan",
@@ -439,7 +440,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "Borrador requiere un modelo de lenguaje",
-          "description": "Cambia a Amical Cloud o establece un modelo de lenguaje predeterminado para usar Borrador."
+          "description": "Cambia a Amical Cloud o elige un modelo de formato en la configuración de Dictado para usar Borrador."
         }
       }
     }
@@ -886,7 +887,7 @@
         "label": "Formato",
         "badge": "Alfa",
         "description": "Aplica puntuación y estructura a tus transcripciones.",
-        "cloudOptionLabel": "Amical Cloud (Amical)",
+        "cloudOptionLabel": "Amical Cloud",
         "disabledTooltip": "Sincroniza un modelo de lenguaje o selecciona la transcripción de Amical Cloud para habilitar el formato.",
         "disabledReason": {
           "cloudAndSignIn": "Requiere transcripción de Amical Cloud e inicio de sesión",
@@ -898,12 +899,15 @@
         "modelLabel": "Modelo de formato",
         "modelDescription": "Elige el modelo usado para dar formato a tu transcripción.",
         "modelPlaceholder": "Seleccionar un modelo...",
+        "localGroup": "En este equipo",
         "requiresCloudSpeech": "Requiere transcripción de Amical Cloud.",
         "switchSpeechModel": "Cambiar modelo de voz",
         "signInCloud": "Inicia sesión para usar el formato de Amical Cloud.",
         "signIn": "Iniciar sesión",
-        "cloudReady": "Usando formato de Amical Cloud.",
+        "cloudReadyFallback": "Usando formato de Amical Cloud. Si cambias el modelo de voz, el formato usará {{model}}.",
+        "cloudReadyNoFallback": "Usando formato de Amical Cloud. Si cambias el modelo de voz, elige otro modelo de formato.",
         "noLanguageModels": "El formato no se ejecutará: no hay modelo de lenguaje disponible.",
+        "noFormattingModel": "El formato no se ejecutará: elige un modelo de formato.",
         "syncLanguageModels": "Sincronizar modelos de lenguaje",
         "downloadLocalModel": "Descargar modelo local",
         "toast": {
@@ -1155,7 +1159,6 @@
       "defaultModels": {
         "default": "Modelo predeterminado",
         "speech": "Modelo de voz predeterminado",
-        "language": "Modelo de lenguaje predeterminado",
         "embedding": "Modelo de embedding predeterminado"
       },
       "defaultModel": {
@@ -1215,13 +1218,8 @@
         "title": "Modelos sincronizados",
         "toast": {
           "removed": "¡Modelo eliminado correctamente!",
-          "removeFailed": "No se pudo eliminar el modelo. Por favor, inténtalo de nuevo.",
-          "defaultLanguageUpdated": "¡Modelo de lenguaje predeterminado actualizado!",
-          "defaultLanguageFailed": "No se pudo establecer el modelo de lenguaje predeterminado. Por favor, inténtalo de nuevo.",
-          "defaultEmbeddingUpdated": "¡Modelo de embedding predeterminado actualizado!",
-          "defaultEmbeddingFailed": "No se pudo establecer el modelo de embedding predeterminado. Por favor, inténtalo de nuevo."
+          "removeFailed": "No se pudo eliminar el modelo. Por favor, inténtalo de nuevo."
         },
-        "errorDefaultRemove": "Por favor selecciona otro modelo como predeterminado antes de eliminar este modelo.",
         "empty": {
           "title": "Aún no hay modelos sincronizados.",
           "description": "Conéctate a un proveedor y sincroniza modelos para verlos aquí."
@@ -1233,8 +1231,6 @@
           "context": "Contexto",
           "actions": "Acciones",
           "unknown": "Desconocido",
-          "currentDefault": "Modelo predeterminado actual",
-          "setDefault": "Establecer como modelo predeterminado",
           "remove": "Eliminar modelo"
         },
         "deleteDialog": {
@@ -1242,10 +1238,6 @@
           "description": "¿Estás seguro de que quieres eliminar \"{{modelName}}\" de tus modelos sincronizados? Esta acción no se puede deshacer.",
           "cancel": "Cancelar",
           "confirm": "Eliminar modelo"
-        },
-        "errorDialog": {
-          "title": "No se puede eliminar el modelo",
-          "confirm": "Aceptar"
         }
       },
       "syncDialog": {
@@ -1328,12 +1320,16 @@
           "local": "Local",
           "providers": "Proveedores"
         },
+        "formattingModel": {
+          "description": "Añade modelos aquí. Elige cuál usar en Dictado › Formato.",
+          "change": "Cambiar",
+          "none": "Ninguno"
+        },
         "local": {
           "description": "Descarga un modelo para formatear tus dictados en este equipo.",
           "table": {
             "quality": "Calidad"
           },
-          "default": "Predeterminado",
           "footnote": "Se usa para formatear. Necesita unos 3 GB de memoria libre mientras se usa.",
           "keepInMemory": {
             "label": "Mantener en memoria",
