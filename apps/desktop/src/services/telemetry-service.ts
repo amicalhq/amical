@@ -99,9 +99,10 @@ const EXCEPTION_GLOBAL_RATE_LIMIT = {
 };
 const EXCEPTION_GLOBAL_KEY = "exceptions-global";
 const RATE_BUCKET_MAX_KEYS = 500;
-/** Cap on events held while the user has not chosen yet (onboarding emits a
- * few dozen). Events past the cap are dropped. */
-const MAX_PENDING_EVENTS = 200;
+/** Caps on what is held while the user has not chosen yet (onboarding emits
+ * a few dozen events). Captures past a cap are dropped. Exceptions have
+ * their own cap, so a flood of them cannot push out the onboarding events. */
+const MAX_PENDING = { event: 200, exception: 50 } as const;
 /** A system info collection that takes longer is reported. */
 const SYSTEM_INFO_SLOW_MS = 30_000;
 
@@ -112,6 +113,18 @@ interface RateBucket {
   lastRefill: number;
   dropped: number;
 }
+
+/** An event or exception, sent at once or held while the user has not
+ * chosen yet. Exceptions that posthog-node captures on its own (unhandled
+ * rejections) do not pass here and are not held. */
+type PendingCapture =
+  | { kind: "event"; message: EventMessage }
+  | {
+      kind: "exception";
+      error: unknown;
+      distinctId: string;
+      properties: Record<string, unknown>;
+    };
 
 /** Keyed by throw site (name + top frame) so a loop rethrowing the same
  * error stays one key even when the message churns. Must never throw into
@@ -141,9 +154,10 @@ export class TelemetryService extends EventEmitter {
   private client: PostHogClient;
   private enabled: boolean = false;
   /** Non-null while the user has not opted in, opted out, or signed in yet:
-   * events are held here, sent on opt-in or sign-in, dropped on opt-out. */
-  private pendingEvents: EventMessage[] | null = null;
-  // Keys of captureExceptionOnce() calls sent in this app run.
+   * events and exceptions are held here, sent on opt-in or sign-in, dropped
+   * on opt-out. */
+  private pending: PendingCapture[] | null = null;
+  // Keys of captureExceptionOnce() calls sent or held in this app run.
   private capturedOnceKeys = new Set<string>();
   private initialized: boolean = false;
   private persistedProperties: Record<string, unknown> = {};
@@ -270,7 +284,7 @@ export class TelemetryService extends EventEmitter {
     // has not chosen yet, which counts as off.
     const telemetrySettings = await this.settingsService.getTelemetrySettings();
     const userTelemetryEnabled = telemetrySettings.enabled === true;
-    this.pendingEvents = telemetrySettings.enabled === undefined ? [] : null;
+    this.pending = telemetrySettings.enabled === undefined ? [] : null;
 
     if (userTelemetryEnabled) {
       await this.client.posthog.optIn();
@@ -354,14 +368,15 @@ export class TelemetryService extends EventEmitter {
     }
   }
 
-  /** Returns false when the exception was not sent: telemetry off, no
-   * client yet, or over the rate limit. */
+  /** Returns false when the exception was dropped: no client yet,
+   * telemetry off, over the rate limit, or the hold list full. One held
+   * until the user chooses counts as sent. */
   private tryCaptureException(
     error: unknown,
     additionalProperties: Record<string, unknown>,
   ): boolean {
     const distinctId = this.client.distinctId;
-    if (!this.client.posthog || !this.enabled || !distinctId) {
+    if (!this.client.posthog || !distinctId || !this.canCapture("exception")) {
       return false;
     }
     const errorContext =
@@ -380,11 +395,18 @@ export class TelemetryService extends EventEmitter {
       return false;
     }
 
-    this.client.posthog.captureException(
+    // posthog-node builds the $exception event itself, so a held exception
+    // gets the time it is sent; captured_at keeps the time it happened.
+    this.deliver({
+      kind: "exception",
       error,
       distinctId,
-      this.buildEventProperties(additionalProperties),
-    );
+      properties: this.buildEventProperties(
+        this.enabled
+          ? additionalProperties
+          : { ...additionalProperties, captured_at: new Date().toISOString() },
+      ),
+    });
     return true;
   }
 
@@ -453,13 +475,16 @@ export class TelemetryService extends EventEmitter {
     this.enabled = true;
     this.emit("enabled-changed", true);
     this.sendIdentifyForCurrentUser();
-    this.flushPendingEvents();
+    this.flushPending();
 
     logger.main.info("Telemetry opt-in successful");
   }
 
   async optOut(): Promise<void> {
-    this.pendingEvents = null;
+    // Held captures are dropped, so free all once-keys: after a later
+    // opt-in, each cause is captured again.
+    this.pending = null;
+    this.capturedOnceKeys.clear();
     await this.settingsService.setTelemetrySettings({ enabled: false });
     this.enabled = false;
     this.emit("enabled-changed", false);
@@ -492,14 +517,49 @@ export class TelemetryService extends EventEmitter {
     }
   }
 
-  private flushPendingEvents(): void {
-    const pending = this.pendingEvents ?? [];
-    this.pendingEvents = null;
-    for (const message of pending) {
-      // Events captured before the system info came in get it here.
+  private flushPending(): void {
+    const pending = this.pending ?? [];
+    this.pending = null;
+    // Captures held before the system info came in get it here.
+    const common = this.getCommonProperties();
+    for (const capture of pending) {
+      this.send(capture, common);
+    }
+  }
+
+  /** Captures are sent while telemetry is on, and held (up to the cap of
+   * their kind) while the user has not chosen yet. */
+  private canCapture(kind: PendingCapture["kind"]): boolean {
+    return (
+      this.enabled ||
+      (this.pending !== null &&
+        this.pending.filter((capture) => capture.kind === kind).length <
+          MAX_PENDING[kind])
+    );
+  }
+
+  /** Send now if telemetry is on, else hold. Call after canCapture(). */
+  private deliver(capture: PendingCapture): void {
+    if (this.enabled) {
+      this.send(capture);
+    } else {
+      this.pending?.push(capture);
+    }
+  }
+
+  private send(
+    capture: PendingCapture,
+    extraProperties: Record<string, unknown> = {},
+  ): void {
+    if (capture.kind === "event") {
       this.client.posthog?.capture({
-        ...message,
-        properties: { ...message.properties, ...this.getCommonProperties() },
+        ...capture.message,
+        properties: { ...capture.message.properties, ...extraProperties },
+      });
+    } else {
+      this.client.posthog?.captureException(capture.error, capture.distinctId, {
+        ...capture.properties,
+        ...extraProperties,
       });
     }
   }
@@ -624,11 +684,7 @@ export class TelemetryService extends EventEmitter {
 
   private captureEvent(event: string, properties: object = {}): void {
     const distinctId = this.client.distinctId;
-    if (!this.client.posthog || !distinctId) return;
-    if (
-      !this.enabled &&
-      (!this.pendingEvents || this.pendingEvents.length >= MAX_PENDING_EVENTS)
-    ) {
+    if (!this.client.posthog || !distinctId || !this.canCapture("event")) {
       return;
     }
     if (!this.allowCapture(`event:${event}`, EVENT_RATE_LIMIT)) return;
@@ -638,12 +694,11 @@ export class TelemetryService extends EventEmitter {
       event,
       properties: this.buildEventProperties(properties),
     };
-    if (this.enabled) {
-      this.client.posthog.capture(message);
-    } else {
-      // Keep the real event time: the event is sent later, if at all.
-      this.pendingEvents?.push({ ...message, timestamp: new Date() });
-    }
+    this.deliver({
+      kind: "event",
+      // Keep the real event time: a held event is sent later, if at all.
+      message: this.enabled ? message : { ...message, timestamp: new Date() },
+    });
   }
 
   trackAppLaunch(): void {

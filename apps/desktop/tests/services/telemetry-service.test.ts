@@ -286,6 +286,27 @@ describe("TelemetryService consent", () => {
     );
   });
 
+  it("holds exceptions until opt-in, then sends them", async () => {
+    const { posthog, service } = createHarness(undefined, {});
+
+    await service.initialize();
+    const error = new Error("worker failed");
+
+    service.captureException(error, { source: "local_worker" });
+    expect(posthog.captureException).not.toHaveBeenCalled();
+
+    await service.optIn();
+
+    expect(posthog.captureException).toHaveBeenCalledExactlyOnceWith(
+      error,
+      "machine-1",
+      expect.objectContaining({
+        source: "local_worker",
+        captured_at: expect.any(String),
+      }),
+    );
+  });
+
   it("drops held events on opt-out", async () => {
     const { posthog, service } = createHarness(undefined, {});
 
@@ -389,7 +410,7 @@ describe("TelemetryService flood guard", () => {
     expect(posthog.captureException).toHaveBeenCalledTimes(6);
   });
 
-  it("captures once per key; a dropped capture does not use the key", async () => {
+  it("captures once per key; a dropped capture or an opt-out frees the key", async () => {
     const { posthog, service } = createHarness(undefined, { enabled: false });
     await service.initialize();
 
@@ -399,6 +420,11 @@ describe("TelemetryService flood guard", () => {
     service.captureExceptionOnce("cause-a", new Error("a"));
     service.captureExceptionOnce("cause-b", new Error("b"));
     expect(posthog.captureException).toHaveBeenCalledTimes(2);
+
+    await service.optOut();
+    await service.optIn();
+    service.captureExceptionOnce("cause-a", new Error("a"));
+    expect(posthog.captureException).toHaveBeenCalledTimes(3);
   });
 
   it("does not throw when the error resists fingerprinting", async () => {
