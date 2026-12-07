@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import DefaultModelCombobox from "../components/default-model-combobox";
 import { AccuracyRating, SpeedRating } from "../components/model-ratings";
 import { LocalModelAction } from "../components/local-model-action";
 import { ModelFeatureIcons } from "../components/model-feature-icons";
@@ -166,11 +165,6 @@ export default function SpeechTab() {
     <>
       <Card>
         <CardContent className="space-y-6">
-          {/* Default model picker using unified component */}
-          <DefaultModelCombobox
-            modelType="speech"
-            title={t("settings.aiModels.defaultModels.speech")}
-          />
           <div>
             <Label className="text-lg font-semibold mb-2 block">
               {t("settings.aiModels.speech.availableModels")}

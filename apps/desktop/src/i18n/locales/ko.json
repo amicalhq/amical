@@ -1152,28 +1152,8 @@
         "embedding": "임베딩"
       },
       "modelTypes": {
-        "speech": "음성",
         "language": "언어",
         "embedding": "임베딩"
-      },
-      "defaultModels": {
-        "default": "기본 모델",
-        "speech": "기본 음성 모델",
-        "embedding": "기본 임베딩 모델"
-      },
-      "defaultModel": {
-        "toast": {
-          "updated": "기본 {{modelType}} 모델이 업데이트되었습니다!",
-          "updateFailed": "기본 {{modelType}} 모델 설정에 실패했습니다. 다시 시도해 주세요."
-        },
-        "loading": "불러오는 중...",
-        "placeholder": "모델 선택..."
-      },
-      "changeDefaultDialog": {
-        "title": "기본 모델 변경",
-        "description": "기본 {{modelType}} 모델을 \"{{modelName}}\" 모델로 변경하시겠습니까?",
-        "cancel": "취소",
-        "confirm": "기본값 변경"
       },
       "providers": {
         "openRouter": "OpenRouter",

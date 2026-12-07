@@ -1152,28 +1152,8 @@
         "embedding": "Embedding"
       },
       "modelTypes": {
-        "speech": "Spracherkennung",
         "language": "Sprachmodelle",
         "embedding": "Embedding-Modelle"
-      },
-      "defaultModels": {
-        "default": "Standardmodell",
-        "speech": "Standardmodell für Spracherkennung",
-        "embedding": "Standard-Embedding-Modell"
-      },
-      "defaultModel": {
-        "toast": {
-          "updated": "Standardmodell im Bereich {{modelType}} aktualisiert!",
-          "updateFailed": "Standardmodell im Bereich {{modelType}} konnte nicht festgelegt werden. Bitte versuche es erneut."
-        },
-        "loading": "Wird geladen...",
-        "placeholder": "Modell auswählen..."
-      },
-      "changeDefaultDialog": {
-        "title": "Standardmodell ändern",
-        "description": "Möchtest du \"{{modelName}}\" wirklich als Standardmodell im Bereich {{modelType}} festlegen?",
-        "cancel": "Abbrechen",
-        "confirm": "Standard ändern"
       },
       "providers": {
         "openRouter": "OpenRouter",

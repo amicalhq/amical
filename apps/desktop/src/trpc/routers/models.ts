@@ -15,11 +15,6 @@ import {
   REMOTE_PROVIDERS,
   type RemoteProvider,
 } from "../../constants/remote-providers";
-import {
-  PROVIDER_TYPES,
-  getSystemProviderInstanceId,
-} from "../../constants/provider-types";
-import { runAuthEffect } from "../../services/auth-service";
 
 type ProviderConfigKey = keyof NonNullable<
   AppSettingsData["modelProvidersConfig"]
@@ -72,92 +67,13 @@ export const modelsRouter = createRouter({
     .input(
       z.object({
         provider: z.string().optional(),
-        type: z.enum(["speech", "language", "embedding"]).optional(),
-        selectable: z.boolean().optional().default(false),
+        type: z.enum(["language", "embedding"]).optional(),
       }),
     )
     .query(async ({ input, ctx }): Promise<Model[]> => {
       const modelService = ctx.services.modelService;
       if (!modelService) {
         throw new Error("Model manager service not available");
-      }
-
-      // For speech models (local whisper)
-      if (input.type === "speech") {
-        // Return all available whisper models as Model type
-        // We need to convert from AvailableWhisperModel to Model format
-        const availableModels = modelService.getAvailableModels();
-        const downloadedModels = await modelService.getDownloadedModels();
-
-        // Check authentication status for cloud model filtering
-        const authService = ctx.services.authService;
-        const isAuthenticated = await runAuthEffect(
-          authService.isAuthenticated(),
-        );
-
-        // Map available models to Model format using downloaded data if available
-        let models = availableModels.map((m) => {
-          const downloaded = downloadedModels[m.id];
-          if (downloaded) {
-            // Include setup field from available model metadata
-            return {
-              ...downloaded,
-              providerType:
-                m.id === "amical-cloud"
-                  ? PROVIDER_TYPES.amical
-                  : PROVIDER_TYPES.localWhisper,
-              providerInstanceId:
-                m.id === "amical-cloud"
-                  ? getSystemProviderInstanceId(PROVIDER_TYPES.amical)
-                  : getSystemProviderInstanceId(PROVIDER_TYPES.localWhisper),
-              provider: m.provider,
-              setup: m.setup,
-            } as Model & { setup: "offline" | "cloud" };
-          }
-          // Create a partial Model for non-downloaded models
-          return {
-            id: m.id,
-            providerType:
-              m.id === "amical-cloud"
-                ? PROVIDER_TYPES.amical
-                : PROVIDER_TYPES.localWhisper,
-            providerInstanceId:
-              m.id === "amical-cloud"
-                ? getSystemProviderInstanceId(PROVIDER_TYPES.amical)
-                : getSystemProviderInstanceId(PROVIDER_TYPES.localWhisper),
-            name: m.name,
-            provider: m.provider,
-            type: "speech" as const,
-            size: m.sizeFormatted,
-            context: null,
-            description: m.description,
-            localPath: null,
-            sizeBytes: null,
-            checksum: null,
-            downloadedAt: null,
-            originalModel: null,
-            speed: m.speed,
-            accuracy: m.accuracy,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            setup: m.setup,
-          } as Model & { setup: "offline" | "cloud" };
-        });
-
-        // Apply selectable filtering for dropdown/combobox
-        if (input.selectable) {
-          models = models.filter((m) => {
-            const model = m as Model & { setup: "offline" | "cloud" };
-            // Filter cloud models if not authenticated
-            if (model.setup === "cloud") {
-              return isAuthenticated;
-            }
-            // Filter local models that aren't downloaded
-            return model.downloadedAt !== null;
-          });
-        }
-
-        return models;
       }
 
       // For language/embedding models (provider models)
@@ -406,58 +322,6 @@ export const modelsRouter = createRouter({
       return true;
     }),
 
-  // Unified default model management
-  getDefaultModel: procedure
-    .input(
-      z.object({
-        type: z.enum(["speech", "embedding"]),
-      }),
-    )
-    .query(async ({ input, ctx }) => {
-      const modelService = ctx.services.modelService;
-      if (!modelService) {
-        throw new Error("Model manager service not initialized");
-      }
-
-      switch (input.type) {
-        case "speech":
-          return await modelService.getSelectedModel();
-        case "embedding":
-          return await modelService.getDefaultEmbeddingModel();
-      }
-    }),
-
-  setDefaultModel: procedure
-    .input(
-      z.object({
-        type: z.enum(["speech", "embedding"]),
-        modelId: z.string().nullable(),
-      }),
-    )
-    .mutation(async ({ input, ctx }) => {
-      const modelService = ctx.services.modelService;
-      if (!modelService) {
-        throw new Error("Model manager service not initialized");
-      }
-
-      switch (input.type) {
-        case "speech": {
-          await modelService.setSelectedModel(input.modelId);
-          // Notify transcription service about model change (fire-and-forget to avoid blocking UI)
-          ctx.services.transcriptionService.handleModelChange().catch((err) => {
-            const logger = ctx.logger;
-            logger?.main.error("Failed to handle model change:", err);
-          });
-          break;
-        }
-        case "embedding":
-          await modelService.setDefaultEmbeddingModel(input.modelId);
-          break;
-      }
-      return true;
-    }),
-
-  // Legacy endpoints (kept for backward compatibility, can be removed later)
   getDefaultEmbeddingModel: procedure.query(async ({ ctx }) => {
     const modelService = ctx.services.modelService;
     if (!modelService) {

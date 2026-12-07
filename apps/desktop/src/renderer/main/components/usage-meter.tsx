@@ -57,13 +57,11 @@ function ResetDetail({
 // speech model is selected.
 export function UsageMeter() {
   const utils = api.useUtils();
-  const speechModelQuery = api.models.getDefaultModel.useQuery({
-    type: "speech",
-  });
+  const speechModelQuery = api.models.getSelectedModel.useQuery();
   api.models.onSelectionChanged.useSubscription(undefined, {
     onData: ({ modelType }) => {
       if (modelType === "speech") {
-        void utils.models.getDefaultModel.invalidate({ type: "speech" });
+        void utils.models.getSelectedModel.invalidate();
       }
     },
   });

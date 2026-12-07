@@ -1152,28 +1152,8 @@
         "embedding": "埋め込み"
       },
       "modelTypes": {
-        "speech": "音声",
         "language": "言語",
         "embedding": "埋め込み"
-      },
-      "defaultModels": {
-        "default": "デフォルトモデル",
-        "speech": "デフォルト音声モデル",
-        "embedding": "デフォルト埋め込みモデル"
-      },
-      "defaultModel": {
-        "toast": {
-          "updated": "デフォルト{{modelType}}モデルを更新しました！",
-          "updateFailed": "デフォルト{{modelType}}モデルの設定に失敗しました。もう一度お試しください。"
-        },
-        "loading": "読み込み中...",
-        "placeholder": "モデルを選択..."
-      },
-      "changeDefaultDialog": {
-        "title": "デフォルトモデルを変更",
-        "description": "「{{modelName}}」をデフォルトの{{modelType}}モデルに設定してもよろしいですか？",
-        "cancel": "キャンセル",
-        "confirm": "デフォルトに変更"
       },
       "providers": {
         "openRouter": "OpenRouter",

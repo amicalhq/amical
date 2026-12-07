@@ -1149,28 +1149,8 @@
         "embedding": "Embedding"
       },
       "modelTypes": {
-        "speech": "speech",
         "language": "language",
         "embedding": "embedding"
-      },
-      "defaultModels": {
-        "default": "Default Model",
-        "speech": "Default Speech Model",
-        "embedding": "Default Embedding Model"
-      },
-      "defaultModel": {
-        "toast": {
-          "updated": "Default {{modelType}} model updated!",
-          "updateFailed": "Failed to set default {{modelType}} model. Please try again."
-        },
-        "loading": "Loading...",
-        "placeholder": "Select a model..."
-      },
-      "changeDefaultDialog": {
-        "title": "Change Default Model",
-        "description": "Are you sure you want to set \"{{modelName}}\" as your default {{modelType}} model?",
-        "cancel": "Cancel",
-        "confirm": "Change Default"
       },
       "providers": {
         "openRouter": "OpenRouter",

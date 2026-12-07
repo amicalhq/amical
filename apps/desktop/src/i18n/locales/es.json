@@ -1152,28 +1152,8 @@
         "embedding": "Embedding"
       },
       "modelTypes": {
-        "speech": "voz",
         "language": "lenguaje",
         "embedding": "embedding"
-      },
-      "defaultModels": {
-        "default": "Modelo predeterminado",
-        "speech": "Modelo de voz predeterminado",
-        "embedding": "Modelo de embedding predeterminado"
-      },
-      "defaultModel": {
-        "toast": {
-          "updated": "¡Modelo de {{modelType}} predeterminado actualizado!",
-          "updateFailed": "No se pudo establecer el modelo de {{modelType}} predeterminado. Por favor, inténtalo de nuevo."
-        },
-        "loading": "Cargando...",
-        "placeholder": "Seleccionar un modelo..."
-      },
-      "changeDefaultDialog": {
-        "title": "Cambiar modelo predeterminado",
-        "description": "¿Estás seguro de que quieres establecer \"{{modelName}}\" como tu modelo de {{modelType}} predeterminado?",
-        "cancel": "Cancelar",
-        "confirm": "Cambiar predeterminado"
       },
       "providers": {
         "openRouter": "OpenRouter",

@@ -10,20 +10,16 @@ type UseLocalModelSupportedResult = {
  * Local models require macOS 15+ (the bundled bindings only load there).
  *
  * The value is constant for the process lifetime, so it's cached indefinitely.
- * Fails closed: `localSupported` is false until the query resolves true (and
- * whenever disabled), so callers never briefly treat local as available.
+ * Fails closed: `localSupported` is false until the query resolves true, so
+ * callers never briefly treat local as available.
  */
-export function useLocalModelSupported(options?: {
-  enabled?: boolean;
-}): UseLocalModelSupportedResult {
-  const enabled = options?.enabled ?? true;
+export function useLocalModelSupported(): UseLocalModelSupportedResult {
   const query = api.models.isLocalModelSupported.useQuery(undefined, {
     staleTime: Infinity,
-    enabled,
   });
 
   return {
     localSupported: query.data === true,
-    isLoading: enabled && query.isLoading,
+    isLoading: query.isLoading,
   };
 }

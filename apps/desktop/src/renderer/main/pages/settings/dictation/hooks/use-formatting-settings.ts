@@ -51,9 +51,7 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
   });
   const localLanguageModelsQuery =
     api.models.getAvailableLanguageModels.useQuery();
-  const speechModelQuery = api.models.getDefaultModel.useQuery({
-    type: "speech",
-  });
+  const speechModelQuery = api.models.getSelectedModel.useQuery();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | undefined>(
     undefined,
   );
@@ -109,7 +107,7 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
     onData: ({ modelType }) => {
       if (modelType === "speech") {
         utils.settings.getFormatterConfig.invalidate();
-        utils.models.getDefaultModel.invalidate({ type: "speech" });
+        utils.models.getSelectedModel.invalidate();
       } else if (modelType === "language") {
         // Main filled or cleared the formatting model.
         utils.settings.getFormatterConfig.invalidate();
