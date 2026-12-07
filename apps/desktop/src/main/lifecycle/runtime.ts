@@ -184,17 +184,37 @@ export function createRecordingLifecycle(
   // write the draft: its later chunks are dropped, so the toast shows once.
   let refusedDraftSession: SessionId | null = null;
 
-  /** Starts the language model lookup once per session; null until it ends. */
-  function draftAllowedNow(): boolean | null {
+  /**
+   * The Draft chord came during the session: tag the session as a Draft, or
+   * end it when no model can write the Draft. While the language model lookup
+   * runs, the lookup applies the chord when it ends, so a short tap of the
+   * chord still counts.
+   */
+  function applyDraftChord(session: SessionId): void {
+    const snapshot = shell.getSnapshot();
+    if (snapshot.sessionId !== session || snapshot.metadata?.isDraft) return;
     if (draftAllowed === null) {
       const lookup = lookUpDraftLanguageModel();
       draftAllowed = lookup;
       void lookup.then((found) => {
         // A newer start replaced the lookup: its answer is stale.
-        if (draftAllowed === lookup) draftAllowed = found;
+        if (draftAllowed !== lookup) return;
+        draftAllowed = found;
+        applyDraftChord(session);
       });
     }
-    return typeof draftAllowed === "boolean" ? draftAllowed : null;
+    if (draftAllowed === false) {
+      // Ends the session as Esc does.
+      refusedDraftSession = session;
+      notify({
+        type: "transcription_failed",
+        errorCode: ErrorCodes.DRAFT_REQUIRES_LANGUAGE_MODEL,
+      });
+      void enqueueVerb(() => shell.requestDismiss());
+    } else if (draftAllowed === true) {
+      shell.updateMetadata({ isDraft: true });
+      transcription.setDraft(session, true);
+    }
   }
 
   const shell: LifecycleShell<LifecycleSessionMeta> = createLifecycleShell({
@@ -268,26 +288,8 @@ export function createRecordingLifecycle(
           // v1 latch semantics: the draft chord tags the live session at
           // chunk time, so a chord completed just after start still counts.
           if (deps.isDraftChordActive()) {
-            const snapshot = shell.getSnapshot();
-            if (snapshot.sessionId === session && !snapshot.metadata?.isDraft) {
-              const allowed = draftAllowedNow();
-              if (allowed === false) {
-                // Ends the session as Esc does.
-                refusedDraftSession = session;
-                notify({
-                  type: "transcription_failed",
-                  errorCode: ErrorCodes.DRAFT_REQUIRES_LANGUAGE_MODEL,
-                });
-                void enqueueVerb(() => shell.requestDismiss());
-                return;
-              }
-              // While the lookup runs, the chunk goes in as dictation; a
-              // later chunk latches.
-              if (allowed) {
-                shell.updateMetadata({ isDraft: true });
-                transcription.setDraft(session, true);
-              }
-            }
+            applyDraftChord(session);
+            if (session === refusedDraftSession) return;
           }
           transcription.feed(session, chunk);
         },

@@ -49,11 +49,12 @@ async function builtInToneByPreset(): Promise<Map<string, string>> {
 }
 
 /**
- * Decide the resolved skills to send to the cloud for a session.
+ * Decide the resolved skills for a session: sent to the cloud, used for the
+ * local prompt, and recorded in the activity of cloud sessions and Drafts.
  *
  * - instruct mode → the instruct preset; all formatting/tone is ignored (the
- *   server runs generation, not cleanup).
- * - non-instruct + formatting off → empty (server returns the raw transcript).
+ *   language model writes the content, not a cleanup).
+ * - non-instruct + formatting off → empty (the raw transcript is kept).
  * - else → the foreground surface's preset from the app catalog: the browser
  *   tab's hostname first (longest-suffix match), then the native app's
  *   `bundleIdentifier` (macOS bundle id or Windows process name). Both share one

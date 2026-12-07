@@ -1193,9 +1193,9 @@ export class TranscriptionService {
       // A Draft records the instruct skill, also when a local or own-key
       // language model wrote it.
       if (
-        (usedCloudProvider &&
-          (session.context.isInstruct || shouldUseCloudFormatting)) ||
-        (session.context.isInstruct && prepared.formattingUsed)
+        session.context.isInstruct
+          ? usedCloudProvider || prepared.formattingUsed
+          : usedCloudProvider && shouldUseCloudFormatting
       ) {
         activitySkillInputs = yield* Effect.tryPromise({
           try: () =>

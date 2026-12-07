@@ -504,7 +504,7 @@ describe("recording lifecycle runtime", () => {
     expect(h.notifications).toEqual([]);
   });
 
-  it("latches a later Draft chord once the language model is found", async () => {
+  it("latches a short Draft chord tap once the language model is found", async () => {
     let draftChord = false;
     const h = makeHarness({
       draftChord: () => draftChord,
@@ -514,6 +514,7 @@ describe("recording lifecycle runtime", () => {
     const session = await h.startToRecording();
     draftChord = true;
     await h.lifecycle.handleAudioChunk(session, h.frames(0.5), false);
+    draftChord = false; // released before the lookup ends
     await settle();
     await h.lifecycle.handleAudioChunk(session, h.frames(0.5), false);
     await settle();

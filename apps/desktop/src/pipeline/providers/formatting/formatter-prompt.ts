@@ -26,7 +26,6 @@ export async function buildFormatterPrompt(context: {
     enableFormatting: true,
     accessibilityContext: context.accessibilityContext,
   });
-  const selection = context.accessibilityContext?.context?.textSelection;
   return buildFormattingPromptFromSkills(
     skills.flatMap((skill): ResolvedSkill[] =>
       skill.preset
@@ -35,14 +34,25 @@ export async function buildFormatterPrompt(context: {
     ),
     {
       vocabulary: context.vocabulary,
-      beforeText: selection?.preSelectionText,
-      afterText: selection?.postSelectionText,
-      selectedText: selection?.selectedText,
+      ...cursorText(context.accessibilityContext),
     },
   );
 }
 
-export type { AppType } from "@amical/prompts";
+/**
+ * The text around the cursor that Amical Cloud gets with a session, and the
+ * same text for local prompts and insertion. Unknown text is undefined.
+ */
+export function cursorText(
+  accessibilityContext: GetAccessibilityContextResult | null | undefined,
+): { beforeText?: string; afterText?: string; selectedText?: string } {
+  const selection = accessibilityContext?.context?.textSelection;
+  return {
+    beforeText: selection?.preSelectionText ?? undefined,
+    afterText: selection?.postSelectionText ?? undefined,
+    selectedText: selection?.selectedText ?? undefined,
+  };
+}
 
 // Map bundle identifiers to application types
 const BUNDLE_TO_TYPE: Record<string, AppType> = {

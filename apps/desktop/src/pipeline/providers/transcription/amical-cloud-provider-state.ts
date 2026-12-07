@@ -7,7 +7,10 @@ import {
   type CloudError,
 } from "../../../types/errors";
 import type { CloudFallbackStage } from "../../../types/telemetry-events";
-import { detectApplicationType } from "../formatting/formatter-prompt";
+import {
+  cursorText,
+  detectApplicationType,
+} from "../formatting/formatter-prompt";
 import type {
   CloudDictationGrpcStream,
   GrpcStreamContext,
@@ -103,9 +106,7 @@ export const projectAccessibilityContext = (
   }
 
   return {
-    selectedText: ctx.context?.textSelection?.selectedText ?? undefined,
-    beforeText: ctx.context?.textSelection?.preSelectionText ?? undefined,
-    afterText: ctx.context?.textSelection?.postSelectionText ?? undefined,
+    ...cursorText(ctx),
     appType: detectApplicationType(ctx),
     appBundleId: ctx.context?.application?.bundleIdentifier ?? undefined,
     appName: ctx.context?.application?.name ?? undefined,

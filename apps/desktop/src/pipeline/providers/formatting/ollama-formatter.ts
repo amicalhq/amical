@@ -16,8 +16,10 @@ export class OllamaFormatter implements FormattingProvider {
 
   async format(params: FormatParams): Promise<string> {
     try {
-      const { text, prompt } = params;
-      const { systemPrompt, userPrompt } = prompt;
+      const {
+        text,
+        prompt: { systemPrompt, userPrompt },
+      } = params;
       const userPromptContent = userPrompt(text);
       const requestPayload = {
         provider: this.name,

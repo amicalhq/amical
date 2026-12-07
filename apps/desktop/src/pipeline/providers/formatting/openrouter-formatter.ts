@@ -27,8 +27,10 @@ export class OpenRouterProvider implements FormattingProvider {
 
   async format(params: FormatParams): Promise<string> {
     try {
-      const { text, prompt } = params;
-      const { systemPrompt, userPrompt } = prompt;
+      const {
+        text,
+        prompt: { systemPrompt, userPrompt },
+      } = params;
 
       // Build user prompt with context
       const userPromptContent = userPrompt(text);

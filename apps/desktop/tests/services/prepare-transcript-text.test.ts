@@ -187,6 +187,35 @@ describe("prepareTranscriptText", () => {
     );
   });
 
+  it("fits the text to the cursor before it inserts the replacements", async () => {
+    const insert = async (snippet: string) =>
+      (
+        await prepareTranscriptText(
+          {
+            text: "sig",
+            usedCloudProvider: false,
+            context: createContext({
+              replacements: new Map([["sig", snippet]]),
+              accessibilityContext: {
+                context: {
+                  textSelection: { preSelectionText: "Thanks for the update," },
+                },
+              } as DictationContext["accessibilityContext"],
+            }),
+          },
+          createDependencies(),
+        )
+      ).text;
+
+    // The snippet keeps its capital and its final stop.
+    expect(await insert("Best, Alex.")).toBe(" Best, Alex. ");
+    // The edge spacing is set for the snippet, not for the trigger word.
+    expect(await insert("Best,\nAlex\n")).toBe(" Best,\nAlex ");
+    expect(await insert("よろしくお願いします。")).toBe(
+      "よろしくお願いします。",
+    );
+  });
+
   it("recognizes formatting already performed by Amical Cloud and skips local boundary changes", async () => {
     const createFormattingProvider = vi.fn();
     const result = await prepareTranscriptText(

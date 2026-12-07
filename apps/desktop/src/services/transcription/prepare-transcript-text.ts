@@ -2,6 +2,7 @@ import {
   formatForInsertion,
   hasTextToFormat,
   insertionLanguageOptions,
+  normalizeTranscriptionBoundaries,
 } from "@amical/dictation-common-utils";
 import type { FormattingProvider } from "../../pipeline/core/pipeline-types";
 import {
@@ -16,7 +17,10 @@ import type {
   LocalLlamaEngine,
   LocalLlamaModel,
 } from "../../pipeline/providers/formatting/local-llama-engine";
-import { buildFormatterPrompt } from "../../pipeline/providers/formatting/formatter-prompt";
+import {
+  buildFormatterPrompt,
+  cursorText,
+} from "../../pipeline/providers/formatting/formatter-prompt";
 import { logger } from "../../main/logger";
 import { countWords } from "../../utils/dictation-stats";
 import {
@@ -321,6 +325,23 @@ export async function prepareTranscriptText(
     }
   }
 
+  const language = singleRequestedLanguage(input.context.languages);
+  const detectedLanguage = sanitizeDetectedLanguage(input.detectedLanguage);
+  const cursor = cursorText(input.context.accessibilityContext);
+  // Fit the text to the cursor (case, end punctuation, edge spacing) before
+  // the replacements, as Amical Cloud does on the server for its text.
+  if (!input.usedCloudProvider) {
+    text = formatForInsertion({
+      text,
+      ...cursor,
+      ...insertionLanguageOptions(
+        // A Draft is generated text, maybe in another language.
+        input.context.isInstruct ? undefined : (detectedLanguage ?? language),
+        input.context.vocabulary,
+      ),
+    }).text;
+  }
+
   const textBeforeReplacements = text;
   if (input.context.replacements.size > 0) {
     const beforeReplacements = text;
@@ -331,31 +352,19 @@ export async function prepareTranscriptText(
         originalLength: beforeReplacements.length,
         newLength: text.length,
       });
+      // A replacement at an edge changes what the edge spacing must be.
+      if (!input.usedCloudProvider) {
+        text = normalizeTranscriptionBoundaries(
+          text,
+          cursor.beforeText,
+          cursor.afterText,
+        );
+      }
     }
   }
 
-  const language = singleRequestedLanguage(input.context.languages);
-  const detectedLanguage = sanitizeDetectedLanguage(input.detectedLanguage);
-  // Fit the text to the cursor: case, end punctuation and edge spacing.
-  // Amical Cloud does this on the server.
-  const textSelection =
-    input.context.accessibilityContext?.context?.textSelection;
-  const completeText = input.usedCloudProvider
-    ? text
-    : formatForInsertion({
-        text,
-        beforeText: textSelection?.preSelectionText,
-        afterText: textSelection?.postSelectionText,
-        selectedText: textSelection?.selectedText,
-        ...insertionLanguageOptions(
-          // A Draft is generated text, maybe in another language.
-          input.context.isInstruct ? undefined : (detectedLanguage ?? language),
-          input.context.vocabulary,
-        ),
-      }).text;
-
   return {
-    text: completeText,
+    text,
     language,
     detectedLanguage,
     wordCount: countWords(textBeforeReplacements, detectedLanguage ?? language),
