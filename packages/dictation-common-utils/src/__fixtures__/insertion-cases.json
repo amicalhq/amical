@@ -1,0 +1,792 @@
+[
+  {
+    "id": "en-mid-sentence",
+    "name": "English insert mid-sentence",
+    "note": "The example that started this work.",
+    "beforeText": "There was ",
+    "text": "A mountain called Everest.",
+    "afterText": " which was the highest.",
+    "expected": "a mountain called Everest",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-mid-sentence-no-spaces",
+    "name": "Mid-sentence insert adds both spaces",
+    "beforeText": "There was",
+    "text": "A mountain called Everest.",
+    "afterText": "which was the highest.",
+    "expected": " a mountain called Everest ",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-replace-selection",
+    "name": "Replaced selection before a period",
+    "note": "The selection is replaced, so the text after starts with the old sentence's period.",
+    "beforeText": "I want to go ",
+    "text": "To the mountains.",
+    "afterText": ".",
+    "expected": "to the mountains",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-replace-capitalized-selection",
+    "name": "Replaced selection that started with a capital keeps it",
+    "beforeText": "I flew to ",
+    "selectedText": "Paris",
+    "text": "London.",
+    "afterText": " last week.",
+    "expected": "London",
+    "applied": ["drop_end_punctuation"],
+    "keptCapital": "selection"
+  },
+  {
+    "id": "it-replace-selection",
+    "name": "Italian replaced selection",
+    "beforeText": "Voglio andare ",
+    "text": "In montagna.",
+    "afterText": ".",
+    "language": "it",
+    "expected": "in montagna",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-after-starts-comma",
+    "name": "Text after starts with a comma",
+    "beforeText": "There was ",
+    "text": "A mountain.",
+    "afterText": ", which was the highest.",
+    "expected": "a mountain",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-question-mid-sentence",
+    "name": "Question mark dropped mid-sentence",
+    "beforeText": "He asked ",
+    "text": "Where are you?",
+    "afterText": " and left.",
+    "expected": "where are you",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-question-field-start-url",
+    "name": "Question at the start of a field keeps ? before a URL",
+    "note": "The text after is a link or a browser's address bar, not the rest of the sentence.",
+    "beforeText": "",
+    "text": "Can you check this page?",
+    "afterText": "https://example.com/pricing",
+    "expected": "Can you check this page? ",
+    "applied": []
+  },
+  {
+    "id": "en-question-field-start-lowercase",
+    "name": "Question at the start of a field keeps ? before a lowercase word",
+    "note": "Nothing before the cursor continues, so the question was not said inside a sentence.",
+    "beforeText": "",
+    "text": "Can you confirm the date?",
+    "afterText": "ok, thanks",
+    "expected": "Can you confirm the date? ",
+    "applied": []
+  },
+  {
+    "id": "ja-question-before-comma",
+    "name": "Japanese question drops ？ before 、",
+    "beforeText": "",
+    "text": "本当？",
+    "afterText": "、と聞いた。",
+    "expected": "本当",
+    "applied": ["drop_end_punctuation"]
+  },
+  {
+    "id": "de-question-before-stop",
+    "name": "Question keeps ? before a stop",
+    "note": "Dropping it would turn the question into a statement.",
+    "language": "de",
+    "beforeText": "",
+    "text": "Wann kommt der Bericht?",
+    "afterText": ". Ach so",
+    "expected": "Wann kommt der Bericht?",
+    "applied": []
+  },
+  {
+    "id": "en-exclamation-mid-sentence",
+    "name": "Exclamation mark dropped mid-sentence",
+    "beforeText": "She shouted ",
+    "text": "Watch out!",
+    "afterText": " and ran.",
+    "expected": "watch out",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-stop-before-url",
+    "name": "Stop kept before a URL",
+    "beforeText": "",
+    "text": "Here is the link.",
+    "afterText": "https://example.com/docs",
+    "expected": "Here is the link. ",
+    "applied": []
+  },
+  {
+    "id": "ja-stop-before-domain",
+    "name": "Japanese stop kept before a domain",
+    "language": "ja",
+    "beforeText": "",
+    "text": "資料を送りました。",
+    "afterText": "mail.example.com/inbox",
+    "expected": "資料を送りました。",
+    "applied": []
+  },
+  {
+    "id": "en-stop-before-eg",
+    "name": "An abbreviation after the cursor is not a domain",
+    "beforeText": "We need ",
+    "text": "More examples.",
+    "afterText": " e.g. two of them",
+    "expected": "more examples",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-before-ends-comma",
+    "name": "Text before ends with a comma",
+    "beforeText": "Apples, ",
+    "text": "Oranges and pears.",
+    "afterText": " are fruit.",
+    "expected": "oranges and pears",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-end-of-text",
+    "name": "End of text keeps the period",
+    "note": "Empty text after: nothing to continue into.",
+    "beforeText": "There was ",
+    "text": "A mountain.",
+    "afterText": "",
+    "expected": "a mountain. ",
+    "applied": ["lowercase_start"]
+  },
+  {
+    "id": "en-sentence-start",
+    "name": "New sentence keeps capital and period",
+    "beforeText": "I went home. ",
+    "text": "It was late.",
+    "afterText": " Then I slept.",
+    "expected": "It was late.",
+    "applied": []
+  },
+  {
+    "id": "en-new-line-before",
+    "name": "Text before ends a line",
+    "beforeText": "Hello\n",
+    "text": "Thanks for the update.",
+    "afterText": null,
+    "expected": "Thanks for the update. ",
+    "applied": []
+  },
+  {
+    "id": "en-leading-newline",
+    "name": "Transcript that starts a new line keeps its capital",
+    "beforeText": "Dear Sam,",
+    "text": "\nThanks for the update.",
+    "afterText": null,
+    "expected": "\nThanks for the update. ",
+    "applied": []
+  },
+  {
+    "id": "en-opening-quote",
+    "name": "Opening quote starts a quotation",
+    "beforeText": "He said \"",
+    "text": "Hello there.",
+    "afterText": "\" and left.",
+    "expected": "Hello there.",
+    "applied": []
+  },
+  {
+    "id": "en-quote-after-colon",
+    "name": "Quote right after a colon opens a quotation",
+    "beforeText": "He said:\"",
+    "text": "Hello there.",
+    "afterText": "\" and left.",
+    "expected": "Hello there.",
+    "applied": []
+  },
+  {
+    "id": "en-after-backtick",
+    "name": "Closing backtick is skipped like a closing quote",
+    "beforeText": "then run `make` ",
+    "text": "It builds.",
+    "afterText": "",
+    "expected": "it builds. ",
+    "applied": ["lowercase_start"]
+  },
+  {
+    "id": "en-bullet-dash",
+    "name": "Bullet item keeps its capital",
+    "beforeText": "Groceries:\n- ",
+    "text": "Buy milk.",
+    "afterText": null,
+    "expected": "Buy milk. ",
+    "applied": []
+  },
+  {
+    "id": "en-numbered-paren",
+    "name": "Numbered item keeps its capital",
+    "beforeText": "1) ",
+    "text": "Buy milk.",
+    "afterText": null,
+    "expected": "Buy milk. ",
+    "applied": []
+  },
+  {
+    "id": "en-inline-numbered-list",
+    "name": "Inline numbered item keeps its capital",
+    "beforeText": "Groceries: 1) ",
+    "text": "Buy milk.",
+    "afterText": null,
+    "expected": "Buy milk. ",
+    "applied": []
+  },
+  {
+    "id": "en-closed-bracket",
+    "name": "A closed bracket inside the sentence is skipped",
+    "beforeText": "There was (see page 4) ",
+    "text": "A mountain.",
+    "afterText": " which was high.",
+    "expected": "a mountain",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-before-ends-colon",
+    "name": "Text after a colon continues the sentence",
+    "beforeText": "Note: ",
+    "text": "Buy milk.",
+    "afterText": null,
+    "expected": "buy milk. ",
+    "applied": ["lowercase_start"]
+  },
+  {
+    "id": "en-unknown-context",
+    "name": "Unknown context changes nothing",
+    "beforeText": null,
+    "text": "A mountain.",
+    "afterText": null,
+    "expected": "A mountain. ",
+    "applied": []
+  },
+  {
+    "id": "en-pronoun-i",
+    "name": "Pronoun I keeps its capital",
+    "beforeText": "and then ",
+    "text": "I think so.",
+    "afterText": " but not sure.",
+    "expected": "I think so",
+    "applied": ["drop_end_punctuation"],
+    "keptCapital": "term"
+  },
+  {
+    "id": "en-pronoun-i-contraction",
+    "name": "I'm keeps its capital",
+    "beforeText": "and ",
+    "text": "I'm fine.",
+    "afterText": " now.",
+    "expected": "I'm fine",
+    "applied": ["drop_end_punctuation"],
+    "keptCapital": "term"
+  },
+  {
+    "id": "en-title",
+    "name": "Title keeps its capital (English preset)",
+    "beforeText": "I think ",
+    "text": "Dr. Smith said hi.",
+    "afterText": "",
+    "expected": "Dr. Smith said hi. ",
+    "applied": [],
+    "keptCapital": "term"
+  },
+  {
+    "id": "en-day-name",
+    "name": "Day name keeps its capital (English preset)",
+    "beforeText": "See you on ",
+    "text": "Monday at noon.",
+    "afterText": "",
+    "expected": "Monday at noon. ",
+    "applied": [],
+    "keptCapital": "term"
+  },
+  {
+    "id": "en-acronym",
+    "name": "Acronym keeps its capitals",
+    "beforeText": "we use ",
+    "text": "NASA data.",
+    "afterText": " for this.",
+    "expected": "NASA data",
+    "applied": ["drop_end_punctuation"],
+    "keptCapital": "acronym"
+  },
+  {
+    "id": "en-mixed-case",
+    "name": "Mixed-case word keeps its capitals",
+    "beforeText": "we use ",
+    "text": "OpenAI models.",
+    "afterText": " here.",
+    "expected": "OpenAI models",
+    "applied": ["drop_end_punctuation"],
+    "keptCapital": "mixed_case"
+  },
+  {
+    "id": "en-vocabulary",
+    "name": "Vocabulary term keeps its capital",
+    "beforeText": "There was ",
+    "text": "Everest is tall.",
+    "afterText": " and so on.",
+    "keepCaseTerms": ["Everest"],
+    "expected": "Everest is tall",
+    "applied": ["drop_end_punctuation"],
+    "keptCapital": "term"
+  },
+  {
+    "id": "en-vocabulary-multi-word",
+    "name": "Multi-word vocabulary term keeps its capital",
+    "beforeText": "I moved to ",
+    "text": "New York last year.",
+    "afterText": " and liked it.",
+    "keepCaseTerms": ["New York"],
+    "expected": "New York last year",
+    "applied": ["drop_end_punctuation"],
+    "keptCapital": "term"
+  },
+  {
+    "id": "en-context-name",
+    "name": "Name written mid-sentence nearby keeps its capital",
+    "beforeText": "I emailed Sarah about it, and ",
+    "text": "Sarah replied.",
+    "afterText": " quickly.",
+    "expected": "Sarah replied",
+    "applied": ["drop_end_punctuation"],
+    "keptCapital": "context"
+  },
+  {
+    "id": "en-context-sentence-start-only",
+    "name": "A capital at a sentence start nearby is no evidence",
+    "beforeText": "The plan worked. So ",
+    "text": "The team celebrated.",
+    "afterText": " all night.",
+    "expected": "the team celebrated",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-single-letter-context",
+    "name": "Single letters are not looked up in the context",
+    "beforeText": "Plan A failed, so there was ",
+    "text": "A backup.",
+    "afterText": " ready.",
+    "expected": "a backup",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-unknown-name",
+    "name": "Known limit: an unknown name is lowercased",
+    "note": "No vocabulary or context evidence, so the capital goes. The log shows these cases.",
+    "beforeText": "There was ",
+    "text": "Everest is tall.",
+    "afterText": " and so on.",
+    "expected": "everest is tall",
+    "applied": ["lowercase_start", "drop_end_punctuation"]
+  },
+  {
+    "id": "en-abbreviation-end",
+    "name": "Abbreviation keeps its final period",
+    "beforeText": "We moved to ",
+    "text": "The U.S.",
+    "afterText": " and Canada.",
+    "expected": "the U.S.",
+    "applied": ["lowercase_start"]
+  },
+  {
+    "id": "en-ellipsis-end",
+    "name": "Ellipsis keeps its dots",
+    "beforeText": "So ",
+    "text": "We were thinking...",
+    "afterText": " and then",
+    "expected": "we were thinking...",
+    "applied": ["lowercase_start"]
+  },
+  {
+    "id": "de-no-lowercase",
+    "name": "German never lowercases (every noun has a capital)",
+    "beforeText": "Ich mag ",
+    "text": "Berge.",
+    "afterText": " sehr.",
+    "language": "de",
+    "expected": "Berge",
+    "applied": ["drop_end_punctuation"]
+  },
+  {
+    "id": "tr-no-lowercase",
+    "name": "Turkish never lowercases (I → ı needs the locale)",
+    "beforeText": "Bence ",
+    "text": "Işık güzel.",
+    "afterText": " ve sıcak.",
+    "language": "tr",
+    "expected": "Işık güzel",
+    "applied": ["drop_end_punctuation"]
+  },
+  {
+    "id": "es-english-i",
+    "name": "Other languages keep the English preset (code-switching)",
+    "beforeText": "y ",
+    "text": "I'm here.",
+    "afterText": "",
+    "language": "es",
+    "expected": "I'm here. ",
+    "applied": [],
+    "keptCapital": "term"
+  },
+  {
+    "id": "ja-mid-sentence",
+    "name": "Japanese mid-sentence drops 。",
+    "beforeText": "昔、",
+    "text": "エベレスト。",
+    "afterText": "という山があった。",
+    "language": "ja",
+    "expected": "エベレスト",
+    "applied": ["drop_end_punctuation"]
+  },
+  {
+    "id": "ja-sentence-boundary",
+    "name": "Japanese sentence boundary keeps 。",
+    "beforeText": "東京に行きました。",
+    "text": "雨でした。",
+    "afterText": "楽しかったです。",
+    "language": "ja",
+    "expected": "雨でした。",
+    "applied": []
+  },
+  {
+    "id": "ja-end-of-text",
+    "name": "Japanese end of text keeps 。, no space",
+    "beforeText": "東京に行きました。",
+    "text": "楽しかったです。",
+    "afterText": "",
+    "language": "ja",
+    "expected": "楽しかったです。",
+    "applied": []
+  },
+  {
+    "id": "zh-mid-sentence",
+    "name": "Chinese before a full-width comma drops 。",
+    "beforeText": "我昨天去了",
+    "text": "北京。",
+    "afterText": "，很好玩。",
+    "language": "zh",
+    "expected": "北京",
+    "applied": ["drop_end_punctuation"]
+  },
+  {
+    "id": "ja-after-particle-empty-before",
+    "name": "Japanese insert before a particle with nothing before",
+    "note": "A sentence never starts with a bare particle, so the text after continues ours.",
+    "beforeText": "",
+    "text": "田中。",
+    "afterText": "のメールを確認してください。",
+    "expected": "田中",
+    "applied": ["drop_end_punctuation"]
+  },
+  {
+    "id": "ja-after-particle-sentence-end-before",
+    "name": "Japanese insert before a particle after a finished sentence",
+    "beforeText": "確認しました。",
+    "text": "請求書。",
+    "afterText": "を送ってください。",
+    "expected": "請求書",
+    "applied": ["drop_end_punctuation"]
+  },
+  {
+    "id": "ja-before-wo-then-hiragana",
+    "name": "Japanese insert before を followed by hiragana",
+    "note": "を starts no word, so it joins even when hiragana follows.",
+    "beforeText": "確認しました。",
+    "text": "見積書。",
+    "afterText": "をご確認ください。",
+    "expected": "見積書",
+    "applied": ["drop_end_punctuation"]
+  },
+  {
+    "id": "ja-after-word-starting-with-particle-char",
+    "name": "Japanese text after starts with a word, not a particle",
+    "note": "でも is a word that starts a sentence.",
+    "beforeText": "",
+    "text": "ありがとうございます。",
+    "afterText": "でも、明日は休みです。",
+    "expected": "ありがとうございます。",
+    "applied": []
+  },
+  {
+    "id": "ja-after-kanji-new-sentence",
+    "name": "Japanese text after starts with kanji and nothing continues before",
+    "beforeText": "",
+    "text": "了解しました。",
+    "afterText": "明日送ります。",
+    "expected": "了解しました。",
+    "applied": []
+  },
+  {
+    "id": "ja-particle-end-ga",
+    "name": "Japanese piece that stops on a particle",
+    "beforeText": "",
+    "text": "資料が。",
+    "afterText": "",
+    "expected": "資料が",
+    "applied": ["drop_particle_end"]
+  },
+  {
+    "id": "ja-particle-end-temo",
+    "name": "Japanese piece that stops on ても",
+    "beforeText": "",
+    "text": "何回やっても。",
+    "afterText": "",
+    "expected": "何回やっても",
+    "applied": ["drop_particle_end"]
+  },
+  {
+    "id": "ja-particle-end-toshite",
+    "name": "Japanese piece that stops on として after text",
+    "beforeText": "この写真は",
+    "text": "参考資料として。",
+    "afterText": "",
+    "expected": "参考資料として",
+    "applied": ["drop_particle_end"]
+  },
+  {
+    "id": "ja-particle-end-unknown-context",
+    "name": "Japanese particle end needs no context",
+    "text": "明日で。",
+    "expected": "明日で",
+    "applied": ["drop_particle_end"]
+  },
+  {
+    "id": "ja-particle-end-no",
+    "name": "Japanese piece that stops on a noun and の",
+    "note": "The speaker stopped inside a noun phrase.",
+    "beforeText": "",
+    "text": "会議資料の。",
+    "afterText": "",
+    "expected": "会議資料の",
+    "applied": ["drop_particle_end"]
+  },
+  {
+    "id": "ja-no-after-katakana",
+    "name": "Japanese katakana word and の drops the stop",
+    "text": "サーバーの。",
+    "expected": "サーバーの",
+    "applied": ["drop_particle_end"]
+  },
+  {
+    "id": "ja-verb-no-keeps-stop",
+    "name": "Japanese sentence-final の after a verb keeps its stop",
+    "note": "After hiragana, の can end a sentence.",
+    "beforeText": "",
+    "text": "明日も行くの。",
+    "afterText": "",
+    "expected": "明日も行くの。",
+    "applied": []
+  },
+  {
+    "id": "ja-label-drops-stop",
+    "name": "Japanese label drops its stop",
+    "language": "ja",
+    "beforeText": "",
+    "text": "請求書番号。",
+    "afterText": "",
+    "expected": "請求書番号",
+    "applied": ["drop_label_end"]
+  },
+  {
+    "id": "ja-label-katakana",
+    "name": "Japanese katakana label drops its stop",
+    "language": "ja",
+    "text": "パスワード。",
+    "expected": "パスワード",
+    "applied": ["drop_label_end"]
+  },
+  {
+    "id": "ja-label-digits",
+    "name": "Japanese label with digits drops its stop",
+    "language": "ja",
+    "text": "3月5日納品予定。",
+    "expected": "3月5日納品予定",
+    "applied": ["drop_label_end"]
+  },
+  {
+    "id": "ja-label-sentence-keeps-stop",
+    "name": "Japanese noun sentence with hiragana keeps its stop",
+    "note": "は is hiragana, so this is a sentence, not a label.",
+    "language": "ja",
+    "text": "議題はAPI。",
+    "expected": "議題はAPI。",
+    "applied": []
+  },
+  {
+    "id": "ja-label-list-keeps-stop",
+    "name": "Japanese list with a comma keeps its stop",
+    "language": "ja",
+    "text": "牛肉、豚肉。",
+    "expected": "牛肉、豚肉。",
+    "applied": []
+  },
+  {
+    "id": "zh-label-keeps-stop",
+    "name": "Chinese text keeps its stop",
+    "note": "Chinese has no hiragana, so the label rule is for Japanese only.",
+    "language": "zh",
+    "text": "测试完成。",
+    "expected": "测试完成。",
+    "applied": []
+  },
+  {
+    "id": "en-open-word-the",
+    "name": "English piece that stops on \"the\"",
+    "language": "en",
+    "beforeText": "",
+    "text": "Let me check the.",
+    "afterText": "",
+    "expected": "Let me check the ",
+    "applied": ["drop_open_word_end"]
+  },
+  {
+    "id": "en-open-word-and",
+    "name": "English piece that stops on \"and\"",
+    "language": "en",
+    "text": "We need milk and.",
+    "expected": "We need milk and ",
+    "applied": ["drop_open_word_end"]
+  },
+  {
+    "id": "en-open-word-letter-keeps-stop",
+    "name": "English capital letter A keeps its stop",
+    "language": "en",
+    "text": "I got an A.",
+    "expected": "I got an A. ",
+    "applied": []
+  },
+  {
+    "id": "en-open-word-one-word-keeps-stop",
+    "name": "English one-word reply keeps its stop",
+    "language": "en",
+    "text": "And.",
+    "expected": "And. ",
+    "applied": []
+  },
+  {
+    "id": "en-phrasal-of-keeps-stop",
+    "name": "English phrasal verb with \"of\" keeps its stop",
+    "language": "en",
+    "text": "That needs to be taken care of.",
+    "expected": "That needs to be taken care of. ",
+    "applied": []
+  },
+  {
+    "id": "de-verb-prefix-keeps-stop",
+    "name": "German separable verb keeps its stop",
+    "note": "The English word list applies to English only.",
+    "language": "de",
+    "text": "Ich nehme das an.",
+    "expected": "Ich nehme das an. ",
+    "applied": []
+  },
+  {
+    "id": "de-lowercase-und",
+    "name": "German conjunction mid-sentence is lowercased",
+    "language": "de",
+    "beforeText": "Wir brauchen mehr Zeit ",
+    "text": "Und mehr Geld.",
+    "afterText": "",
+    "expected": "und mehr Geld. ",
+    "applied": ["lowercase_start"]
+  },
+  {
+    "id": "de-lowercase-after-comma",
+    "name": "German conjunction after a comma is lowercased",
+    "language": "de",
+    "beforeText": "Das ist gut, ",
+    "text": "Aber teuer.",
+    "afterText": "",
+    "expected": "aber teuer. ",
+    "applied": ["lowercase_start"]
+  },
+  {
+    "id": "de-noun-keeps-capital",
+    "name": "German word outside the list keeps its capital",
+    "note": "Any word can be a noun in German; only listed conjunctions and prepositions are lowercased.",
+    "language": "de",
+    "beforeText": "Wir brauchen ",
+    "text": "Mehr Zeit.",
+    "afterText": "",
+    "expected": "Mehr Zeit. ",
+    "applied": []
+  },
+  {
+    "id": "de-after-colon-keeps-capital",
+    "name": "German conjunction after a colon keeps its capital",
+    "language": "de",
+    "beforeText": "Wichtig: ",
+    "text": "Und zwar morgen.",
+    "afterText": "",
+    "expected": "Und zwar morgen. ",
+    "applied": []
+  },
+  {
+    "id": "de-sie-keeps-capital",
+    "name": "German formal Sie keeps its capital",
+    "language": "de",
+    "beforeText": "Ich frage ",
+    "text": "Sie morgen.",
+    "afterText": "",
+    "expected": "Sie morgen. ",
+    "applied": []
+  },
+  {
+    "id": "de-new-sentence-keeps-capital",
+    "name": "German conjunction after a finished sentence keeps its capital",
+    "language": "de",
+    "beforeText": "Das war gut. ",
+    "text": "Und dann?",
+    "afterText": "",
+    "expected": "Und dann? ",
+    "applied": []
+  },
+  {
+    "id": "ja-koto-keeps-stop",
+    "name": "Japanese こと ending keeps its full stop",
+    "beforeText": "",
+    "text": "会議には遅れないこと。",
+    "afterText": "",
+    "expected": "会議には遅れないこと。",
+    "applied": []
+  },
+  {
+    "id": "ja-node-keeps-stop",
+    "name": "Japanese ので ending keeps its full stop",
+    "beforeText": "",
+    "text": "時間がないので。",
+    "afterText": "",
+    "expected": "時間がないので。",
+    "applied": []
+  },
+  {
+    "id": "ja-sentence-keeps-stop",
+    "name": "Japanese sentence keeps its full stop",
+    "beforeText": "",
+    "text": "結果は同じでした。",
+    "afterText": "",
+    "expected": "結果は同じでした。",
+    "applied": []
+  },
+  {
+    "id": "ja-afterthought-keeps-stop",
+    "name": "Japanese afterthought after an earlier sentence keeps its full stop",
+    "beforeText": "",
+    "text": "大丈夫かな。前もこんな感じだったから、昔は。",
+    "afterText": "",
+    "expected": "大丈夫かな。前もこんな感じだったから、昔は。",
+    "applied": []
+  }
+]

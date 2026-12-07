@@ -38,12 +38,18 @@ importers:
       '@amical/api-contracts':
         specifier: workspace:*
         version: link:../../packages/api-contracts
+      '@amical/dictation-common-utils':
+        specifier: workspace:*
+        version: link:../../packages/dictation-common-utils
       '@amical/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
       '@amical/llama-wrapper':
         specifier: workspace:*
         version: link:../../packages/llama-wrapper
+      '@amical/prompts':
+        specifier: workspace:*
+        version: link:../../packages/prompts
       '@amical/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -508,6 +514,8 @@ importers:
         specifier: ^4.3.5
         version: 4.4.3
 
+  packages/dictation-common-utils: {}
+
   packages/eslint-config:
     devDependencies:
       '@eslint/js':
@@ -574,6 +582,8 @@ importers:
   packages/native-helpers/swift-helper: {}
 
   packages/native-helpers/windows-helper: {}
+
+  packages/prompts: {}
 
   packages/types:
     dependencies:

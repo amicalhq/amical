@@ -17,7 +17,7 @@ const completionResponse = () =>
           index: 0,
           message: {
             role: "assistant",
-            content: "<formatted_text>formatted</formatted_text>",
+            content: "<output>formatted</output>",
           },
           finish_reason: "stop",
         },
@@ -32,7 +32,14 @@ const completionResponse = () =>
   );
 
 describe("remote formatters", () => {
-  const formatParams = { text: "raw", context: {} };
+  const formatParams = {
+    text: "raw",
+    prompt: {
+      systemPrompt: "system",
+      userPrompt: (input: string) => `<input>${input}</input>`,
+      kind: "format" as const,
+    },
+  };
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {

@@ -340,10 +340,12 @@ export const ERROR_CODE_CONFIG: Record<ErrorCode, WidgetNotificationConfig> = {
     },
   },
   [ErrorCodes.MICROPHONE_CAPTURE_FAILED]: MICROPHONE_NOTIFICATION_CONFIG,
-  [ErrorCodes.DRAFT_REQUIRES_CLOUD]: {
-    title: { key: "widget.notifications.errorCode.draftRequiresCloud.title" },
+  [ErrorCodes.DRAFT_REQUIRES_LANGUAGE_MODEL]: {
+    title: {
+      key: "widget.notifications.errorCode.draftRequiresLanguageModel.title",
+    },
     description: {
-      key: "widget.notifications.errorCode.draftRequiresCloud.description",
+      key: "widget.notifications.errorCode.draftRequiresLanguageModel.description",
     },
     primaryAction: {
       label: { key: "widget.notifications.action.aiModels" },

@@ -1,4 +1,5 @@
 import { Mutex } from "async-mutex";
+import { extractFormattedText } from "@amical/dictation-common-utils";
 import type { GenerateResult } from "@amical/llama-wrapper";
 import type {
   FormatParams,
@@ -15,8 +16,6 @@ import {
 } from "../../utils/simple-fork-wrapper";
 // Same GPU policy as local transcription (same ggml Metal backend).
 import { resolveLocalGpuDecision } from "../../utils/local-gpu-policy";
-import { extractFormattedText } from "./extract-formatted-text";
-import { constructFormatterPrompt } from "./formatter-prompt";
 import {
   LOCAL_LLAMA_PREFILL,
   buildLocalLlamaPrompt,
@@ -31,6 +30,9 @@ const MINUTE_MS = 60 * 1000;
 function outputTokenLimit(inputTokens: number): number {
   return Math.max(256, Math.ceil(inputTokens * 1.15) + 64);
 }
+
+/** A Draft is new text, not the input reformatted: a fixed output limit. */
+const DRAFT_OUTPUT_TOKENS = 1024;
 
 export interface LocalLlamaModel {
   path: string;
@@ -118,18 +120,21 @@ export class LocalLlamaEngine {
     model: LocalLlamaModel,
     params: FormatParams,
   ): Promise<string> {
-    const { systemPrompt, userPrompt } = constructFormatterPrompt(
-      params.context,
-    );
+    const { systemPrompt, userPrompt, kind } = params.prompt;
     const prompt = buildLocalLlamaPrompt(
       model.chatFormat,
       systemPrompt,
       userPrompt(params.text),
     );
-    const inputTokens = await worker.exec<number>("countTokens", [params.text]);
+    const outputLimit =
+      kind === "instruct"
+        ? DRAFT_OUTPUT_TOKENS
+        : outputTokenLimit(
+            await worker.exec<number>("countTokens", [params.text]),
+          );
     const result = await worker.exec<GenerateResult>("generate", [
       prompt,
-      outputTokenLimit(inputTokens),
+      outputLimit,
     ]);
     logger.pipeline.debug("Local formatting timings", {
       promptTokens: result.promptTokens,

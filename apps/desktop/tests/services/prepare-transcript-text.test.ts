@@ -6,6 +6,7 @@ import {
   accumulateTranscriptionResult,
   findLocalFormattingModel,
   formattingProviderFactory,
+  hasDraftLanguageModel,
   mergeDetectedLanguage,
   prepareTranscriptText,
   type PrepareTranscriptTextDependencies,
@@ -73,13 +74,18 @@ function createContext(
 }
 
 function createDependencies(options?: {
-  formatterConfig?: { enabled: boolean; modelId?: string } | null;
+  formatterConfig?: {
+    enabled: boolean;
+    modelId?: string;
+    fallbackModelId?: string;
+  } | null;
   models?: Awaited<
     ReturnType<
       Pick<ModelService, "getSyncedProviderModels">["getSyncedProviderModels"]
     >
   >;
   createFormattingProvider?: PrepareTranscriptTextDependencies["createFormattingProvider"];
+  defaultLanguageModel?: string;
   openAICompatibleBaseURL?: string;
   ollamaURL?: string;
 }): PrepareTranscriptTextDependencies {
@@ -87,7 +93,7 @@ function createDependencies(options?: {
     getFormatterConfig: vi.fn(
       async () => options?.formatterConfig ?? { enabled: false },
     ),
-    getDefaultLanguageModel: vi.fn(async () => undefined),
+    getDefaultLanguageModel: vi.fn(async () => options?.defaultLanguageModel),
     getOpenAICompatibleConfig: vi.fn(async () =>
       options?.openAICompatibleBaseURL
         ? { apiKey: "test-key", baseURL: options.openAICompatibleBaseURL }
@@ -223,14 +229,10 @@ describe("prepareTranscriptText", () => {
       }),
     );
 
-    expect(format).toHaveBeenCalledWith(
-      expect.objectContaining({
-        text: "raw",
-        context: expect.objectContaining({
-          aggregatedTranscription: "raw",
-        }),
-      }),
-    );
+    expect(format).toHaveBeenCalledWith({
+      text: "raw",
+      prompt: expect.objectContaining({ kind: "format" }),
+    });
     expect(result.text).toBe("formatted expanded text ");
     expect(result.wordCount).toBe(2);
     expect(result.formattingUsed).toBe(true);
@@ -365,6 +367,157 @@ describe("prepareTranscriptText", () => {
       model: "gemma-4-e2b",
       execution: "local",
     });
+  });
+});
+
+describe("Draft without Amical Cloud", () => {
+  const selection = {
+    context: {
+      textSelection: {
+        selectedText: "Can you attend at 3 PM?",
+        preSelectionText: null,
+        postSelectionText: null,
+      },
+    },
+  } as unknown as DictationContext["accessibilityContext"];
+
+  it("writes the Draft with the language model, also with formatting off", async () => {
+    const format = vi.fn(async () => "Yes, I can make it.");
+    const result = await prepareTranscriptText(
+      {
+        text: "reply that i can make it",
+        usedCloudProvider: false,
+        context: createContext({
+          isInstruct: true,
+          accessibilityContext: selection,
+        }),
+      },
+      createDependencies({
+        formatterConfig: { enabled: false, modelId: "formatter-model" },
+        models: [createFormatterModel()],
+        createFormattingProvider: vi.fn(async () => ({ name: "fake", format })),
+      }),
+    );
+
+    expect(format).toHaveBeenCalledWith({
+      text: "reply that i can make it",
+      prompt: expect.objectContaining({
+        kind: "instruct",
+        systemPrompt: expect.stringContaining(
+          "<selected_text>Can you attend at 3 PM?</selected_text>",
+        ),
+      }),
+    });
+    expect(result.text).toBe("Yes, I can make it. ");
+    expect(result.formattingUsed).toBe(true);
+  });
+
+  it("uses the default language model when formatting uses Amical Cloud", async () => {
+    const format = vi.fn(async () => "Draft.");
+    const createFormattingProvider = vi.fn(async () => ({
+      name: "fake",
+      format,
+    }));
+    await prepareTranscriptText(
+      {
+        text: "write a draft",
+        usedCloudProvider: false,
+        context: createContext({ isInstruct: true }),
+      },
+      createDependencies({
+        formatterConfig: {
+          enabled: true,
+          modelId: getSpeechModelSelectionKey("amical-cloud"),
+        },
+        defaultLanguageModel: "formatter-model",
+        models: [createFormatterModel()],
+        createFormattingProvider,
+      }),
+    );
+
+    expect(createFormattingProvider).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: "formatter-model" }),
+    );
+    expect(format).toHaveBeenCalledWith(
+      expect.objectContaining({
+        prompt: expect.objectContaining({ kind: "instruct" }),
+      }),
+    );
+  });
+
+  it("finds a language model only when its formatter can be made", async () => {
+    const local = formattingProviderFactory({
+      formatter: () => ({ name: "local-llama", format: vi.fn() }),
+    });
+    const remote = vi.fn(async () => ({ name: "remote", format: vi.fn() }));
+    const unconfigured = vi.fn(async () => null);
+    const cloudFormatter = getSpeechModelSelectionKey("amical-cloud");
+    const cases: [Parameters<typeof createDependencies>[0], boolean][] = [
+      // Formatting off: the selected model still writes Drafts.
+      [
+        {
+          formatterConfig: { enabled: false, modelId: localKey },
+          models: [localModel],
+          createFormattingProvider: local,
+        },
+        true,
+      ],
+      // A local model that is not downloaded.
+      [
+        {
+          formatterConfig: { enabled: true, modelId: localKey },
+          models: [{ ...localModel, localPath: null }],
+          createFormattingProvider: local,
+        },
+        false,
+      ],
+      [
+        {
+          formatterConfig: null,
+          defaultLanguageModel: "formatter-model",
+          models: [createFormatterModel()],
+          createFormattingProvider: remote,
+        },
+        true,
+      ],
+      // A provider without its key or URL.
+      [
+        {
+          formatterConfig: null,
+          defaultLanguageModel: "formatter-model",
+          models: [createFormatterModel()],
+          createFormattingProvider: unconfigured,
+        },
+        false,
+      ],
+      [
+        {
+          formatterConfig: null,
+          models: [createFormatterModel()],
+          createFormattingProvider: remote,
+        },
+        false,
+      ],
+      // Formatting on Amical Cloud: the last other formatting model.
+      [
+        {
+          formatterConfig: {
+            enabled: true,
+            modelId: cloudFormatter,
+            fallbackModelId: "formatter-model",
+          },
+          models: [createFormatterModel()],
+          createFormattingProvider: remote,
+        },
+        true,
+      ],
+    ];
+    for (const [options, expected] of cases) {
+      await expect(
+        hasDraftLanguageModel(createDependencies(options)),
+      ).resolves.toBe(expected);
+    }
   });
 });
 

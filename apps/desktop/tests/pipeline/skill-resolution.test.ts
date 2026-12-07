@@ -4,10 +4,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const listSkillsMock = vi.hoisted(() => vi.fn());
 vi.mock("@/db/skills", () => ({ listSkills: listSkillsMock }));
 
+import { INSTRUCT_PRESET_ID } from "@amical/prompts";
 import {
   resolveSessionSkills,
   buildPresetSkill,
-  INSTRUCT_PRESET_ID,
 } from "@/pipeline/providers/transcription/skill-resolution";
 import type { GetAccessibilityContextResult } from "@amical/types";
 

@@ -1,7 +1,6 @@
+import { extractFormattedText } from "@amical/dictation-common-utils";
 import { FormattingProvider, FormatParams } from "../../core/pipeline-types";
 import { logger } from "../../../main/logger";
-import { constructFormatterPrompt } from "./formatter-prompt";
-import { extractFormattedText } from "./extract-formatted-text";
 import { normalizeOllamaUrl } from "../../../utils/provider-utils";
 import { getUserAgent } from "../../../utils/http-client";
 
@@ -17,10 +16,8 @@ export class OllamaFormatter implements FormattingProvider {
 
   async format(params: FormatParams): Promise<string> {
     try {
-      const { text, context } = params;
-
-      // Construct the formatter prompt using the same function as OpenRouter
-      const { systemPrompt, userPrompt } = constructFormatterPrompt(context);
+      const { text, prompt } = params;
+      const { systemPrompt, userPrompt } = prompt;
       const userPromptContent = userPrompt(text);
       const requestPayload = {
         provider: this.name,

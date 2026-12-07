@@ -1,10 +1,9 @@
 import { createOpenAI } from "@ai-sdk/openai";
+import { extractFormattedText } from "@amical/dictation-common-utils";
 import { generateText } from "ai";
 import { FormattingProvider, FormatParams } from "../../core/pipeline-types";
 import { logger } from "../../../main/logger";
 import { getUserAgent } from "../../../utils/http-client";
-import { extractFormattedText } from "./extract-formatted-text";
-import { constructFormatterPrompt } from "./formatter-prompt";
 
 export class OpenAICompatibleFormatter implements FormattingProvider {
   readonly name = "openai-compatible";
@@ -30,8 +29,8 @@ export class OpenAICompatibleFormatter implements FormattingProvider {
 
   async format(params: FormatParams): Promise<string> {
     try {
-      const { text, context } = params;
-      const { systemPrompt, userPrompt } = constructFormatterPrompt(context);
+      const { text, prompt } = params;
+      const { systemPrompt, userPrompt } = prompt;
       const userPromptContent = userPrompt(text);
       const requestPayload = {
         provider: this.name,

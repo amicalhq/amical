@@ -46,6 +46,7 @@ import {
   findLocalFormattingModel,
   formattingProviderFactory,
   type FormattingProviderFactory,
+  hasDraftLanguageModel,
   mergeDetectedLanguage,
   prepareTranscriptText,
 } from "./transcription/prepare-transcript-text";
@@ -340,6 +341,15 @@ export class TranscriptionService {
   /** Live recording admission gate: history retry holds the engines. */
   isHistoryRetryInProgress(): boolean {
     return this.historyRetryInProgress;
+  }
+
+  /** Whether a language model can write a Draft without Amical Cloud. */
+  hasDraftLanguageModel(): Promise<boolean> {
+    return hasDraftLanguageModel({
+      settingsService: this.settingsService,
+      modelService: this.modelService,
+      createFormattingProvider: this.createFormattingProvider,
+    });
   }
 
   private buildTranscribeContextForSession(
@@ -1180,9 +1190,12 @@ export class TranscriptionService {
 
       let activitySkillInputs: DictationSkill[] | null =
         formatterConfig?.enabled ? [] : null;
+      // A Draft records the instruct skill, also when a local or own-key
+      // language model wrote it.
       if (
-        usedCloudProvider &&
-        (session.context.isInstruct || shouldUseCloudFormatting)
+        (usedCloudProvider &&
+          (session.context.isInstruct || shouldUseCloudFormatting)) ||
+        (session.context.isInstruct && prepared.formattingUsed)
       ) {
         activitySkillInputs = yield* Effect.tryPromise({
           try: () =>

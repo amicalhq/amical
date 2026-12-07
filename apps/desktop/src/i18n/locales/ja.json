@@ -437,9 +437,9 @@
           "title": "ローカル文字起こしは利用できません",
           "description": "オンデバイスモデルにはmacOS 15以降が必要です。Amical Cloudに切り替えてください。"
         },
-        "draftRequiresCloud": {
-          "title": "下書きにはAmical Cloudが必要です",
-          "description": "下書きを使うには、Amical Cloudに切り替えてください。"
+        "draftRequiresLanguageModel": {
+          "title": "下書きには言語モデルが必要です",
+          "description": "下書きを使うには、Amical Cloudに切り替えるか、デフォルト言語モデルを設定してください。"
         }
       }
     }

@@ -5,7 +5,7 @@ import type { LocalChatFormat } from "../../../constants/models";
  * sometimes leave out the tags and the formatter falls back to the raw text.
  * Add it back in front of the generated text before extracting.
  */
-export const LOCAL_LLAMA_PREFILL = "<formatted_text>";
+export const LOCAL_LLAMA_PREFILL = "<output>";
 
 /**
  * Build the raw prompt in the model's chat format. The addon parses special

@@ -1,3 +1,4 @@
+import { INSTRUCT_PRESET_ID } from "@amical/prompts";
 import type { GetAccessibilityContextResult } from "@amical/types";
 import type { DictationSkill } from "./dictation-skill";
 import {
@@ -7,14 +8,6 @@ import {
 import { listSkills } from "../../../db/skills";
 import { logger } from "../../../main/logger";
 import { extractHostnameFromBrowserUrl } from "../../../utils/url";
-
-/**
- * Server-known preset id that switches a cloud session into instruct
- * (generation) mode. The server treats `preset` as an open string and
- * generates content from the spoken instruction instead of formatting the
- * transcript. Mirrors the cloud prompt package's `INSTRUCT_PRESET_ID`.
- */
-export const INSTRUCT_PRESET_ID = "instruct";
 
 const PERSONALIZATION_OFF = true;
 

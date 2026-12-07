@@ -84,6 +84,8 @@ export interface RecordingLifecycleDeps {
   getPreserveClipboard: () => Promise<boolean>;
   /** The selected speech model id, or null when none is selected. */
   getSpeechModel: () => Promise<string | null>;
+  /** Whether a language model can write a Draft without Amical Cloud. */
+  hasDraftLanguageModel: () => Promise<boolean>;
   isUpdateRequired?: () => boolean;
   onUpdateRequired?: () => void;
   /** Second-binding (draft chord) level, polled at start and per chunk. */
@@ -172,12 +174,28 @@ export function createRecordingLifecycle(
 
   const failureDetails = new Map<SessionId, TranscriptionFailureDetail>();
 
-  // Draft runs on Amical Cloud. Set at each admitted start (one session at a
-  // time) for the chunk-time draft latch below.
-  let speechModelIsCloud = false;
-  // A session dismissed because its draft chord came without Amical Cloud:
-  // its later chunks are dropped, so the toast shows once.
+  // Draft runs on Amical Cloud, or else on a language model. Set at each
+  // admitted start (one session at a time) for the chunk-time draft latch
+  // below: null = not known yet, a promise = the lookup runs. Without Amical
+  // Cloud the language model is looked up only when the Draft chord comes, so
+  // a dictation start reads nothing more.
+  let draftAllowed: boolean | Promise<boolean> | null = null;
+  // A session dismissed because its draft chord came without a model to
+  // write the draft: its later chunks are dropped, so the toast shows once.
   let refusedDraftSession: SessionId | null = null;
+
+  /** Starts the language model lookup once per session; null until it ends. */
+  function draftAllowedNow(): boolean | null {
+    if (draftAllowed === null) {
+      const lookup = lookUpDraftLanguageModel();
+      draftAllowed = lookup;
+      void lookup.then((found) => {
+        // A newer start replaced the lookup: its answer is stale.
+        if (draftAllowed === lookup) draftAllowed = found;
+      });
+    }
+    return typeof draftAllowed === "boolean" ? draftAllowed : null;
+  }
 
   const shell: LifecycleShell<LifecycleSessionMeta> = createLifecycleShell({
     tuning: deps.tuning,
@@ -252,18 +270,23 @@ export function createRecordingLifecycle(
           if (deps.isDraftChordActive()) {
             const snapshot = shell.getSnapshot();
             if (snapshot.sessionId === session && !snapshot.metadata?.isDraft) {
-              if (!speechModelIsCloud) {
+              const allowed = draftAllowedNow();
+              if (allowed === false) {
                 // Ends the session as Esc does.
                 refusedDraftSession = session;
                 notify({
                   type: "transcription_failed",
-                  errorCode: ErrorCodes.DRAFT_REQUIRES_CLOUD,
+                  errorCode: ErrorCodes.DRAFT_REQUIRES_LANGUAGE_MODEL,
                 });
                 void enqueueVerb(() => shell.requestDismiss());
                 return;
               }
-              shell.updateMetadata({ isDraft: true });
-              transcription.setDraft(session, true);
+              // While the lookup runs, the chunk goes in as dictation; a
+              // later chunk latches.
+              if (allowed) {
+                shell.updateMetadata({ isDraft: true });
+                transcription.setDraft(session, true);
+              }
             }
           }
           transcription.feed(session, chunk);
@@ -369,6 +392,11 @@ export function createRecordingLifecycle(
     });
   }
 
+  /** A timed-out or failed lookup refuses the Draft. */
+  async function lookUpDraftLanguageModel(): Promise<boolean> {
+    return (await boundedGate(deps.hasDraftLanguageModel())) === true;
+  }
+
   /** A refused start leaves the grammar idle: the grammar latched (or held)
    * on the press that produced this start, and no session will ever reset
    * it — without this, the next press is a wasted no-op stop. */
@@ -412,7 +440,15 @@ export function createRecordingLifecycle(
       refuseStart();
       return;
     }
-    // Re-check after the await: a history retry admitted during the model
+    // Draft is sticky: dictating over a pending review replaces the draft
+    // (PTT only — the grammar host drops toggle inputs while draft-blocked).
+    const isDraft =
+      deps.isDraftChordActive() || host.getPendingDraft() !== null;
+    draftAllowed = isAmicalCloudSelectionValue(speechModel) ? true : null;
+    if (isDraft && draftAllowed === null) {
+      draftAllowed = await lookUpDraftLanguageModel();
+    }
+    // Re-check after the awaits: a history retry admitted during the model
     // lookup holds the engines — refuse with the truthful reason instead of
     // letting the session start and die on a refused stream.
     if (deps.transcriptionService.isHistoryRetryInProgress()) {
@@ -423,15 +459,10 @@ export function createRecordingLifecycle(
       refuseStart();
       return;
     }
-    // Draft is sticky: dictating over a pending review replaces the draft
-    // (PTT only — the grammar host drops toggle inputs while draft-blocked).
-    const isDraft =
-      deps.isDraftChordActive() || host.getPendingDraft() !== null;
-    speechModelIsCloud = isAmicalCloudSelectionValue(speechModel);
-    if (isDraft && !speechModelIsCloud) {
+    if (isDraft && draftAllowed !== true) {
       notify({
         type: "transcription_failed",
-        errorCode: ErrorCodes.DRAFT_REQUIRES_CLOUD,
+        errorCode: ErrorCodes.DRAFT_REQUIRES_LANGUAGE_MODEL,
       });
       refuseStart();
       return;

@@ -155,6 +155,7 @@ export function createDesktopRecordingLifecycle(deps: {
     isUpdateRequired: deps.isUpdateRequired,
     onUpdateRequired: deps.onUpdateRequired,
     getSpeechModel: () => modelService.getSelectedModel(),
+    hasDraftLanguageModel: () => transcriptionService.hasDraftLanguageModel(),
     isDraftChordActive: () => shortcutManager?.isPTTDraftActive() ?? false,
     setDraftInputActive: (armed) => shortcutManager?.setDraftActive(armed),
     onSessionPasteConfirmed: (session, text) => {

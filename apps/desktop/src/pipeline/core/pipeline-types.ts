@@ -2,6 +2,7 @@
  * Core pipeline types - Simple interfaces without over-engineering
  */
 
+import type { FormattingPrompt } from "@amical/prompts";
 import { GetAccessibilityContextResult } from "@amical/types";
 
 // Context for transcription operations (shared between transcribe and flush)
@@ -68,13 +69,7 @@ export interface TranscriptionProviderSession {
 // Formatting input parameters
 export interface FormatParams {
   text: string;
-  context: {
-    style?: string;
-    vocabulary?: string[];
-    accessibilityContext?: GetAccessibilityContextResult | null;
-    previousChunk?: string;
-    aggregatedTranscription?: string;
-  };
+  prompt: FormattingPrompt;
 }
 
 export interface TranscriptionEngine {

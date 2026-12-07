@@ -434,9 +434,9 @@
           "title": "Local transcription unavailable",
           "description": "On-device models require macOS 15 or later. Switch to Amical Cloud."
         },
-        "draftRequiresCloud": {
-          "title": "Draft needs Amical Cloud",
-          "description": "Switch to Amical Cloud to use Draft."
+        "draftRequiresLanguageModel": {
+          "title": "Draft needs a language model",
+          "description": "Switch to Amical Cloud, or set a default language model, to use Draft."
         }
       }
     }

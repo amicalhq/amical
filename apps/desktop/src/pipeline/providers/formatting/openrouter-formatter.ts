@@ -1,8 +1,7 @@
+import { extractFormattedText } from "@amical/dictation-common-utils";
 import { FormattingProvider, FormatParams } from "../../core/pipeline-types";
 import { logger } from "../../../main/logger";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { constructFormatterPrompt } from "./formatter-prompt";
-import { extractFormattedText } from "./extract-formatted-text";
 
 import { generateText } from "ai";
 import { getUserAgent } from "../../../utils/http-client";
@@ -28,11 +27,8 @@ export class OpenRouterProvider implements FormattingProvider {
 
   async format(params: FormatParams): Promise<string> {
     try {
-      // Extract parameters from the new structure
-      const { text, context } = params;
-
-      // Construct the formatter prompt using the extracted function
-      const { systemPrompt, userPrompt } = constructFormatterPrompt(context);
+      const { text, prompt } = params;
+      const { systemPrompt, userPrompt } = prompt;
 
       // Build user prompt with context
       const userPromptContent = userPrompt(text);

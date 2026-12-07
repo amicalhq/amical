@@ -1,0 +1,401 @@
+[
+  {
+    "id": "latin-unknown-after",
+    "name": "Latin unknown after",
+    "note": "Space-separated script gets final boundary space.",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world",
+    "afterText": null,
+    "expected": "Hello world "
+  },
+  {
+    "id": "latin-punctuation-retained",
+    "name": "Latin punctuation retained",
+    "note": "Sentence punctuation plus one trailing space.",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world.",
+    "afterText": null,
+    "expected": "Hello world. "
+  },
+  {
+    "id": "cyrillic-unknown-after",
+    "name": "Cyrillic unknown after",
+    "beforeText": "prefix ",
+    "formatterText": "Привет мир.",
+    "afterText": null,
+    "expected": "Привет мир. "
+  },
+  {
+    "id": "arabic-unknown-after",
+    "name": "Arabic unknown after",
+    "beforeText": "prefix ",
+    "formatterText": "مرحبا بالعالم.",
+    "afterText": null,
+    "expected": "مرحبا بالعالم. "
+  },
+  {
+    "id": "devanagari-unknown-after",
+    "name": "Devanagari unknown after",
+    "beforeText": "prefix ",
+    "formatterText": "नमस्ते दुनिया।",
+    "afterText": null,
+    "expected": "नमस्ते दुनिया। "
+  },
+  {
+    "id": "korean-unknown-after",
+    "name": "Korean unknown after",
+    "beforeText": "prefix ",
+    "formatterText": "안녕하세요.",
+    "afterText": null,
+    "expected": "안녕하세요. "
+  },
+  {
+    "id": "chinese-unknown-after",
+    "name": "Chinese unknown after",
+    "note": "No default trailing space for CJK.",
+    "beforeText": "prefix ",
+    "formatterText": "你好世界。",
+    "afterText": null,
+    "expected": "你好世界。"
+  },
+  {
+    "id": "japanese-unknown-after",
+    "name": "Japanese unknown after",
+    "beforeText": "prefix ",
+    "formatterText": "今日はよろしくお願いします。",
+    "afterText": null,
+    "expected": "今日はよろしくお願いします。"
+  },
+  {
+    "id": "thai-unknown-after",
+    "name": "Thai unknown after",
+    "note": "No default trailing space for Thai.",
+    "beforeText": "prefix ",
+    "formatterText": "สวัสดีครับ",
+    "afterText": null,
+    "expected": "สวัสดีครับ"
+  },
+  {
+    "id": "lao-unknown-after",
+    "name": "Lao unknown after",
+    "beforeText": "prefix ",
+    "formatterText": "ສະບາຍດີ",
+    "afterText": null,
+    "expected": "ສະບາຍດີ"
+  },
+  {
+    "id": "khmer-unknown-after",
+    "name": "Khmer unknown after",
+    "beforeText": "prefix ",
+    "formatterText": "សួស្តី",
+    "afterText": null,
+    "expected": "សួស្តី"
+  },
+  {
+    "id": "myanmar-unknown-after",
+    "name": "Myanmar unknown after",
+    "beforeText": "prefix ",
+    "formatterText": "မင်္ဂလာပါ",
+    "afterText": null,
+    "expected": "မင်္ဂလာပါ"
+  },
+  {
+    "id": "known-after-word",
+    "name": "Known after word",
+    "note": "Formatter omitted space before next word.",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world.",
+    "afterText": "Next sentence",
+    "expected": "Hello world. "
+  },
+  {
+    "id": "known-after-whitespace",
+    "name": "Known after whitespace",
+    "note": "Avoid double space.",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world.   ",
+    "afterText": " next sentence",
+    "expected": "Hello world."
+  },
+  {
+    "id": "known-after-ascii-punctuation",
+    "name": "Known after ASCII punctuation",
+    "note": "Avoid word-space-punctuation.",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world   ",
+    "afterText": ". next sentence",
+    "expected": "Hello world"
+  },
+  {
+    "id": "known-after-cjk-punctuation",
+    "name": "Known after CJK punctuation",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world   ",
+    "afterText": "。次の文",
+    "expected": "Hello world"
+  },
+  {
+    "id": "known-after-fullwidth-full-stop",
+    "name": "Known after fullwidth full stop",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world   ",
+    "afterText": "．次の文",
+    "expected": "Hello world"
+  },
+  {
+    "id": "known-after-halfwidth-ideographic-full-stop",
+    "name": "Known after halfwidth ideographic full stop",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world   ",
+    "afterText": "｡次の文",
+    "expected": "Hello world"
+  },
+  {
+    "id": "known-after-devanagari-danda",
+    "name": "Known after Devanagari danda",
+    "beforeText": "prefix ",
+    "formatterText": "नमस्ते",
+    "afterText": "।",
+    "expected": "नमस्ते"
+  },
+  {
+    "id": "known-after-devanagari-double-danda",
+    "name": "Known after Devanagari double danda",
+    "beforeText": "prefix ",
+    "formatterText": "नमस्ते",
+    "afterText": "॥",
+    "expected": "नमस्ते"
+  },
+  {
+    "id": "known-after-arabic-question-mark",
+    "name": "Known after Arabic question mark",
+    "beforeText": "prefix ",
+    "formatterText": "مرحبا",
+    "afterText": "؟",
+    "expected": "مرحبا"
+  },
+  {
+    "id": "known-after-arabic-semicolon",
+    "name": "Known after Arabic semicolon",
+    "beforeText": "prefix ",
+    "formatterText": "مرحبا",
+    "afterText": "؛",
+    "expected": "مرحبا"
+  },
+  {
+    "id": "known-after-arabic-comma",
+    "name": "Known after Arabic comma",
+    "beforeText": "prefix ",
+    "formatterText": "مرحبا",
+    "afterText": "،",
+    "expected": "مرحبا"
+  },
+  {
+    "id": "known-after-chinese",
+    "name": "Known after Chinese",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world   ",
+    "afterText": "世界",
+    "expected": "Hello world"
+  },
+  {
+    "id": "known-after-thai",
+    "name": "Known after Thai",
+    "beforeText": "prefix ",
+    "formatterText": "Hello world   ",
+    "afterText": "ครับ",
+    "expected": "Hello world"
+  },
+  {
+    "id": "known-after-hebrew-sof-pasuq",
+    "name": "Known after Hebrew sof pasuq",
+    "beforeText": "prefix ",
+    "formatterText": "שלום",
+    "afterText": "׃",
+    "expected": "שלום"
+  },
+  {
+    "id": "known-after-hebrew-geresh",
+    "name": "Known after Hebrew geresh",
+    "beforeText": "prefix ",
+    "formatterText": "שלום",
+    "afterText": "׳",
+    "expected": "שלום"
+  },
+  {
+    "id": "known-after-hebrew-gershayim",
+    "name": "Known after Hebrew gershayim",
+    "beforeText": "prefix ",
+    "formatterText": "שלום",
+    "afterText": "״",
+    "expected": "שלום"
+  },
+  {
+    "id": "known-after-hebrew-modern-period",
+    "name": "Known after Hebrew modern period",
+    "beforeText": "prefix ",
+    "formatterText": "שלום",
+    "afterText": ".",
+    "expected": "שלום"
+  },
+  {
+    "id": "devanagari-punctuation-before-next-word",
+    "name": "Devanagari punctuation before next word",
+    "beforeText": "prefix ",
+    "formatterText": "नमस्ते।",
+    "afterText": "अगला",
+    "expected": "नमस्ते। "
+  },
+  {
+    "id": "arabic-punctuation-before-next-word",
+    "name": "Arabic punctuation before next word",
+    "beforeText": "prefix ",
+    "formatterText": "مرحبا؟",
+    "afterText": "كيف",
+    "expected": "مرحبا؟ "
+  },
+  {
+    "id": "hebrew-punctuation-before-next-word",
+    "name": "Hebrew punctuation before next word",
+    "beforeText": "prefix ",
+    "formatterText": "שלום׃",
+    "afterText": "הבא",
+    "expected": "שלום׃ "
+  },
+  {
+    "id": "missing-leading-space",
+    "name": "Missing leading space",
+    "note": "Known beforeText and formatter omitted leading space.",
+    "beforeText": "hello",
+    "formatterText": "world",
+    "afterText": "",
+    "expected": " world "
+  },
+  {
+    "id": "known-before-whitespace",
+    "name": "Known before whitespace",
+    "beforeText": "hello ",
+    "formatterText": " world",
+    "afterText": "",
+    "expected": "world "
+  },
+  {
+    "id": "unknown-before-strips-leading",
+    "name": "Unknown before strips leading",
+    "note": "With no context, strip Whisper's stray leading space rather than preserve it.",
+    "beforeText": null,
+    "formatterText": " Hello world.",
+    "afterText": null,
+    "expected": "Hello world. "
+  },
+  {
+    "id": "known-empty-before-strips-leading",
+    "name": "Known empty before strips leading",
+    "beforeText": "",
+    "formatterText": " Hello world.",
+    "afterText": null,
+    "expected": "Hello world. "
+  },
+  {
+    "id": "cjk-boundaries",
+    "name": "CJK boundaries",
+    "note": "Strip accidental spaces around no-space-script boundaries.",
+    "beforeText": "你好",
+    "formatterText": " 世界 ",
+    "afterText": "今天",
+    "expected": "世界"
+  },
+  {
+    "id": "before-punctuation",
+    "name": "Before punctuation",
+    "beforeText": "prefix ",
+    "formatterText": "Hello ",
+    "afterText": ", world",
+    "expected": "Hello"
+  },
+  {
+    "id": "gdocs-zwsp-before-no-leading-space",
+    "name": "Google Docs zero-width-space before adds no leading space",
+    "note": "Docs injects a lone ZWSP placeholder; it must collapse to an empty boundary.",
+    "beforeText": "\u200b",
+    "formatterText": "Hello",
+    "afterText": "",
+    "expected": "Hello "
+  },
+  {
+    "id": "gdocs-zwsp-both-sides",
+    "name": "Google Docs zero-width-space on both sides",
+    "beforeText": "\u200b",
+    "formatterText": "Hello world.",
+    "afterText": "\u200b",
+    "expected": "Hello world. "
+  },
+  {
+    "id": "bom-before-no-leading-space",
+    "name": "BOM/zero-width no-break space before adds no leading space",
+    "beforeText": "\uFEFF",
+    "formatterText": "World",
+    "afterText": null,
+    "expected": "World "
+  },
+  {
+    "id": "invisible-after-word-still-spaces",
+    "name": "Invisible char after real word still gets a separating space",
+    "note": "Stripping the ZWSP exposes the real content char so a needed space is added.",
+    "beforeText": "hi\u200b",
+    "formatterText": "world",
+    "afterText": "",
+    "expected": " world "
+  },
+  {
+    "id": "nbsp-before-strips-leading",
+    "name": "Before ending in NBSP strips the leading space",
+    "note": "U+00A0 is whitespace, so no separator and no leading space survives.",
+    "beforeText": "prefix\u00a0",
+    "formatterText": " Hello world.",
+    "afterText": null,
+    "expected": "Hello world. "
+  },
+  {
+    "id": "ideographic-space-before-strips-leading",
+    "name": "Before ending in ideographic space strips the leading space",
+    "beforeText": "prefix\u3000",
+    "formatterText": " Hello.",
+    "afterText": null,
+    "expected": "Hello. "
+  },
+  {
+    "id": "zwsp-under-space-leading-stripped",
+    "name": "Leading ASCII space hiding a ZWSP is fully stripped",
+    "note": "The edge strip removes the ASCII space AND the U+200B beneath it.",
+    "beforeText": "prefix ",
+    "formatterText": " \u200bHello",
+    "afterText": "",
+    "expected": "Hello "
+  },
+  {
+    "id": "zwsp-leading-separator-single-space",
+    "name": "Separator case with a leading ZWSP yields one clean space",
+    "beforeText": "hi",
+    "formatterText": "\u200bworld",
+    "afterText": "",
+    "expected": " world "
+  },
+  {
+    "id": "after-starts-nbsp-no-trailing-space",
+    "name": "After starting with NBSP suppresses the trailing space",
+    "note": "U+00A0 at the start of after-text is recognised, so no double space.",
+    "beforeText": "",
+    "formatterText": "Hello",
+    "afterText": "\u00a0next",
+    "expected": "Hello"
+  },
+  {
+    "id": "trailing-nbsp-stripped",
+    "name": "Trailing NBSP on the transcript is stripped before the default space",
+    "beforeText": "",
+    "formatterText": "Hello\u00a0",
+    "afterText": "",
+    "expected": "Hello "
+  }
+]

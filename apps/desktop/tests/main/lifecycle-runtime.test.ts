@@ -65,6 +65,7 @@ function makeHarness(options?: {
   hasModel?: boolean;
   retryInProgress?: boolean;
   draftChord?: () => boolean;
+  hasDraftLanguageModel?: boolean;
   sessionWork?: SessionWork;
   /** Helper verdict for pasteText; refusals resolve { success: false }. */
   pasteConfirms?: boolean;
@@ -121,6 +122,7 @@ function makeHarness(options?: {
     getSpeechModel:
       options?.getSpeechModel ??
       (async () => ((options?.hasModel ?? true) ? "amical-cloud" : null)),
+    hasDraftLanguageModel: async () => options?.hasDraftLanguageModel ?? false,
     isDraftChordActive: options?.draftChord ?? (() => false),
     setDraftInputActive: () => undefined,
     audioFilePathFor: (session) => `/audio/${session}.wav`,
@@ -439,7 +441,7 @@ describe("recording lifecycle runtime", () => {
     },
   );
 
-  it("refuses a Draft start without Amical Cloud", async () => {
+  it("refuses a Draft start without Amical Cloud or a language model", async () => {
     const h = makeHarness({
       draftChord: () => true,
       getSpeechModel: async () => "whisper-base",
@@ -452,13 +454,13 @@ describe("recording lifecycle runtime", () => {
     expect(h.notifications).toEqual([
       {
         type: "transcription_failed",
-        errorCode: ErrorCodes.DRAFT_REQUIRES_CLOUD,
+        errorCode: ErrorCodes.DRAFT_REQUIRES_LANGUAGE_MODEL,
         noRecording: true,
       },
     ]);
   });
 
-  it("dismisses a session whose Draft chord completes without Amical Cloud", async () => {
+  it("dismisses a session whose Draft chord completes without Amical Cloud or a language model", async () => {
     let draftChord = false;
     const h = makeHarness({
       draftChord: () => draftChord,
@@ -467,13 +469,15 @@ describe("recording lifecycle runtime", () => {
     const session = await h.startToRecording();
     draftChord = true;
     await h.lifecycle.handleAudioChunk(session, h.frames(0.5), false);
+    await settle();
     await h.lifecycle.handleAudioChunk(session, h.frames(0.5), false);
     await settle();
     h.timers.fire(TUNING.drainMs); // no final chunk: custody closes at the bound
     await settle();
 
     expect(h.lifecycle.getSnapshot().projection.publicState).toBe("idle");
-    expect(h.service.processStreamingChunk).not.toHaveBeenCalled();
+    // The first chunk goes in as dictation while the lookup runs.
+    expect(h.service.processStreamingChunk).toHaveBeenCalledOnce();
     expect(h.lifecycle.getPendingDraft()).toBeNull();
     expect(db.stampTranscriptionDisposition).toHaveBeenCalledWith(
       session,
@@ -482,10 +486,43 @@ describe("recording lifecycle runtime", () => {
     expect(h.notifications).toEqual([
       {
         type: "transcription_failed",
-        errorCode: ErrorCodes.DRAFT_REQUIRES_CLOUD,
+        errorCode: ErrorCodes.DRAFT_REQUIRES_LANGUAGE_MODEL,
         noRecording: false,
       },
     ]);
+  });
+
+  it("starts a Draft on a language model without Amical Cloud", async () => {
+    const h = makeHarness({
+      draftChord: () => true,
+      getSpeechModel: async () => "whisper-base",
+      hasDraftLanguageModel: true,
+    });
+    await h.startToRecording();
+
+    expect(h.lifecycle.getSnapshot().metadata?.isDraft).toBe(true);
+    expect(h.notifications).toEqual([]);
+  });
+
+  it("latches a later Draft chord once the language model is found", async () => {
+    let draftChord = false;
+    const h = makeHarness({
+      draftChord: () => draftChord,
+      getSpeechModel: async () => "whisper-base",
+      hasDraftLanguageModel: true,
+    });
+    const session = await h.startToRecording();
+    draftChord = true;
+    await h.lifecycle.handleAudioChunk(session, h.frames(0.5), false);
+    await settle();
+    await h.lifecycle.handleAudioChunk(session, h.frames(0.5), false);
+    await settle();
+
+    expect(h.lifecycle.getSnapshot().metadata?.isDraft).toBe(true);
+    expect(h.service.processStreamingChunk).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sessionId: session, isInstruct: true }),
+    );
+    expect(h.notifications).toEqual([]);
   });
 
   it("keeps instruct audio for re-dictation over a pending Draft and clears it after dismissal", async () => {

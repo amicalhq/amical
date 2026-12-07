@@ -18,7 +18,7 @@ describe("error vocabulary pins", () => {
     expect(Object.values(ErrorCodes).sort()).toEqual(
       [
         "AUTH_REQUIRED",
-        "DRAFT_REQUIRES_CLOUD",
+        "DRAFT_REQUIRES_LANGUAGE_MODEL",
         "IDLE_TIMEOUT",
         "INTERNAL_SERVER_ERROR",
         "LOCAL_TRANSCRIPTION_FAILED",
@@ -112,8 +112,8 @@ describe("error vocabulary pins", () => {
       LOCAL_TRANSCRIPTION_UNSUPPORTED:
         "widget.notifications.errorCode.localTranscriptionUnsupported.title",
       MICROPHONE_CAPTURE_FAILED: "widget.notifications.type.noAudio.title",
-      DRAFT_REQUIRES_CLOUD:
-        "widget.notifications.errorCode.draftRequiresCloud.title",
+      DRAFT_REQUIRES_LANGUAGE_MODEL:
+        "widget.notifications.errorCode.draftRequiresLanguageModel.title",
     });
   });
 });

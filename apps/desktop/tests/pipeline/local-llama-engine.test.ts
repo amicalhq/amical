@@ -26,6 +26,7 @@ vi.mock("../../src/pipeline/utils/local-gpu-policy", () => ({
   resolveLocalGpuDecision: async () => ({ useGpu: false, reason: "test" }),
 }));
 
+import type { FormattingPrompt } from "@amical/prompts";
 import {
   LocalLlamaEngine,
   type LocalLlamaModel,
@@ -36,7 +37,12 @@ const model: LocalLlamaModel = {
   path: "/models/gemma.gguf",
   chatFormat: "gemma4",
 };
-const params = { text: "hello world", context: {} };
+const promptOf = (kind: FormattingPrompt["kind"]): FormattingPrompt => ({
+  systemPrompt: "system",
+  userPrompt: (input) => `<input>${input}</input>`,
+  kind,
+});
+const params = { text: "hello world", prompt: promptOf("format") };
 
 describe("LocalLlamaEngine", () => {
   let busy: boolean;
@@ -53,7 +59,7 @@ describe("LocalLlamaEngine", () => {
           return 400;
         case "generate":
           return {
-            text: "Hello, world.</formatted_text>",
+            text: "Hello, world.</output>",
             promptTokens: 500,
             generatedTokens: 5,
             promptMs: 1,
@@ -87,6 +93,23 @@ describe("LocalLlamaEngine", () => {
     expect(workerMocks.exec).toHaveBeenCalledWith("generate", [
       expect.stringContaining("hello world"),
       524,
+    ]);
+  });
+
+  it("gives a Draft a fixed output limit", async () => {
+    await expect(
+      engine
+        .formatter(model)
+        .format({ text: "write a reply", prompt: promptOf("instruct") }),
+    ).resolves.toBe("Hello, world.");
+
+    expect(workerMocks.exec).not.toHaveBeenCalledWith(
+      "countTokens",
+      expect.anything(),
+    );
+    expect(workerMocks.exec).toHaveBeenCalledWith("generate", [
+      expect.stringContaining("write a reply"),
+      1024,
     ]);
   });
 
