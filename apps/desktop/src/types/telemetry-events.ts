@@ -93,22 +93,6 @@ export interface OnboardingAbandonedEvent {
 }
 
 // ============================================================================
-// Native Helper Events
-// ============================================================================
-
-/**
- * Fired when the native helper process crashes
- */
-export interface NativeHelperCrashedEvent {
-  helper_name: string;
-  exit_code: number | null;
-  signal: string | null;
-  restart_attempt: number;
-  max_restarts: number;
-  will_restart: boolean;
-}
-
-// ============================================================================
 // System Info Events
 // ============================================================================
 

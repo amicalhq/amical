@@ -287,8 +287,6 @@ export class NativeBridge extends EventEmitter {
   private static readonly HELPER_STDERR_TAIL_CHAR_LIMIT = 4000;
   private restartCount = 0;
   private lastRestartTime = 0;
-  private lastCrashInfo: { code: number | null; signal: string | null } | null =
-    null;
   private helperStderrLines: string[] = [];
   private telemetryService: TelemetryService | null = null;
   // Ids of edit-watch requests that timed out: their late answers are dropped
@@ -452,6 +450,7 @@ export class NativeBridge extends EventEmitter {
         this.logger.info(`${helperName} process exited normally`);
       } else {
         this.logger.error(`${helperName} process crashed`, { code, signal });
+        this.resetRestartCountIfStable();
         const helperStderrTail = this.helperStderrLines
           .slice(-NativeBridge.HELPER_STDERR_TAIL_LINES)
           .join("\n")
@@ -467,9 +466,11 @@ export class NativeBridge extends EventEmitter {
             exit_code: code,
             signal,
             helper_stderr_tail: helperStderrTail || undefined,
+            restart_attempt: this.restartCount + 1,
+            max_restarts: NativeBridge.MAX_RESTARTS,
+            will_restart: this.restartCount < NativeBridge.MAX_RESTARTS,
           },
         );
-        this.lastCrashInfo = { code, signal };
         this.rejectAllPendingOnCrash(helperName, code, signal);
       }
 
@@ -624,28 +625,21 @@ export class NativeBridge extends EventEmitter {
     }
   }
 
-  private attemptRestart(): void {
-    const helperName = getNativeHelperName();
-    const now = Date.now();
-
-    // Reset restart count if enough time has passed since last restart
-    if (now - this.lastRestartTime > NativeBridge.RESTART_COUNT_RESET_MS) {
+  /** Reset the restart count if enough time has passed since the last
+   * restart. Runs when a crash is reported, before attemptRestart(). */
+  private resetRestartCountIfStable(): void {
+    if (
+      Date.now() - this.lastRestartTime >
+      NativeBridge.RESTART_COUNT_RESET_MS
+    ) {
       this.restartCount = 0;
     }
+  }
 
-    const willRestart = this.restartCount < NativeBridge.MAX_RESTARTS;
+  private attemptRestart(): void {
+    const helperName = getNativeHelperName();
 
-    // Track crash telemetry
-    this.telemetryService?.trackNativeHelperCrashed({
-      helper_name: helperName,
-      exit_code: this.lastCrashInfo?.code ?? null,
-      signal: this.lastCrashInfo?.signal ?? null,
-      restart_attempt: this.restartCount + 1,
-      max_restarts: NativeBridge.MAX_RESTARTS,
-      will_restart: willRestart,
-    });
-
-    if (!willRestart) {
+    if (this.restartCount >= NativeBridge.MAX_RESTARTS) {
       this.logger.error(
         `${helperName} crashed too many times, not restarting`,
         {
@@ -657,7 +651,7 @@ export class NativeBridge extends EventEmitter {
     }
 
     this.restartCount++;
-    this.lastRestartTime = now;
+    this.lastRestartTime = Date.now();
 
     this.logger.info(
       `Restarting ${helperName} in ${NativeBridge.RESTART_DELAY_MS}ms`,

@@ -29,7 +29,6 @@ import type {
   OnboardingModelSelectedEvent,
   OnboardingCompletedEvent,
   OnboardingAbandonedEvent,
-  NativeHelperCrashedEvent,
   SystemInfoTimeoutEvent,
   SystemInfoSlowEvent,
   NoteCreatedEvent,
@@ -707,16 +706,6 @@ export class TelemetryService extends EventEmitter {
     this.captureEvent("onboarding_step_result", props);
 
     logger.main.debug("Tracked onboarding step result", props);
-  }
-
-  // ============================================================================
-  // Native Helper Events
-  // ============================================================================
-
-  trackNativeHelperCrashed(props: NativeHelperCrashedEvent): void {
-    this.captureEvent("native_helper_crashed", props);
-
-    logger.main.debug("Tracked native helper crash", props);
   }
 
   // ============================================================================
