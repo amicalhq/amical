@@ -12,6 +12,8 @@ import type { AuthService } from "./auth-service";
 import type { NativeBridge } from "./platform/native-bridge-service";
 import type { OnboardingService } from "./onboarding-service";
 import { logger } from "../main/logger";
+import { reportWorkerFailure } from "../main/telemetry/worker-failure";
+import type { WorkerFailureHandler } from "../pipeline/utils/simple-fork-wrapper";
 import { VADService } from "./vad-service";
 import { Mutex } from "async-mutex";
 import { dialog } from "electron";
@@ -43,6 +45,7 @@ import {
   accumulateTranscriptionResult,
   findLocalFormattingModel,
   formattingProviderFactory,
+  type FormattingProviderFactory,
   mergeDetectedLanguage,
   prepareTranscriptText,
 } from "./transcription/prepare-transcript-text";
@@ -162,13 +165,8 @@ const LOCAL_LANGUAGE_MODEL_SETTING_EVENTS = [
 export class TranscriptionService {
   private whisperEngine: WhisperProvider;
   private cloudEngine: AmicalCloudProvider;
-  // Never unloads during a recording or a history retry.
-  private localLlama = new LocalLlamaEngine(
-    () => this.activeLiveSession !== null || this.historyRetryInProgress,
-  );
-  private readonly createFormattingProvider = formattingProviderFactory(
-    this.localLlama,
-  );
+  private localLlama: LocalLlamaEngine;
+  private readonly createFormattingProvider: FormattingProviderFactory;
   private activeLiveSession: LiveTranscriptionSession | null = null;
   private historyRetryInProgress = false;
   private vadService: VADService | null;
@@ -193,7 +191,15 @@ export class TranscriptionService {
     private nativeBridge: NativeBridge | null,
     private onboardingService: OnboardingService | null,
   ) {
-    this.whisperEngine = new WhisperProvider(modelService);
+    const onWorkerFailure: WorkerFailureHandler = (failure, log) =>
+      reportWorkerFailure(telemetryService, failure, log);
+    this.whisperEngine = new WhisperProvider(modelService, onWorkerFailure);
+    // Never unloads during a recording or a history retry.
+    this.localLlama = new LocalLlamaEngine(
+      () => this.activeLiveSession !== null || this.historyRetryInProgress,
+      onWorkerFailure,
+    );
+    this.createFormattingProvider = formattingProviderFactory(this.localLlama);
     this.cloudEngine = new AmicalCloudProvider(
       authService,
       telemetryService,

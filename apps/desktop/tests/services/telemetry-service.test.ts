@@ -389,6 +389,18 @@ describe("TelemetryService flood guard", () => {
     expect(posthog.captureException).toHaveBeenCalledTimes(6);
   });
 
+  it("captures once per key; a dropped capture does not use the key", async () => {
+    const { posthog, service } = createHarness(undefined, { enabled: false });
+    await service.initialize();
+
+    service.captureExceptionOnce("cause-a", new Error("a")); // telemetry off
+    await service.optIn();
+    service.captureExceptionOnce("cause-a", new Error("a"));
+    service.captureExceptionOnce("cause-a", new Error("a"));
+    service.captureExceptionOnce("cause-b", new Error("b"));
+    expect(posthog.captureException).toHaveBeenCalledTimes(2);
+  });
+
   it("does not throw when the error resists fingerprinting", async () => {
     const { posthog, service } = createHarness();
     await service.initialize();

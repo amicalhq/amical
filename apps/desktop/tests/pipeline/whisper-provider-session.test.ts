@@ -111,7 +111,10 @@ describe("WhisperProvider sessions", () => {
       ),
     };
     return {
-      provider: new WhisperProvider(modelService as unknown as ModelService),
+      provider: new WhisperProvider(
+        modelService as unknown as ModelService,
+        vi.fn(),
+      ),
       modelService,
       selectBestAvailableModel(path: string) {
         bestAvailableModel = { localPath: path };

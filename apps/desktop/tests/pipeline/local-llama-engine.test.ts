@@ -45,7 +45,7 @@ describe("LocalLlamaEngine", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     busy = false;
-    engine = new LocalLlamaEngine(() => busy);
+    engine = new LocalLlamaEngine(() => busy, vi.fn());
     workerMocks.terminate.mockResolvedValue(undefined);
     workerMocks.exec.mockImplementation(async (method) => {
       switch (method) {

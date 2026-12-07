@@ -8,7 +8,10 @@ import type {
 } from "../../core/pipeline-types";
 import { logger } from "../../../main/logger";
 import { ModelService } from "../../../services/model-service";
-import { SimpleForkWrapper } from "../../utils/simple-fork-wrapper";
+import {
+  SimpleForkWrapper,
+  type WorkerFailureHandler,
+} from "../../utils/simple-fork-wrapper";
 // Decided here, not in the worker: the llama engine uses the same policy, and
 // a worker must not import a module that the main process also imports.
 import { resolveLocalGpuDecision } from "../../utils/local-gpu-policy";
@@ -304,7 +307,10 @@ export class WhisperProvider implements TranscriptionEngine {
   private disposed = false;
   private disposalPromise: Promise<void> | null = null;
 
-  constructor(private readonly modelService: ModelService) {}
+  constructor(
+    private readonly modelService: ModelService,
+    private readonly onWorkerFailure: WorkerFailureHandler,
+  ) {}
 
   openSession(
     options: OpenTranscriptionSessionOptions,
@@ -370,7 +376,11 @@ export class WhisperProvider implements TranscriptionEngine {
         `Initializing Whisper worker (local model GPU ${gpu.useGpu ? "enabled" : "disabled"}: ${gpu.reason})`,
       );
 
-      worker = new SimpleForkWrapper("whisper-worker-fork.js");
+      worker = new SimpleForkWrapper(
+        "whisper-worker-fork.js",
+        this.onWorkerFailure,
+        logger.transcription,
+      );
 
       try {
         await worker.initialize();

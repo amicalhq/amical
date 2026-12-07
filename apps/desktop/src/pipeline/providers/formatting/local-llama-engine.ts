@@ -9,7 +9,10 @@ import {
   type LocalChatFormat,
 } from "../../../constants/models";
 import { logger } from "../../../main/logger";
-import { SimpleForkWrapper } from "../../utils/simple-fork-wrapper";
+import {
+  SimpleForkWrapper,
+  type WorkerFailureHandler,
+} from "../../utils/simple-fork-wrapper";
 // Same GPU policy as local transcription (same ggml Metal backend).
 import { resolveLocalGpuDecision } from "../../utils/local-gpu-policy";
 import { extractFormattedText } from "./extract-formatted-text";
@@ -51,7 +54,10 @@ export class LocalLlamaEngine {
   private readonly mutex = new Mutex();
 
   /** @param isBusy while true (e.g. during a recording), never unload. */
-  constructor(private readonly isBusy: () => boolean) {}
+  constructor(
+    private readonly isBusy: () => boolean,
+    private readonly onWorkerFailure: WorkerFailureHandler,
+  ) {}
 
   /** Load the model ahead of use, for example while the user speaks. */
   prewarm(model: LocalLlamaModel): Promise<void> {
@@ -157,7 +163,11 @@ export class LocalLlamaEngine {
       logger.pipeline.info(
         `Starting local language model worker (GPU ${gpu.useGpu ? "enabled" : "disabled"}: ${gpu.reason})`,
       );
-      this.worker = new SimpleForkWrapper("llama-worker-fork.js");
+      this.worker = new SimpleForkWrapper(
+        "llama-worker-fork.js",
+        this.onWorkerFailure,
+        logger.pipeline,
+      );
     }
     await this.worker.exec("loadModel", [model.path, this.workerUseGpu]);
     return this.worker;

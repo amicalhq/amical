@@ -144,6 +144,8 @@ export class TelemetryService extends EventEmitter {
   /** Non-null while the user has not opted in, opted out, or signed in yet:
    * events are held here, sent on opt-in or sign-in, dropped on opt-out. */
   private pendingEvents: EventMessage[] | null = null;
+  // Keys of captureExceptionOnce() calls sent in this app run.
+  private capturedOnceKeys = new Set<string>();
   private initialized: boolean = false;
   private persistedProperties: Record<string, unknown> = {};
   private settingsService: SettingsService;
@@ -334,9 +336,34 @@ export class TelemetryService extends EventEmitter {
     error: unknown,
     additionalProperties: Record<string, unknown> = {},
   ): void {
+    this.tryCaptureException(error, additionalProperties);
+  }
+
+  /** Capture an exception once per key and app run, for a cause that
+   * repeats (e.g. a model that fails to load on each dictation). A dropped
+   * capture (telemetry off, rate limit) does not use the key. */
+  captureExceptionOnce(
+    key: string,
+    error: unknown,
+    additionalProperties: Record<string, unknown> = {},
+  ): void {
+    if (
+      !this.capturedOnceKeys.has(key) &&
+      this.tryCaptureException(error, additionalProperties)
+    ) {
+      this.capturedOnceKeys.add(key);
+    }
+  }
+
+  /** Returns false when the exception was not sent: telemetry off, no
+   * client yet, or over the rate limit. */
+  private tryCaptureException(
+    error: unknown,
+    additionalProperties: Record<string, unknown>,
+  ): boolean {
     const distinctId = this.client.distinctId;
     if (!this.client.posthog || !this.enabled || !distinctId) {
-      return;
+      return false;
     }
     const errorContext =
       typeof additionalProperties.error_context === "string"
@@ -351,7 +378,7 @@ export class TelemetryService extends EventEmitter {
       ) ||
       !this.allowCapture(EXCEPTION_GLOBAL_KEY, EXCEPTION_GLOBAL_RATE_LIMIT)
     ) {
-      return;
+      return false;
     }
 
     this.client.posthog.captureException(
@@ -359,6 +386,7 @@ export class TelemetryService extends EventEmitter {
       distinctId,
       this.buildEventProperties(additionalProperties),
     );
+    return true;
   }
 
   captureContractFailure(
