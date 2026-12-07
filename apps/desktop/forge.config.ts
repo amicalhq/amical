@@ -611,6 +611,40 @@ const config: ForgeConfig = {
               );
             }
           }
+
+          // whisper.node and llama.node use OpenMP on x64 (build-addon.js
+          // turns it off for arm64), so they import vcomp140.dll. It is not
+          // part of Windows, and Windows looks for it next to the .node first.
+          if (arch === "x64") {
+            const nativeDirs = ["whisper-wrapper", "llama-wrapper"].flatMap(
+              (wrapper) => {
+                const nativeRoot = join(
+                  outputPath,
+                  "resources",
+                  "app.asar.unpacked",
+                  "node_modules",
+                  "@amical",
+                  wrapper,
+                  "native",
+                );
+                return readdirSync(nativeRoot)
+                  .map((variant) => join(nativeRoot, variant))
+                  .filter((dir) => statSync(dir).isDirectory());
+              },
+            );
+            try {
+              copyDllToTargets(
+                "C:\\Windows\\System32",
+                "vcomp140.dll",
+                nativeDirs,
+              );
+            } catch (error) {
+              console.error(`  ✗ Failed to copy vcomp140.dll:`, error);
+              throw new Error(
+                `Failed to bundle vcomp140.dll. The build machine must have Visual C++ runtime installed.`,
+              );
+            }
+          }
         }
         console.log("✓ VC++ runtime DLLs bundled successfully");
       }
