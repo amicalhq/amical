@@ -140,7 +140,6 @@ const buildDefaultSettings = (): AppSettingsData => ({
   shortcuts: getDefaultShortcuts(),
   modelProvidersConfig: {
     defaultSpeechModel: "",
-    defaultLanguageModel: "",
     defaultEmbeddingModel: "",
   },
 });

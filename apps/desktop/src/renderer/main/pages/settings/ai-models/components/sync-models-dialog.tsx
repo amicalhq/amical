@@ -61,8 +61,6 @@ export default function SyncModelsDialog({
   const modelProvidersConfigQuery =
     api.settings.getModelProvidersConfig.useQuery();
   const syncedModelsQuery = api.models.getSyncedProviderModels.useQuery();
-  const defaultLanguageModelQuery =
-    api.models.getDefaultLanguageModel.useQuery();
   const defaultEmbeddingModelQuery =
     api.models.getDefaultEmbeddingModel.useQuery();
 
@@ -89,20 +87,12 @@ export default function SyncModelsDialog({
     api.models.syncProviderModelsToDatabase.useMutation({
       onSuccess: () => {
         utils.models.getSyncedProviderModels.invalidate();
-        utils.models.getDefaultLanguageModel.invalidate();
         utils.models.getDefaultEmbeddingModel.invalidate();
         toast.success(t("settings.aiModels.syncDialog.toast.synced"));
       },
       onError: (error: unknown) => {
         console.error("Failed to sync models to database:", error);
         toast.error(t("settings.aiModels.syncDialog.toast.syncFailed"));
-      },
-    });
-
-  const setDefaultLanguageModelMutation =
-    api.models.setDefaultLanguageModel.useMutation({
-      onSuccess: () => {
-        utils.models.getDefaultLanguageModel.invalidate();
       },
     });
 
@@ -201,17 +191,7 @@ export default function SyncModelsDialog({
       models: modelsToSync,
     });
 
-    if (modelType === "language" && modelsToSync.length > 0) {
-      if (!defaultLanguageModelQuery.data) {
-        setDefaultLanguageModelMutation.mutate({
-          modelId: getModelSelectionKey(
-            getSystemProviderInstanceId(getRemoteProviderType(provider)),
-            "language",
-            modelsToSync[0].id,
-          ),
-        });
-      }
-    } else if (
+    if (
       modelType === "embedding" &&
       modelsToSync.length > 0 &&
       provider === REMOTE_PROVIDERS.ollama

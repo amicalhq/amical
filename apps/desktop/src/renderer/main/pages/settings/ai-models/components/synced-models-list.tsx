@@ -61,10 +61,6 @@ export default function SyncedModelsList({
   // tRPC queries and mutations
   const utils = api.useUtils();
   const syncedModelsQuery = api.models.getSyncedProviderModels.useQuery();
-  const defaultLanguageModelQuery =
-    api.models.getDefaultLanguageModel.useQuery();
-  const defaultEmbeddingModelQuery =
-    api.models.getDefaultEmbeddingModel.useQuery();
 
   const removeProviderModelMutation =
     api.models.removeProviderModel.useMutation({
@@ -75,28 +71,6 @@ export default function SyncedModelsList({
       onError: (error) => {
         console.error("Failed to remove model:", error);
         toast.error(t("settings.aiModels.syncedModels.toast.removeFailed"));
-      },
-    });
-
-  // Only clears the default when its model is removed; the default is not
-  // shown here.
-  const setDefaultLanguageModelMutation =
-    api.models.setDefaultLanguageModel.useMutation({
-      onSuccess: () => {
-        utils.models.getDefaultLanguageModel.invalidate();
-      },
-      onError: (error) => {
-        console.error("Failed to clear default language model:", error);
-      },
-    });
-
-  const setDefaultEmbeddingModelMutation =
-    api.models.setDefaultEmbeddingModel.useMutation({
-      onSuccess: () => {
-        utils.models.getDefaultEmbeddingModel.invalidate();
-      },
-      onError: (error) => {
-        console.error("Failed to clear default embedding model:", error);
       },
     });
 
@@ -119,11 +93,6 @@ export default function SyncedModelsList({
     }
   }, [syncedModelsQuery.data, modelType]);
 
-  const defaultModel =
-    modelType === "language"
-      ? defaultLanguageModelQuery.data
-      : defaultEmbeddingModelQuery.data;
-
   // Delete confirmation functions
   const openDeleteDialog = (modelId: string) => {
     setModelToDelete(modelId);
@@ -132,7 +101,7 @@ export default function SyncedModelsList({
 
   const confirmDelete = () => {
     if (modelToDelete) {
-      handleRemoveModel(modelToDelete);
+      removeProviderModelMutation.mutate({ modelId: modelToDelete });
       setDeleteDialogOpen(false);
       setModelToDelete("");
     }
@@ -141,19 +110,6 @@ export default function SyncedModelsList({
   const cancelDelete = () => {
     setDeleteDialogOpen(false);
     setModelToDelete("");
-  };
-
-  const handleRemoveModel = (modelId: string) => {
-    removeProviderModelMutation.mutate({ modelId });
-
-    // Clear default if removing the default model
-    if (defaultModel === modelId) {
-      if (modelType === "language") {
-        setDefaultLanguageModelMutation.mutate({ modelId: null });
-      } else {
-        setDefaultEmbeddingModelMutation.mutate({ modelId: null });
-      }
-    }
   };
 
   return (

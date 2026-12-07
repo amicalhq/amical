@@ -63,7 +63,6 @@ export default function ProviderAccordion({
   const invalidateProviderQueries = () => {
     utils.settings.getModelProvidersConfig.invalidate();
     utils.models.getSyncedProviderModels.invalidate();
-    utils.models.getDefaultLanguageModel.invalidate();
     utils.models.getDefaultEmbeddingModel.invalidate();
   };
 

@@ -13,7 +13,7 @@ import {
 import { useLocalModelSupported } from "@/hooks/useLocalModelSupported";
 
 interface DefaultModelComboboxProps {
-  modelType: "speech" | "language" | "embedding";
+  modelType: "speech" | "embedding";
   title?: string;
 }
 

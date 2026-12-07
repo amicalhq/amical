@@ -583,26 +583,6 @@ export class SettingsService extends EventEmitter {
   }
 
   /**
-   * Get default language model
-   */
-  async getDefaultLanguageModel(): Promise<string | undefined> {
-    const config = await this.getModelProvidersConfig();
-    return config?.defaultLanguageModel;
-  }
-
-  /**
-   * Set default language model
-   */
-  async setDefaultLanguageModel(modelId: string | undefined): Promise<void> {
-    const currentConfig = await this.getModelProvidersConfig();
-    await this.setModelProvidersConfig({
-      ...currentConfig,
-      defaultLanguageModel: modelId,
-    });
-    this.emit("default-language-model-changed", modelId);
-  }
-
-  /**
    * Get default embedding model
    */
   async getDefaultEmbeddingModel(): Promise<string | undefined> {

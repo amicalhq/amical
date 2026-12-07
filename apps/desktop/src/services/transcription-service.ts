@@ -157,7 +157,6 @@ export type ResolvedStreamingSession = {
 // Settings that decide whether the local formatting model should be loaded.
 const LOCAL_LANGUAGE_MODEL_SETTING_EVENTS = [
   "formatter-config-changed",
-  "default-language-model-changed",
   "transcription-settings-changed",
 ] as const;
 

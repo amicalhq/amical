@@ -85,7 +85,6 @@ function createDependencies(options?: {
     >
   >;
   createFormattingProvider?: PrepareTranscriptTextDependencies["createFormattingProvider"];
-  defaultLanguageModel?: string;
   openAICompatibleBaseURL?: string;
   ollamaURL?: string;
 }): PrepareTranscriptTextDependencies {
@@ -93,7 +92,6 @@ function createDependencies(options?: {
     getFormatterConfig: vi.fn(
       async () => options?.formatterConfig ?? { enabled: false },
     ),
-    getDefaultLanguageModel: vi.fn(async () => options?.defaultLanguageModel),
     getOpenAICompatibleConfig: vi.fn(async () =>
       options?.openAICompatibleBaseURL
         ? { apiKey: "test-key", baseURL: options.openAICompatibleBaseURL }
@@ -468,7 +466,7 @@ describe("Draft without Amical Cloud", () => {
     expect(result.formattingUsed).toBe(true);
   });
 
-  it("uses the default language model when formatting uses Amical Cloud", async () => {
+  it("uses the last other formatting model when formatting uses Amical Cloud", async () => {
     const format = vi.fn(async () => "Draft.");
     const createFormattingProvider = vi.fn(async () => ({
       name: "fake",
@@ -484,8 +482,8 @@ describe("Draft without Amical Cloud", () => {
         formatterConfig: {
           enabled: true,
           modelId: getSpeechModelSelectionKey("amical-cloud"),
+          fallbackModelId: "formatter-model",
         },
-        defaultLanguageModel: "formatter-model",
         models: [createFormatterModel()],
         createFormattingProvider,
       }),
@@ -530,8 +528,7 @@ describe("Draft without Amical Cloud", () => {
       ],
       [
         {
-          formatterConfig: null,
-          defaultLanguageModel: "formatter-model",
+          formatterConfig: { enabled: true, modelId: "formatter-model" },
           models: [createFormatterModel()],
           createFormattingProvider: remote,
         },
@@ -540,8 +537,7 @@ describe("Draft without Amical Cloud", () => {
       // A provider without its key or URL.
       [
         {
-          formatterConfig: null,
-          defaultLanguageModel: "formatter-model",
+          formatterConfig: { enabled: true, modelId: "formatter-model" },
           models: [createFormatterModel()],
           createFormattingProvider: unconfigured,
         },

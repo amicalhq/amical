@@ -38,6 +38,7 @@ import {
   OpenAICompatibleModel,
 } from "../types/providers";
 import { SettingsService } from "./settings-service";
+import type { FormatterConfig } from "../types/formatter";
 import { runAuthEffect, type AuthService } from "./auth-service";
 import { logger } from "../main/logger";
 import { Effect, Layer } from "effect";
@@ -63,11 +64,13 @@ import {
   getSystemProviderInstanceId,
 } from "../constants/provider-types";
 import {
+  findModelBySelectionValue,
   getModelSelectionKey,
   getSpeechModelIdFromStoredSelection,
   getSpeechModelSelectionKey,
   isAmicalCloudSelectionValue,
   resolveStoredModelSelectionValue,
+  type ModelSelectionType,
 } from "../utils/model-selection";
 
 // Type for models fetched from external APIs
@@ -730,7 +733,14 @@ class ModelService extends EventEmitter {
       });
 
       if (target.type === "language") {
-        await this.autoSelectDownloadedLanguageModel(downloadedModel);
+        await this.fillEmptyFormattingModel(
+          getModelSelectionKey(
+            downloadedModel.providerInstanceId,
+            downloadedModel.type,
+            downloadedModel.id,
+          ),
+          "auto-first-download",
+        );
       } else {
         // Auto-select if this is the first model
         const allDownloadedModels = await this.getValidDownloadedModels();
@@ -792,32 +802,43 @@ class ModelService extends EventEmitter {
   }
 
   /**
-   * After a local language model download: make it the default language
-   * model when none is set. A formatter with no model of its own uses the
-   * default. Formatting stays on or off as it was.
+   * After a local download or a provider sync: make the new language model
+   * the formatting model when none is set. With Amical Cloud formatting,
+   * fill its empty fallback instead (the model used when the speech model
+   * leaves Amical Cloud). Formatting stays on or off as it was.
    */
-  private async autoSelectDownloadedLanguageModel(
-    model: DBModel,
+  private async fillEmptyFormattingModel(
+    selection: string,
+    reason: "auto-first-download" | "manual",
   ): Promise<void> {
-    const selection = getModelSelectionKey(
-      model.providerInstanceId,
-      model.type,
-      model.id,
-    );
-
-    if (!(await this.getDefaultLanguageModel())) {
-      await this.settingsService.setDefaultLanguageModel(selection);
-      this.emit(
-        "selection-changed",
-        null,
-        selection,
-        "auto-first-download",
-        "language",
-      );
-      logger.main.info("Auto-selected default language model", {
-        modelId: model.id,
-      });
+    const config = (await this.settingsService.getFormatterConfig()) ?? {
+      enabled: false,
+    };
+    let next: FormatterConfig;
+    if (!config.modelId) {
+      next = { ...config, modelId: selection, fallbackModelId: selection };
+    } else if (
+      isAmicalCloudSelectionValue(config.modelId) &&
+      !config.fallbackModelId
+    ) {
+      next = { ...config, fallbackModelId: selection };
+    } else {
+      return;
     }
+    await this.settingsService.setFormatterConfig(next);
+    // Old and new are the formatting model; a filled fallback keeps it.
+    this.emit(
+      "selection-changed",
+      config.modelId ?? null,
+      next.modelId ?? null,
+      reason,
+      "language",
+    );
+    logger.main.info("Auto-filled formatting model", {
+      modelId: next.modelId,
+      fallbackModelId: next.fallbackModelId,
+      reason,
+    });
   }
 
   // Delete a downloaded model
@@ -968,27 +989,17 @@ class ModelService extends EventEmitter {
     let updated = false;
 
     if (movedToCloud && !usingCloudFormatting) {
-      if (currentModelId && !isAmicalCloudSelectionValue(currentModelId)) {
+      if (currentModelId) {
         nextConfig.fallbackModelId = currentModelId;
-      } else if (!fallbackModelId) {
-        const defaultLanguageModel =
-          await this.settingsService.getDefaultLanguageModel();
-        if (defaultLanguageModel) {
-          nextConfig.fallbackModelId = defaultLanguageModel;
-        }
       }
 
       nextConfig.modelId = getSpeechModelSelectionKey("amical-cloud");
       nextConfig.enabled = true;
       updated = true;
     } else if (movedFromCloud && usingCloudFormatting) {
-      const fallback =
-        fallbackModelId ||
-        (await this.settingsService.getDefaultLanguageModel());
-
       nextConfig.modelId =
-        fallback && !isAmicalCloudSelectionValue(fallback)
-          ? fallback
+        fallbackModelId && !isAmicalCloudSelectionValue(fallbackModelId)
+          ? fallbackModelId
           : undefined;
       updated = true;
     }
@@ -1453,7 +1464,45 @@ class ModelService extends EventEmitter {
 
     await syncModelsForProviderInstance(providerInstanceId, newModels);
 
+    // Fill before the checks: a re-sync that drops the formatting model
+    // clears it, as removing the model does, and picks no other one.
+    const firstLanguageModel = newModels.find(
+      (model) => model.type === "language",
+    );
+    if (firstLanguageModel) {
+      await this.fillEmptyFormattingModel(
+        getModelSelectionKey(
+          providerInstanceId,
+          "language",
+          firstLanguageModel.id,
+        ),
+        "manual",
+      );
+    }
+
     // Validate default models after sync
+    await this.validateAndClearInvalidDefaults();
+    await this.validateAndNormalizeFormatterConfigSelections();
+  }
+
+  /**
+   * Remove one synced provider model, then clear selections that pointed at
+   * it, as the other removal paths do.
+   */
+  async removeProviderModel(selection: string): Promise<void> {
+    const model = findModelBySelectionValue(
+      await this.getSyncedProviderModels(),
+      selection,
+    );
+    if (!model) {
+      throw new Error(`Model not found: ${selection}`);
+    }
+
+    await removeModel(
+      model.providerInstanceId,
+      model.type as ModelSelectionType,
+      model.id,
+    );
     await this.validateAndClearInvalidDefaults();
     await this.validateAndNormalizeFormatterConfigSelections();
   }
@@ -1475,42 +1524,6 @@ class ModelService extends EventEmitter {
   // ============================================
   // Unified Model Selection Methods
   // ============================================
-
-  /**
-   * Get default language model
-   */
-  async getDefaultLanguageModel(): Promise<string | null> {
-    const modelSelection = await this.settingsService.getDefaultLanguageModel();
-    if (!modelSelection) {
-      return null;
-    }
-
-    const languageModels = (await getAllModels()).filter(
-      (model) => model.type === "language",
-    );
-    const normalizedSelection = resolveStoredModelSelectionValue(
-      languageModels,
-      modelSelection,
-      "language",
-    );
-
-    if (!normalizedSelection) {
-      return null;
-    }
-
-    if (normalizedSelection !== modelSelection) {
-      await this.settingsService.setDefaultLanguageModel(normalizedSelection);
-    }
-
-    return normalizedSelection;
-  }
-
-  /**
-   * Set default language model
-   */
-  async setDefaultLanguageModel(modelId: string | null): Promise<void> {
-    await this.settingsService.setDefaultLanguageModel(modelId || undefined);
-  }
 
   /**
    * Get default embedding model
@@ -1568,19 +1581,6 @@ class ModelService extends EventEmitter {
         if (normalizedSelection !== defaultSpeechModel) {
           await this.settingsService.setDefaultSpeechModel(normalizedSelection);
         }
-      }
-    }
-
-    const defaultLanguageModel =
-      await this.settingsService.getDefaultLanguageModel();
-    if (defaultLanguageModel) {
-      const normalizedSelection = resolveStoredModelSelectionValue(
-        languageModels,
-        defaultLanguageModel,
-        "language",
-      );
-      if (normalizedSelection && normalizedSelection !== defaultLanguageModel) {
-        await this.settingsService.setDefaultLanguageModel(normalizedSelection);
       }
     }
 
@@ -1669,6 +1669,14 @@ class ModelService extends EventEmitter {
       modelId: normalizedModelId,
       fallbackModelId: normalizedFallbackModelId,
     });
+    // Open settings pages refresh the formatting model on this event.
+    this.emit(
+      "selection-changed",
+      formatterConfig.modelId ?? null,
+      normalizedModelId ?? null,
+      "auto-after-deletion",
+      "language",
+    );
   }
 
   /**
@@ -1713,36 +1721,6 @@ class ModelService extends EventEmitter {
             speechModelId,
           );
         }
-      }
-    }
-
-    // Check default language model
-    const defaultLanguageModel =
-      await this.settingsService.getDefaultLanguageModel();
-    if (defaultLanguageModel) {
-      const allModels = (await getAllModels()).filter(
-        (model) => model.type === "language",
-      );
-      const normalizedSelection = resolveStoredModelSelectionValue(
-        allModels,
-        defaultLanguageModel,
-        "language",
-      );
-
-      if (!normalizedSelection) {
-        logger.main.info("Clearing invalid default language model", {
-          modelId: defaultLanguageModel,
-        });
-        await this.settingsService.setDefaultLanguageModel(undefined);
-        this.emit(
-          "selection-changed",
-          defaultLanguageModel,
-          null,
-          "auto-after-deletion",
-          "language",
-        );
-      } else if (normalizedSelection !== defaultLanguageModel) {
-        await this.settingsService.setDefaultLanguageModel(normalizedSelection);
       }
     }
 

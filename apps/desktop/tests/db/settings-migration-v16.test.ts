@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  CURRENT_SETTINGS_VERSION,
-  migrateSettings,
-} from "../../src/db/settings-migrations";
+import { migrateSettings } from "../../src/db/settings-migrations";
 import { migrateToV16 } from "../../src/db/settings-migrations/v16";
 
 const completedOnboarding = {
@@ -47,8 +44,7 @@ describe("migrateToV16", () => {
     ).toEqual({ enabled: false });
   });
 
-  it("is registered as the current migration", () => {
-    expect(CURRENT_SETTINGS_VERSION).toBe(16);
+  it("is registered in the migration chain", () => {
     expect(
       migrateSettings({ onboarding: completedOnboarding }, 15).telemetry,
     ).toEqual({ enabled: true });

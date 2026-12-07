@@ -74,24 +74,18 @@ type FormatterModelDependencies = Pick<
 >;
 
 /**
- * The language model a formatter selection points to: the selected model,
- * else the default language model. Shared by formatting, Draft and prewarm,
- * so all pick the same model. When formatting uses Amical Cloud, a Draft
- * without Amical Cloud uses the last other formatting model, as switching
- * back from Amical Cloud does.
+ * The language model a formatter selection points to. Shared by formatting,
+ * Draft and prewarm, so all pick the same model. When formatting uses Amical
+ * Cloud, a Draft without Amical Cloud uses the last other formatting model,
+ * as switching back from Amical Cloud does.
  */
 async function resolveFormatterLanguageModel(
   dependencies: FormatterModelDependencies,
   formatterConfig: FormatterConfig | null,
 ): Promise<{ modelId?: string; model?: Model }> {
-  const configuredModelId = isAmicalCloudSelectionValue(
-    formatterConfig?.modelId,
-  )
+  const modelId = isAmicalCloudSelectionValue(formatterConfig?.modelId)
     ? formatterConfig?.fallbackModelId
     : formatterConfig?.modelId;
-  const modelId =
-    configuredModelId ||
-    (await dependencies.settingsService.getDefaultLanguageModel());
   if (!modelId) {
     return {};
   }
@@ -246,9 +240,7 @@ export async function prepareTranscriptText(
       formatterConfig,
     );
     if (!modelId) {
-      logger.transcription.debug(
-        "Formatting skipped: no default language model",
-      );
+      logger.transcription.debug("Formatting skipped: no formatting model");
     } else {
       if (!model) {
         logger.transcription.warn("Formatting skipped: model not found", {

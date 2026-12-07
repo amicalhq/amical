@@ -54,9 +54,6 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
   const speechModelQuery = api.models.getDefaultModel.useQuery({
     type: "speech",
   });
-  const defaultLanguageModelQuery = api.models.getDefaultModel.useQuery({
-    type: "language",
-  });
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | undefined>(
     undefined,
   );
@@ -117,7 +114,6 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
         // Main filled or cleared the formatting model.
         utils.settings.getFormatterConfig.invalidate();
         utils.models.getModels.invalidate({ type: "language" });
-        utils.models.getDefaultModel.invalidate({ type: "language" });
       }
     },
     onError: (error) => {
@@ -228,8 +224,7 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
   }, [formattingOptions]);
 
   const selectedModelId = useMemo(() => {
-    const preferredModelId =
-      formatterConfig?.modelId || defaultLanguageModelQuery.data || "";
+    const preferredModelId = formatterConfig?.modelId || "";
 
     if (optionValues.has(preferredModelId)) {
       return preferredModelId;
@@ -250,7 +245,6 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
       : "";
   }, [
     cloudFormattingOptionValue,
-    defaultLanguageModelQuery.data,
     formatterConfig?.modelId,
     languageModels,
     optionValues,
@@ -261,21 +255,16 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
   )?.label;
 
   // The model formatting goes back to when the speech model leaves Amical
-  // Cloud (same order as the main process: last other model, else default).
-  // Only downloaded or synced language models resolve, so never Amical Cloud.
+  // Cloud. Only downloaded or synced language models resolve, so never
+  // Amical Cloud.
   const cloudFallbackLabel = useMemo(() => {
     const value = resolveStoredModelSelectionValue(
       languageModels,
-      formatterConfig?.fallbackModelId || defaultLanguageModelQuery.data,
+      formatterConfig?.fallbackModelId,
       "language",
     );
     return formattingOptions.find((option) => option.value === value)?.label;
-  }, [
-    defaultLanguageModelQuery.data,
-    formatterConfig?.fallbackModelId,
-    formattingOptions,
-    languageModels,
-  ]);
+  }, [formatterConfig?.fallbackModelId, formattingOptions, languageModels]);
 
   // Inline state conditions
   const showCloudRequiresSpeech =
@@ -311,8 +300,7 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
         return;
       }
 
-      const currentModelId =
-        formatterConfig?.modelId || defaultLanguageModelQuery.data || "";
+      const currentModelId = formatterConfig?.modelId || "";
 
       if (modelId === currentModelId) {
         return;
@@ -336,12 +324,7 @@ export function useFormattingSettings(): UseFormattingSettingsReturn {
 
       setFormatterConfigMutation.mutate(nextConfig);
     },
-    [
-      formatterConfig,
-      cloudFormattingOptionValue,
-      defaultLanguageModelQuery.data,
-      setFormatterConfigMutation,
-    ],
+    [formatterConfig, cloudFormattingOptionValue, setFormatterConfigMutation],
   );
 
   const handleCloudLogin = useCallback(async () => {

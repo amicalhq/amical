@@ -11,7 +11,6 @@ import {
 import type { AppSettingsData, Model } from "../../db/schema";
 import type { ValidationResult } from "../../types/providers";
 import { isLocalModelSupported } from "../../utils/os-version";
-import { removeModel } from "../../db/models";
 import {
   REMOTE_PROVIDERS,
   type RemoteProvider,
@@ -20,10 +19,6 @@ import {
   PROVIDER_TYPES,
   getSystemProviderInstanceId,
 } from "../../constants/provider-types";
-import {
-  findModelBySelectionValue,
-  type ModelSelectionType,
-} from "../../utils/model-selection";
 import { runAuthEffect } from "../../services/auth-service";
 
 type ProviderConfigKey = keyof NonNullable<
@@ -415,7 +410,7 @@ export const modelsRouter = createRouter({
   getDefaultModel: procedure
     .input(
       z.object({
-        type: z.enum(["speech", "language", "embedding"]),
+        type: z.enum(["speech", "embedding"]),
       }),
     )
     .query(async ({ input, ctx }) => {
@@ -427,8 +422,6 @@ export const modelsRouter = createRouter({
       switch (input.type) {
         case "speech":
           return await modelService.getSelectedModel();
-        case "language":
-          return await modelService.getDefaultLanguageModel();
         case "embedding":
           return await modelService.getDefaultEmbeddingModel();
       }
@@ -437,7 +430,7 @@ export const modelsRouter = createRouter({
   setDefaultModel: procedure
     .input(
       z.object({
-        type: z.enum(["speech", "language", "embedding"]),
+        type: z.enum(["speech", "embedding"]),
         modelId: z.string().nullable(),
       }),
     )
@@ -457,9 +450,6 @@ export const modelsRouter = createRouter({
           });
           break;
         }
-        case "language":
-          await modelService.setDefaultLanguageModel(input.modelId);
-          break;
         case "embedding":
           await modelService.setDefaultEmbeddingModel(input.modelId);
           break;
@@ -468,25 +458,6 @@ export const modelsRouter = createRouter({
     }),
 
   // Legacy endpoints (kept for backward compatibility, can be removed later)
-  getDefaultLanguageModel: procedure.query(async ({ ctx }) => {
-    const modelService = ctx.services.modelService;
-    if (!modelService) {
-      throw new Error("Model manager service not initialized");
-    }
-    return await modelService.getDefaultLanguageModel();
-  }),
-
-  setDefaultLanguageModel: procedure
-    .input(z.object({ modelId: z.string().nullable() }))
-    .mutation(async ({ input, ctx }) => {
-      const modelService = ctx.services.modelService;
-      if (!modelService) {
-        throw new Error("Model manager service not initialized");
-      }
-      await modelService.setDefaultLanguageModel(input.modelId);
-      return true;
-    }),
-
   getDefaultEmbeddingModel: procedure.query(async ({ ctx }) => {
     const modelService = ctx.services.modelService;
     if (!modelService) {
@@ -514,20 +485,7 @@ export const modelsRouter = createRouter({
       if (!modelService) {
         throw new Error("Model manager service not initialized");
       }
-
-      // Find the model to get its provider
-      const allModels = await modelService.getSyncedProviderModels();
-      const model = findModelBySelectionValue(allModels, input.modelId);
-
-      if (!model) {
-        throw new Error(`Model not found: ${input.modelId}`);
-      }
-
-      await removeModel(
-        model.providerInstanceId,
-        model.type as ModelSelectionType,
-        model.id,
-      );
+      await modelService.removeProviderModel(input.modelId);
       return true;
     }),
 

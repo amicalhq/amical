@@ -45,7 +45,6 @@ export default function LocalLanguageModels({
 
   const refreshModels = () => {
     utils.models.getModels.invalidate({ type: "language" });
-    utils.models.getDefaultModel.invalidate({ type: "language" });
     // A download can pick the formatting model.
     utils.settings.getFormatterConfig.invalidate();
   };
