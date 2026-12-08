@@ -63,6 +63,40 @@ namespace WindowsHelper.Services
             }
         }
 
+        // Plays the start sound once in silence, so this process loads the MP3
+        // decoder and opens the audio output now. Otherwise the first start sound
+        // after launch pays for both, and system audio is muted only after that
+        // sound ends. The volume is set on the samples, so only this playback is
+        // silent.
+        public void WarmUpOutput()
+        {
+            if (!preloadedAudio.TryGetValue("rec-start", out var audioData))
+            {
+                return;
+            }
+
+            Task.Run(async () =>
+            {
+                try
+                {
+                    using var audioFile = new Mp3FileReader(new MemoryStream(audioData));
+                    using var player = new WaveOutEvent();
+                    var stopped = new TaskCompletionSource(
+                        TaskCreationOptions.RunContinuationsAsynchronously
+                    );
+                    player.PlaybackStopped += (_, _) => stopped.TrySetResult();
+                    player.Init(new VolumeWaveProvider16(audioFile) { Volume = 0f });
+                    player.Play();
+                    await WaitForPlaybackAsync(stopped.Task, PlaybackTimeout, player.Stop);
+                    LogToStderr("Audio output warmed up");
+                }
+                catch (Exception ex)
+                {
+                    LogToStderr($"Audio output warm-up failed: {ex.Message}");
+                }
+            });
+        }
+
         public async Task PlaySound(string soundName)
         {
             WaveOutEvent? player = null;
