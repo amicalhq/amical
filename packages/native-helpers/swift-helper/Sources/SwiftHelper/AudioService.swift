@@ -139,6 +139,24 @@ final class AudioService: @unchecked Sendable {
         logToStderr("[AudioService] Audio files preloaded at startup")
     }
 
+    /// Plays the start sound once at volume 0, so this process connects to the
+    /// audio output now. Otherwise the first start sound after launch pays for
+    /// that connection, and system audio is muted only after that sound ends.
+    func warmUpOutput() {
+        stateQueue.async { [self] in
+            guard let data = preloadedAudio["rec-start"],
+                let player = try? AVAudioPlayer(data: data)
+            else { return }
+            player.volume = 0
+            guard player.play() else { return }
+            // AVAudioPlayer stops when it is released, so keep it until it ends.
+            stateQueue.asyncAfter(deadline: .now() + player.duration + 0.5) {
+                withExtendedLifetime(player) {}
+            }
+            logToStderr("[AudioService] Audio output warmed up")
+        }
+    }
+
     func playSound(named soundName: String) async throws {
         try await withCheckedThrowingContinuation { continuation in
             stateQueue.async { [self] in

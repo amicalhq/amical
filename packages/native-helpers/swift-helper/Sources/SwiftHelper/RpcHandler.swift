@@ -80,6 +80,7 @@ class IOBridge: NSObject {
     override init() {
         let accessibilityService = AccessibilityService()
         let audioService = AudioService()  // Audio preloaded here at startup
+        audioService.warmUpOutput()
         self.accessibilityService = accessibilityService
         self.recordingAmbianceController = RecordingAmbianceController(
             playSound: { try await audioService.playSound(named: $0) },
