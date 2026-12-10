@@ -2,8 +2,13 @@ import { EventEmitter } from "node:events";
 import { app, BrowserWindow } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installRendererFailureTelemetry } from "../../src/main/telemetry/renderer-failure-telemetry";
+import { saveInputTrace } from "../../src/main/telemetry/input-trace";
 import type { WindowManager } from "../../src/main/core/window-manager";
 import type { TelemetryService } from "../../src/services/telemetry-service";
+
+vi.mock("../../src/main/telemetry/input-trace", () => ({
+  saveInputTrace: vi.fn(),
+}));
 
 function listenerFor(emitterOn: ReturnType<typeof vi.fn>, eventName: string) {
   const call = emitterOn.mock.calls.find(([event]) => event === eventName);
@@ -170,6 +175,9 @@ describe("renderer failure telemetry", () => {
       expect.objectContaining({ name: "RendererUnresponsiveError" }),
       expect.objectContaining({ renderer_alive: false, uptime_ms: 6_000 }),
     );
+    // Only the page that runs but gets no input saves the input trace.
+    expect(saveInputTrace).toHaveBeenCalledOnce();
+    expect(saveInputTrace).toHaveBeenCalledWith("unresponsive");
   });
 
   it("reports non-clean Electron child-process failures", () => {

@@ -2,6 +2,7 @@ import { app, type BrowserWindow, type WebContents } from "electron";
 import type { WindowManager } from "../core/window-manager";
 import type { TelemetryService } from "../../services/telemetry-service";
 import { logger } from "../logger";
+import { saveInputTrace } from "./input-trace";
 
 type WindowSurface = "main" | "widget" | "notes" | "onboarding" | "unknown";
 
@@ -98,6 +99,7 @@ export function installRendererFailureTelemetry(
     // channel is closed).
     const onUnresponsive = async (): Promise<void> => {
       const rendererAlive = await pingRenderer(contents);
+      if (rendererAlive) void saveInputTrace("unresponsive");
       const details = {
         surface,
         renderer_alive: rendererAlive,

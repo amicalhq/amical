@@ -419,6 +419,11 @@ const mockNet = {
   fetch: vi.fn(),
 };
 
+const mockContentTracing = {
+  startRecording: vi.fn().mockResolvedValue(undefined),
+  stopRecording: vi.fn(async (resultFilePath?: string) => resultFilePath ?? ""),
+};
+
 export function createElectronMocks() {
   return {
     app: mockApp,
@@ -437,6 +442,7 @@ export function createElectronMocks() {
     nativeImage: mockNativeImage,
     autoUpdater: mockAutoUpdater as any,
     net: mockNet as any,
+    contentTracing: mockContentTracing,
   };
 }
 
