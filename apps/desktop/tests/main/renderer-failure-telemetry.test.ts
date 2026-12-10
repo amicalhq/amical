@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { app, BrowserWindow } from "electron";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installRendererFailureTelemetry } from "../../src/main/telemetry/renderer-failure-telemetry";
 import type { WindowManager } from "../../src/main/core/window-manager";
 import type { TelemetryService } from "../../src/services/telemetry-service";
@@ -11,23 +11,27 @@ function listenerFor(emitterOn: ReturnType<typeof vi.fn>, eventName: string) {
   return call[1] as (...args: unknown[]) => void;
 }
 
+function fakeWindows(surface: "main" | "widget", window: BrowserWindow) {
+  return Object.assign(new EventEmitter(), {
+    getMainWindow: () => (surface === "main" ? window : null),
+    getWidgetWindow: () => (surface === "widget" ? window : null),
+    getNotesWindow: () => null,
+    getOnboardingWindow: () => null,
+  });
+}
+
 describe("renderer failure telemetry", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("reports Electron failures without changing the window", () => {
     const window = new BrowserWindow();
-    const windows = new EventEmitter() as EventEmitter & {
-      getMainWindow: () => BrowserWindow;
-      getWidgetWindow: () => null;
-      getNotesWindow: () => null;
-      getOnboardingWindow: () => null;
-    };
-    windows.getMainWindow = () => window;
-    windows.getWidgetWindow = () => null;
-    windows.getNotesWindow = () => null;
-    windows.getOnboardingWindow = () => null;
+    const windows = fakeWindows("main", window);
 
     const captureException = vi.fn();
     installRendererFailureTelemetry(
@@ -119,6 +123,53 @@ describe("renderer failure telemetry", () => {
       },
     );
     expect(window.reload).toBeUndefined();
+  });
+
+  it("reports an unresponsive page and whether its renderer still runs", async () => {
+    vi.useFakeTimers();
+    const window = new BrowserWindow();
+    const windows = fakeWindows("widget", window);
+    const captureExceptionOnce = vi.fn();
+    installRendererFailureTelemetry(
+      windows as unknown as WindowManager,
+      { captureExceptionOnce } as unknown as TelemetryService,
+    );
+    windows.emit("window-created", window);
+
+    const contents = window.webContents as unknown as {
+      on: ReturnType<typeof vi.fn>;
+      executeJavaScript: ReturnType<typeof vi.fn>;
+    };
+    const onUnresponsive = listenerFor(contents.on, "unresponsive");
+
+    // The page runs scripts: only its input is stuck.
+    vi.advanceTimersByTime(5_000);
+    onUnresponsive();
+    await vi.advanceTimersByTimeAsync(0);
+
+    // The page's main thread is busy: the ping gets no answer.
+    contents.executeJavaScript.mockReturnValueOnce(new Promise(() => {}));
+    onUnresponsive();
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(captureExceptionOnce).toHaveBeenNthCalledWith(
+      1,
+      "renderer_unresponsive:widget:true",
+      expect.objectContaining({ name: "RendererUnresponsiveError" }),
+      {
+        error_context: "renderer_unresponsive",
+        runtime: "main",
+        surface: "widget",
+        renderer_alive: true,
+        uptime_ms: 5_000,
+      },
+    );
+    expect(captureExceptionOnce).toHaveBeenNthCalledWith(
+      2,
+      "renderer_unresponsive:widget:false",
+      expect.objectContaining({ name: "RendererUnresponsiveError" }),
+      expect.objectContaining({ renderer_alive: false, uptime_ms: 6_000 }),
+    );
   });
 
   it("reports non-clean Electron child-process failures", () => {

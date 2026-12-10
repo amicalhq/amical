@@ -1,8 +1,24 @@
-import { app, type BrowserWindow } from "electron";
+import { app, type BrowserWindow, type WebContents } from "electron";
 import type { WindowManager } from "../core/window-manager";
 import type { TelemetryService } from "../../services/telemetry-service";
+import { logger } from "../logger";
 
 type WindowSurface = "main" | "widget" | "notes" | "onboarding" | "unknown";
+
+const RENDERER_PING_TIMEOUT_MS = 1_000;
+
+/** True when the page's main thread runs a script within the timeout. */
+function pingRenderer(contents: WebContents): Promise<boolean> {
+  return Promise.race([
+    contents.executeJavaScript("true").then(
+      () => true,
+      () => false,
+    ),
+    new Promise<boolean>((resolve) =>
+      setTimeout(() => resolve(false), RENDERER_PING_TIMEOUT_MS),
+    ),
+  ]);
+}
 
 function getWindowSurface(
   windowManager: WindowManager,
@@ -28,6 +44,7 @@ export function installRendererFailureTelemetry(
   const onWindowCreated = (window: BrowserWindow): void => {
     const surface = getWindowSurface(windowManager, window);
     const contents = window.webContents;
+    const createdAt = Date.now();
 
     const onPreloadError = (
       _event: Electron.Event,
@@ -75,9 +92,28 @@ export function installRendererFailureTelemetry(
         },
       );
     };
+    // Electron fires this when a visible page does not ack an input event for
+    // about 15 s, and again for each later stuck input. renderer_alive tells a
+    // busy page (no answer) from a page that runs but gets no input (its input
+    // channel is closed).
+    const onUnresponsive = async (): Promise<void> => {
+      const rendererAlive = await pingRenderer(contents);
+      const details = {
+        surface,
+        renderer_alive: rendererAlive,
+        uptime_ms: Date.now() - createdAt,
+      };
+      logger.main.warn("Renderer unresponsive", details);
+      telemetryService.captureExceptionOnce(
+        `renderer_unresponsive:${surface}:${rendererAlive}`,
+        namedError("RendererUnresponsiveError", "Renderer unresponsive"),
+        { error_context: "renderer_unresponsive", runtime: "main", ...details },
+      );
+    };
     contents.on("preload-error", onPreloadError);
     contents.on("did-fail-load", onDidFailLoad);
     contents.on("render-process-gone", onRenderProcessGone);
+    contents.on("unresponsive", onUnresponsive);
   };
 
   const onChildProcessGone = (
