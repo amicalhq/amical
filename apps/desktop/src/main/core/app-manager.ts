@@ -20,6 +20,7 @@ import { getMainFeatureFlagState } from "@/main/utils/feature-flags";
 import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
 import { getApplicationLocale } from "@/i18n/application-locale";
 import { installRendererFailureTelemetry } from "../telemetry/renderer-failure-telemetry";
+import { startInputTrace } from "../telemetry/input-trace";
 import { getRelaunchArgs } from "../launch-options";
 import { watchBluetoothMic } from "../../services/bluetooth-mic-notice";
 
@@ -109,6 +110,7 @@ export class AppManager {
     const nativeBridge = services.nativeBridge;
 
     installRendererFailureTelemetry(this.windowManager, telemetryService);
+    void startInputTrace();
     telemetryService.trackAppLaunch();
 
     // Subscribe to onboarding lifecycle, shortcuts, and native bridge events.
