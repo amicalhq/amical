@@ -68,6 +68,10 @@ namespace WindowsHelper.Services
         private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
 
         [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsClipboardFormatAvailable(uint format);
+
+        [DllImport("user32.dll")]
         private static extern IntPtr GetClipboardOwner();
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -371,16 +375,14 @@ namespace WindowsHelper.Services
                 }
 
                 // A null handle is a promise: Windows sends WM_RENDERFORMAT when
-                // an app reads it. Success also returns null, so check the error.
-                Marshal.SetLastSystemError(0);
-                if (SetClipboardData(CF_UNICODETEXT, IntPtr.Zero) == IntPtr.Zero)
+                // an app reads it. Success also returns null, and the last error
+                // can be set on success. The clipboard is empty, so the format is
+                // available only when the promise is set.
+                SetClipboardData(CF_UNICODETEXT, IntPtr.Zero);
+                if (!IsClipboardFormatAvailable(CF_UNICODETEXT))
                 {
-                    var error = Marshal.GetLastWin32Error();
-                    if (error != 0)
-                    {
-                        LogToStderr($"SetClipboardData for the promise failed (error {error})");
-                        return null;
-                    }
+                    LogToStderr($"SetClipboardData for the promise failed (error {Marshal.GetLastWin32Error()})");
+                    return null;
                 }
 
                 // Only the presence of the monitor format counts.
