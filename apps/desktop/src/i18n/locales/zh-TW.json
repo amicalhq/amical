@@ -1067,7 +1067,69 @@
         },
         "summary": {
           "emptyTitle": "尚無摘要",
-          "emptyDescription": "摘要尚未提供。"
+          "emptyDescription": "摘要尚未提供。",
+          "recording": {
+            "title": "錄音中…",
+            "description": "錄音結束後會撰寫摘要。"
+          },
+          "progress": {
+            "step": "步驟 {{step}}/{{steps}}",
+            "leave": "你可以離開此頁面。摘要完成後會顯示在這裡。",
+            "steps": {
+              "transcript": "製作逐字稿",
+              "summary": "撰寫摘要"
+            },
+            "writing": "正在撰寫摘要…",
+            "writingPart": "正在撰寫摘要… 第 {{part}} 部分，共 {{parts}} 部分",
+            "waitingTranscript": "逐字稿完成後會撰寫摘要。"
+          },
+          "cancel": "取消",
+          "locked": "完成後即可編輯摘要。",
+          "copy": "複製",
+          "copied": "已複製摘要",
+          "menu": "摘要動作",
+          "regenerate": "重新產生",
+          "language": "語言",
+          "languageAuto": "自動",
+          "delete": "刪除摘要",
+          "write": "撰寫摘要",
+          "update": {
+            "text": "新的摘要已完成，其中不含你的編輯內容。",
+            "apply": "更新摘要",
+            "dismiss": "略過"
+          },
+          "title": {
+            "text": "建議標題：{{title}}",
+            "use": "使用此標題"
+          },
+          "replace": {
+            "title": "要取代你的編輯內容嗎？",
+            "description": "新的摘要會取代目前的文字。你的編輯內容無法復原。",
+            "confirm": "取代"
+          },
+          "tooShort": {
+            "title": "未自動產生摘要",
+            "description": "這段錄音只有很少的語音。只有在你要求時才會撰寫摘要。"
+          },
+          "noSpeech": {
+            "title": "這段錄音中沒有清楚的語音。",
+            "description": "沒有可以摘要的內容。"
+          },
+          "failed": {
+            "default": "無法撰寫摘要。",
+            "contextOverflow": "無法撰寫摘要。部分文字對語言模型來說太長。",
+            "modelFailed": "無法撰寫摘要。語言模型因錯誤而停止。",
+            "providerFailed": "無法撰寫摘要。語言模型的供應商回傳錯誤。",
+            "noLanguageModel": "無法撰寫摘要。尚未設定語言模型。"
+          },
+          "waitingSpeechModel": "尚未設定語音模型。設定後就會製作逐字稿和摘要。",
+          "noLanguageModel": {
+            "title": "尚未設定語言模型。",
+            "description": "逐字稿已完成。設定語言模型後就會撰寫摘要。",
+            "settings": "語言模型設定"
+          },
+          "localUnsupported": "摘要需要語言模型。裝置端模型需要 macOS 15 或以上版本。",
+          "actionFailed": "操作失敗：{{message}}"
         },
         "transcript": {
           "recording": "錄音中",

@@ -3,6 +3,7 @@ import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
 import { adoptNoteRecordings } from "../note-recordings";
+import { adoptNoteViews } from "../note-views";
 import {
   notes,
   syncItemState,
@@ -174,6 +175,7 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
       .where(isNull(notes.accountId))
       .run();
     adoptNoteRecordings(database, accountId);
+    adoptNoteViews(database, accountId);
   },
 
   listUnsynced(database, accountId) {

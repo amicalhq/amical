@@ -1067,7 +1067,69 @@
         },
         "summary": {
           "emptyTitle": "要約はまだありません",
-          "emptyDescription": "要約はまだ利用できません。"
+          "emptyDescription": "要約はまだ利用できません。",
+          "recording": {
+            "title": "録音中…",
+            "description": "要約は録音の終了後に作成されます。"
+          },
+          "progress": {
+            "step": "ステップ {{step}}/{{steps}}",
+            "leave": "このページを離れても大丈夫です。要約は準備ができるとここに表示されます。",
+            "steps": {
+              "transcript": "文字起こしの作成",
+              "summary": "要約の作成"
+            },
+            "writing": "要約を作成中…",
+            "writingPart": "要約を作成中… パート {{part}}/{{parts}}",
+            "waitingTranscript": "文字起こしが完了すると要約が作成されます。"
+          },
+          "cancel": "キャンセル",
+          "locked": "完了すると要約を編集できます。",
+          "copy": "コピー",
+          "copied": "要約をコピーしました",
+          "menu": "要約の操作",
+          "regenerate": "再生成",
+          "language": "言語",
+          "languageAuto": "自動",
+          "delete": "要約を削除",
+          "write": "要約を作成",
+          "update": {
+            "text": "新しい要約ができました。あなたの編集内容は含まれていません。",
+            "apply": "要約を更新",
+            "dismiss": "閉じる"
+          },
+          "title": {
+            "text": "タイトルの候補：{{title}}",
+            "use": "このタイトルを使う"
+          },
+          "replace": {
+            "title": "編集内容を置き換えますか？",
+            "description": "新しい要約で現在のテキストが置き換えられます。編集内容は元に戻せません。",
+            "confirm": "置き換える"
+          },
+          "tooShort": {
+            "title": "自動では要約されません",
+            "description": "この録音には音声がほとんどありません。要約は依頼したときにのみ作成されます。"
+          },
+          "noSpeech": {
+            "title": "この録音にははっきりした音声がありません。",
+            "description": "要約する内容がありません。"
+          },
+          "failed": {
+            "default": "要約を作成できませんでした。",
+            "contextOverflow": "要約を作成できませんでした。テキストの一部が言語モデルには長すぎます。",
+            "modelFailed": "要約を作成できませんでした。言語モデルがエラーで停止しました。",
+            "providerFailed": "要約を作成できませんでした。言語モデルのプロバイダーからエラーが返されました。",
+            "noLanguageModel": "要約を作成できませんでした。言語モデルが設定されていません。"
+          },
+          "waitingSpeechModel": "音声モデルが設定されていません。設定すると、文字起こしと要約が作成されます。",
+          "noLanguageModel": {
+            "title": "言語モデルが設定されていません。",
+            "description": "文字起こしは完了しています。言語モデルを設定すると要約が作成されます。",
+            "settings": "言語モデルの設定"
+          },
+          "localUnsupported": "要約には言語モデルが必要です。オンデバイスモデルにはmacOS 15以降が必要です。",
+          "actionFailed": "操作できませんでした：{{message}}"
         },
         "transcript": {
           "recording": "録音中",

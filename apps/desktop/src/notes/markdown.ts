@@ -493,3 +493,26 @@ export function firstLineOfText(value: string): string {
 export function isBlankMarkdown(value: string): boolean {
   return !plainText(markdown.parse(value)).trim();
 }
+
+/**
+ * The form that the editor saves a Markdown text in. A text in this form is
+ * not changed by a load and a save with no edit. A block that the editor
+ * cannot hold (a table, for example) becomes a code block with its source.
+ */
+export function normalizeNoteMarkdown(value: string): string {
+  const asCode = (source: string) => element("code", textLines(source));
+  const root = markdown.parse(value) as Root;
+  const contents = root.children.flatMap((node) => {
+    try {
+      return readBlocks([node]);
+    } catch {
+      const { start, end } = node.position!;
+      return [asCode(value.slice(start.offset, end.offset))];
+    }
+  });
+  try {
+    return editorStateToMarkdown({ root: element("root", contents) });
+  } catch {
+    return editorStateToMarkdown({ root: element("root", [asCode(value)]) });
+  }
+}

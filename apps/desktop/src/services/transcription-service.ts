@@ -53,9 +53,21 @@ import {
   formattingProviderFactory,
   type FormattingProviderFactory,
   hasDraftLanguageModel,
+  localLlamaModelFor,
   mergeDetectedLanguage,
   prepareTranscriptText,
+  resolveFormatterLanguageModel,
 } from "./transcription/prepare-transcript-text";
+import { PROVIDER_TYPES } from "../constants/provider-types";
+import { createRemoteGenerate } from "../pipeline/providers/formatting/remote-generate";
+import type { RemoteFormattingProviderType } from "../pipeline/providers/formatting/remote-formatting-provider-registry";
+import {
+  estimateTokens,
+  type GenerateRequest,
+  type GenerateResult,
+  type LanguageModelClient,
+  type NoteLanguageModel,
+} from "./meeting-notes/language-model-client";
 import { retranscribeHistoryItem } from "./transcription/retranscribe-history-item";
 import { settleExit } from "./transcription/effect-boundary";
 import { runPromiseExit } from "../main/runtime/telemetry-runtime";
@@ -176,7 +188,7 @@ export class TranscriptionService {
   private readonly createFormattingProvider: FormattingProviderFactory;
   private activeLiveSession: LiveTranscriptionSession | null = null;
   private historyRetryInProgress = false;
-  /** Note windows that wait until no dictation and no history retry runs. */
+  /** Work on meeting notes that waits until no dictation and no history retry runs. */
   private noteWindowWaiters: (() => void)[] = [];
   private vadService: VADService | null;
   private settingsService: SettingsService;
@@ -1330,12 +1342,82 @@ export class TranscriptionService {
     audio: Float32Array,
     context: TranscribeWindowContext,
   ): Promise<TranscriptionOutput & { modelId: string }> {
-    while (this.dictationOrRetryActive()) {
-      await new Promise<void>((resolve) => {
-        this.noteWindowWaiters.push(resolve);
-      });
-    }
+    await this.dictationAndRetryEnded();
     return this.whisperEngine.transcribeWindow(audio, context);
+  }
+
+  /**
+   * The language model that writes a meeting summary now: the one that
+   * formatting and Draft use. Nothing is downloaded for it.
+   */
+  async noteLanguageModel(): Promise<NoteLanguageModel> {
+    const { settingsService, modelService } = this;
+    const { modelId, model } = await resolveFormatterLanguageModel(
+      { settingsService, modelService },
+      await settingsService.getFormatterConfig(),
+    );
+    const local = model?.providerType === PROVIDER_TYPES.localLlama;
+    if ((!model || local) && !isLocalModelSupported()) {
+      return { status: "local_models_unsupported" };
+    }
+    if (!model || !modelId) return { status: "no_language_model" };
+    if (local) {
+      const localModel = localLlamaModelFor(model);
+      if (!localModel) return { status: "no_language_model" };
+      return {
+        status: "ready",
+        client: {
+          modelId,
+          local: true,
+          context: "small",
+          countTokens: (text) => this.localLlama.countTokens(localModel, text),
+          generate: async ({ system, user, maxOutputTokens }) => {
+            const result = await this.localLlama.generate(localModel, {
+              system,
+              user,
+              maxTokens: maxOutputTokens,
+            });
+            return {
+              text: result.text,
+              stopReason: result.stopReason === "length" ? "length" : "stop",
+              inputTokens: result.promptTokens,
+              outputTokens: result.generatedTokens,
+            };
+          },
+        },
+      };
+    }
+    const providerType = model.providerType as RemoteFormattingProviderType;
+    const generate = await createRemoteGenerate(
+      settingsService,
+      providerType,
+      model.id,
+    );
+    if (!generate) return { status: "no_language_model" };
+    return {
+      status: "ready",
+      client: {
+        modelId,
+        local: false,
+        // An Ollama call asks for a context of the size of the local model.
+        context: providerType === PROVIDER_TYPES.ollama ? "small" : "large",
+        countTokens: async (text) => estimateTokens(text),
+        generate,
+      },
+    };
+  }
+
+  /**
+   * One model call of a meeting summary. The call starts only when no
+   * dictation and no history retry is active. The formatting of a dictation
+   * that starts during a local call waits for this one call.
+   */
+  async generateForNote(
+    client: LanguageModelClient,
+    request: GenerateRequest,
+  ): Promise<GenerateResult> {
+    await this.dictationAndRetryEnded();
+    return client.generate(request);
   }
 
   /**
@@ -1362,6 +1444,14 @@ export class TranscriptionService {
 
   private dictationOrRetryActive(): boolean {
     return this.activeLiveSession !== null || this.historyRetryInProgress;
+  }
+
+  private async dictationAndRetryEnded(): Promise<void> {
+    while (this.dictationOrRetryActive()) {
+      await new Promise<void>((resolve) => {
+        this.noteWindowWaiters.push(resolve);
+      });
+    }
   }
 
   private wakeNoteWindows(): void {

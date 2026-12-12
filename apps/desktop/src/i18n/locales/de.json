@@ -1067,7 +1067,69 @@
         },
         "summary": {
           "emptyTitle": "Noch keine Zusammenfassung",
-          "emptyDescription": "Zusammenfassungen sind noch nicht verfügbar."
+          "emptyDescription": "Zusammenfassungen sind noch nicht verfügbar.",
+          "recording": {
+            "title": "Aufnahme läuft…",
+            "description": "Die Zusammenfassung wird nach der Aufnahme geschrieben."
+          },
+          "progress": {
+            "step": "Schritt {{step}} von {{steps}}",
+            "leave": "Du kannst diese Seite verlassen. Die Zusammenfassung erscheint hier, sobald sie fertig ist.",
+            "steps": {
+              "transcript": "Transkript erstellen",
+              "summary": "Zusammenfassung schreiben"
+            },
+            "writing": "Zusammenfassung wird geschrieben…",
+            "writingPart": "Zusammenfassung wird geschrieben… Teil {{part}} von {{parts}}",
+            "waitingTranscript": "Die Zusammenfassung wird geschrieben, sobald das Transkript fertig ist."
+          },
+          "cancel": "Abbrechen",
+          "locked": "Du kannst die Zusammenfassung bearbeiten, sobald sie fertig ist.",
+          "copy": "Kopieren",
+          "copied": "Zusammenfassung kopiert",
+          "menu": "Aktionen für die Zusammenfassung",
+          "regenerate": "Neu erstellen",
+          "language": "Sprache",
+          "languageAuto": "Automatisch",
+          "delete": "Zusammenfassung löschen",
+          "write": "Zusammenfassung schreiben",
+          "update": {
+            "text": "Eine neue Zusammenfassung ist fertig. Deine Änderungen sind darin nicht enthalten.",
+            "apply": "Zusammenfassung aktualisieren",
+            "dismiss": "Verwerfen"
+          },
+          "title": {
+            "text": "Vorgeschlagener Titel: {{title}}",
+            "use": "Diesen Titel verwenden"
+          },
+          "replace": {
+            "title": "Deine Änderungen ersetzen?",
+            "description": "Die neue Zusammenfassung ersetzt den Text. Deine Änderungen lassen sich nicht wiederherstellen.",
+            "confirm": "Ersetzen"
+          },
+          "tooShort": {
+            "title": "Nicht automatisch zusammengefasst",
+            "description": "Diese Aufnahme enthält nur wenig Sprache. Sie wird nur auf deinen Wunsch zusammengefasst."
+          },
+          "noSpeech": {
+            "title": "Keine deutliche Sprache in dieser Aufnahme.",
+            "description": "Es gibt nichts zusammenzufassen."
+          },
+          "failed": {
+            "default": "Die Zusammenfassung konnte nicht geschrieben werden.",
+            "contextOverflow": "Die Zusammenfassung konnte nicht geschrieben werden. Ein Teil des Textes ist zu lang für das Sprachmodell.",
+            "modelFailed": "Die Zusammenfassung konnte nicht geschrieben werden. Das Sprachmodell wurde mit einem Fehler beendet.",
+            "providerFailed": "Die Zusammenfassung konnte nicht geschrieben werden. Der Anbieter des Sprachmodells hat einen Fehler gemeldet.",
+            "noLanguageModel": "Die Zusammenfassung konnte nicht geschrieben werden. Es ist kein Sprachmodell eingerichtet."
+          },
+          "waitingSpeechModel": "Es ist kein Spracherkennungsmodell eingerichtet. Transkript und Zusammenfassung werden erstellt, sobald du eines einrichtest.",
+          "noLanguageModel": {
+            "title": "Es ist kein Sprachmodell eingerichtet.",
+            "description": "Das Transkript ist fertig. Die Zusammenfassung wird geschrieben, sobald du ein Sprachmodell einrichtest.",
+            "settings": "Einstellungen für Sprachmodelle"
+          },
+          "localUnsupported": "Für eine Zusammenfassung wird ein Sprachmodell benötigt. On-Device-Modelle erfordern macOS 15 oder neuer.",
+          "actionFailed": "Das hat nicht funktioniert: {{message}}"
         },
         "transcript": {
           "recording": "Aufnahme läuft",

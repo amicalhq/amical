@@ -1067,7 +1067,69 @@
         },
         "summary": {
           "emptyTitle": "Aún no hay resumen",
-          "emptyDescription": "Los resúmenes aún no están disponibles."
+          "emptyDescription": "Los resúmenes aún no están disponibles.",
+          "recording": {
+            "title": "Grabando…",
+            "description": "El resumen se escribe después de la grabación."
+          },
+          "progress": {
+            "step": "Paso {{step}} de {{steps}}",
+            "leave": "Puedes salir de esta página. El resumen aparecerá aquí cuando esté listo.",
+            "steps": {
+              "transcript": "Crear la transcripción",
+              "summary": "Escribir el resumen"
+            },
+            "writing": "Escribiendo el resumen…",
+            "writingPart": "Escribiendo el resumen… Parte {{part}} de {{parts}}",
+            "waitingTranscript": "El resumen se escribe cuando la transcripción esté lista."
+          },
+          "cancel": "Cancelar",
+          "locked": "Podrás editar el resumen cuando esté listo.",
+          "copy": "Copiar",
+          "copied": "Resumen copiado",
+          "menu": "Acciones del resumen",
+          "regenerate": "Volver a generar",
+          "language": "Idioma",
+          "languageAuto": "Automático",
+          "delete": "Eliminar resumen",
+          "write": "Escribir resumen",
+          "update": {
+            "text": "Hay un resumen nuevo. No incluye tus cambios.",
+            "apply": "Actualizar resumen",
+            "dismiss": "Descartar"
+          },
+          "title": {
+            "text": "Título sugerido: {{title}}",
+            "use": "Usar este título"
+          },
+          "replace": {
+            "title": "¿Reemplazar tus cambios?",
+            "description": "El resumen nuevo reemplaza el texto. No podrás recuperar tus cambios.",
+            "confirm": "Reemplazar"
+          },
+          "tooShort": {
+            "title": "No se resumió automáticamente",
+            "description": "Esta grabación tiene muy poca voz. Solo se resume si lo pides."
+          },
+          "noSpeech": {
+            "title": "No hay voz clara en esta grabación.",
+            "description": "No hay nada que resumir."
+          },
+          "failed": {
+            "default": "No se pudo escribir el resumen.",
+            "contextOverflow": "No se pudo escribir el resumen. Una parte del texto es demasiado larga para el modelo de lenguaje.",
+            "modelFailed": "No se pudo escribir el resumen. El modelo de lenguaje se detuvo con un error.",
+            "providerFailed": "No se pudo escribir el resumen. El proveedor del modelo de lenguaje devolvió un error.",
+            "noLanguageModel": "No se pudo escribir el resumen. No hay ningún modelo de lenguaje configurado."
+          },
+          "waitingSpeechModel": "No hay ningún modelo de voz configurado. La transcripción y el resumen se crean cuando configures uno.",
+          "noLanguageModel": {
+            "title": "No hay ningún modelo de lenguaje configurado.",
+            "description": "La transcripción está lista. El resumen se escribe cuando configures un modelo de lenguaje.",
+            "settings": "Configuración de modelos de lenguaje"
+          },
+          "localUnsupported": "El resumen necesita un modelo de lenguaje. Los modelos en el dispositivo requieren macOS 15 o posterior.",
+          "actionFailed": "No funcionó: {{message}}"
         },
         "transcript": {
           "recording": "Grabando",

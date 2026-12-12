@@ -4,6 +4,7 @@ import { notes, type Note, type NewNote } from "./schema";
 
 import { noteDisplayTitle } from "../notes/title";
 import { deleteNoteRecordingsOfNotes } from "./note-recordings";
+import { deleteNoteViewsOfNotes } from "./note-views";
 import {
   noteOwnerAccountId,
   visibleNotesWhere,
@@ -85,6 +86,16 @@ export async function getNoteById(id: string) {
     : null;
 }
 
+/** The title of a note that this user sees; null = no such note. */
+export function getNoteTitle(id: string): string | null {
+  const note = db
+    .select({ title: notes.title })
+    .from(notes)
+    .where(and(eq(notes.id, id), visibleNotesWhere()))
+    .get();
+  return note?.title ?? null;
+}
+
 // Update note
 export async function updateNote(
   id: string,
@@ -150,6 +161,7 @@ export async function deleteNote(id: string) {
       .get();
     if (!note) return null;
     recordNoteMutation(tx, note, true);
+    deleteNoteViewsOfNotes(tx, [note.id]);
     return { note, recordingIds: deleteNoteRecordingsOfNotes(tx, [note.id]) };
   });
 }

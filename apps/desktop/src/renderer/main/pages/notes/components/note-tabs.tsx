@@ -1,29 +1,47 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Sparkles } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
+import { SummaryTab } from "./summary-tab";
 import { TranscriptTab } from "./transcript-tab";
 
 type NoteTab = "summary" | "transcript" | "notes";
 
 type NoteTabsProps = {
   noteId: string;
-  recordings: MeetingNoteState["recordings"];
+  /** The title that the note page shows now. */
+  noteTitle: string;
+  /** Null until the state of this note is here. */
+  state: MeetingNoteState | null;
   /** The editor of the note: the "My notes" tab. */
   children: ReactNode;
 };
 
 /**
- * A note with a recording gets tabs; a plain note shows only its editor. The
- * editor has the same place in the tree in both cases, so it stays mounted
- * when the first recording starts and when the tab changes.
+ * A note with a recording or a summary gets tabs; a plain note shows only its
+ * editor. The editor has the same place in the tree in both cases, so it
+ * stays mounted when the first recording starts and when the tab changes.
  */
-export function NoteTabs({ noteId, recordings, children }: NoteTabsProps) {
+export function NoteTabs({
+  noteId,
+  noteTitle,
+  state,
+  children,
+}: NoteTabsProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<NoteTab>("notes");
   useEffect(() => setTab("notes"), [noteId]);
-  const meeting = recordings.length > 0;
+  // The first state of a note says which tab opens: the summary, when there
+  // is one or one is on its way.
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!state || opened.current === noteId) return;
+    opened.current = noteId;
+    const { view, generation } = state.summary;
+    if (view || generation) setTab("summary");
+  }, [noteId, state]);
+  const recordings = state?.recordings ?? [];
+  const meeting = recordings.length > 0 || !!state?.summary.view;
 
   return (
     <Tabs
@@ -43,18 +61,15 @@ export function NoteTabs({ noteId, recordings, children }: NoteTabsProps) {
           </TabsTrigger>
         </TabsList>
       )}
-      {meeting && (
+      {meeting && state && (
         <>
-          <TabsContent value="summary">
-            <div className="mx-4 mt-2 space-y-2 rounded-lg border border-dashed p-6 text-center">
-              <Sparkles className="mx-auto h-8 w-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">
-                {t("settings.notes.meeting.summary.emptyTitle")}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.notes.meeting.summary.emptyDescription")}
-              </p>
-            </div>
+          <TabsContent value="summary" tabIndex={-1}>
+            <SummaryTab
+              noteId={noteId}
+              noteTitle={noteTitle}
+              recordings={recordings}
+              summary={state.summary}
+            />
           </TabsContent>
           <TabsContent value="transcript">
             <TranscriptTab recordings={recordings} />

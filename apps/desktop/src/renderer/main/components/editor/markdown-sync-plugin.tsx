@@ -19,14 +19,21 @@ import {
   NoteSyncProvider,
   type NoteSaveIssue,
 } from "@/renderer/main/providers/sync-provider";
+import type { ElectronAPI } from "@/types/electron-api";
 
 const LOAD_TAG = "note-markdown-load";
 
 export function MarkdownSyncPlugin({
   noteId,
+  api,
+  readOnly = false,
   onStatus,
 }: {
   noteId: string;
+  /** Where the body is loaded from and saved to; default: the notes. */
+  api?: ElectronAPI["notes"];
+  /** The text shows, and cannot be changed. */
+  readOnly?: boolean;
   onStatus?: (pending: boolean) => void;
 }): React.ReactNode {
   const [editor] = useLexicalComposerContext();
@@ -34,11 +41,19 @@ export function MarkdownSyncPlugin({
   const [issue, setIssue] = useState<NoteSaveIssue | "format">(null);
   const statusRef = useRef(onStatus);
   statusRef.current = onStatus;
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
+
+  // An editor with a save issue stays closed when the lock ends.
+  useEffect(() => {
+    if (readOnly) editor.setEditable(false);
+    else if (issue === null) editor.setEditable(true);
+  }, [editor, readOnly]);
 
   useEffect(() => {
     let provider: NoteSyncProvider;
     try {
-      provider = new NoteSyncProvider(noteId);
+      provider = new NoteSyncProvider(noteId, api);
     } catch {
       editor.setEditable(false);
       setIssue("error");
@@ -62,7 +77,8 @@ export function MarkdownSyncPlugin({
           });
         // A replaced snapshot must not return via Undo.
         editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
-        if (!editor.isEditable()) editor.setEditable(true);
+        if (!editor.isEditable() && !readOnlyRef.current)
+          editor.setEditable(true);
         setIssue(null);
       } catch {
         editor.setEditable(false);
@@ -131,7 +147,7 @@ export function MarkdownSyncPlugin({
       window.removeEventListener("beforeunload", beforeUnload);
       provider.destroy();
     };
-  }, [editor, noteId]);
+  }, [editor, noteId, api]);
 
   if (!issue) return null;
   return (

@@ -7,6 +7,7 @@ import {
   NoteTranscriptStore,
   type MeetingNoteState,
 } from "../../src/services/meeting-notes/transcript-store";
+import { NoteGenerationService } from "../../src/services/meeting-notes/generation-service";
 import { meetingNotesRouter } from "../../src/trpc/routers/meeting-notes";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
@@ -14,6 +15,7 @@ import { setTestDatabase } from "../setup";
 describe("meetingNotesRouter", () => {
   let database: TestDatabase;
   let store: NoteTranscriptStore;
+  let generations: NoteGenerationService;
   let noteId: string;
 
   beforeEach(async () => {
@@ -21,6 +23,23 @@ describe("meetingNotesRouter", () => {
     database = await createTestDatabase();
     setTestDatabase(database.db);
     store = new NoteTranscriptStore();
+    const producer = {
+      run: () => {},
+      cancel: () => {},
+      isRunning: () => false,
+      close: () => {},
+    };
+    generations = new NoteGenerationService({
+      transcripts: store,
+      languageModelStatus: async () => "no_language_model",
+      isSignedIn: () => false,
+      producers: () => ({
+        local: { mode: "local", ...producer },
+        cloud: { mode: "cloud", ...producer },
+      }),
+      viewBodyChanged: () => {},
+      setNoteTitle: async () => {},
+    });
     noteId = (await createNote({ title: "Meeting" })).id;
   });
   afterEach(async () => {
@@ -30,7 +49,11 @@ describe("meetingNotesRouter", () => {
 
   const makeCaller = (noteRecordingService: EventEmitter | null = null) =>
     meetingNotesRouter.createCaller({
-      services: { noteTranscriptStore: store, noteRecordingService },
+      services: {
+        noteTranscriptStore: store,
+        noteRecordingService,
+        noteGenerationService: generations,
+      },
     } as never);
   const addRecording = (id: string, recordingNoteId = noteId) =>
     database.db
@@ -84,7 +107,13 @@ describe("meetingNotesRouter", () => {
     const subscription = (
       await makeCaller(recordingService).onNoteState({ noteId })
     ).subscribe({ next: (state) => states.push(state) });
-    expect(states).toEqual([{ noteId, recordings: [] }]);
+    expect(states).toEqual([
+      {
+        noteId,
+        recordings: [],
+        summary: generations.stateForNote(noteId),
+      },
+    ]);
 
     // A recording starts: the note becomes a meeting note.
     addRecording("rec_a");
@@ -111,8 +140,13 @@ describe("meetingNotesRouter", () => {
     store.writeLiveSegment("rec_b", segment(1));
     expect(states).toHaveLength(4);
 
+    // A change of the summary or of its runs.
+    generations.emit("changed", { noteId });
+    expect(states).toHaveLength(5);
+
     subscription.unsubscribe();
     expect(store.listenerCount("changed")).toBe(0);
+    expect(generations.listenerCount("changed")).toBe(0);
     expect(recordingService.listenerCount("capture-ended")).toBe(0);
   });
 

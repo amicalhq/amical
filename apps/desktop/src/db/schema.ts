@@ -538,8 +538,123 @@ export const noteRecordings = sqliteTable(
     pauses: text("pauses", { mode: "json" }).$type<
       { atMs: number; pausedMs: number }[]
     >(),
+    // Set when a summary run that had this recording in its inputs ended.
+    // Null with a final transcript = the note needs a summary run.
+    summarizedAtMs: integer("summarized_at_ms"),
   },
   (table) => [index("note_recordings_note_id_idx").on(table.noteId)],
+);
+
+// One row per AI text of a note; the summary is the only kind today. The
+// columns map 1:1 to the sync payload of a view, but for the columns marked
+// local. No foreign key: code deletes the rows with the note.
+export const noteViews = sqliteTable(
+  "note_views",
+  {
+    // The summary of a note has the id of the note.
+    id: text("id").primaryKey().notNull(),
+    // Local. The owner at write time; null = nobody was signed in.
+    accountId: text("account_id"),
+    noteId: text("note_id").notNull(),
+    // Written as 1. A higher value = read-only.
+    schemaVersion: integer("schema_version").notNull(),
+    // "summary"; open text.
+    kind: text("kind").notNull(),
+    // BCP 47, or "auto".
+    language: text("language").notNull(),
+    // "sync"; open text. Another value = read-only.
+    editMode: text("edit_mode").notNull(),
+    // "markdown"; open text. Another value = read-only.
+    bodyFormat: text("body_format").notNull(),
+    content: text("content").notNull(),
+    // The AI run that the text came from. Not a version.
+    generationId: text("generation_id").notNull(),
+    // Local. The hash of the result text that was written; the content has
+    // another hash after an edit. Null = not known, which counts as edited.
+    generatedSha256: text("generated_sha256"),
+    // Milliseconds, so that the payload is rebuilt with no rounding.
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+    // Fields of a newer payload version, kept and sent back.
+    extra: text("extra", { mode: "json" }).$type<Record<string, unknown>>(),
+    // Local.
+    syncError: text("sync_error"),
+    // Local. +1 on every write of the row; what a save of the editor checks.
+    revision: integer("revision").notNull(),
+  },
+  (table) => [index("note_views_note_id_idx").on(table.noteId)],
+);
+
+/** What a summary run reads: the transcripts, each at one rev. */
+export interface NoteGenerationInputs {
+  transcripts: { recordingId: string; rev: number }[];
+}
+
+/** The part of a transcript, or of the work, that a partial text is for. */
+export type NoteGenerationPartialRange =
+  | { recordingId: string; rev: number; fromSeq: number; toSeq: number }
+  // The digest of the notes that the user typed.
+  | "notes"
+  // The partials of the transcript, from index to index in their order.
+  | { reduceOf: [number, number] };
+
+export interface NoteGenerationPartial {
+  range: NoteGenerationPartialRange;
+  text: string;
+}
+
+// One row per AI run: the job state and the result. No foreign key: code
+// deletes the rows with the note.
+export const noteGenerations = sqliteTable(
+  "note_generations",
+  {
+    id: text("id").primaryKey().notNull(),
+    noteId: text("note_id").notNull(),
+    viewId: text("view_id").notNull(),
+    kind: text("kind").notNull(),
+    accountId: text("account_id"),
+    // "local" | "cloud"; open text.
+    producer: text("producer").notNull(),
+    // "auto" | "update" | "regenerate" | "language"; open text.
+    trigger: text("trigger").notNull(),
+    // Requested: BCP 47, or "auto".
+    language: text("language").notNull(),
+    // What the text is written in, if known.
+    resolvedLanguage: text("resolved_language"),
+    // The order of the requests within one producer of one note.
+    requestSeq: integer("request_seq").notNull(),
+    inputs: text("inputs", { mode: "json" })
+      .$type<NoteGenerationInputs>()
+      .notNull(),
+    // Local run: the selection key of the language model.
+    modelId: text("model_id"),
+    // Open: "queued" | "waiting_transcript" | "running". Final: "done" |
+    // "failed" | "cancelled" | "dismissed" | "superseded". Open text.
+    state: text("state").notNull(),
+    step: text("step"),
+    // The unit of work that runs, of how many.
+    progress: text("progress", { mode: "json" }).$type<{
+      part: number;
+      parts: number;
+    }>(),
+    // Local run above the size of one model call: the texts of the parts.
+    partials: text("partials", { mode: "json" }).$type<
+      NoteGenerationPartial[]
+    >(),
+    resultContent: text("result_content"),
+    resultFormat: text("result_format"),
+    suggestedTitle: text("suggested_title"),
+    // The title of the note at request time: a suggested title is offered
+    // only while the note still has it.
+    noteTitle: text("note_title"),
+    createdAtMs: integer("created_at_ms").notNull(),
+    completedAtMs: integer("completed_at_ms"),
+    errorCode: text("error_code"),
+    attempts: integer("attempts").notNull().default(0),
+    // When this device wrote the result into the view.
+    appliedAtMs: integer("applied_at_ms"),
+  },
+  (table) => [index("note_generations_note_id_idx").on(table.noteId)],
 );
 
 // One row per transcript of a recording. rev 0 is the live text that comes
@@ -718,6 +833,10 @@ export type Note = typeof notes.$inferSelect;
 export type NewNote = typeof notes.$inferInsert;
 export type NoteRecording = typeof noteRecordings.$inferSelect;
 export type NewNoteRecording = typeof noteRecordings.$inferInsert;
+export type NoteView = typeof noteViews.$inferSelect;
+export type NewNoteView = typeof noteViews.$inferInsert;
+export type NoteGeneration = typeof noteGenerations.$inferSelect;
+export type NewNoteGeneration = typeof noteGenerations.$inferInsert;
 export type NoteTranscript = typeof noteTranscripts.$inferSelect;
 export type NoteTranscriptSegment = typeof noteTranscriptSegments.$inferSelect;
 export type YjsUpdate = typeof yjsUpdates.$inferSelect;

@@ -353,6 +353,51 @@ describe("logout sync and restart", () => {
     ).toEqual([{ text: "kept" }]);
   });
 
+  it("warns before a summary that only this device has is deleted, and deletes it with its runs", async () => {
+    expect(getLogoutStatus()).toEqual({ hasPendingChanges: false });
+    testDb.db
+      .insert(schema.noteViews)
+      .values({
+        id: "nt_meeting",
+        accountId: "alice",
+        noteId: "nt_meeting",
+        schemaVersion: 1,
+        kind: "summary",
+        language: "auto",
+        editMode: "sync",
+        bodyFormat: "markdown",
+        content: "Summary\n",
+        generationId: "gen_1",
+        createdAt: 1,
+        updatedAt: 1,
+        revision: 1,
+      })
+      .run();
+    testDb.db
+      .insert(schema.noteGenerations)
+      .values({
+        id: "gen_1",
+        noteId: "nt_meeting",
+        viewId: "nt_meeting",
+        kind: "summary",
+        accountId: "alice",
+        producer: "local",
+        trigger: "auto",
+        language: "auto",
+        requestSeq: 1,
+        inputs: { transcripts: [] },
+        state: "done",
+        createdAtMs: 1,
+      })
+      .run();
+    expect(getLogoutStatus()).toEqual({ hasPendingChanges: true });
+
+    await logoutAndClearUserData(services);
+
+    expect(testDb.db.select().from(schema.noteViews).all()).toEqual([]);
+    expect(testDb.db.select().from(schema.noteGenerations).all()).toEqual([]);
+  });
+
   it("allows logout to quit even when editors try to prevent unloading", async () => {
     const contents = [new EventEmitter(), new EventEmitter()];
     const windows = contents.map((webContents) => ({

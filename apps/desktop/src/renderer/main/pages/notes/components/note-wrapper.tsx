@@ -42,8 +42,7 @@ export default function NotePage({
     { enabled: !!noteId, onData: setMeetingState },
   );
   // The state of the note before this one is not shown.
-  const recordings =
-    meetingState?.noteId === noteId ? meetingState.recordings : [];
+  const noteState = meetingState?.noteId === noteId ? meetingState : null;
 
   // Refs
   const noteRef = useRef<typeof note>(null);
@@ -227,7 +226,7 @@ export default function NotePage({
           {t("settings.notes.cloud.error", { reason: note.syncError })}
         </p>
       )}
-      <NoteTabs noteId={noteId} recordings={recordings}>
+      <NoteTabs noteId={noteId} noteTitle={noteTitle} state={noteState}>
         <NoteEditor
           noteId={noteId}
           onSyncStatusChange={handleSyncStatusChange}

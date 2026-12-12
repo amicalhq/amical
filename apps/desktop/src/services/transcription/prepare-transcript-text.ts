@@ -79,7 +79,7 @@ type FormatterModelDependencies = Pick<
  * Cloud, a Draft without Amical Cloud uses the last other formatting model,
  * as switching back from Amical Cloud does.
  */
-async function resolveFormatterLanguageModel(
+export async function resolveFormatterLanguageModel(
   dependencies: FormatterModelDependencies,
   formatterConfig: FormatterConfig | null,
 ): Promise<{ modelId?: string; model?: Model }> {
@@ -99,7 +99,8 @@ async function resolveFormatterLanguageModel(
   };
 }
 
-function localLlamaModelFor(model: Model): LocalLlamaModel | null {
+/** The file and chat format of a downloaded local model; null = not here. */
+export function localLlamaModelFor(model: Model): LocalLlamaModel | null {
   const chatFormat = findAvailableLanguageModel(model.id)?.chatFormat;
   return model.localPath && chatFormat
     ? { path: model.localPath, chatFormat }

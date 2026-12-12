@@ -11,6 +11,11 @@ import {
   deleteNote,
 } from "../db/notes";
 import { loadNoteBody, saveNoteBody } from "../db/note-body";
+import {
+  getNoteView,
+  loadNoteViewBody,
+  saveNoteViewBody,
+} from "../db/note-views";
 import type { Note } from "../db/schema";
 import { isEmptyNote } from "../notes/title";
 import type { NoteBody, NoteBodyChange } from "../notes/types";
@@ -37,6 +42,15 @@ const saveSchema = z.object({
     .optional(),
 });
 
+// The body of a view, shaped as the body of a note: the view id is in
+// noteId, and the revision of the row is where a note has its remote version.
+const viewSaveSchema = z.object({
+  noteId: SyncIdSchema,
+  markdown: z.string(),
+  expectedRemoteVersion: z.number().int().positive().nullable().optional(),
+  origin: z.object({ generationId: z.string().min(1).optional() }).optional(),
+});
+
 export interface NoteCreateOptions {
   title?: string;
   icon?: string | null;
@@ -60,8 +74,15 @@ export interface NoteDeleted {
   recordingIds: string[];
 }
 
+/** The editor saved the text of a view. */
+export interface NoteViewSaved {
+  noteId: string;
+  viewId: string;
+}
+
 interface NotesServiceEvents {
   "note-deleted": [NoteDeleted];
+  "note-view-saved": [NoteViewSaved];
 }
 
 class NotesService extends EventEmitter<NotesServiceEvents> {
@@ -99,6 +120,44 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
       } catch (error) {
         logger.main.error("Failed to save note body", error);
         event.returnValue = { status: "error", message: "Failed to save note" };
+      }
+    });
+    ipcMain.on("noteViews:loadBody", (event, viewId: unknown) => {
+      try {
+        event.returnValue = {
+          body: loadNoteViewBody(SyncIdSchema.parse(viewId)),
+        };
+      } catch (error) {
+        logger.main.error("Failed to load note view body", error);
+        event.returnValue = { error: "Failed to load summary" };
+      }
+    });
+    ipcMain.on("noteViews:saveBody", (event, input: unknown) => {
+      try {
+        const {
+          noteId: viewId,
+          markdown,
+          expectedRemoteVersion,
+          origin,
+        } = viewSaveSchema.parse(input);
+        const noteId = getNoteView(viewId)?.noteId;
+        const result = saveNoteViewBody(
+          viewId,
+          markdown,
+          expectedRemoteVersion,
+          origin?.generationId,
+        );
+        event.returnValue = result;
+        if (result.status === "saved" && noteId) {
+          this.notifyViewBodyChange(viewId);
+          this.emit("note-view-saved", { noteId, viewId });
+        }
+      } catch (error) {
+        logger.main.error("Failed to save note view body", error);
+        event.returnValue = {
+          status: "error",
+          message: "Failed to save summary",
+        };
       }
     });
     // An old renderer must not append to the frozen recovery data.
@@ -145,9 +204,18 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
   }
 
   private notifyBodyChange(change: NoteBodyChange) {
+    this.send("notes:bodyChanged", change);
+  }
+
+  /** The text of a view changed, or the view is gone: its editors load again. */
+  notifyViewBodyChange(viewId: string) {
+    this.send("noteViews:bodyChanged", { noteId: viewId });
+  }
+
+  private send(channel: string, change: NoteBodyChange) {
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.isDestroyed() && !window.webContents.isDestroyed())
-        window.webContents.send("notes:bodyChanged", change);
+        window.webContents.send(channel, change);
     }
   }
 

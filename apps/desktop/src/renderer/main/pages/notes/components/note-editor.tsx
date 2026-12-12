@@ -24,6 +24,7 @@ import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { TRANSFORMERS, HIGHLIGHT } from "@lexical/markdown";
 import { Loader2 } from "lucide-react";
 import type { NoteBody } from "@/notes/types";
+import type { ElectronAPI } from "@/types/electron-api";
 import { MarkdownSyncPlugin } from "@/renderer/main/components/editor/markdown-sync-plugin";
 import { CodeBlockShortcutPlugin } from "@/renderer/main/components/editor/code-block-plugin";
 import { ChecklistShortcutPlugin } from "@/renderer/main/components/editor/checklist-shortcut-plugin";
@@ -31,8 +32,18 @@ import { useTranslation } from "react-i18next";
 
 import { NoteListItemNode } from "@/renderer/main/components/editor/note-list-item-node";
 
+/** Where an editor loads and saves its text: a body API, and the id in it. */
+export interface NoteBodySource {
+  api: ElectronAPI["notes"];
+  id: string;
+}
+
 interface NoteEditorProps {
   noteId: string;
+  /** Default: the body of the note. */
+  source?: NoteBodySource;
+  /** The text shows, and cannot be changed. */
+  readOnly?: boolean;
   onSyncStatusChange?: (isSyncing: boolean) => void;
   onReady?: () => void;
 }
@@ -185,11 +196,16 @@ const MATCHERS = [
 ];
 
 export function NoteEditor({
-  noteId,
+  noteId: ownNoteId,
+  source,
+  readOnly = false,
   onSyncStatusChange,
   onReady,
 }: NoteEditorProps): React.ReactNode {
   const { t } = useTranslation();
+  // From here on, the id of the body that the editor holds.
+  const noteId = source?.id ?? ownNoteId;
+  const api = source?.api ?? window.electronAPI.notes;
   const readyNoteRef = useRef<string | null>(null);
   const [body, setBody] = useState<NoteBody | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -199,11 +215,11 @@ export function NoteEditor({
     setBody(null);
     setLoadError(false);
     try {
-      setBody(window.electronAPI.notes.loadBody(noteId));
+      setBody(api.loadBody(noteId));
     } catch {
       setLoadError(true);
     }
-  }, [noteId]);
+  }, [noteId, api]);
 
   useEffect(() => {
     if (
@@ -218,12 +234,13 @@ export function NoteEditor({
 
   const initialConfig = useMemo(
     () => ({
-      namespace: `note-${noteId}`,
+      // A view can have the id of its note; the two editors stay apart.
+      namespace: `${source ? "view" : "note"}-${noteId}`,
       theme,
       onError,
       nodes: EDITOR_NODES,
     }),
-    [noteId],
+    [noteId, source !== undefined],
   );
 
   if (loadError)
@@ -278,7 +295,12 @@ export function NoteEditor({
           <ChecklistShortcutPlugin />
           <MarkdownShortcutPlugin transformers={NOTE_SHORTCUTS} />
         </div>
-        <MarkdownSyncPlugin noteId={noteId} onStatus={onSyncStatusChange} />
+        <MarkdownSyncPlugin
+          noteId={noteId}
+          api={api}
+          readOnly={readOnly}
+          onStatus={onSyncStatusChange}
+        />
       </div>
     </LexicalComposer>
   );

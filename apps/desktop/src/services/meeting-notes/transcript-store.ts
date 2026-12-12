@@ -23,6 +23,7 @@ import {
   type PauseMark,
 } from "../note-recording/recording-files";
 import type { TranscriptSegment } from "../note-recording/wire";
+import type { NoteSummaryState } from "./generation-service";
 
 // A long recording gives many segments; listeners get one event in this time.
 const SEGMENT_EVENT_MS = 1000;
@@ -68,10 +69,14 @@ export interface NoteRecordingTranscript {
     | null;
 }
 
-/** What the note page shows of a meeting note. No recordings = a plain note. */
+/**
+ * What the note page shows of a meeting note. No recordings and no summary
+ * = a plain note.
+ */
 export interface MeetingNoteState {
   noteId: string;
   recordings: NoteRecordingTranscript[];
+  summary: NoteSummaryState;
 }
 
 /**

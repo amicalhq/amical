@@ -31,6 +31,7 @@ import type { WidgetFeedService } from "../../services/widget-feed-service";
 import type { NoteRecordingService } from "../../services/note-recording/service";
 import type { NoteTranscriptStore } from "../../services/meeting-notes/transcript-store";
 import type { NoteTranscriptionService } from "../../services/meeting-notes/transcription-service";
+import type { NoteGenerationService } from "../../services/meeting-notes/generation-service";
 import type { AuthService } from "../../services/auth-service";
 import type { PostHogClient } from "../../services/posthog-client";
 import type { TelemetryService } from "../../services/telemetry-service";
@@ -99,6 +100,11 @@ export class NoteTranscriptionServiceTag extends Context.Service<
   NoteTranscriptionServiceTag,
   NoteTranscriptionService
 >()("AmicalApp/NoteTranscriptionService") {}
+
+export class NoteGenerationServiceTag extends Context.Service<
+  NoteGenerationServiceTag,
+  NoteGenerationService
+>()("AmicalApp/NoteGenerationService") {}
 
 export class PostHogClientTag extends Context.Service<
   PostHogClientTag,
@@ -226,6 +232,7 @@ export type AppServices =
   | NoteRecordingServiceTag
   | NoteTranscriptStoreTag
   | NoteTranscriptionServiceTag
+  | NoteGenerationServiceTag
   | PostHogClientTag
   | TelemetryServiceTag
   | FeatureFlagServiceTag
