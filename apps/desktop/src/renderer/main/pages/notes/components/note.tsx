@@ -78,6 +78,8 @@ export type NotePageUIProps = {
   onEmojiChange: (emoji: string | null) => void;
   onBack?: () => void;
   isDeleting?: boolean;
+  /** Shown in the top bar, before the menu. */
+  actions?: React.ReactNode;
   children?: React.ReactNode;
 };
 
@@ -129,6 +131,7 @@ export default function Note({
   onDelete,
   onEmojiChange,
   isDeleting = false,
+  actions,
   children,
 }: NotePageUIProps) {
   const { t, i18n } = useTranslation();
@@ -487,6 +490,8 @@ export default function Note({
                 </TooltipTrigger>
                 <TooltipContent>Transcription coming soon</TooltipContent>
               </Tooltip> */}
+
+              {actions && <div className="ml-2">{actions}</div>}
 
               {/* More actions dropdown */}
               <DropdownMenu>

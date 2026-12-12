@@ -46,6 +46,7 @@ vi.mock("@/trpc/react", () => ({
       getPreferences: { useQuery: () => ({ data: state.preferences }) },
     },
     recording: { signalStart: { useMutation: () => state.otherMutation } },
+    meetingNotes: { onNoteState: { useSubscription: () => undefined } },
     widget: { closeNotesWindow: { useMutation: () => state.otherMutation } },
   },
 }));

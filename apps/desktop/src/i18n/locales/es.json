@@ -455,7 +455,8 @@
     "noLiveText": "El texto en vivo está en pausa. La grabación continúa.",
     "pause": "Pausar",
     "resume": "Reanudar",
-    "stop": "Detener"
+    "stop": "Detener",
+    "openNote": "Abrir nota"
   },
   "settings": {
     "nav": {
@@ -1054,6 +1055,25 @@
       },
       "cloud": {
         "error": "Guardado en este dispositivo. Hay un problema con la sincronización en la nube: {{reason}}"
+      },
+      "meeting": {
+        "recordMeeting": "Grabar reunión",
+        "record": "Grabar",
+        "recordFailed": "No se pudo iniciar la grabación: {{message}}",
+        "tabs": {
+          "summary": "Resumen",
+          "transcript": "Transcripción",
+          "notes": "Mis notas"
+        },
+        "summary": {
+          "emptyTitle": "Aún no hay resumen",
+          "emptyDescription": "Los resúmenes aún no están disponibles."
+        },
+        "transcript": {
+          "recording": "Grabando",
+          "waitingForText": "El texto aparece aquí a medida que se habla.",
+          "notAvailable": "La transcripción aún no está disponible."
+        }
       }
     },
     "vocabulary": {

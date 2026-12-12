@@ -1,5 +1,12 @@
 import { useRef, type ReactNode } from "react";
-import { Loader2, Pause, Play, Square, WifiOff } from "lucide-react";
+import {
+  Loader2,
+  NotebookText,
+  Pause,
+  Play,
+  Square,
+  WifiOff,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { RippleWaveform } from "@/components/RippleWaveform";
 import type { NoteRecordingView } from "@/services/note-recording/recording-view";
@@ -13,6 +20,7 @@ interface NoteRecordingPanelProps {
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
+  onOpenNote: () => void;
 }
 
 /** Always dark, like the dictation widget. The top row moves the window. */
@@ -23,9 +31,12 @@ export function NoteRecordingPanel({
   onPause,
   onResume,
   onStop,
+  onOpenNote,
 }: NoteRecordingPanelProps) {
   const { t } = useTranslation();
   const { phase, tracks } = view;
+  // A local recording is not sent, so no text comes while it records.
+  const liveText = view.processing === "cloud";
   const oneTrack = tracks.length === 1;
   const trackLabel = (track: NoteTrack) =>
     track === "system" ? t("noteRecording.others") : t("noteRecording.you");
@@ -80,38 +91,50 @@ export function NoteRecordingPanel({
           </span>
         )}
 
-        {phase !== "finishing" && (
-          <div className="flex shrink-0 items-center [-webkit-app-region:no-drag]">
-            <ControlButton
-              label={t(
-                phase === "paused"
-                  ? "noteRecording.resume"
-                  : "noteRecording.pause",
-              )}
-              disabled={busy}
-              onClick={phase === "paused" ? onResume : onPause}
-            >
-              {phase === "paused" ? (
-                <Play className="size-3.5 fill-current" />
-              ) : (
-                <Pause className="size-3.5 fill-current" />
-              )}
-            </ControlButton>
-            <ControlButton
-              label={t("noteRecording.stop")}
-              disabled={busy}
-              onClick={onStop}
-            >
-              <Square className="size-3 fill-current text-red-400" />
-            </ControlButton>
-          </div>
-        )}
+        <div className="flex shrink-0 items-center [-webkit-app-region:no-drag]">
+          <ControlButton
+            label={t("noteRecording.openNote")}
+            disabled={false}
+            onClick={onOpenNote}
+          >
+            <NotebookText className="size-3.5" />
+          </ControlButton>
+          {phase !== "finishing" && (
+            <>
+              <ControlButton
+                label={t(
+                  phase === "paused"
+                    ? "noteRecording.resume"
+                    : "noteRecording.pause",
+                )}
+                disabled={busy}
+                onClick={phase === "paused" ? onResume : onPause}
+              >
+                {phase === "paused" ? (
+                  <Play className="size-3.5 fill-current" />
+                ) : (
+                  <Pause className="size-3.5 fill-current" />
+                )}
+              </ControlButton>
+              <ControlButton
+                label={t("noteRecording.stop")}
+                disabled={busy}
+                onClick={onStop}
+              >
+                <Square className="size-3 fill-current text-red-400" />
+              </ControlButton>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col justify-end gap-1 border-t border-white/10 px-3.5 pb-3 pt-2 text-[12px] leading-[1.45] [mask-image:linear-gradient(to_bottom,transparent,black_28px)]">
-        {lines.length === 0 && !liveTextStopped && phase !== "finishing" && (
-          <p className="text-white/40">{t("noteRecording.listening")}</p>
-        )}
+        {liveText &&
+          lines.length === 0 &&
+          !liveTextStopped &&
+          phase !== "finishing" && (
+            <p className="text-white/40">{t("noteRecording.listening")}</p>
+          )}
         {lines.map(({ key, track, text, partial }) => (
           <p key={key} className={partial ? "text-white/50" : "text-white/90"}>
             {!oneTrack && (

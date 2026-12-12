@@ -550,6 +550,46 @@ export const noteRecordings = sqliteTable(
   (table) => [index("note_recordings_note_id_idx").on(table.noteId)],
 );
 
+// One row per transcript of a recording. rev 0 is the live text that comes
+// with the upload; later revs are full transcripts. A transcript is never a
+// sync item. No foreign key: code deletes the rows with the recording row.
+export const noteTranscripts = sqliteTable(
+  "note_transcripts",
+  {
+    recordingId: text("recording_id").notNull(),
+    rev: integer("rev").notNull(),
+    // "local" | "cloud_live" | "cloud"; open text.
+    origin: text("origin").notNull(),
+    // "waiting_model" | "running" | "final" | "failed"; open text.
+    state: text("state").notNull(),
+    // Set when the state is "final".
+    outcome: text("outcome"),
+    language: text("language"),
+    errorCode: text("error_code"),
+    updatedAtMs: integer("updated_at_ms").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.recordingId, table.rev] })],
+);
+
+export const noteTranscriptSegments = sqliteTable(
+  "note_transcript_segments",
+  {
+    recordingId: text("recording_id").notNull(),
+    rev: integer("rev").notNull(),
+    seq: integer("seq").notNull(),
+    track: text("track").$type<"mic" | "system">().notNull(),
+    // On the recording timeline.
+    startMs: integer("start_ms").notNull(),
+    // Null for live text: it comes with a start only.
+    endMs: integer("end_ms"),
+    text: text("text").notNull(),
+    language: text("language"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.recordingId, table.rev, table.seq] }),
+  ],
+);
+
 // Yjs updates table for persistence
 export const yjsUpdates = sqliteTable(
   "yjs_updates",
@@ -678,6 +718,8 @@ export type NewNote = typeof notes.$inferInsert;
 export type NoteDoc = typeof noteDocs.$inferSelect;
 export type NoteRecording = typeof noteRecordings.$inferSelect;
 export type NewNoteRecording = typeof noteRecordings.$inferInsert;
+export type NoteTranscript = typeof noteTranscripts.$inferSelect;
+export type NoteTranscriptSegment = typeof noteTranscriptSegments.$inferSelect;
 export type YjsUpdate = typeof yjsUpdates.$inferSelect;
 export type NewYjsUpdate = typeof yjsUpdates.$inferInsert;
 export type Skill = typeof skills.$inferSelect;

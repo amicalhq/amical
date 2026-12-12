@@ -455,7 +455,8 @@
     "noLiveText": "ライブテキストは停止中です。録音は続いています。",
     "pause": "一時停止",
     "resume": "再開",
-    "stop": "停止"
+    "stop": "停止",
+    "openNote": "ノートを開く"
   },
   "settings": {
     "nav": {
@@ -1054,6 +1055,25 @@
       },
       "cloud": {
         "error": "このデバイスに保存済みです。クラウド同期の問題を確認してください：{{reason}}"
+      },
+      "meeting": {
+        "recordMeeting": "会議を録音",
+        "record": "録音",
+        "recordFailed": "録音の開始に失敗しました: {{message}}",
+        "tabs": {
+          "summary": "要約",
+          "transcript": "文字起こし",
+          "notes": "自分のメモ"
+        },
+        "summary": {
+          "emptyTitle": "要約はまだありません",
+          "emptyDescription": "要約はまだ利用できません。"
+        },
+        "transcript": {
+          "recording": "録音中",
+          "waitingForText": "話し始めると、ここにテキストが表示されます。",
+          "notAvailable": "文字起こしはまだ利用できません。"
+        }
       }
     },
     "vocabulary": {

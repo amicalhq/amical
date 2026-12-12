@@ -17,6 +17,7 @@ import { skillsRouter } from "./routers/skills";
 import { usageRouter } from "./routers/usage";
 import { referralsRouter } from "./routers/referrals";
 import { noteRecordingRouter } from "./routers/note-recording";
+import { meetingNotesRouter } from "./routers/meeting-notes";
 import { createRouter, procedure } from "./trpc";
 
 export const router = createRouter({
@@ -97,6 +98,9 @@ export const router = createRouter({
 
   // Note recording (development builds only)
   noteRecording: noteRecordingRouter,
+
+  // Meeting notes: what a note with recordings shows
+  meetingNotes: meetingNotesRouter,
 });
 
 export type AppRouter = typeof router;

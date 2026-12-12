@@ -4,6 +4,7 @@ import { api } from "@/trpc/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { RecordMeetingButton } from "@/renderer/main/components/record-meeting-button";
 
 export function NotesList() {
   const { t } = useTranslation();
@@ -49,8 +50,11 @@ export function NotesList() {
   return (
     <div>
       {/* Header Section */}
-      <div className="mb-8">
-        <h1 className="text-xl font-bold">{t("settings.nav.notes.title")}</h1>
+      <div className="mb-8 flex items-center justify-between gap-3">
+        <h1 className="min-w-0 truncate text-xl font-bold">
+          {t("settings.nav.notes.title")}
+        </h1>
+        <RecordMeetingButton />
       </div>
 
       {formattedNotes.length > 0 && (
