@@ -1,0 +1,46 @@
+import type { NoteUploadStatus } from "./note-upload";
+import type { CaptureStatus } from "./recorder";
+import type { NoteTrack } from "./types";
+import type { TranscriptSegment } from "./wire";
+
+// Lines of live text in the recording window.
+const VIEW_SEGMENTS = 8;
+
+/** What the recording window shows of one recording. */
+export interface NoteRecordingView {
+  /** finishing: capture has ended and the rest of the audio is being sent. */
+  phase: "recording" | "paused" | "restarting" | "finishing";
+  /** Recorded time; pauses do not count. */
+  elapsedMs: number;
+  tracks: { track: NoteTrack; level: number }[];
+  /** False while no live text can come. Capture does not depend on it. */
+  live: boolean;
+  segments: TranscriptSegment[];
+  partials: { track: NoteTrack; text: string }[];
+}
+
+/** Null when the recording has nothing more to show. */
+export function noteRecordingView(
+  capture: CaptureStatus | null,
+  upload: NoteUploadStatus | null,
+): NoteRecordingView | null {
+  const active = capture && capture.state !== "stopped" ? capture : null;
+  const sending =
+    upload?.state === "waiting to open" ||
+    upload?.state === "opening" ||
+    upload?.state === "open";
+  if (!active && !sending) return null;
+  const tracks = active?.tracks ?? [];
+  return {
+    phase: !active
+      ? "finishing"
+      : active.state === "paused" || active.state === "restarting"
+        ? active.state
+        : "recording",
+    elapsedMs: Math.max(0, ...tracks.map(({ capturedMs }) => capturedMs)),
+    tracks: tracks.map(({ track, level }) => ({ track, level })),
+    live: upload?.state === "open",
+    segments: upload?.segments.slice(-VIEW_SEGMENTS) ?? [],
+    partials: upload?.partials ?? [],
+  };
+}

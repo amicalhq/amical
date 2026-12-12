@@ -402,4 +402,33 @@ describe("note recording service", () => {
     await halfClosed();
     expectServerHas(recordingId, readTracks(recordingId));
   });
+
+  it("tells listeners about a recording and gives its view", async () => {
+    const service = makeService({ chooseMode: Effect.succeed("mic") });
+    service.setUser(ALICE);
+    const changes: boolean[] = [];
+    service.onRecordingChange((recording) => changes.push(recording));
+    expect(service.view()).toBeNull();
+
+    const recordingId = await start(service);
+    expect(changes).toEqual([true]);
+    capture.last.emit(1000, 0.4);
+    await until(() => service.view()?.live === true, "live view");
+    harness.server.lastStream.send({
+      partial: { track: 1, startMs: 0, text: "hel" },
+    });
+    await until(() => service.view()?.partials.length === 1, "partial");
+    expect(service.view()).toMatchObject({
+      phase: "recording",
+      tracks: [{ track: "mic" }],
+      partials: [{ track: "mic", text: "hel" }],
+    });
+
+    harness.server.recording(recordingId).secured = true;
+    await stop(service);
+    await until(() => changes.length === 2, "capture end");
+    expect(changes).toEqual([true, false]);
+    // The view of the ended recording stays until its audio is sent.
+    await until(() => service.view() === null, "no view");
+  });
 });
