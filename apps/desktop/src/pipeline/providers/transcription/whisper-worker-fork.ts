@@ -103,7 +103,7 @@ const methods = {
       no_timestamps: boolean;
       format?: string;
     },
-  ): Promise<{ text: string; detectedLanguage?: string }> {
+  ): Promise<{ text: string; detectedLanguage?: string; filtered?: boolean }> {
     const model = loaded?.model;
     if (model instanceof Parakeet) {
       // No prompt, language or padding input; Parakeet detects the language
@@ -156,6 +156,7 @@ const methods = {
     return {
       text: kept.map((segment) => segment.text).join(""),
       detectedLanguage,
+      filtered: droppedCount > 0,
     };
   },
 

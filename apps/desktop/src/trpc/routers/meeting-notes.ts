@@ -28,6 +28,13 @@ export const meetingNotesRouter = createRouter({
           limit,
         }),
       ),
+
+    // "Try again" on a local transcript that failed.
+    retry: procedure
+      .input(z.object({ recordingId: z.string().min(1) }))
+      .mutation(({ ctx, input }) =>
+        ctx.services.noteTranscriptionService.retry(input.recordingId),
+      ),
   }),
 
   // The state of one note: now, then after each change.

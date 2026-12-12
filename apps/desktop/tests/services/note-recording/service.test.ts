@@ -47,6 +47,7 @@ import {
 
 const ALICE = "alice";
 const BOB = "bob";
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe("note recording service", () => {
   let database: TestDatabase;
@@ -249,6 +250,10 @@ describe("note recording service", () => {
         spec: { noteId },
       });
       expect(service.status().recordings).toEqual([]);
+      // The audio stays 30 days when no transcript gets made.
+      const deleteAfterMs = row(recordingId)!.audioDeleteAfterMs!;
+      expect(deleteAfterMs).toBeGreaterThan(Date.now() + 29 * DAY_MS);
+      expect(deleteAfterMs).toBeLessThanOrEqual(Date.now() + 30 * DAY_MS);
       service.setUser(ALICE);
       await sleep(200);
       expect(harness.server.streams).toEqual([]);
@@ -770,5 +775,68 @@ describe("note recording service", () => {
     expect(
       harness.server.streams.map(({ open }) => open.spec.recordingId),
     ).toEqual(["rec_cloud"]);
+  });
+
+  it("at load, deletes the audio that was kept long enough, of every owner", async () => {
+    await setAccount(ALICE);
+    const noteId = await newNote();
+    const leave = (id: string, owner: string, audioDeleteAfterMs: number) => {
+      const files = RecordingFiles.create(harness.rootDir, localMode(owner), {
+        ...testSpec(["mic"], id),
+        noteId,
+      });
+      files.append("mic", testPcm(1000, 1));
+      files.endCapture();
+      files.close();
+      database.db
+        .insert(noteRecordings)
+        .values({
+          id,
+          noteId,
+          accountId: owner,
+          processing: "local",
+          startedAtMs: 1,
+          tracks: ["mic"],
+          audioState: "on_device",
+          audioDeleteAfterMs,
+        })
+        .run();
+    };
+    const transcript = (recordingId: string, state: string) =>
+      database.db
+        .insert(noteTranscripts)
+        .values({ recordingId, rev: 1, origin: "local", state, updatedAtMs: 1 })
+        .run();
+    leave("rec_due", ALICE, Date.now() - 1);
+    transcript("rec_due", "waiting_model");
+    leave("rec_due_final", BOB, Date.now() - 1);
+    transcript("rec_due_final", "final");
+    leave("rec_kept", ALICE, Date.now() + DAY_MS);
+    transcript("rec_kept", "waiting_model");
+
+    const service = makeService();
+    const deleted: string[] = [];
+    service.on("audio-deleted", ({ recordingId }) => deleted.push(recordingId));
+    service.setUser(ALICE);
+    expect(deleted.sort()).toEqual(["rec_due", "rec_due_final"]);
+    expect(fs.readdirSync(harness.rootDir)).toEqual(["rec_kept"]);
+    expect(rows().map(({ id, audioState }) => ({ id, audioState }))).toEqual([
+      { id: "rec_due", audioState: "deleted" },
+      { id: "rec_due_final", audioState: "deleted" },
+      { id: "rec_kept", audioState: "on_device" },
+    ]);
+    // Without the audio, a transcript that is not final cannot be made.
+    expect(
+      database.db
+        .select()
+        .from(noteTranscripts)
+        .orderBy(noteTranscripts.recordingId)
+        .all()
+        .map(({ state, errorCode }) => ({ state, errorCode })),
+    ).toEqual([
+      { state: "failed", errorCode: "audio_missing" },
+      { state: "final", errorCode: null },
+      { state: "waiting_model", errorCode: null },
+    ]);
   });
 });
