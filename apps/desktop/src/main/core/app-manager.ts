@@ -119,6 +119,15 @@ export class AppManager {
     if (nativeBridge) {
       this.setupNativeBridgeEventListeners(nativeBridge);
     }
+    const { noteRecordingService } = services;
+    noteRecordingService?.onRecordingChange((recording) => {
+      if (recording) this.windowManager.showNoteRecordingWindow();
+      else {
+        this.windowManager.closeNoteRecordingWindowWhen(
+          () => noteRecordingService.view() === null,
+        );
+      }
+    });
 
     // Check if onboarding is needed using OnboardingService (single source of truth)
     const onboardingCheck = await onboardingService.checkNeedsOnboarding();

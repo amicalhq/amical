@@ -445,6 +445,18 @@
       }
     }
   },
+  "noteRecording": {
+    "you": "自分",
+    "others": "相手",
+    "paused": "一時停止中",
+    "restarting": "音声を再開しています…",
+    "finishing": "終了しています…",
+    "listening": "聞き取り中…",
+    "noLiveText": "ライブテキストは停止中です。録音は続いています。",
+    "pause": "一時停止",
+    "resume": "再開",
+    "stop": "停止"
+  },
   "settings": {
     "nav": {
       "notes": {

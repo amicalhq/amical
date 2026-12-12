@@ -445,6 +445,18 @@
       }
     }
   },
+  "noteRecording": {
+    "you": "Tú",
+    "others": "Otros",
+    "paused": "En pausa",
+    "restarting": "Reiniciando el audio…",
+    "finishing": "Finalizando…",
+    "listening": "Escuchando…",
+    "noLiveText": "El texto en vivo está en pausa. La grabación continúa.",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "stop": "Detener"
+  },
   "settings": {
     "nav": {
       "notes": {

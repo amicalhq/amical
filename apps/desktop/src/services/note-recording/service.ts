@@ -30,6 +30,7 @@ import {
   type NoteUploadTimings,
 } from "./note-upload";
 import { NoteRecorder, type CaptureStatus } from "./recorder";
+import { noteRecordingView, type NoteRecordingView } from "./recording-view";
 import { RecordingFiles, type NoteSpec } from "./recording-files";
 import { checkSystemAudioPermission } from "./system-audio-permission";
 import { errorMessage, tracksForMode, type CaptureMode } from "./types";
@@ -84,7 +85,10 @@ export class NoteRecordingService {
   private readonly entries = new Map<string, Entry>();
   private readonly gate = new UploadGate();
   private readonly scope = Effect.runSync(Scope.make());
+  private readonly listeners = new Set<(recording: boolean) => void>();
   private recorder: NoteRecorder | null = null;
+  /** The recording that view() shows: the current one, or else the last one. */
+  private viewId: string | null = null;
   private starting = false;
   private userId: string | null = null;
   private loaded = false;
@@ -211,6 +215,21 @@ export class NoteRecordingService {
     this.recorder?.resume();
   }
 
+  /** Tells when a recording has started (true) and when its capture ended. */
+  onRecordingChange(listener: (recording: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  view(): NoteRecordingView | null {
+    const { viewId, recorder } = this;
+    if (!viewId) return null;
+    return noteRecordingView(
+      recorder?.recordingId === viewId ? recorder.status() : null,
+      this.entries.get(viewId)?.upload.status() ?? null,
+    );
+  }
+
   status(): NoteRecordingStatus {
     return {
       recordingId: this.recorder?.recordingId ?? null,
@@ -263,6 +282,8 @@ export class NoteRecordingService {
       const entry = this.addEntry(files);
       this.gate.setRecording(() => entry.upload.liveWaitMs());
       this.updateUpload(entry);
+      this.viewId = files.recordingId;
+      this.notify(true);
       // Capture can also end on its own: 12 h, a full disk.
       Effect.runFork(
         recorder.awaitEnd().pipe(
@@ -270,11 +291,16 @@ export class NoteRecordingService {
             Effect.sync(() => {
               this.recorder = null;
               this.gate.setRecording(null);
+              this.notify(false);
             }),
           ),
         ),
       );
     });
+  }
+
+  private notify(recording: boolean): void {
+    for (const listener of this.listeners) listener(recording);
   }
 
   private addEntry(files: RecordingFiles): Entry {

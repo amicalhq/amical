@@ -435,6 +435,18 @@
       }
     }
   },
+  "noteRecording": {
+    "you": "你",
+    "others": "其他人",
+    "paused": "已暂停",
+    "restarting": "正在重新启动音频…",
+    "finishing": "正在完成…",
+    "listening": "正在聆听…",
+    "noLiveText": "实时文字已暂停，录音仍在继续。",
+    "pause": "暂停",
+    "resume": "继续",
+    "stop": "停止"
+  },
   "settings": {
     "nav": {
       "notes": {

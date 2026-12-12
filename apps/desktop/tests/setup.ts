@@ -35,6 +35,7 @@ const g = globalThis as Record<string, unknown>;
 g.MAIN_WINDOW_VITE_DEV_SERVER_URL ??= "";
 g.MAIN_WINDOW_VITE_NAME ??= "main_window";
 g.NOTES_WIDGET_WINDOW_VITE_NAME ??= "notes_widget_window";
+g.NOTE_RECORDING_WINDOW_VITE_NAME ??= "note_recording_window";
 g.ONBOARDING_WINDOW_VITE_NAME ??= "onboarding_window";
 g.WIDGET_WINDOW_VITE_NAME ??= "widget_window";
 
