@@ -141,6 +141,13 @@
       "when": 1797075525261,
       "tag": "0019_note_recordings",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797076889193,
+      "tag": "0020_note_transcripts",
+      "breakpoints": true
     }
   ]
 }

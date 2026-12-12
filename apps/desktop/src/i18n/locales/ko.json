@@ -455,7 +455,8 @@
     "noLiveText": "실시간 텍스트가 일시 중지되었습니다. 녹음은 계속됩니다.",
     "pause": "일시 중지",
     "resume": "다시 시작",
-    "stop": "중지"
+    "stop": "중지",
+    "openNote": "메모 열기"
   },
   "settings": {
     "nav": {
@@ -1054,6 +1055,25 @@
       },
       "cloud": {
         "error": "이 기기에 저장되었습니다. 클라우드 동기화 문제를 확인해 주세요: {{reason}}"
+      },
+      "meeting": {
+        "recordMeeting": "회의 녹음",
+        "record": "녹음",
+        "recordFailed": "녹음을 시작하지 못했습니다: {{message}}",
+        "tabs": {
+          "summary": "요약",
+          "transcript": "스크립트",
+          "notes": "내 메모"
+        },
+        "summary": {
+          "emptyTitle": "아직 요약이 없습니다",
+          "emptyDescription": "요약은 아직 사용할 수 없습니다."
+        },
+        "transcript": {
+          "recording": "녹음 중",
+          "waitingForText": "대화가 시작되면 여기에 텍스트가 표시됩니다.",
+          "notAvailable": "스크립트는 아직 사용할 수 없습니다."
+        }
       }
     },
     "vocabulary": {

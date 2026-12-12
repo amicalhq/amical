@@ -28,6 +28,7 @@ describe("note recording view", () => {
   it("shows the capture state, the time, and the latest text", () => {
     const view = noteRecordingView(
       NOTE_ID,
+      "cloud",
       capture("restarting"),
       upload("open"),
     )!;
@@ -49,10 +50,17 @@ describe("note recording view", () => {
   it("is not live while no stream is open; capture still shows", () => {
     for (const state of ["idle", "waiting to open", "opening"] as const) {
       expect(
-        noteRecordingView(NOTE_ID, capture("recording"), upload(state)),
+        noteRecordingView(
+          NOTE_ID,
+          "cloud",
+          capture("recording"),
+          upload(state),
+        ),
       ).toMatchObject({ phase: "recording", live: false });
     }
-    expect(noteRecordingView(NOTE_ID, capture("paused"), null)).toMatchObject({
+    expect(
+      noteRecordingView(NOTE_ID, "cloud", capture("paused"), null),
+    ).toMatchObject({
       phase: "paused",
       live: false,
       segments: [],
@@ -60,18 +68,28 @@ describe("note recording view", () => {
   });
 
   it("is finishing after capture until the audio is sent", () => {
-    expect(noteRecordingView(NOTE_ID, null, upload("open"))).toMatchObject({
+    expect(
+      noteRecordingView(NOTE_ID, "cloud", null, upload("open")),
+    ).toMatchObject({
       phase: "finishing",
       tracks: [],
     });
     expect(
-      noteRecordingView(NOTE_ID, capture("stopped"), upload("opening"))?.phase,
+      noteRecordingView(NOTE_ID, "cloud", capture("stopped"), upload("opening"))
+        ?.phase,
     ).toBe("finishing");
     expect(
-      noteRecordingView(NOTE_ID, null, upload("waiting for the final audio")),
+      noteRecordingView(
+        NOTE_ID,
+        "cloud",
+        null,
+        upload("waiting for the final audio"),
+      ),
     ).toBeNull();
     // Nothing is sent now, for example after a sign-out.
-    expect(noteRecordingView(NOTE_ID, null, upload("idle"))).toBeNull();
-    expect(noteRecordingView(NOTE_ID, null, null)).toBeNull();
+    expect(
+      noteRecordingView(NOTE_ID, "cloud", null, upload("idle")),
+    ).toBeNull();
+    expect(noteRecordingView(NOTE_ID, "cloud", null, null)).toBeNull();
   });
 });

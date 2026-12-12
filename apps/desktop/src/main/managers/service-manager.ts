@@ -25,6 +25,7 @@ import type { ActivityReportingService } from "../../services/activity-reporting
 import type { UsageService } from "../../services/usage-service";
 import type { WidgetFeedService } from "../../services/widget-feed-service";
 import type { NoteRecordingService } from "../../services/note-recording/service";
+import type { NoteTranscriptStore } from "../../services/meeting-notes/transcript-store";
 
 /**
  * Service map for type-safe service access
@@ -44,6 +45,7 @@ export interface ServiceMap {
   widgetFeedService: WidgetFeedService;
   // macOS only.
   noteRecordingService: NoteRecordingService | null;
+  noteTranscriptStore: NoteTranscriptStore;
   vadService: VADService;
   // The bridge only exists on macOS/Windows.
   nativeBridge: NativeBridge | null;

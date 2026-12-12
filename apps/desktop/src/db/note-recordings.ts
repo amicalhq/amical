@@ -6,6 +6,7 @@ import {
   type NewNoteRecording,
   type NoteRecording,
 } from "./schema";
+import { deleteTranscriptsOfRecordings } from "./note-transcripts";
 import { visibleNotesWhere, visibleOwnerWhere } from "./settings-sync/notes";
 import type { SyncDatabase } from "./settings-sync/types";
 
@@ -81,18 +82,23 @@ export function allNoteRecordings(): NoteRecording[] {
   return db.select().from(noteRecordings).all();
 }
 
-/** Deletes the rows of these notes; returns the ids of the recordings. */
+/**
+ * Deletes the rows of these notes, with their transcripts; returns the ids
+ * of the recordings.
+ */
 export function deleteNoteRecordingsOfNotes(
   database: SyncDatabase,
   noteIds: string[],
 ): string[] {
   if (noteIds.length === 0) return [];
-  return database
+  const recordingIds = database
     .delete(noteRecordings)
     .where(inArray(noteRecordings.noteId, noteIds))
     .returning({ id: noteRecordings.id })
     .all()
     .map(({ id }) => id);
+  deleteTranscriptsOfRecordings(database, recordingIds);
+  return recordingIds;
 }
 
 /** At sign-in: rows made while nobody was signed in get the account. */
@@ -109,11 +115,14 @@ export function adoptNoteRecordings(
 
 /**
  * At sign-out. A cloud recording comes back from the server; a local one has
- * no other copy, so its row stays for its owner.
+ * no other copy, so its row and its transcript stay for its owner.
  */
 export function deleteCloudNoteRecordings(database: SyncDatabase): void {
-  database
+  const recordingIds = database
     .delete(noteRecordings)
     .where(eq(noteRecordings.processing, "cloud"))
-    .run();
+    .returning({ id: noteRecordings.id })
+    .all()
+    .map(({ id }) => id);
+  deleteTranscriptsOfRecordings(database, recordingIds);
 }

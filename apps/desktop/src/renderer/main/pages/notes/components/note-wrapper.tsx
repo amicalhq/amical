@@ -4,6 +4,9 @@ import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import Note from "./note";
 import { NoteEditor } from "./note-editor";
+import { NoteTabs } from "./note-tabs";
+import { RecordMeetingButton } from "@/renderer/main/components/record-meeting-button";
+import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
 import { FileTextIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
@@ -31,6 +34,16 @@ export default function NotePage({
   const [isSyncing, setIsSyncing] = useState(false);
   const [noteIcon, setNoteIcon] = useState<string | null>(null);
   const [editorReady, setEditorReady] = useState(false);
+  const [meetingState, setMeetingState] = useState<MeetingNoteState | null>(
+    null,
+  );
+  api.meetingNotes.onNoteState.useSubscription(
+    { noteId },
+    { enabled: !!noteId, onData: setMeetingState },
+  );
+  // The state of the note before this one is not shown.
+  const recordings =
+    meetingState?.noteId === noteId ? meetingState.recordings : [];
 
   // Refs
   const noteRef = useRef<typeof note>(null);
@@ -207,17 +220,20 @@ export default function NotePage({
       onEmojiChange={handleEmojiChange}
       onBack={onBack}
       isDeleting={deleteMutation.isPending}
+      actions={<RecordMeetingButton noteId={noteId} />}
     >
       {note?.syncError && (
         <p role="alert" className="px-4 py-2 text-sm text-destructive">
           {t("settings.notes.cloud.error", { reason: note.syncError })}
         </p>
       )}
-      <NoteEditor
-        noteId={noteId}
-        onSyncStatusChange={handleSyncStatusChange}
-        onReady={handleEditorReady}
-      />
+      <NoteTabs noteId={noteId} recordings={recordings}>
+        <NoteEditor
+          noteId={noteId}
+          onSyncStatusChange={handleSyncStatusChange}
+          onReady={handleEditorReady}
+        />
+      </NoteTabs>
     </Note>
   );
 }

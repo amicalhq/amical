@@ -286,7 +286,7 @@ describe("logout sync and restart", () => {
     expect(app.quit).toHaveBeenCalledOnce();
   });
 
-  it("stops a note recording first, keeps local recordings hidden, and deletes cloud recordings", async () => {
+  it("stops a note recording first, keeps local recordings hidden, and deletes cloud recordings, each with its transcript", async () => {
     const note = await createNote({ title: "Meeting" });
     const recording = {
       noteId: note.id,
@@ -300,6 +300,22 @@ describe("logout sync and restart", () => {
       .values([
         { ...recording, id: "rec_local", processing: "local" },
         { ...recording, id: "rec_cloud", processing: "cloud" },
+      ])
+      .run();
+    const transcript = { rev: 1, state: "final", updatedAtMs: 1 };
+    testDb.db
+      .insert(schema.noteTranscripts)
+      .values([
+        { ...transcript, recordingId: "rec_local", origin: "local" },
+        { ...transcript, recordingId: "rec_cloud", origin: "cloud" },
+      ])
+      .run();
+    const segment = { rev: 1, seq: 1, track: "mic" as const, startMs: 0 };
+    testDb.db
+      .insert(schema.noteTranscriptSegments)
+      .values([
+        { ...segment, recordingId: "rec_local", text: "kept" },
+        { ...segment, recordingId: "rec_cloud", text: "deleted" },
       ])
       .run();
     const recordingsAtStop: string[] = [];
@@ -322,6 +338,19 @@ describe("logout sync and restart", () => {
         .all(),
     ).toEqual([{ id: "rec_local" }]);
     expect(listNoteRecordings(note.id)).toEqual([]);
+    // A transcript goes or stays with its recording.
+    expect(
+      testDb.db
+        .select({ recordingId: schema.noteTranscripts.recordingId })
+        .from(schema.noteTranscripts)
+        .all(),
+    ).toEqual([{ recordingId: "rec_local" }]);
+    expect(
+      testDb.db
+        .select({ text: schema.noteTranscriptSegments.text })
+        .from(schema.noteTranscriptSegments)
+        .all(),
+    ).toEqual([{ text: "kept" }]);
   });
 
   it("allows logout to quit even when editors try to prevent unloading", async () => {

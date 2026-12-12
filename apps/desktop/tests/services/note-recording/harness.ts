@@ -106,6 +106,8 @@ export class Harness {
   readonly gate = new UploadGate();
   readonly rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "note-recording-"));
   readonly refreshes: string[] = [];
+  /** The highest seq of live text that each recording wrote. */
+  readonly liveSeqs = new Map<string, number>();
   token: string | null = "token-1";
 
   private constructor(readonly server: FakeNoteServer) {
@@ -144,6 +146,12 @@ export class Harness {
       },
       gate: this.gate,
       timings: { ...TEST_TIMINGS, ...timings },
+      transcript: {
+        lastLiveSeq: (recordingId) => this.liveSeqs.get(recordingId) ?? 0,
+        writeLiveSegment: (recordingId, { transcriptSeq }) => {
+          this.liveSeqs.set(recordingId, transcriptSeq);
+        },
+      },
     };
   }
 

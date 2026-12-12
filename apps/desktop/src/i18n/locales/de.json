@@ -455,7 +455,8 @@
     "noLiveText": "Live-Text ist pausiert. Die Aufnahme läuft weiter.",
     "pause": "Pausieren",
     "resume": "Fortsetzen",
-    "stop": "Stoppen"
+    "stop": "Stoppen",
+    "openNote": "Notiz öffnen"
   },
   "settings": {
     "nav": {
@@ -1054,6 +1055,25 @@
       },
       "cloud": {
         "error": "Auf diesem Gerät gespeichert. Bei der Cloud-Synchronisierung gibt es ein Problem: {{reason}}"
+      },
+      "meeting": {
+        "recordMeeting": "Meeting aufnehmen",
+        "record": "Aufnehmen",
+        "recordFailed": "Aufnahme konnte nicht gestartet werden: {{message}}",
+        "tabs": {
+          "summary": "Zusammenfassung",
+          "transcript": "Transkript",
+          "notes": "Meine Notizen"
+        },
+        "summary": {
+          "emptyTitle": "Noch keine Zusammenfassung",
+          "emptyDescription": "Zusammenfassungen sind noch nicht verfügbar."
+        },
+        "transcript": {
+          "recording": "Aufnahme läuft",
+          "waitingForText": "Der Text erscheint hier, sobald jemand spricht.",
+          "notAvailable": "Das Transkript ist noch nicht verfügbar."
+        }
       }
     },
     "vocabulary": {

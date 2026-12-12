@@ -1,3 +1,4 @@
+import type { RecordingProcessing } from "../../db/note-recordings";
 import type { NoteUploadStatus } from "./note-upload";
 import type { CaptureStatus } from "./recorder";
 import type { NoteTrack } from "./types";
@@ -9,6 +10,8 @@ const VIEW_SEGMENTS = 8;
 /** What the recording window shows of one recording. */
 export interface NoteRecordingView {
   noteId: string;
+  /** A local recording is not sent, so it never has live text. */
+  processing: RecordingProcessing;
   /** finishing: capture has ended and the rest of the audio is being sent. */
   phase: "recording" | "paused" | "restarting" | "finishing";
   /** Recorded time; pauses do not count. */
@@ -23,6 +26,7 @@ export interface NoteRecordingView {
 /** Null when the recording has nothing more to show. */
 export function noteRecordingView(
   noteId: string,
+  processing: RecordingProcessing,
   capture: CaptureStatus | null,
   upload: NoteUploadStatus | null,
 ): NoteRecordingView | null {
@@ -35,6 +39,7 @@ export function noteRecordingView(
   const tracks = active?.tracks ?? [];
   return {
     noteId,
+    processing,
     phase: !active
       ? "finishing"
       : active.state === "paused" || active.state === "restarting"

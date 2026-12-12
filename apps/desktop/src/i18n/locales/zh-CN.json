@@ -445,7 +445,8 @@
     "noLiveText": "实时文字已暂停，录音仍在继续。",
     "pause": "暂停",
     "resume": "继续",
-    "stop": "停止"
+    "stop": "停止",
+    "openNote": "打开笔记"
   },
   "settings": {
     "nav": {
@@ -1044,6 +1045,25 @@
       },
       "cloud": {
         "error": "已保存在此设备上。云同步需要处理：{{reason}}"
+      },
+      "meeting": {
+        "recordMeeting": "录制会议",
+        "record": "录音",
+        "recordFailed": "无法开始录音：{{message}}",
+        "tabs": {
+          "summary": "摘要",
+          "transcript": "转写",
+          "notes": "我的笔记"
+        },
+        "summary": {
+          "emptyTitle": "暂无摘要",
+          "emptyDescription": "摘要功能尚未提供。"
+        },
+        "transcript": {
+          "recording": "正在录音",
+          "waitingForText": "有人说话时，文字会显示在这里。",
+          "notAvailable": "转写内容尚不可用。"
+        }
       }
     },
     "vocabulary": {

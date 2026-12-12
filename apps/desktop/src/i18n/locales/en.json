@@ -452,7 +452,8 @@
     "noLiveText": "Live text is paused. Still recording.",
     "pause": "Pause",
     "resume": "Resume",
-    "stop": "Stop"
+    "stop": "Stop",
+    "openNote": "Open note"
   },
   "settings": {
     "nav": {
@@ -1051,6 +1052,25 @@
       },
       "cloud": {
         "error": "Saved on this device. Cloud sync needs attention: {{reason}}"
+      },
+      "meeting": {
+        "recordMeeting": "Record meeting",
+        "record": "Record",
+        "recordFailed": "Failed to start the recording: {{message}}",
+        "tabs": {
+          "summary": "Summary",
+          "transcript": "Transcript",
+          "notes": "My notes"
+        },
+        "summary": {
+          "emptyTitle": "No summary yet",
+          "emptyDescription": "Summaries are not available yet."
+        },
+        "transcript": {
+          "recording": "Recording",
+          "waitingForText": "Text shows here as people speak.",
+          "notAvailable": "The transcript is not available yet."
+        }
       }
     },
     "vocabulary": {

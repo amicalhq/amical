@@ -455,7 +455,8 @@
     "noLiveText": "即時文字已暫停，錄音仍在繼續。",
     "pause": "暫停",
     "resume": "繼續",
-    "stop": "停止"
+    "stop": "停止",
+    "openNote": "開啟筆記"
   },
   "settings": {
     "nav": {
@@ -1054,6 +1055,25 @@
       },
       "cloud": {
         "error": "已儲存於此裝置。雲端同步發生問題：{{reason}}"
+      },
+      "meeting": {
+        "recordMeeting": "錄製會議",
+        "record": "錄音",
+        "recordFailed": "無法開始錄音：{{message}}",
+        "tabs": {
+          "summary": "摘要",
+          "transcript": "逐字稿",
+          "notes": "我的筆記"
+        },
+        "summary": {
+          "emptyTitle": "尚無摘要",
+          "emptyDescription": "摘要尚未提供。"
+        },
+        "transcript": {
+          "recording": "錄音中",
+          "waitingForText": "有人說話時，文字會顯示在這裡。",
+          "notAvailable": "逐字稿尚未提供。"
+        }
       }
     },
     "vocabulary": {

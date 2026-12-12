@@ -5,9 +5,10 @@ import { Effect } from "effect";
 import { z } from "zod";
 import { settleExit } from "@/types/errors";
 import NotesService from "@/services/notes-service";
-import type {
-  NoteRecordingFailed,
-  NoteRecordingRef,
+import {
+  NOTE_RECORDING_CHANGE_EVENTS,
+  type NoteRecordingFailed,
+  type NoteRecordingRef,
 } from "@/services/note-recording/service";
 import { createRouter, procedure } from "../trpc";
 import type { Context } from "../context";
@@ -18,12 +19,6 @@ const getDevService = (ctx: Context) =>
 
 const run = async (effect: Effect.Effect<void, NoteRecordingFailed>) =>
   settleExit(await Effect.runPromiseExit(effect));
-
-const CHANGE_EVENTS = [
-  "recording-started",
-  "capture-ended",
-  "recording-removed",
-] as const;
 
 export const noteRecordingRouter = createRouter({
   status: procedure.query(({ ctx }) => getDevService(ctx)?.status() ?? null),
@@ -55,10 +50,12 @@ export const noteRecordingRouter = createRouter({
         return;
       }
       const onChange = () => emit.next(service.current());
-      for (const event of CHANGE_EVENTS) service.on(event, onChange);
+      for (const event of NOTE_RECORDING_CHANGE_EVENTS)
+        service.on(event, onChange);
       onChange();
       return () => {
-        for (const event of CHANGE_EVENTS) service.off(event, onChange);
+        for (const event of NOTE_RECORDING_CHANGE_EVENTS)
+          service.off(event, onChange);
       };
     }),
   ),
