@@ -1072,7 +1072,17 @@
         "transcript": {
           "recording": "Grabando",
           "waitingForText": "El texto aparece aquí a medida que se habla.",
-          "notAvailable": "La transcripción aún no está disponible."
+          "notAvailable": "La transcripción aún no está disponible.",
+          "making": "Creando la transcripción... {{percent}} %",
+          "dictationSlow": "El dictado puede ir más lento mientras se crea la transcripción.",
+          "waitingModel": "No hay ningún modelo de voz configurado.",
+          "speechSettings": "Configuración de voz",
+          "failed": "No se pudo crear la transcripción.",
+          "audioMissing": "El audio de esta grabación no está en este dispositivo.",
+          "tryAgain": "Intentar de nuevo",
+          "noSpeech": "No se encontró voz en esta grabación.",
+          "tooShort": "Se encontró muy poca voz en esta grabación.",
+          "audioDeletedOn": "El audio se elimina el {{date}}."
         }
       }
     },

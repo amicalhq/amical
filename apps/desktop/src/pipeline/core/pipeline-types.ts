@@ -29,6 +29,8 @@ export interface TranscribeParams {
 export interface TranscriptionOutput {
   text: string;
   detectedLanguage?: string;
+  /** The local noise filter removed a part of the decoded text. */
+  filtered?: boolean;
 }
 
 export interface OpenTranscriptionSessionOptions {

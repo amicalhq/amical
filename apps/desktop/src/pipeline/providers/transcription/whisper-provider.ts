@@ -61,9 +61,18 @@ const SAMPLE_RATE = 16000;
 const SPEECH_PROBABILITY_THRESHOLD = 0.2;
 
 type LocalModel = {
+  id: string;
   path: string;
   engine: LocalSpeechEngine;
 };
+
+/** What one window of a recording is decoded with. */
+export interface TranscribeWindowContext {
+  languages?: string[];
+  vocabulary: string[];
+  /** The text before this window, for continuity. */
+  previousText?: string;
+}
 
 type WhisperSessionRuntime = {
   assertAvailable(): void;
@@ -349,6 +358,24 @@ export class WhisperProvider implements TranscriptionEngine {
     await this.initializeModel(model);
   }
 
+  /**
+   * Decodes one piece of audio outside a session, with the selected local
+   * model, else the best one that is downloaded. Gives the id of the model.
+   */
+  async transcribeWindow(
+    audio: Float32Array,
+    { languages, vocabulary, previousText }: TranscribeWindowContext,
+  ): Promise<TranscriptionOutput & { modelId: string }> {
+    this.assertNotDisposed();
+    const model = await this.resolveModel();
+    const output = await this.transcribeAudio(model, audio, {
+      languages,
+      vocabulary,
+      aggregatedTranscription: previousText,
+    });
+    return { ...output, modelId: model.id };
+  }
+
   private async initializeModel(model: LocalModel): Promise<void> {
     await this.resourceMutex.runExclusive(async () => {
       this.assertNotDisposed();
@@ -488,7 +515,11 @@ export class WhisperProvider implements TranscriptionEngine {
       });
     }
 
-    return { path: model.localPath, engine: localSpeechEngine(model.id) };
+    return {
+      id: model.id,
+      path: model.localPath,
+      engine: localSpeechEngine(model.id),
+    };
   }
 
   private assertNotDisposed(): void {

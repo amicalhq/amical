@@ -1072,7 +1072,17 @@
         "transcript": {
           "recording": "録音中",
           "waitingForText": "話し始めると、ここにテキストが表示されます。",
-          "notAvailable": "文字起こしはまだ利用できません。"
+          "notAvailable": "文字起こしはまだ利用できません。",
+          "making": "文字起こしを作成中... {{percent}}%",
+          "dictationSlow": "文字起こしの作成中は、ディクテーションが遅くなることがあります。",
+          "waitingModel": "音声モデルが設定されていません。",
+          "speechSettings": "音声の設定",
+          "failed": "文字起こしを作成できませんでした。",
+          "audioMissing": "この録音の音声はこのデバイスにありません。",
+          "tryAgain": "再試行",
+          "noSpeech": "この録音には音声が見つかりませんでした。",
+          "tooShort": "この録音には音声がほとんど見つかりませんでした。",
+          "audioDeletedOn": "音声は{{date}}に削除されます。"
         }
       }
     },

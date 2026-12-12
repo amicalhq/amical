@@ -546,6 +546,13 @@ export const noteRecordings = sqliteTable(
       .notNull(),
     // "capturing" | "on_device" | "uploaded" | "deleted"; open text.
     audioState: text("audio_state").notNull(),
+    // When the audio of a local recording is deleted from the device.
+    audioDeleteAfterMs: integer("audio_delete_after_ms"),
+    // The pauses of the capture, for clock times: atMs = where on the
+    // recording timeline, pausedMs = how long. Set when the capture ends.
+    pauses: text("pauses", { mode: "json" }).$type<
+      { atMs: number; pausedMs: number }[]
+    >(),
   },
   (table) => [index("note_recordings_note_id_idx").on(table.noteId)],
 );
@@ -566,6 +573,13 @@ export const noteTranscripts = sqliteTable(
     outcome: text("outcome"),
     language: text("language"),
     errorCode: text("error_code"),
+    // Local transcript: the ids of the speech models that made it, in order.
+    engines: text("engines", { mode: "json" }).$type<string[]>(),
+    // Local transcript: the audio of each track that is done; a run that
+    // stopped continues there.
+    processedMs: text("processed_ms", { mode: "json" }).$type<
+      Partial<Record<"mic" | "system", number>>
+    >(),
     updatedAtMs: integer("updated_at_ms").notNull(),
   },
   (table) => [primaryKey({ columns: [table.recordingId, table.rev] })],
@@ -584,6 +598,8 @@ export const noteTranscriptSegments = sqliteTable(
     endMs: integer("end_ms"),
     text: text("text").notNull(),
     language: text("language"),
+    // Local transcript: the id of the speech model that made this segment.
+    engine: text("engine"),
   },
   (table) => [
     primaryKey({ columns: [table.recordingId, table.rev, table.seq] }),

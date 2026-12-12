@@ -1062,7 +1062,17 @@
         "transcript": {
           "recording": "正在录音",
           "waitingForText": "有人说话时，文字会显示在这里。",
-          "notAvailable": "转写内容尚不可用。"
+          "notAvailable": "转写内容尚不可用。",
+          "making": "正在生成转写内容… {{percent}}%",
+          "dictationSlow": "生成转写内容期间，听写速度可能会变慢。",
+          "waitingModel": "尚未设置语音模型。",
+          "speechSettings": "语音设置",
+          "failed": "无法生成转写内容。",
+          "audioMissing": "这段录音的音频不在此设备上。",
+          "tryAgain": "重试",
+          "noSpeech": "这段录音中没有找到语音。",
+          "tooShort": "这段录音中只找到很少的语音。",
+          "audioDeletedOn": "音频将于 {{date}} 删除。"
         }
       }
     },

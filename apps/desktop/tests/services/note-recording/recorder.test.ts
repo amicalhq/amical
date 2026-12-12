@@ -116,6 +116,10 @@ describe("note recorder", () => {
     expect(loudMs(files, "mic")).toBeCloseTo(960, -1);
     // 720 ms before, 480 ms after, and at most the start of the helper.
     expect(files.captureEndBytes).toBeLessThanOrEqual(1440 * 32);
+    // Where the pause was and how long, for the clock times after it.
+    expect(files.pauses).toHaveLength(1);
+    expect(files.pauses[0]!.atMs).toBeCloseTo(paused / 32, -1);
+    expect(files.pauses[0]!.pausedMs).toBeGreaterThanOrEqual(1500);
   });
 
   it("starts the helper again when it fails; the dropout is silence", async () => {
