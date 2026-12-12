@@ -445,6 +445,18 @@
       }
     }
   },
+  "noteRecording": {
+    "you": "나",
+    "others": "상대방",
+    "paused": "일시 중지됨",
+    "restarting": "오디오를 다시 시작하는 중…",
+    "finishing": "마무리하는 중…",
+    "listening": "듣는 중…",
+    "noLiveText": "실시간 텍스트가 일시 중지되었습니다. 녹음은 계속됩니다.",
+    "pause": "일시 중지",
+    "resume": "다시 시작",
+    "stop": "중지"
+  },
   "settings": {
     "nav": {
       "notes": {

@@ -442,6 +442,18 @@
       }
     }
   },
+  "noteRecording": {
+    "you": "You",
+    "others": "Others",
+    "paused": "Paused",
+    "restarting": "Restarting audio…",
+    "finishing": "Finishing…",
+    "listening": "Listening…",
+    "noLiveText": "Live text is paused. Still recording.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "stop": "Stop"
+  },
   "settings": {
     "nav": {
       "notes": {
