@@ -1072,7 +1072,17 @@
         "transcript": {
           "recording": "녹음 중",
           "waitingForText": "대화가 시작되면 여기에 텍스트가 표시됩니다.",
-          "notAvailable": "스크립트는 아직 사용할 수 없습니다."
+          "notAvailable": "스크립트는 아직 사용할 수 없습니다.",
+          "making": "스크립트를 만드는 중... {{percent}}%",
+          "dictationSlow": "스크립트를 만드는 동안 받아쓰기가 느려질 수 있습니다.",
+          "waitingModel": "설정된 음성 모델이 없습니다.",
+          "speechSettings": "음성 설정",
+          "failed": "스크립트를 만들지 못했습니다.",
+          "audioMissing": "이 녹음의 오디오가 이 기기에 없습니다.",
+          "tryAgain": "다시 시도",
+          "noSpeech": "이 녹음에서 음성을 찾지 못했습니다.",
+          "tooShort": "이 녹음에서 음성을 거의 찾지 못했습니다.",
+          "audioDeletedOn": "오디오는 {{date}}에 삭제됩니다."
         }
       }
     },

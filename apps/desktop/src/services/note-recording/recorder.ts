@@ -57,6 +57,8 @@ export class NoteRecorder {
   private readonly peaks = new Map<NoteTrack, number>();
   private readonly pending = new Map<NoteTrack, Uint8Array[]>();
   private fiber: Fiber.Fiber<void> | null = null;
+  /** The pause that runs: its place on the timeline and when it started. */
+  private openPause: { atMs: number; startedAt: number } | null = null;
 
   constructor(private readonly options: NoteRecorderOptions) {
     this.tracks = tracksForMode(options.mode);
@@ -115,6 +117,15 @@ export class NoteRecorder {
         const changed = Deferred.await(this.desiredChanged);
         if (this.isDesired("paused")) {
           this.state = "paused";
+          if (this.timeline) {
+            const { timeline } = this;
+            this.openPause = {
+              atMs: Math.max(
+                ...this.tracks.map((track) => timeline.positionMs(track)),
+              ),
+              startedAt: Date.now(),
+            };
+          }
           yield* changed;
           continue;
         }
@@ -193,6 +204,11 @@ export class NoteRecorder {
         this.pending.set(track, chunks);
       });
       Deferred.doneUnsafe(this.started, Effect.succeed(this.files));
+    }
+    if (this.openPause) {
+      const { atMs, startedAt } = this.openPause;
+      this.openPause = null;
+      this.files.addPause({ atMs, pausedMs: Date.now() - startedAt });
     }
     this.timeline!.startSession();
     this.state = "recording";

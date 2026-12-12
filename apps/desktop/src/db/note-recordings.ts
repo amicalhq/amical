@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { db } from "./index";
 import {
   noteRecordings,
@@ -6,7 +6,10 @@ import {
   type NewNoteRecording,
   type NoteRecording,
 } from "./schema";
-import { deleteTranscriptsOfRecordings } from "./note-transcripts";
+import {
+  deleteTranscriptsOfRecordings,
+  failLocalTranscriptWithoutAudio,
+} from "./note-transcripts";
 import { visibleNotesWhere, visibleOwnerWhere } from "./settings-sync/notes";
 import type { SyncDatabase } from "./settings-sync/types";
 
@@ -37,12 +40,13 @@ export function insertNoteRecording(row: NewNoteRecording): boolean {
   });
 }
 
+/** audioDeleteAfterMs: when the audio of a local recording is deleted. */
 export function setNoteRecordingCaptureEnded(
   id: string,
-  durationMs: number | null,
+  ended: Pick<NoteRecording, "durationMs" | "audioDeleteAfterMs" | "pauses">,
 ): void {
   db.update(noteRecordings)
-    .set({ audioState: "on_device", durationMs })
+    .set({ audioState: "on_device", ...ended })
     .where(eq(noteRecordings.id, id))
     .run();
 }
@@ -75,6 +79,47 @@ export function getNoteRecording(id: string): NoteRecording | null {
       .where(and(eq(noteRecordings.id, id), ownedWhere()))
       .get() ?? null
   );
+}
+
+/** The local recordings with audio on this device, oldest first. */
+export function listLocalRecordingsOnDevice(): NoteRecording[] {
+  return db
+    .select()
+    .from(noteRecordings)
+    .where(
+      and(
+        eq(noteRecordings.processing, "local"),
+        eq(noteRecordings.audioState, "on_device"),
+        ownedWhere(),
+      ),
+    )
+    .orderBy(asc(noteRecordings.startedAtMs), asc(noteRecordings.id))
+    .all();
+}
+
+/** The recordings of every owner whose audio is to be deleted now. */
+export function listNoteRecordingsWithDueAudio(nowMs: number): NoteRecording[] {
+  return db
+    .select()
+    .from(noteRecordings)
+    .where(
+      and(
+        eq(noteRecordings.audioState, "on_device"),
+        lte(noteRecordings.audioDeleteAfterMs, nowMs),
+      ),
+    )
+    .all();
+}
+
+/** The audio was deleted by the retention rule. */
+export function setNoteRecordingAudioDeleted(id: string): void {
+  db.transaction((tx) => {
+    tx.update(noteRecordings)
+      .set({ audioState: "deleted" })
+      .where(eq(noteRecordings.id, id))
+      .run();
+    failLocalTranscriptWithoutAudio(tx, id);
+  });
 }
 
 /** The rows of every owner, for the repair at load. Not for display. */

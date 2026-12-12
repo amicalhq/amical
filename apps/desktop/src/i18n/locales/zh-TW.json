@@ -1072,7 +1072,17 @@
         "transcript": {
           "recording": "錄音中",
           "waitingForText": "有人說話時，文字會顯示在這裡。",
-          "notAvailable": "逐字稿尚未提供。"
+          "notAvailable": "逐字稿尚未提供。",
+          "making": "正在製作逐字稿... {{percent}}%",
+          "dictationSlow": "製作逐字稿期間，聽寫速度可能會變慢。",
+          "waitingModel": "尚未設定語音模型。",
+          "speechSettings": "語音設定",
+          "failed": "無法製作逐字稿。",
+          "audioMissing": "這段錄音的音訊不在這部裝置上。",
+          "tryAgain": "重試",
+          "noSpeech": "這段錄音中找不到語音。",
+          "tooShort": "這段錄音中只找到很少的語音。",
+          "audioDeletedOn": "音訊將於 {{date}} 刪除。"
         }
       }
     },

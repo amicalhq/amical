@@ -1069,7 +1069,17 @@
         "transcript": {
           "recording": "Recording",
           "waitingForText": "Text shows here as people speak.",
-          "notAvailable": "The transcript is not available yet."
+          "notAvailable": "The transcript is not available yet.",
+          "making": "Making the transcript... {{percent}}%",
+          "dictationSlow": "Dictation can be slower while the transcript is made.",
+          "waitingModel": "No speech model is set.",
+          "speechSettings": "Speech settings",
+          "failed": "The transcript could not be made.",
+          "audioMissing": "The audio of this recording is not on this device.",
+          "tryAgain": "Try again",
+          "noSpeech": "No speech was found in this recording.",
+          "tooShort": "Only a little speech was found in this recording.",
+          "audioDeletedOn": "The audio is deleted on {{date}}."
         }
       }
     },

@@ -1,8 +1,12 @@
 import {
   TranscribeContext,
   TranscriptionEngine,
+  type TranscriptionOutput,
 } from "../pipeline/core/pipeline-types";
-import { WhisperProvider } from "../pipeline/providers/transcription/whisper-provider";
+import {
+  WhisperProvider,
+  type TranscribeWindowContext,
+} from "../pipeline/providers/transcription/whisper-provider";
 import { LocalLlamaEngine } from "../pipeline/providers/formatting/local-llama-engine";
 import { AmicalCloudProvider } from "../pipeline/providers/transcription/amical-cloud-provider";
 import { ModelService } from "../services/model-service";
@@ -15,6 +19,8 @@ import { logger } from "../main/logger";
 import { reportWorkerFailure } from "../main/telemetry/worker-failure";
 import type { WorkerFailureHandler } from "../pipeline/utils/simple-fork-wrapper";
 import { VADService } from "./vad-service";
+import { NOTE_VAD_BATCH_FRAMES } from "./meeting-notes/window-planner";
+import { isLocalModelSupported } from "../utils/os-version";
 import { Mutex } from "async-mutex";
 import { dialog } from "electron";
 import {
@@ -170,6 +176,8 @@ export class TranscriptionService {
   private readonly createFormattingProvider: FormattingProviderFactory;
   private activeLiveSession: LiveTranscriptionSession | null = null;
   private historyRetryInProgress = false;
+  /** Note windows that wait until no dictation and no history retry runs. */
+  private noteWindowWaiters: (() => void)[] = [];
   private vadService: VADService | null;
   private settingsService: SettingsService;
   private vadLock: TokenLock;
@@ -1031,6 +1039,7 @@ export class TranscriptionService {
     }
     if (this.activeLiveSession === liveSession) {
       this.activeLiveSession = null;
+      this.wakeNoteWindows();
     }
   }
 
@@ -1272,6 +1281,7 @@ export class TranscriptionService {
       });
     } finally {
       this.historyRetryInProgress = false;
+      this.wakeNoteWindows();
     }
   }
 
@@ -1300,6 +1310,64 @@ export class TranscriptionService {
     await withLockPromise(this.vadLock, async () => {
       this.vadService?.reset();
     });
+  }
+
+  /**
+   * The local speech model that decodes a window of a meeting recording now:
+   * the selected one, else the best one on the device. Null = none.
+   */
+  async noteSpeechModelId(): Promise<string | null> {
+    if (!isLocalModelSupported()) return null;
+    return (await this.modelService.getBestAvailableModel())?.id ?? null;
+  }
+
+  /**
+   * Decodes one window of a meeting recording. The decode starts only when no
+   * dictation and no history retry is active. A dictation that starts during
+   * the decode waits for this one window, so the caller keeps windows short.
+   */
+  async transcribeNoteWindow(
+    audio: Float32Array,
+    context: TranscribeWindowContext,
+  ): Promise<TranscriptionOutput & { modelId: string }> {
+    while (this.dictationOrRetryActive()) {
+      await new Promise<void>((resolve) => {
+        this.noteWindowWaiters.push(resolve);
+      });
+    }
+    return this.whisperEngine.transcribeWindow(audio, context);
+  }
+
+  /**
+   * Speech probabilities for frames of a meeting recording. A dictation
+   * needs the VAD state between its chunks, so while a dictation or a
+   * history retry is active this gives "busy" and leaves the state as it is.
+   * Scores NOTE_VAD_BATCH_FRAMES frames at most, so a dictation that starts
+   * waits only a short time for the lock.
+   */
+  async scoreNoteFrames(frames: Float32Array[]): Promise<number[] | "busy"> {
+    return withLockPromise(this.vadLock, async () => {
+      if (this.dictationOrRetryActive()) return "busy";
+      const batch = frames.slice(0, NOTE_VAD_BATCH_FRAMES);
+      if (!this.vadService) return batch.map(() => 1);
+      this.vadService.reset();
+      const probabilities: number[] = [];
+      for (const frame of batch) {
+        const result = await this.vadService.processAudioFrame(frame);
+        probabilities.push(result.probability);
+      }
+      return probabilities;
+    });
+  }
+
+  private dictationOrRetryActive(): boolean {
+    return this.activeLiveSession !== null || this.historyRetryInProgress;
+  }
+
+  private wakeNoteWindows(): void {
+    const waiters = this.noteWindowWaiters;
+    this.noteWindowWaiters = [];
+    for (const wake of waiters) wake();
   }
 
   /**

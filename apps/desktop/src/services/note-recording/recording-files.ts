@@ -1,11 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import { app } from "electron";
 import { z } from "zod";
 import { logger } from "../../main/logger";
 import type { RecordingMode } from "../meeting-notes/recording-mode";
 import { PCM_ALIGNMENT_MS, PCM_BYTES_PER_MS, type NoteTrack } from "./types";
 
+/** The folder of all recordings, in the user data folder of the app. */
+export const noteRecordingsDir = (): string =>
+  path.join(app.getPath("userData"), "note-recordings");
 const METADATA_FILE = "recording.json";
 const ALIGNMENT_BYTES = PCM_ALIGNMENT_MS * PCM_BYTES_PER_MS;
 
@@ -34,10 +38,18 @@ const MetadataSchema = z.object({
     .nullable(),
   /** All windows and the end are on the server; only the status is polled. */
   uploaded: z.boolean(),
+  /**
+   * The pauses of the capture: atMs = where on the recording timeline,
+   * pausedMs = how long. Absent = none, also in files that are older.
+   */
+  pauses: z
+    .array(z.object({ atMs: z.number(), pausedMs: z.number() }))
+    .optional(),
 });
 
 type RecordingMetadata = z.infer<typeof MetadataSchema>;
 export type NoteSpec = RecordingMetadata["spec"];
+export type PauseMark = NonNullable<RecordingMetadata["pauses"]>[number];
 
 const readAt = promisify(fs.read);
 
@@ -81,18 +93,28 @@ export class RecordingFiles {
     return new RecordingFiles(dir, metadata);
   }
 
+  /** One recording that an earlier run left. Throws when it is not there. */
+  static open(root: string, recordingId: string): RecordingFiles {
+    const dir = path.join(root, recordingId);
+    return new RecordingFiles(dir, readMetadata(dir));
+  }
+
+  /** The pauses of a recording; none when its folder is not there. */
+  static readPauses(root: string, recordingId: string): PauseMark[] {
+    try {
+      return readMetadata(path.join(root, recordingId)).pauses ?? [];
+    } catch {
+      return [];
+    }
+  }
+
   /** Every recording that an earlier run left; ends capture where needed. */
   static loadAll(root: string): RecordingFiles[] {
     if (!fs.existsSync(root)) return [];
     return fs.readdirSync(root).flatMap((name) => {
       const dir = path.join(root, name);
       try {
-        const files = new RecordingFiles(
-          dir,
-          MetadataSchema.parse(
-            JSON.parse(fs.readFileSync(path.join(dir, METADATA_FILE), "utf8")),
-          ),
-        );
+        const files = new RecordingFiles(dir, readMetadata(dir));
         if (files.captureEndBytes === null) files.endCapture();
         return [files];
       } catch (error) {
@@ -113,6 +135,11 @@ export class RecordingFiles {
   /** Deletes the folder of a recording that is not open. */
   static remove(root: string, recordingId: string): Promise<void> {
     return removeDir(path.join(root, recordingId));
+  }
+
+  /** As remove(), for a caller that cannot wait. */
+  static removeNow(root: string, recordingId: string): void {
+    fs.rmSync(path.join(root, recordingId), { recursive: true, force: true });
   }
 
   get recordingId(): string {
@@ -146,6 +173,10 @@ export class RecordingFiles {
 
   get uploaded(): boolean {
     return this.metadata.uploaded;
+  }
+
+  get pauses(): PauseMark[] {
+    return this.metadata.pauses ?? [];
   }
 
   capturedBytes(track: NoteTrack): number {
@@ -197,6 +228,10 @@ export class RecordingFiles {
     this.update({ uploaded: true });
   }
 
+  addPause(pause: PauseMark): void {
+    this.update({ pauses: [...this.pauses, pause] });
+  }
+
   close(): void {
     for (const { fd } of this.tracks.values()) fs.closeSync(fd);
   }
@@ -214,6 +249,12 @@ export class RecordingFiles {
 
 const removeDir = (dir: string) =>
   fs.promises.rm(dir, { recursive: true, force: true });
+
+function readMetadata(dir: string): RecordingMetadata {
+  return MetadataSchema.parse(
+    JSON.parse(fs.readFileSync(path.join(dir, METADATA_FILE), "utf8")),
+  );
+}
 
 function writeMetadata(dir: string, metadata: RecordingMetadata): void {
   const file = path.join(dir, METADATA_FILE);

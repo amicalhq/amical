@@ -17,6 +17,11 @@ import type {
 import { logger } from "../../main/logger";
 import { up } from "../../main/runtime/layer-helpers";
 import { AppScopeTag, NoteTranscriptStoreTag } from "../../main/runtime/tags";
+import {
+  noteRecordingsDir,
+  RecordingFiles,
+  type PauseMark,
+} from "../note-recording/recording-files";
 import type { TranscriptSegment } from "../note-recording/wire";
 
 // A long recording gives many segments; listeners get one event in this time.
@@ -37,8 +42,17 @@ interface NoteTranscriptStoreEvents {
 export interface NoteRecordingTranscript {
   recording: Pick<
     NoteRecording,
-    "id" | "processing" | "startedAtMs" | "durationMs" | "tracks" | "audioState"
-  >;
+    | "id"
+    | "processing"
+    | "startedAtMs"
+    | "durationMs"
+    | "tracks"
+    | "audioState"
+    | "audioDeleteAfterMs"
+  > & {
+    /** The pauses of the capture, for the clock time of a segment. */
+    pauses: PauseMark[];
+  };
   transcript:
     | (Pick<
         NoteTranscript,
@@ -46,6 +60,10 @@ export interface NoteRecordingTranscript {
       > & {
         /** The highest seq; 0 = no text yet. */
         lastSeq: number;
+        /** A local transcript that is being made: the part done, 0 to 1. */
+        progress: number | null;
+        /** Dictation can be slower while this transcript is made. */
+        dictationSlow: boolean;
       })
     | null;
 }
@@ -66,6 +84,17 @@ export class NoteTranscriptStore extends EventEmitter<NoteTranscriptStoreEvents>
     string,
     { timer: ReturnType<typeof setInterval>; pending: boolean }
   >();
+  /** Recordings whose local transcript run slows dictation down. */
+  private readonly slowRuns = new Set<string>();
+
+  /** pauseMarks: the pauses in the files of a recording that captures. */
+  constructor(
+    private readonly pauseMarks: (
+      recordingId: string,
+    ) => PauseMark[] = () => [],
+  ) {
+    super();
+  }
 
   static readonly Live: Layer.Layer<
     NoteTranscriptStoreTag,
@@ -75,7 +104,10 @@ export class NoteTranscriptStore extends EventEmitter<NoteTranscriptStoreEvents>
     NoteTranscriptStoreTag,
     Effect.gen(function* () {
       const appScope = yield* AppScopeTag;
-      const store = new NoteTranscriptStore();
+      const recordingsDir = noteRecordingsDir();
+      const store = new NoteTranscriptStore((recordingId) =>
+        RecordingFiles.readPauses(recordingsDir, recordingId),
+      );
       yield* Scope.addFinalizer(
         appScope,
         Effect.sync(() => store.close()),
@@ -90,8 +122,17 @@ export class NoteTranscriptStore extends EventEmitter<NoteTranscriptStoreEvents>
   forNote(noteId: string): NoteRecordingTranscript[] {
     const recordings = listNoteRecordings(noteId);
     const transcripts = listNoteTranscripts(recordings.map(({ id }) => id));
-    return recordings.map(
-      ({ id, processing, startedAtMs, durationMs, tracks, audioState }) => ({
+    return recordings.map((recording) => {
+      const {
+        id,
+        processing,
+        startedAtMs,
+        durationMs,
+        tracks,
+        audioState,
+        audioDeleteAfterMs,
+      } = recording;
+      return {
         recording: {
           id,
           processing,
@@ -99,14 +140,21 @@ export class NoteTranscriptStore extends EventEmitter<NoteTranscriptStoreEvents>
           durationMs,
           tracks,
           audioState,
+          audioDeleteAfterMs,
+          // The row gets the pauses when the capture ends.
+          pauses:
+            audioState === "capturing"
+              ? this.pauseMarks(id)
+              : (recording.pauses ?? []),
         },
-        transcript: shownTranscript(
+        transcript: this.shownTranscript(
+          recording,
           bestTranscript(
             transcripts.filter(({ recordingId }) => recordingId === id),
           ),
         ),
-      }),
-    );
+      };
+    });
   }
 
   /** A page of one transcript, in seq order. */
@@ -140,9 +188,53 @@ export class NoteTranscriptStore extends EventEmitter<NoteTranscriptStoreEvents>
     this.emitSegments({ noteId, recordingId, kind: "segments" });
   }
 
+  /** A local transcript run saved a step: more audio done, maybe more text. */
+  localStepSaved(change: {
+    noteId: string;
+    recordingId: string;
+    dictationSlow: boolean;
+  }): void {
+    const { noteId, recordingId, dictationSlow } = change;
+    if (dictationSlow) this.slowRuns.add(recordingId);
+    else this.slowRuns.delete(recordingId);
+    this.emitSegments({ noteId, recordingId, kind: "segments" });
+  }
+
+  /** The state of the local transcript of a recording changed. */
+  localStateChanged(noteId: string, recordingId: string): void {
+    this.slowRuns.delete(recordingId);
+    this.emit("changed", { noteId, recordingId, kind: "state" });
+  }
+
   close(): void {
     for (const { timer } of this.throttled.values()) clearInterval(timer);
     this.throttled.clear();
+  }
+
+  private shownTranscript(
+    { durationMs, tracks }: NoteRecording,
+    best: NoteTranscript | null,
+  ): NoteRecordingTranscript["transcript"] {
+    if (!best) return null;
+    const { recordingId, rev, origin, state, outcome, language, errorCode } =
+      best;
+    const running = origin === "local" && state === "running";
+    const audioMs = (durationMs ?? 0) * tracks.length;
+    const doneMs = Object.values(best.processedMs ?? {}).reduce(
+      (sum, ms) => sum + ms,
+      0,
+    );
+    return {
+      rev,
+      origin,
+      state,
+      outcome,
+      language,
+      errorCode,
+      lastSeq: lastTranscriptSeq(recordingId, rev),
+      progress: running && audioMs > 0 ? Math.min(1, doneMs / audioMs) : null,
+      dictationSlow: running && this.slowRuns.has(recordingId),
+    };
   }
 
   /** At once, then at most one event per interval while text comes. */
@@ -168,21 +260,4 @@ export class NoteTranscriptStore extends EventEmitter<NoteTranscriptStoreEvents>
     };
     this.throttled.set(recordingId, entry);
   }
-}
-
-function shownTranscript(
-  best: NoteTranscript | null,
-): NoteRecordingTranscript["transcript"] {
-  if (!best) return null;
-  const { recordingId, rev, origin, state, outcome, language, errorCode } =
-    best;
-  return {
-    rev,
-    origin,
-    state,
-    outcome,
-    language,
-    errorCode,
-    lastSeq: lastTranscriptSeq(recordingId, rev),
-  };
 }

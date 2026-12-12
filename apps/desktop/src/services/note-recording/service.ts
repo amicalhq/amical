@@ -1,11 +1,12 @@
 import { EventEmitter } from "node:events";
-import path from "node:path";
 import { app, systemPreferences } from "electron";
 import { Data, Effect, Exit, Fiber, Layer, Scope } from "effect";
 import { createEntityId } from "@amical/types";
 import {
   allNoteRecordings,
   insertNoteRecording,
+  listNoteRecordingsWithDueAudio,
+  setNoteRecordingAudioDeleted,
   setNoteRecordingAudioState,
   setNoteRecordingCaptureEnded,
   type RecordingAudioState,
@@ -45,7 +46,11 @@ import {
 } from "./note-upload";
 import { NoteRecorder, type CaptureStatus } from "./recorder";
 import { noteRecordingView, type NoteRecordingView } from "./recording-view";
-import { RecordingFiles, type NoteSpec } from "./recording-files";
+import {
+  noteRecordingsDir,
+  RecordingFiles,
+  type NoteSpec,
+} from "./recording-files";
 import { checkSystemAudioPermission } from "./system-audio-permission";
 import {
   errorMessage,
@@ -55,9 +60,13 @@ import {
 } from "./types";
 import { UploadGate } from "./upload-gate";
 
-const RECORDINGS_DIR = "note-recordings";
 const DEV_ENDPOINT = "http://localhost:5003";
 const NOTE_MISSING = "The note does not exist.";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// The audio of a local recording stays this long after capture; when its
+// transcript is final, the transcription service gives it a nearer date.
+const AUDIO_KEPT_WITHOUT_TRANSCRIPT_MS = 30 * DAY_MS;
 
 const endpointFromEnvironment = (): string =>
   process.env.NOTES_ENDPOINT ||
@@ -114,6 +123,10 @@ interface NoteRecordingEvents {
   "capture-ended": [NoteRecordingRef & { processing: RecordingProcessing }];
   /** The user deleted the note; the audio of the recording is deleted. */
   "recording-removed": [NoteRecordingRef];
+  /** The audio of a local recording was kept long enough and is deleted. */
+  "audio-deleted": [NoteRecordingRef];
+  /** What earlier runs left is open, and the index agrees with the folders. */
+  loaded: [];
 }
 
 /** Each of these changes the recordings of a note, or the one that runs. */
@@ -121,6 +134,7 @@ export const NOTE_RECORDING_CHANGE_EVENTS = [
   "recording-started",
   "capture-ended",
   "recording-removed",
+  "audio-deleted",
 ] as const;
 
 /**
@@ -143,6 +157,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   private starting = false;
   private userId: string | null = null;
   private loaded = false;
+  private audioSweep: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly options: NoteRecordingServiceOptions) {
     super();
@@ -180,7 +195,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
           ),
         ),
         auth: makeUploadAuth(authService),
-        rootDir: path.join(app.getPath("userData"), RECORDINGS_DIR),
+        rootDir: noteRecordingsDir(),
         client: () => ({
           endpoint: endpointFromEnvironment(),
           userAgent: getUserAgent(),
@@ -254,6 +269,11 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
 
   isLocalEnabled(): boolean {
     return this.options.isLocalEnabled();
+  }
+
+  /** load() is done: the "loaded" event was sent. */
+  get isLoaded(): boolean {
+    return this.loaded;
   }
 
   /** Records into a note that the user sees, in every sign-in state. */
@@ -359,6 +379,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   shutdown(): Effect.Effect<void> {
     return Effect.gen({ self: this }, function* () {
       yield* this.stop();
+      if (this.audioSweep) clearInterval(this.audioSweep);
       yield* Scope.close(this.scope, Exit.void);
       for (const { files } of this.entries.values()) files.close();
       this.entries.clear();
@@ -429,7 +450,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
               this.gate.setRecording(null);
               setNoteRecordingCaptureEnded(
                 recording.recordingId,
-                durationMs(files),
+                captureEnded(files),
               );
               // No upload keeps the files of a local recording open.
               if (processing !== "cloud") files.close();
@@ -444,13 +465,15 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   /** Opens what earlier runs left, and makes the index agree with the folders. */
   private load(): void {
     const { rootDir } = this.options;
+    this.sweepAudio();
+    this.audioSweep = setInterval(() => this.sweepAudio(), DAY_MS);
     const owner = noteOwnerAccountId();
     const rows = new Map(allNoteRecordings().map((row) => [row.id, row]));
     for (const files of RecordingFiles.loadAll(rootDir)) {
       const row = rows.get(files.recordingId);
       // The app ended during capture; loadAll has ended the capture.
       if (row?.audioState === "capturing") {
-        setNoteRecordingCaptureEnded(row.id, durationMs(files));
+        setNoteRecordingCaptureEnded(row.id, captureEnded(files));
       }
       // Without a note, a folder stays only for another owner or for the
       // upload rule.
@@ -468,8 +491,18 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       const onDevice =
         row.audioState === "capturing" || row.audioState === "on_device";
       if (onDevice && !RecordingFiles.exists(rootDir, row.id)) {
-        setNoteRecordingAudioState(row.id, "deleted");
+        setNoteRecordingAudioDeleted(row.id);
       }
+    }
+    this.emit("loaded");
+  }
+
+  /** Deletes the audio that was kept long enough; for every owner. */
+  private sweepAudio(): void {
+    for (const { id, noteId } of listNoteRecordingsWithDueAudio(Date.now())) {
+      RecordingFiles.removeNow(this.options.rootDir, id);
+      setNoteRecordingAudioDeleted(id);
+      this.emit("audio-deleted", { recordingId: id, noteId });
     }
   }
 
@@ -485,9 +518,11 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       accountId: files.ownerAccountId,
       processing: files.processing,
       startedAtMs: spec.startedAtUnixMs,
-      durationMs: durationMs(files),
       tracks: spec.tracks,
       audioState,
+      ...(audioState === "on_device"
+        ? captureEnded(files)
+        : { durationMs: durationMs(files), pauses: files.pauses }),
     });
   }
 
@@ -555,6 +590,17 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
 
 const startFailed = (message: string) =>
   Effect.fail(new NoteRecordingFailed({ message }));
+
+/** The index fields of a recording whose capture ends now. */
+const captureEnded = (files: RecordingFiles) => ({
+  durationMs: durationMs(files),
+  // The audio of a local recording is deleted after this date.
+  audioDeleteAfterMs:
+    files.processing === "local"
+      ? Date.now() + AUDIO_KEPT_WITHOUT_TRANSCRIPT_MS
+      : null,
+  pauses: files.pauses,
+});
 
 const durationMs = ({ captureEndBytes }: RecordingFiles): number | null =>
   captureEndBytes === null ? null : captureEndBytes / PCM_BYTES_PER_MS;

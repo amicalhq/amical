@@ -1072,7 +1072,17 @@
         "transcript": {
           "recording": "Aufnahme läuft",
           "waitingForText": "Der Text erscheint hier, sobald jemand spricht.",
-          "notAvailable": "Das Transkript ist noch nicht verfügbar."
+          "notAvailable": "Das Transkript ist noch nicht verfügbar.",
+          "making": "Transkript wird erstellt... {{percent}} %",
+          "dictationSlow": "Das Diktieren kann langsamer sein, solange das Transkript erstellt wird.",
+          "waitingModel": "Es ist kein Spracherkennungsmodell eingerichtet.",
+          "speechSettings": "Einstellungen für Spracherkennung",
+          "failed": "Das Transkript konnte nicht erstellt werden.",
+          "audioMissing": "Das Audio dieser Aufnahme ist nicht auf diesem Gerät.",
+          "tryAgain": "Erneut versuchen",
+          "noSpeech": "In dieser Aufnahme wurde keine Sprache gefunden.",
+          "tooShort": "In dieser Aufnahme wurde nur wenig Sprache gefunden.",
+          "audioDeletedOn": "Das Audio wird am {{date}} gelöscht."
         }
       }
     },

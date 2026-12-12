@@ -148,6 +148,13 @@
       "when": 1797076889193,
       "tag": "0020_note_transcripts",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797085922211,
+      "tag": "0021_local_note_transcripts",
+      "breakpoints": true
     }
   ]
 }
