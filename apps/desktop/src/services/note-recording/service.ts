@@ -18,6 +18,7 @@ import {
   AppScopeTag,
   AuthServiceTag,
   NoteRecordingServiceTag,
+  NoteTranscriptStoreTag,
   RemoteConfigServiceTag,
   SettingsServiceTag,
 } from "../../main/runtime/tags";
@@ -85,6 +86,7 @@ export interface NoteRecordingServiceOptions {
   chooseMode: Effect.Effect<CaptureMode, NoteRecordingFailed>;
   openCapture: OpenCapture;
   timings: NoteUploadTimings;
+  transcript: NoteUploadDeps["transcript"];
 }
 
 /** The upload of a cloud recording. A local recording has none. */
@@ -114,6 +116,13 @@ interface NoteRecordingEvents {
   "recording-removed": [NoteRecordingRef];
 }
 
+/** Each of these changes the recordings of a note, or the one that runs. */
+export const NOTE_RECORDING_CHANGE_EVENTS = [
+  "recording-started",
+  "capture-ended",
+  "recording-removed",
+] as const;
+
 /**
  * Records meetings into notes. A cloud recording is uploaded only while the
  * user who made it is signed in, also in a later run of the app. A local
@@ -128,7 +137,9 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   /** Ends when the capture end of the current recording is saved. */
   private captureEnd: Fiber.Fiber<void> | null = null;
   /** The recording that view() shows: the current one, or else the last one. */
-  private viewed: NoteRecordingRef | null = null;
+  private viewed:
+    | (NoteRecordingRef & { processing: RecordingProcessing })
+    | null = null;
   private starting = false;
   private userId: string | null = null;
   private loaded = false;
@@ -140,7 +151,11 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   static readonly Live: Layer.Layer<
     NoteRecordingServiceTag,
     never,
-    AuthServiceTag | SettingsServiceTag | RemoteConfigServiceTag | AppScopeTag
+    | AuthServiceTag
+    | SettingsServiceTag
+    | RemoteConfigServiceTag
+    | NoteTranscriptStoreTag
+    | AppScopeTag
   > = Layer.effect(
     NoteRecordingServiceTag,
     Effect.gen(function* () {
@@ -148,6 +163,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       const authService = yield* AuthServiceTag;
       const settingsService = yield* SettingsServiceTag;
       const remoteConfigService = yield* RemoteConfigServiceTag;
+      const transcript = yield* NoteTranscriptStoreTag;
       const appScope = yield* AppScopeTag;
 
       const isLocalEnabled = () =>
@@ -178,6 +194,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         chooseMode,
         openCapture: openAudioCapture,
         timings: NOTE_UPLOAD_TIMINGS,
+        transcript,
       });
 
       const notesService = NotesService.getInstance();
@@ -284,17 +301,17 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   /** The recording whose capture runs now. */
   current(): NoteRecordingRef | null {
     const { viewed, recorder } = this;
-    return viewed && recorder?.recordingId === viewed.recordingId
-      ? viewed
-      : null;
+    if (!viewed || recorder?.recordingId !== viewed.recordingId) return null;
+    return { recordingId: viewed.recordingId, noteId: viewed.noteId };
   }
 
   view(): NoteRecordingView | null {
     const { viewed, recorder } = this;
     if (!viewed) return null;
-    const { recordingId, noteId } = viewed;
+    const { recordingId, noteId, processing } = viewed;
     return noteRecordingView(
       noteId,
+      processing,
       recorder?.recordingId === recordingId ? recorder.status() : null,
       this.entries.get(recordingId)?.upload.status() ?? null,
     );
@@ -395,7 +412,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         Effect.catchTag("CaptureFailed", ({ message }) => startFailed(message)),
       );
       const recording = { recordingId: files.recordingId, noteId };
-      this.viewed = recording;
+      this.viewed = { ...recording, processing };
       if (processing === "cloud") {
         const entry = this.addEntry(files);
         this.gate.setRecording(() => entry.upload.liveWaitMs());
@@ -475,10 +492,16 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   }
 
   private addEntry(files: RecordingFiles): Entry {
-    const { auth, client, timings } = this.options;
+    const { auth, client, timings, transcript } = this.options;
     const entry: Entry = {
       files,
-      upload: new NoteUpload(files, { auth, client, timings, gate: this.gate }),
+      upload: new NoteUpload(files, {
+        auth,
+        client,
+        timings,
+        transcript,
+        gate: this.gate,
+      }),
       fiber: null,
       denied: false,
     };

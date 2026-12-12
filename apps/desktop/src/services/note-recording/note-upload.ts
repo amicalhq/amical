@@ -1,5 +1,6 @@
 import { Effect, Semaphore, type Scope } from "effect";
 import { logger } from "../../main/logger";
+import type { NoteTranscriptStore } from "../meeting-notes/transcript-store";
 import {
   isUnauthenticated,
   NoteConnection,
@@ -50,6 +51,11 @@ export interface NoteUploadDeps {
   readonly auth: NoteUploadAuth;
   readonly gate: UploadGate;
   readonly timings: NoteUploadTimings;
+  /** Keeps the live text, so that it is there after the upload and a restart. */
+  readonly transcript: Pick<
+    NoteTranscriptStore,
+    "lastLiveSeq" | "writeLiveSegment"
+  >;
 }
 
 /**
@@ -304,8 +310,12 @@ export class NoteUpload {
         Effect.sync(() => connection.openStream(token)),
         (stream) => Effect.sync(() => stream.cancel()),
       );
+      // From the store: the segments of this run are not all the text.
       call.write(
-        encodeOpen(this.files.spec, Math.max(0, ...this.segments.keys())),
+        encodeOpen(
+          this.files.spec,
+          this.deps.transcript.lastLiveSeq(this.files.recordingId),
+        ),
       );
 
       let lastEventAt = now();
@@ -415,6 +425,10 @@ export class NoteUpload {
     }
     if (event.segment) {
       this.segments.set(event.segment.transcriptSeq, event.segment);
+      this.deps.transcript.writeLiveSegment(
+        this.files.recordingId,
+        event.segment,
+      );
       this.partials.delete(event.segment.track);
     }
   }

@@ -13,8 +13,10 @@ export function NoteRecordingWindow() {
   const pause = api.noteRecording.pause.useMutation();
   const resume = api.noteRecording.resume.useMutation();
   const stop = api.noteRecording.stop.useMutation();
+  const navigateMainWindow = api.widget.navigateMainWindow.useMutation();
 
-  const live = view?.live ?? true;
+  // Only a cloud recording has live text that can stop.
+  const live = view?.processing !== "cloud" || view.live;
   const [liveTextStopped, setLiveTextStopped] = useState(false);
   useEffect(() => {
     if (live) {
@@ -37,6 +39,9 @@ export function NoteRecordingWindow() {
       onPause={() => pause.mutate()}
       onResume={() => resume.mutate()}
       onStop={() => stop.mutate()}
+      onOpenNote={() =>
+        navigateMainWindow.mutate({ route: `/notes/${view.noteId}` })
+      }
     />
   );
 }

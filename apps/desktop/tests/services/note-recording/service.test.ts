@@ -12,9 +12,15 @@ import {
 } from "vitest";
 import { updateSettingsSection } from "../../../src/db/app-settings";
 import { createNote } from "../../../src/db/notes";
-import { noteRecordings, notes } from "../../../src/db/schema";
+import {
+  noteRecordings,
+  notes,
+  noteTranscripts,
+  noteTranscriptSegments,
+} from "../../../src/db/schema";
 import { pauseSyncSession } from "../../../src/db/sync";
 import type { RecordingMode } from "../../../src/services/meeting-notes/recording-mode";
+import { NoteTranscriptStore } from "../../../src/services/meeting-notes/transcript-store";
 import NotesService, {
   type NoteDeleted,
 } from "../../../src/services/notes-service";
@@ -48,6 +54,7 @@ describe("note recording service", () => {
   let capture: FakeCapture;
   let enabled: boolean;
   let cloudSpeech: boolean;
+  let transcripts: NoteTranscriptStore;
   const services: NoteRecordingService[] = [];
 
   beforeEach(async () => {
@@ -58,11 +65,13 @@ describe("note recording service", () => {
     capture = new FakeCapture();
     enabled = true;
     cloudSpeech = true;
+    transcripts = new NoteTranscriptStore();
   });
   afterEach(async () => {
     for (const service of services.splice(0)) {
       await Effect.runPromise(service.shutdown());
     }
+    transcripts.close();
     await harness.stop();
     await database.close();
   });
@@ -84,6 +93,7 @@ describe("note recording service", () => {
       hints: Effect.succeed({ languages: ["en"], vocabulary: ["word"] }),
       chooseMode: Effect.succeed("dual"),
       openCapture: capture.open,
+      transcript: transcripts,
       ...options,
     });
     services.push(service);
@@ -313,6 +323,51 @@ describe("note recording service", () => {
     expect(server.streams[0]!.batches.every(({ backfill }) => backfill)).toBe(
       true,
     );
+  });
+
+  it("keeps the live text, and a stream after a restart continues it", async () => {
+    const { server } = harness;
+    const first = makeService();
+    first.setUser(ALICE);
+    const noteId = await newNote();
+    const recordingId = await start(first, noteId);
+    capture.last.emit(1000);
+    await until(() => server.streams.length === 1, "stream");
+    const segment = { track: 1, startMs: 400, endMs: 900, text: "hello" };
+    server.addSegment(recordingId, { ...segment, transcriptSeq: 1 });
+    server.addSegment(recordingId, { ...segment, transcriptSeq: 2 });
+    // A segment that comes again replaces the one with its seq.
+    server.lastStream.send({
+      segment: { ...segment, transcriptSeq: 2, text: "hello there" },
+    });
+    const text = () =>
+      transcripts
+        .segments(recordingId, 0, { afterSeq: 0, limit: 10 })
+        .map(({ seq, track, startMs, endMs, text }) => ({
+          seq,
+          track,
+          startMs,
+          endMs,
+          text,
+        }));
+    await until(() => text()[1]?.text === "hello there", "stored text");
+    expect(text()).toEqual([
+      { seq: 1, track: "mic", startMs: 400, endMs: null, text: "hello" },
+      { seq: 2, track: "mic", startMs: 400, endMs: null, text: "hello there" },
+    ]);
+    expect(transcripts.forNote(noteId)).toMatchObject([
+      {
+        recording: { id: recordingId, processing: "cloud" },
+        transcript: { rev: 0, origin: "cloud_live", lastSeq: 2 },
+      },
+    ]);
+
+    // The next run has none of the text in memory.
+    await Effect.runPromise(first.shutdown());
+    const second = makeService();
+    second.setUser(ALICE);
+    await until(() => server.streams.length === 2, "second stream");
+    expect(server.streams[1]!.open.lastTranscriptSeq).toBe(2);
   });
 
   it("app restart after the upload: only the status is asked", async () => {
@@ -608,6 +663,13 @@ describe("note recording service", () => {
     const cloud = await start(service, noteId);
     capture.last.emit(1000);
     await until(() => server.streams.length === 1, "stream");
+    server.addSegment(cloud, {
+      transcriptSeq: 1,
+      track: 1,
+      startMs: 0,
+      text: "hello",
+    });
+    await until(() => transcripts.lastLiveSeq(cloud) === 1, "live text");
 
     await notes.deleteNote(noteId);
     await until(() => removed.length === 2, "removed recordings");
@@ -622,6 +684,8 @@ describe("note recording service", () => {
     expect(fs.existsSync(dir(local))).toBe(false);
     expect(fs.existsSync(dir(cloud))).toBe(false);
     expect(rows().map(({ id }) => id)).toEqual([kept]);
+    expect(database.db.select().from(noteTranscripts).all()).toEqual([]);
+    expect(database.db.select().from(noteTranscriptSegments).all()).toEqual([]);
     expect(fs.existsSync(dir(kept))).toBe(true);
     expect(service.status().recordings).toEqual([]);
     const calls = server.statusCalls.length;

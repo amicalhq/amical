@@ -89,6 +89,7 @@ import { ActivityReportingService } from "../../services/activity-reporting-serv
 import { UsageService } from "../../services/usage-service";
 import { WidgetFeedService } from "../../services/widget-feed-service";
 import { NoteRecordingService } from "../../services/note-recording/service";
+import { NoteTranscriptStore } from "../../services/meeting-notes/transcript-store";
 import { AuthService } from "../../services/auth-service";
 import { PostHogClient } from "../../services/posthog-client";
 import { TelemetryService } from "../../services/telemetry-service";
@@ -116,6 +117,7 @@ import {
   UsageServiceTag,
   WidgetFeedServiceTag,
   NoteRecordingServiceTag,
+  NoteTranscriptStoreTag,
   AuthServiceTag,
   PostHogClientTag,
   TelemetryServiceTag,
@@ -186,6 +188,7 @@ export const ServicesBundleLive: Layer.Layer<
   | UsageServiceTag
   | WidgetFeedServiceTag
   | NoteRecordingServiceTag
+  | NoteTranscriptStoreTag
   | PostHogClientTag
   | TelemetryServiceTag
   | FeatureFlagServiceTag
@@ -219,6 +222,7 @@ export const ServicesBundleLive: Layer.Layer<
       usageService: yield* UsageServiceTag,
       widgetFeedService: yield* WidgetFeedServiceTag,
       noteRecordingService: yield* NoteRecordingServiceTag,
+      noteTranscriptStore: yield* NoteTranscriptStoreTag,
       vadService: yield* VadServiceTag,
       nativeBridge: yield* NativeBridgeTag,
       autoUpdaterService: yield* AutoUpdaterServiceTag,
@@ -316,6 +320,7 @@ export const AppLive: Layer.Layer<
       // Converted services own their Live (class-static, colocated with the
       // implementation); this file only composes them.
       HistoryCleanupService.Live,
+      NoteTranscriptStore.Live,
     ),
   ),
   Layer.provideMerge(TelemetryService.Live),
