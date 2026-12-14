@@ -62,6 +62,9 @@ describe("remote formatters", () => {
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://compatible.test/v1/chat/completions");
+    const headers = new Headers(init.headers);
+    expect(headers.get("http-referer")).toBe(null);
+    expect(headers.get("x-title")).toBe(null);
     const body = JSON.parse(String(init.body));
     expect(body).toEqual(
       expect.objectContaining({ model: "test-model", max_tokens: 5000 }),
@@ -79,6 +82,9 @@ describe("remote formatters", () => {
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    const headers = new Headers(init.headers);
+    expect(headers.get("http-referer")).toBe("https://amical.ai");
+    expect(headers.get("x-title")).toBe("Amical");
     const body = JSON.parse(String(init.body));
     expect(body).toEqual(
       expect.objectContaining({ model: "test-model", max_tokens: 5000 }),
