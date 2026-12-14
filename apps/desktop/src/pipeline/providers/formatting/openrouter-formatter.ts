@@ -19,6 +19,8 @@ export class OpenRouterProvider implements FormattingProvider {
       apiKey: apiKey,
       headers: {
         "User-Agent": getUserAgent(),
+        "HTTP-Referer": "https://amical.ai",
+        "X-Title": "Amical",
       },
     });
 
