@@ -119,9 +119,10 @@ with GPU acceleration through Metal on macOS and Vulkan on Windows. Speed and
 accuracy depend on your hardware.
 
 **Add AI formatting with your own model.** Connect [Ollama](https://ollama.com)
-or an OpenAI-compatible server, such as [LM Studio](https://lmstudio.ai), in
-**Settings → AI Models**. Then turn on formatting in **Settings → Dictation**.
-You can also use a hosted provider, such as OpenRouter, with your own API key.
+or an OpenAI-compatible server, such as [LM Studio](https://lmstudio.ai) or
+[Rapid-MLX](https://github.com/raullenchai/Rapid-MLX), in **Settings → AI Models**.
+Then turn on formatting in **Settings → Dictation**. You can also use a hosted
+provider, such as OpenRouter, with your own API key.
 
 ## 🔰 Tech Stack
 
