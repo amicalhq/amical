@@ -511,8 +511,8 @@ export const notes = sqliteTable("notes", {
 });
 
 // One row per meeting recording of a note: the index that the recording
-// folders cannot give. No foreign key to notes: code deletes the rows of a
-// note in the transaction that deletes the note.
+// folders cannot give. No foreign key to notes: code marks the rows of a note
+// in the transaction that deletes the note.
 export const noteRecordings = sqliteTable(
   "note_recordings",
   {
@@ -528,7 +528,8 @@ export const noteRecordings = sqliteTable(
     tracks: text("tracks", { mode: "json" })
       .$type<("mic" | "system")[]>()
       .notNull(),
-    // "capturing" | "on_device" | "uploaded" | "deleted"; open text.
+    // "capturing" | "on_device" | "uploaded" | "deleted" | "removed"; open
+    // text. removed: the note was deleted, and the audio is to be deleted.
     audioState: text("audio_state").notNull(),
     // When the audio of a local recording is deleted from the device.
     audioDeleteAfterMs: integer("audio_delete_after_ms"),

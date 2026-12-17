@@ -99,22 +99,6 @@ const visibleNote = (noteId: string, database: SyncDatabase) =>
     .where(and(eq(notes.id, noteId), visibleNotesWhere()))
     .get();
 
-export type NoteStatus = "present" | "deleted" | "absent";
-
-/**
- * present: this user sees the note. deleted: no row, and sync knows of a
- * delete (done, or waiting to upload). absent: no row and no sign of a
- * delete, so the note can still come.
- */
-export function noteStatus(
-  noteId: string,
-  database: SyncDatabase = db,
-): NoteStatus {
-  if (visibleNote(noteId, database)) return "present";
-  const identity = syncIdentity("note", noteId);
-  return identity && isDeletedInSync(database, identity) ? "deleted" : "absent";
-}
-
 /** A new text that was made on this device: the row, and its upload. */
 function changeView(
   database: SyncDatabase,
@@ -275,7 +259,7 @@ function saveDeletedView(
   if (
     expectedRemoteVersion === remoteVersion ||
     waitingChange(database, identity) !== null ||
-    noteStatus(parseNoteViewSyncId(viewId).noteId, database) !== "present"
+    !visibleNote(parseNoteViewSyncId(viewId).noteId, database)
   )
     return { status: "deleted" };
   const nowMs = Date.now();

@@ -3,7 +3,7 @@ import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
 import {
   adoptNoteRecordings,
-  deleteServerRecordingsOfNote,
+  removeRecordingsOfNote,
 } from "../note-recordings";
 import { deleteViewsOfNote } from "../note-view-rows";
 import {
@@ -13,7 +13,7 @@ import {
   type NoteSyncPayload,
 } from "../schema";
 import { enqueueLocalMutation, forgetItems } from "./mutations";
-import { itemWhere } from "./query";
+import { isDeletedOnServer, itemWhere } from "./query";
 import type { SyncCollectionAdapter, SyncContext, SyncDatabase } from "./types";
 
 /** What sync knows of a note, or of a view of a note. */
@@ -134,7 +134,10 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
       database.delete(notes).where(where).run();
       const viewIds = deleteViewsOfNote(database, syncId);
       forgetItems(database, fence, "note_view", viewIds);
-      deleteServerRecordingsOfNote(database, syncId);
+      // Audio can have no other copy, so it goes only with a delete, and not
+      // because the server does not have the note.
+      if (isDeletedOnServer(database, { ...fence, collection: "note", syncId }))
+        removeRecordingsOfNote(database, syncId);
       return;
     }
     const values = {

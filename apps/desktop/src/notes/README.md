@@ -209,7 +209,8 @@ summary that it made. The device saves one that it made, an edit and a delete.
   on another device. An automatic result does not.
 - A delete also deletes a new AI result of the server that it meets, but not a text
   that another device made or edited.
-- A view goes with its note, also with an edit that was not uploaded.
+- A view goes with its note, also with an edit that was not uploaded. So do the
+  recordings and transcripts, also those that exist only on this device.
 
 ## Verification
 

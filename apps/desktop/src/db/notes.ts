@@ -3,7 +3,7 @@ import { db } from "./index";
 import { notes, type Note, type NewNote } from "./schema";
 
 import { noteDisplayTitle } from "../notes/title";
-import { deleteRecordingsOfNote } from "./note-recordings";
+import { removeRecordingsOfNote } from "./note-recordings";
 import { deleteRunsOfNote, deleteViewsOfNote } from "./note-view-rows";
 import {
   recordNoteMutation,
@@ -149,7 +149,7 @@ export async function updateNote(
   });
 }
 
-// Delete note; also the rows of its recordings, whose ids are returned
+// Delete note, with its views and recordings
 export async function deleteNote(id: string) {
   // Delete the note (yjs updates and metadata will be cascade deleted)
   return db.transaction((tx) => {
@@ -164,6 +164,7 @@ export async function deleteNote(id: string) {
     // delete: an edit on another device can win, and the note comes back.
     if (note.accountId) deleteRunsOfNote(tx, note.id);
     else deleteViewsOfNote(tx, note.id);
-    return { note, recordingIds: deleteRecordingsOfNote(tx, note.id) };
+    removeRecordingsOfNote(tx, note.id);
+    return note;
   });
 }

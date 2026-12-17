@@ -630,17 +630,20 @@ describe("note upload", () => {
     expect(server.streams).toHaveLength(1);
   });
 
-  it("NOTE_DELETED ends the recording", async () => {
-    const server = await setup();
-    const recording = harness.record();
-    server.openAnswers.push({
-      code: grpcStatus.FAILED_PRECONDITION,
-      reason: "NOTE_DELETED",
-    });
-    recording.startUpload();
-    expect(await recording.result()).toBe("deleted");
-    expect(server.streams).toHaveLength(1);
-  });
+  it.each(["NOTE_DELETED", "PARENT_NOTE_DELETED"])(
+    "%s ends the recording",
+    async (reason) => {
+      const server = await setup();
+      const recording = harness.record();
+      server.openAnswers.push({
+        code: grpcStatus.FAILED_PRECONDITION,
+        reason,
+      });
+      recording.startUpload();
+      expect(await recording.result()).toBe("deleted");
+      expect(server.streams).toHaveLength(1);
+    },
+  );
 
   it("NOTE_DELETED in a status answer ends the recording", async () => {
     const server = await setup();
@@ -655,15 +658,12 @@ describe("note upload", () => {
     expect(await recording.result()).toBe("deleted");
   });
 
-  it.each([
-    ["NOTE_ACCESS_DENIED", grpcStatus.PERMISSION_DENIED],
-    ["PARENT_NOTE_DELETED", grpcStatus.FAILED_PRECONDITION],
-  ])("%s stops and keeps the files", async (reason, code) => {
+  it("NOTE_ACCESS_DENIED stops and keeps the files", async () => {
     const server = await setup();
     const recording = harness.record();
     server.openAnswers.push({
-      code,
-      reason,
+      code: grpcStatus.PERMISSION_DENIED,
+      reason: "NOTE_ACCESS_DENIED",
     });
     recording.startUpload();
     expect(await recording.result()).toBe("denied");
