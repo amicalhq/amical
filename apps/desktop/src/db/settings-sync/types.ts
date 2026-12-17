@@ -115,6 +115,7 @@ export interface SyncCollectionAdapter<
       fence: SyncContext,
       key: string,
     ): string | null;
+    listKeys(database: SyncDatabase, fence: SyncContext): string[];
   };
 
   /** Needed with org scope: deletes the rows of all organizations except one. */

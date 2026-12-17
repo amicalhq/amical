@@ -95,6 +95,15 @@ function vocabularyOrSnippetAdapter<
           .get();
         return row?.id ?? null;
       },
+
+      listKeys(database, fence) {
+        return database
+          .select({ key: keyColumn })
+          .from(table)
+          .where(inScope(fence))
+          .all()
+          .map((row) => row.key);
+      },
     },
 
     listUnsynced(database, accountId) {

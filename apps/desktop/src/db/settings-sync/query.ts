@@ -37,7 +37,7 @@ export const outboxWhere = (identity: {
   scopeType: SyncScopeType;
   scopeId: string;
   collection: SyncCollection;
-  syncId: string;
+  syncId: string | AnyColumn;
 }) =>
   and(
     eq(syncOutbox.scopeType, identity.scopeType),

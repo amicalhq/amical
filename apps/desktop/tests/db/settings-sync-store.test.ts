@@ -28,7 +28,7 @@ import {
 } from "../../src/db/vocabulary";
 import { updateSettingsSection } from "../../src/db/app-settings";
 import { clearUserData } from "../../src/db/user-data";
-import { createSnippet } from "../../src/db/snippets";
+import { createSnippet, updateSnippet } from "../../src/db/snippets";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
 
@@ -639,6 +639,124 @@ describe("settings sync durable store", () => {
     ]);
   });
 
+  describe("when another item takes the name of a waiting rename", () => {
+    const RENAMED_ID = "77777777-7777-4777-8777-777777777777";
+    const OTHER_ID = "88888888-8888-4888-8888-888888888888";
+    const EDITED_ID = "99999999-9999-4999-8999-999999999999";
+    const item = (
+      syncId: string,
+      syncVersion: number,
+      trigger: string | null,
+    ): CanonicalSyncItem => ({
+      collection: "snippet",
+      syncId,
+      syncVersion,
+      payload: trigger === null ? null : { trigger, content: syncId },
+    });
+    const triggers = () =>
+      database
+        .select({ id: snippets.id, trigger: snippets.trigger })
+        .from(snippets)
+        .orderBy(snippets.trigger)
+        .all();
+
+    async function renameAndPull() {
+      const fence = await beginUserSyncSession("user-1", database);
+      await applyPullPage(fence, [item(RENAMED_ID, 1, "work")], 1, database);
+      await updateSnippet(RENAMED_ID, { trigger: "addr" });
+      await applyPullPage(fence, [item(OTHER_ID, 2, "addr")], 2, database);
+      return fence;
+    }
+
+    it("keeps the rename and uploads it", async () => {
+      const fence = await renameAndPull();
+
+      expect(triggers()).toEqual([{ id: RENAMED_ID, trigger: "addr" }]);
+      const heads = await capturePushHeads(fence, database);
+      expect(heads).toMatchObject([
+        {
+          syncId: RENAMED_ID,
+          headPayload: { trigger: "addr" },
+          headExpectedSyncVersion: 1,
+        },
+      ]);
+
+      await applyPushResults(
+        fence,
+        heads,
+        [{ status: "ok", syncId: RENAMED_ID, syncVersion: 4, applied: true }],
+        database,
+      );
+      await applyPullPage(
+        fence,
+        [item(OTHER_ID, 3, null), item(RENAMED_ID, 4, "addr")],
+        4,
+        database,
+      );
+      expect(triggers()).toEqual([{ id: RENAMED_ID, trigger: "addr" }]);
+    });
+
+    it("shows the other item if the server refuses the rename", async () => {
+      const fence = await renameAndPull();
+      const heads = await capturePushHeads(fence, database);
+      const server = item(RENAMED_ID, 3, "office");
+      await applyPushResults(
+        fence,
+        heads,
+        [
+          {
+            status: "conflict",
+            reason: "version_conflict",
+            syncId: RENAMED_ID,
+            canonical: server,
+          },
+        ],
+        database,
+      );
+      expect(await applyPullPage(fence, [server], 3, database)).toEqual([
+        { collection: "snippet", syncId: OTHER_ID },
+      ]);
+
+      expect(triggers()).toEqual([
+        { id: OTHER_ID, trigger: "addr" },
+        { id: RENAMED_ID, trigger: "office" },
+      ]);
+    });
+
+    it("shows only the newest of two hidden items with one name", async () => {
+      const fence = await renameAndPull();
+      await applyPullPage(fence, [item(EDITED_ID, 3, "home")], 3, database);
+      await updateSnippet(EDITED_ID, { content: "edited" });
+      const heads = await capturePushHeads(fence, database);
+      // On the server, the edited item took the name from the hidden one. The
+      // delete of the hidden one is not in the next page yet.
+      const server = new Map([
+        [RENAMED_ID, item(RENAMED_ID, 4, "office")],
+        [EDITED_ID, item(EDITED_ID, 6, "addr")],
+      ]);
+      const ordered = heads.toSorted((left) =>
+        left.syncId === EDITED_ID ? -1 : 1,
+      );
+      await applyPushResults(
+        fence,
+        ordered,
+        ordered.map(({ syncId }) => ({
+          status: "conflict",
+          reason: "version_conflict",
+          syncId,
+          canonical: server.get(syncId)!,
+        })),
+        database,
+      );
+      await applyPullPage(fence, [server.get(RENAMED_ID)!], 4, database);
+
+      expect(triggers()).toEqual([
+        { id: EDITED_ID, trigger: "addr" },
+        { id: RENAMED_ID, trigger: "office" },
+      ]);
+    });
+  });
+
   it("retains tombstone identity after a physical local delete", async () => {
     const fence = await beginUserSyncSession("user-1", database);
     const syncId = "22222222-2222-4222-8222-222222222222";
@@ -779,7 +897,7 @@ describe("settings sync durable store", () => {
 
     expect((await database.select().from(snippets))[0]).toMatchObject({
       trigger: "sig",
-      content: "Server",
+      content: "Local B",
     });
     expect((await database.select().from(syncOutbox))[0]).toMatchObject({
       syncId: head.syncId,

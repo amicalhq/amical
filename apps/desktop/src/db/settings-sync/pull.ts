@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "..";
 import { syncCollectionState, type SyncCollection } from "../schema";
 import { contextIsActive } from "./active-state";
-import { applyCanonicalItem } from "./canonical";
+import { applyCanonicalItem, showHiddenItems } from "./canonical";
 import { collectionWhere } from "./query";
 import { SETTINGS_SYNC_COLLECTIONS } from "../../constants/sync-collections";
 import { collectionSupportsScope } from "../../types/settings-sync";
@@ -29,6 +29,7 @@ export async function applyPullPages(
       for (const item of page.items) {
         if (applyCanonicalItem(tx, fence, item)) changed.push(item);
       }
+      changed.push(...showHiddenItems(tx, fence, page.collection));
       tx.update(syncCollectionState)
         .set({ cursor: page.cursor })
         .where(collectionWhere(fence, page.collection))

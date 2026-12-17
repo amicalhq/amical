@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { syncKeyOf } from "../../types/settings-sync";
 import {
@@ -81,26 +81,79 @@ function deletePending(
   database.delete(syncOutbox).where(outboxWhere(identity)).run();
 }
 
-/** Puts the server state of an item in its local table. */
+/**
+ * Puts the server state of an item in its local table. If a waiting change has
+ * its name, the item stays hidden: that change uploads later, and then the
+ * server deletes this item.
+ */
 function writeLocal(
   database: SyncDatabase,
   fence: SyncContext,
   collection: SyncCollection,
   syncId: string,
   payload: ReceivedPayload<SyncCollection> | null,
-  preserveCollidingPending = false,
 ): void {
   const adapter = SYNC_ADAPTERS[collection];
   const key = syncKeyOf(collection, payload);
   if (key !== null) {
     const owner = adapter.keyed!.findByKey(database, fence, key);
     if (owner !== null && owner !== syncId) {
-      if (!preserveCollidingPending)
-        deletePending(database, { ...fence, collection, syncId: owner });
-      adapter.write(database, fence, owner, null);
+      const isWaiting = findPending(database, {
+        ...fence,
+        collection,
+        syncId: owner,
+      });
+      adapter.write(database, fence, isWaiting ? syncId : owner, null);
+      if (isWaiting) return;
     }
   }
   adapter.write(database, fence, syncId, payload);
+}
+
+/**
+ * Shows the items that `writeLocal` hid, when the waiting change lost or gave up
+ * the name. Returns the items that it shows.
+ */
+export function showHiddenItems(
+  database: SyncDatabase,
+  fence: SyncContext,
+  collection: SyncCollection,
+): SyncItemRef[] {
+  const { keyed, write } = SYNC_ADAPTERS[collection];
+  if (!keyed) return [];
+  const usedKeys = new Set(keyed.listKeys(database, fence));
+  return (
+    database
+      .select({
+        syncId: syncItemState.syncId,
+        payload: syncItemState.acceptedPayload,
+      })
+      .from(syncItemState)
+      .leftJoin(
+        syncOutbox,
+        outboxWhere({ ...fence, collection, syncId: syncItemState.syncId }),
+      )
+      .where(
+        and(
+          eq(syncItemState.scopeType, fence.scopeType),
+          eq(syncItemState.scopeId, fence.scopeId),
+          eq(syncItemState.collection, collection),
+          isNotNull(syncItemState.acceptedPayload),
+          isNull(syncOutbox.syncId),
+        ),
+      )
+      // Until the next page arrives, two items can have one name. The newest one
+      // has it on the server.
+      .orderBy(desc(syncItemState.acceptedSyncVersion))
+      .all()
+      .flatMap(({ syncId, payload }) => {
+        const key = syncKeyOf(collection, payload)!;
+        if (usedKeys.has(key)) return [];
+        usedKeys.add(key);
+        write(database, fence, syncId, payload);
+        return [{ collection, syncId }];
+      })
+  );
 }
 
 /** Shows the last known server state of an item. */
@@ -277,7 +330,7 @@ export function applyCanonicalItem(
 
   setAcceptedState(database, identity, syncVersion, payload);
   deletePending(database, identity);
-  writeLocal(database, fence, collection, syncId, payload, preservePending);
+  writeLocal(database, fence, collection, syncId, payload);
   // Echoes and acknowledged local heads are no change. Only a remote change
   // advances the editor marker, independently of the accepted version.
   if (changed)
