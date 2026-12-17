@@ -117,11 +117,10 @@ export async function summarize(
   try {
     const text = await new SummaryRun(input).run();
     const { title, body } = splitTitle(text);
-    return {
-      status: "done",
-      content: cutAtSectionEnd(body),
-      suggestedTitle: title,
-    };
+    const content = cutAtSectionEnd(body);
+    // For example, a model that used all its output to think.
+    if (!content.trim()) throw new Error("The model wrote no summary");
+    return { status: "done", content, suggestedTitle: title };
   } catch (error) {
     if (error === STOPPED) return { status: "stopped" };
     if (error === OVERFLOW) {

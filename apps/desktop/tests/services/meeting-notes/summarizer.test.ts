@@ -30,9 +30,15 @@ function fakeClient(
     modelId?: string;
     tokensPerWord?: number;
     partWords?: number;
+    summary?: string;
   } = {},
 ): FakeClient {
-  const { modelId = "model-a", tokensPerWord = 1, partWords = 20 } = options;
+  const {
+    modelId = "model-a",
+    tokensPerWord = 1,
+    partWords = 20,
+    summary = "TITLE: Design sync\n\nThe team met.\n\n## Decisions\n\n* Ship it.",
+  } = options;
   const countTokens = async (text: string) => countWords(text) * tokensPerWord;
   const requests: GenerateRequest[] = [];
   return {
@@ -49,7 +55,7 @@ function fakeClient(
       requests.push(request);
       const index = requests.length;
       const text = request.system.startsWith("You write the summary")
-        ? "TITLE: Design sync\n\nThe team met.\n\n## Decisions\n\n* Ship it."
+        ? summary
         : `- part${index} ${words(partWords)}`;
       return {
         text,
@@ -117,6 +123,11 @@ describe("summarize", () => {
     expect(request!.system).toContain("in Japanese (ja)");
     expect(request!.user).toContain("Ask Priya about step 3.");
     expect(request!.user).toContain("line50");
+  });
+
+  it("is an error when the model writes a title and no text", async () => {
+    const client = fakeClient({ summary: "TITLE: Design sync\n\n" });
+    await expect(run({ client, lines: transcript(5, 5) })).rejects.toThrow();
   });
 
   it("writes notes of each part of a long transcript, and the summary from them", async () => {
