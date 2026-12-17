@@ -21,6 +21,16 @@ func eventTapCallback(
         return shouldConsume ? nil : Unmanaged.passRetained(event)
     } else if type == .flagsChanged {
         handleFlagsChangedEvent(anInstance, event: event)
+        if event.getIntegerValueField(.keyboardEventKeycode) == fnKeyCode,
+            ShortcutManager.shared.consumeFn(
+                isDown: event.flags.contains(.maskSecondaryFn),
+                isDownInHIDState: ShortcutManager.shared.isKeyActuallyPressed(
+                    CGKeyCode(fnKeyCode)),
+                isDownInSessionState: CGEventSource.flagsState(.combinedSessionState)
+                    .contains(.maskSecondaryFn))
+        {
+            return nil
+        }
     } else if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         handleTapDisabledEvent(anInstance)
     }
@@ -35,6 +45,10 @@ private func handleKeyEvent(_ helper: SwiftHelper, type: CGEventType, event: CGE
     // Modifiers are handled via flagsChanged to preserve left/right identity
     if isModifierKeyCode(Int(keyCode)) {
         return false
+    }
+
+    if Int(keyCode) == globeKeyCode && ShortcutManager.shared.isFnAloneShortcut() {
+        return true
     }
 
     // Track regular key state for multi-key shortcuts
@@ -74,8 +88,9 @@ private func handleKeyEvent(_ helper: SwiftHelper, type: CGEventType, event: CGE
     // still held — a stuck, phantom key. The reverse is harmless — a consumed
     // key-down whose key-up passes through just hands the app a lone release for a
     // key it never saw pressed, which it ignores. (The draft-Enter mask above is
-    // the one deliberate exception that swallows a key-up; it stays balanced by
-    // swallowing the Enter down and up together.)
+    // a deliberate exception that swallows a key-up; it stays balanced by
+    // swallowing the Enter down and up together. Globe above does the same; for Fn,
+    // see ShortcutManager.consumeFn.)
     if type == .keyDown {
         return ShortcutManager.shared.shouldConsumeKey(keyCode: Int(keyCode))
     }
@@ -84,7 +99,7 @@ private func handleKeyEvent(_ helper: SwiftHelper, type: CGEventType, event: CGE
 
 private func handleFlagsChangedEvent(_ helper: SwiftHelper, event: CGEvent) {
     // Handle modifier state changes (like Fn/Cmd/Ctrl/Alt/Shift)
-    // Modifier-only events always pass through - they don't cause unwanted behavior on their own
+    // Modifier events pass through, except Fn (see ShortcutManager.consumeFn)
     let keyCode = Int(event.getIntegerValueField(.keyboardEventKeycode))
     guard isModifierKeyCode(keyCode) else {
         return

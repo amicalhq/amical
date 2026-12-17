@@ -1,6 +1,8 @@
 import Foundation
 
 let fnKeyCode = 0x3F
+// macOS can also report a Fn (Globe) press on its own as this regular key.
+let globeKeyCode = 0xB3
 let leftCommandKeyCode = 55
 let rightCommandKeyCode = 54
 let leftControlKeyCode = 59

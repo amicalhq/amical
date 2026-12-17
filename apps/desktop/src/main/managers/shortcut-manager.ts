@@ -187,10 +187,10 @@ export class ShortcutManager extends EventEmitter {
    * (prevent default behavior like cursor movement for arrow keys).
    *
    * The helper consumes a key only when a full chord is exactly held, and only
-   * on key-down (see SetShortcutsParamsSchema). Both groups are matched
-   * identically now; the split (push-to-talk/draft vs toggle/paste/new-note) is
-   * retained only as this grouping and may be collapsed later. Empty chords are
-   * dropped.
+   * on key-down, except Fn on macOS (see SetShortcutsParamsSchema). Both groups
+   * are matched identically now; the split (push-to-talk/draft vs
+   * toggle/paste/new-note) is retained only as this grouping and may be
+   * collapsed later. Empty chords are dropped.
    */
   private async syncShortcutsToNative() {
     try {

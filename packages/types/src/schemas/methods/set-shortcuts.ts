@@ -6,9 +6,10 @@ import { z } from "zod";
 // The native helper is a consumption gate, not a semantic matcher: it only
 // decides whether to swallow a key so it doesn't leak to the focused app (the
 // "which shortcut fired" matching lives in the desktop ShortcutManager). A key
-// is consumed only when a chord is *exactly* held — i.e. the regular key being
-// pressed is the final key completing the chord — so a partially-held chord
-// (e.g. Shift+D while PTT is Shift+Ctrl+D) never swallows the base key. Both
+// is consumed only when a chord is *exactly* held — i.e. the key being pressed
+// is the final key completing the chord — so a partially-held chord (e.g.
+// Shift+D while PTT is Shift+Ctrl+D) never swallows the base key. Modifiers are
+// never consumed, except Fn on macOS, where its release can be too. Both
 // groups are matched identically today; the split is retained only as the
 // desktop's grouping (see TODO):
 //   - subsetChords: push-to-talk and draft.

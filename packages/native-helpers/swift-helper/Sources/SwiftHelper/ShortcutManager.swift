@@ -39,6 +39,9 @@ class ShortcutManager {
     // Enter alias, kept here so native masking matches desktop detection.
     private let enterKeyCodes: Set<Int> = [36, 52, 76]
 
+    // Whether the current Fn press was consumed; nil while Fn is up (see consumeFn).
+    private var fnConsumed: Bool?
+
     // ============================================================================
     // Modifier Key State Tracking (left/right)
     // ============================================================================
@@ -161,22 +164,37 @@ class ShortcutManager {
         pressedRegularKeys.remove(keyCode)
     }
 
-    /// Check if a non-modifier key is actually pressed using CGEventSource.
+    /// Check if a non-modifier key (or Fn) is actually pressed using CGEventSource.
     /// Must use .hidSystemState here: our event tap consumes shortcut key events
     /// (returns nil), which removes them from .combinedSessionState. This caused
     /// recheckPressedKeys to see held-but-consumed keys as "not pressed", emitting
     /// false keyUp events that stopped PTT recording mid-speech.
-    private func isKeyActuallyPressed(_ keyCode: CGKeyCode) -> Bool {
+    func isKeyActuallyPressed(_ keyCode: CGKeyCode) -> Bool {
         return CGEventSource.keyState(.hidSystemState, key: keyCode)
+    }
+
+    /// Modifier flags from OS truth. Modifiers use .combinedSessionState: they pass
+    /// through the event tap unconsumed, so it is accurate for them and is more
+    /// compatible with key remapping software (e.g. Karabiner). A consumed Fn press
+    /// is missing from it, so Fn is then checked like any other consumed key.
+    /// Call with the lock held.
+    private func currentModifierFlags() -> CGEventFlags {
+        var flags = CGEventSource.flagsState(.combinedSessionState)
+        if fnConsumed == true {
+            flags.remove(.maskSecondaryFn)
+            if isKeyActuallyPressed(CGKeyCode(fnKeyCode)) {
+                flags.insert(.maskSecondaryFn)
+            }
+        }
+        return flags
     }
 
     /// Check provided key codes against OS truth and return any stale entries.
     func getStalePressedKeyCodes(_ keyCodes: [Int]) -> [Int] {
-        // Modifiers use .combinedSessionState: they pass through the event tap
-        // unconsumed (via flagsChanged), so .combinedSessionState is accurate for
-        // them and is more compatible with key remapping software (e.g. Karabiner).
-        // Non-modifier keys use isKeyActuallyPressed (.hidSystemState) above.
-        let flags = CGEventSource.flagsState(.combinedSessionState)
+        // Modifiers: see currentModifierFlags. Other keys: see isKeyActuallyPressed.
+        lock.lock()
+        let flags = currentModifierFlags()
+        lock.unlock()
         var stale: [Int] = []
         for keyCode in keyCodes {
             if let modifierFlag = modifierFlag(for: keyCode) {
@@ -204,24 +222,22 @@ class ShortcutManager {
     /// Removes any keys that are not actually pressed (stuck keys).
     /// Returns details about any corrections performed.
     ///
-    /// Modifiers are validated against CGEventSource.flagsState(.combinedSessionState),
-    /// NOT the triggering event's flags. Per-event flags are unreliable in both
+    /// Modifiers are validated against currentModifierFlags, NOT the triggering
+    /// event's flags. Per-event flags are unreliable in both
     /// directions: macOS sets .maskSecondaryFn on function-section keys (arrows,
     /// nav cluster, F-keys) regardless of the physical Fn key, and synthetic or
     /// remapper-reposted events (third-party automation tools, Karabiner's
     /// virtual keyboard) carry whatever flags their creator set — which can
     /// falsely OMIT a genuinely-held modifier. Trusting such an event here would
     /// clear a held Fn and emit a phantom keyUp that stops PTT mid-speech, with
-    /// no recovery until the user physically re-presses it. .combinedSessionState
-    /// is accurate for modifiers (they pass through the event tap unconsumed)
-    /// and is the same source getStalePressedKeyCodes already trusts.
+    /// no recovery until the user physically re-presses it.
     func validateAndResyncKeyState(
         excluding keyCodeToExclude: Int? = nil
     ) -> KeyResyncResult {
         lock.lock()
         defer { lock.unlock() }
 
-        let flags = CGEventSource.flagsState(.combinedSessionState)
+        let flags = currentModifierFlags()
         var clearedModifiers: [Int] = []
 
         let modifierGroups: [(flag: CGEventFlags, keyCodes: [Int])] = [
@@ -245,6 +261,10 @@ class ShortcutManager {
                     clearedModifiers.append(keyCode)
                 }
             }
+        }
+
+        if clearedModifiers.contains(fnKeyCode) {
+            fnConsumed = nil
         }
 
         if !clearedModifiers.isEmpty {
@@ -273,8 +293,32 @@ class ShortcutManager {
         )
     }
 
+    /// Decide whether to swallow a Fn event. Unlike the other modifiers, a lone Fn
+    /// press can start a macOS action (emoji picker, input source, Dictation), so a
+    /// press that completes a chord is consumed. Duplicate presses and the release
+    /// follow the decision made for the first press. Two cases pass through:
+    /// - A press the HID state does not show (posted by a remapper): once consumed,
+    ///   nothing could tell us that it is still held.
+    /// - A release while the session state still shows Fn held (events of other keys,
+    ///   e.g. Ctrl in Fn+Ctrl, carry the Fn flag): apps must see Fn go up.
+    func consumeFn(isDown: Bool, isDownInHIDState: Bool, isDownInSessionState: Bool) -> Bool {
+        let completesChord = isDown && shouldConsumeKey(keyCode: fnKeyCode)
+        lock.lock()
+        defer { lock.unlock() }
+        let consume = fnConsumed ?? (completesChord && isDownInHIDState)
+        fnConsumed = isDown ? consume : nil
+        return consume && (isDown || !isDownInSessionState)
+    }
+
+    /// Check if Fn with no other key is a configured shortcut
+    func isFnAloneShortcut() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return (subsetChords + exactChords).contains([fnKeyCode])
+    }
+
     /// Check if this key event should be consumed (prevent default behavior)
-    /// Called from event tap callback for keyDown/keyUp events only
+    /// Called from event tap callback for key-down events and Fn presses
     func shouldConsumeKey(keyCode: Int) -> Bool {
         lock.lock()
         defer { lock.unlock() }
@@ -290,7 +334,7 @@ class ShortcutManager {
         activeKeys.insert(keyCode)
 
         // Consume a key only when a configured chord is *exactly* held — i.e. the
-        // regular key being pressed is the final key completing the chord. A
+        // key being pressed is the final key completing the chord. A
         // partially-held chord never consumes, so a chord like Shift+Ctrl+D does
         // not swallow Shift+D or Ctrl+D and those stay typeable. Both chord
         // classes match identically now; the subset/exact split survives only as
