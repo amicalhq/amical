@@ -2,7 +2,7 @@ export { registerLocalSyncMutationHandler } from "./settings-sync/active-state";
 export {
   snippetSyncPayload,
   vocabularySyncPayload,
-} from "./settings-sync/domain";
+} from "./settings-sync/vocabulary-and-snippets";
 export {
   adoptVisibleRows,
   applyPushResults,
@@ -11,9 +11,11 @@ export {
   resetNoteUploadDelays,
   getWritableOrganizationIdentity,
   hasPendingSyncWork,
+  hasUnsyncedRows,
   recordLocalSyncMutation,
   recordLocalSyncMutations,
   recordOrganizationSyncMutation,
+  toPushMutation,
 } from "./settings-sync/outbox";
 export { applyPullPages, getPullCursors } from "./settings-sync/pull";
 export {
@@ -34,4 +36,5 @@ export type {
   PushSyncResult,
   ReconciledSyncScopes,
   SyncContext,
+  SyncItemRef,
 } from "./settings-sync/types";

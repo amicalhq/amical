@@ -47,9 +47,11 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 // Existing protocol scenarios operate on notes whose upload delay has elapsed.
-const capturePushHeads: typeof captureEligibleHeads = (...args) => {
+const capturePushHeads = async (
+  ...args: Parameters<typeof captureEligibleHeads>
+) => {
   vi.setSystemTime(Date.now() + 10_000);
-  return captureEligibleHeads(...args);
+  return (await captureEligibleHeads(...args)).heads;
 };
 const pending = () => testDb.db.select().from(syncOutbox).all();
 const all = () => testDb.db.select().from(notes).all();
@@ -285,7 +287,7 @@ describe("personal note sync", () => {
     await applyPushResults(fence, heads, [
       { status: "ok", syncId: note.id, syncVersion: 1, applied: true },
     ]);
-    expect(await captureEligibleHeads(fence)).toEqual([]);
+    expect((await captureEligibleHeads(fence)).heads).toEqual([]);
     expect(await capturePushHeads(fence)).toMatchObject([
       {
         headExpectedSyncVersion: 1,
@@ -442,8 +444,10 @@ describe("personal note sync", () => {
     saveNoteBody(note.id, "changed");
     expect(
       await capturePushHeads(fence, undefined, ["note"], {
-        maxPayloadBytes: 10,
         maxPushBytes: 1000,
+        itemLimits: {
+          note: { maxPayloadBytes: 10, maxPushBatch: 3, maxPullLimit: 20 },
+        },
       }),
     ).toEqual([]);
     expect(all()[0].content).toBe("changed");

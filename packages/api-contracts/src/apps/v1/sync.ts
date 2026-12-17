@@ -15,14 +15,6 @@ export const SYNC_SCOPES = {
 export const SyncScopeTypeSchema = z.enum(['user', 'org']);
 export type SyncScopeType = z.infer<typeof SyncScopeTypeSchema>;
 
-export const SYNC_COLLECTIONS = {
-  vocabulary: 'vocabulary',
-  snippet: 'snippet',
-  note: 'note',
-} as const;
-export const SyncCollectionSchema = z.enum(['vocabulary', 'snippet', 'note']);
-export type SyncCollection = z.infer<typeof SyncCollectionSchema>;
-
 export const SYNC_LIMITS = {
   maxPushBatch: 100,
   maxPushBytes: 512 * 1024,
@@ -38,10 +30,6 @@ export const NOTE_SYNC_LIMITS = {
   maxPushBatch: 3,
   maxPullLimit: 20,
 } as const;
-
-export function isSyncCollection(value: string): value is SyncCollection {
-  return Object.hasOwn(SYNC_COLLECTIONS, value);
-}
 
 export function isSyncScopeType(value: string): value is SyncScopeType {
   return Object.hasOwn(SYNC_SCOPES, value);
@@ -141,58 +129,9 @@ export const NotePayloadSchema = NotePayloadObjectSchema.refine(notePayloadFits,
 export type NotePayloadInput = z.input<typeof NotePayloadSchema>;
 export type NotePayload = z.output<typeof NotePayloadSchema>;
 
-const VocabularyResponsePayloadSchema = VocabularyPayloadSchema.strip();
-const SnippetResponsePayloadSchema = SnippetPayloadSchema.strip();
 const NoteResponsePayloadSchema = NotePayloadObjectSchema.strip()
   .extend({ body: NoteBodySchema.strip() })
   .refine(notePayloadFits, noteSizeMessage);
-
-export const SyncPayloadSchema = z.union([
-  VocabularyPayloadSchema,
-  SnippetPayloadSchema,
-  NotePayloadSchema,
-]);
-export type SyncPayloadInput = z.input<typeof SyncPayloadSchema>;
-export type SyncPayload = z.output<typeof SyncPayloadSchema>;
-
-const KEY_SOURCES: Record<SyncCollection, (payload: SyncPayload) => string | null> = {
-  vocabulary: payload => (payload as VocabularyPayload).word,
-  snippet: payload => (payload as SnippetPayload).trigger,
-  note: () => null,
-};
-
-const PAYLOAD_SCHEMAS: Record<SyncCollection, z.ZodType<SyncPayload>> = {
-  vocabulary: VocabularyPayloadSchema,
-  snippet: SnippetPayloadSchema,
-  note: NotePayloadSchema,
-};
-
-/** Settings keys preserve case/whitespace. Notes have no natural key; use their syncId. */
-export function deriveSyncKey(collection: 'vocabulary', payload: VocabularyPayload): string;
-export function deriveSyncKey(collection: 'snippet', payload: SnippetPayload): string;
-export function deriveSyncKey(collection: 'note', payload: NotePayload): null;
-export function deriveSyncKey(collection: SyncCollection, payload: SyncPayload): string | null {
-  const parsed = PAYLOAD_SCHEMAS[collection].parse(payload);
-  return KEY_SOURCES[collection](parsed);
-}
-
-export type ParsedSyncPayload =
-  | { ok: true; payload: SyncPayload; key: string | null }
-  | { ok: false; error: string };
-
-export function parseSyncPayload(collection: SyncCollection, raw: unknown): ParsedSyncPayload {
-  const parsed = PAYLOAD_SCHEMAS[collection].safeParse(raw);
-  if (!parsed.success) {
-    const issues = parsed.error.issues
-      .map(issue => `${issue.path.join('.') || 'payload'}: ${issue.message}`)
-      .join('; ');
-    return { ok: false, error: issues };
-  }
-
-  const key = KEY_SOURCES[collection](parsed.data);
-  if (key !== null && !key.trim()) return { ok: false, error: 'word/trigger must not be blank' };
-  return { ok: true, payload: parsed.data, key };
-}
 
 const SYNC_ID_RE =
   /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:nt|voc|snp)_[a-z][a-z0-9]{23})$/;
@@ -202,30 +141,179 @@ export const SyncIdSchema = z
   .pipe(z.string().regex(SYNC_ID_RE, 'syncId must be a UUID or a full prefixed CUID2'));
 export type SyncId = z.infer<typeof SyncIdSchema>;
 const SyncVersionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
-const SyncCursorSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
+const SyncCursorSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const SyncPushMutationBaseSchema = z.object({
-  scopeType: SyncScopeTypeSchema,
   scopeId: z.string().min(1),
-  syncId: SyncIdSchema,
   expectedSyncVersion: SyncVersionSchema.nullable(),
 });
 
-export const SyncPushMutationSchema = z.discriminatedUnion('collection', [
-  SyncPushMutationBaseSchema.extend({
-    collection: z.literal('vocabulary'),
-    payload: VocabularyPayloadSchema.nullable(),
-  }).strict(),
-  SyncPushMutationBaseSchema.extend({
-    collection: z.literal('snippet'),
-    payload: SnippetPayloadSchema.nullable(),
-  }).strict(),
-  SyncPushMutationBaseSchema.extend({
-    collection: z.literal('note'),
-    scopeType: z.literal('user'),
-    payload: NotePayloadSchema.nullable(),
-  }).strict(),
-]);
+const SyncCanonicalItemBaseSchema = z.object({
+  syncId: SyncIdSchema,
+  syncVersion: SyncVersionSchema,
+});
+
+function defineCollection<
+  const Name extends string,
+  const Scopes extends readonly [SyncScopeType, ...SyncScopeType[]],
+  Send extends z.ZodType,
+  Receive extends z.ZodType,
+  Key extends ((payload: z.output<Send>) => string) | undefined = undefined,
+>(
+  name: Name,
+  definition: {
+    /** What a client uploads. Strict. */
+    send: Send;
+    /** What the server returns. Ignores unknown fields, so released clients keep working. */
+    receive: Receive;
+    scopes: Scopes;
+    /** Only for large items: lowers the push and pull limits. `send` must refuse more bytes. */
+    maxItemBytes?: number;
+    /** A value that only one live item in a scope can have. The latest change that uses it wins. */
+    key?: Key;
+    /** A stricter id than SyncIdSchema. */
+    syncId?: z.ZodType<string, string>;
+  }
+) {
+  const syncId = definition.syncId ?? SyncIdSchema;
+  return {
+    scopes: definition.scopes as readonly SyncScopeType[],
+    maxItemBytes: definition.maxItemBytes,
+    key: definition.key as Key,
+    syncId,
+    send: definition.send,
+    pushMutation: SyncPushMutationBaseSchema.extend({
+      collection: z.literal(name),
+      scopeType: z.enum(definition.scopes),
+      syncId,
+      payload: definition.send.nullable(),
+    }).strict(),
+    canonicalItem: SyncCanonicalItemBaseSchema.extend({
+      collection: z.literal(name),
+      payload: definition.receive.nullable(),
+    }).strip(),
+  };
+}
+
+/**
+ * One definition per collection. Every schema, limit and rule of a collection comes from here.
+ *
+ * A new collection uses UUID sync ids, or adds its id prefix to SYNC_ID_RE. If it allows only one
+ * item per X, it derives its syncId from X and needs no key.
+ */
+export const SYNC_COLLECTION_DEFINITIONS = {
+  vocabulary: defineCollection('vocabulary', {
+    send: VocabularyPayloadSchema,
+    receive: VocabularyPayloadSchema.strip(),
+    scopes: ['user', 'org'],
+    key: (payload: VocabularyPayload) => payload.word,
+  }),
+  snippet: defineCollection('snippet', {
+    send: SnippetPayloadSchema,
+    receive: SnippetPayloadSchema.strip(),
+    scopes: ['user', 'org'],
+    key: (payload: SnippetPayload) => payload.trigger,
+  }),
+  note: defineCollection('note', {
+    send: NotePayloadSchema,
+    receive: NoteResponsePayloadSchema,
+    scopes: ['user'],
+    maxItemBytes: NOTE_SYNC_LIMITS.maxPayloadBytes,
+  }),
+};
+
+type SyncCollectionDefinitions = typeof SYNC_COLLECTION_DEFINITIONS;
+export type SyncCollection = keyof SyncCollectionDefinitions;
+type AnyDefinition = SyncCollectionDefinitions[SyncCollection];
+
+export const SyncCollectionSchema = z.enum(
+  Object.keys(SYNC_COLLECTION_DEFINITIONS) as [SyncCollection, ...SyncCollection[]]
+);
+export const SYNC_COLLECTIONS = SyncCollectionSchema.enum;
+
+export function isSyncCollection(value: string): value is SyncCollection {
+  return Object.hasOwn(SYNC_COLLECTION_DEFINITIONS, value);
+}
+
+/** The schema that `pick` takes from each definition, typed as a union over the collections. */
+function schemaOfEach<Schema>(pick: (definition: AnyDefinition) => Schema) {
+  return Object.values(SYNC_COLLECTION_DEFINITIONS).map(pick) as [Schema, ...Schema[]];
+}
+
+/** Push and pull limits of one collection. */
+export function syncCollectionLimits(collection: SyncCollection): {
+  maxPushBatch: number;
+  maxPullLimit: number;
+} {
+  const { maxItemBytes } = SYNC_COLLECTION_DEFINITIONS[collection];
+  if (maxItemBytes === undefined) {
+    return { maxPushBatch: SYNC_LIMITS.maxPushBatch, maxPullLimit: SYNC_LIMITS.maxPullLimit };
+  }
+  return {
+    // A conflict returns the full server item, also for a tombstone, so this many full items
+    // plus their envelopes must stay below the push size.
+    maxPushBatch: Math.ceil(SYNC_LIMITS.maxPushBytes / maxItemBytes) - 1,
+    maxPullLimit: NOTE_SYNC_LIMITS.maxPullLimit,
+  };
+}
+
+/** The most mutations that one push with these collections can have. */
+export function maxPushBatchFor(collections: readonly SyncCollection[]): number {
+  return Math.min(
+    SYNC_LIMITS.maxPushBatch,
+    ...collections.map(collection => syncCollectionLimits(collection).maxPushBatch)
+  );
+}
+
+export const SyncPayloadSchema = z.union(schemaOfEach(definition => definition.send));
+export type SyncPayloadInput = z.input<AnyDefinition['send']>;
+export type SyncPayload = z.output<AnyDefinition['send']>;
+
+const keyOf = (collection: SyncCollection, payload: SyncPayload): string | null => {
+  const key = SYNC_COLLECTION_DEFINITIONS[collection].key as
+    | ((value: SyncPayload) => string)
+    | undefined;
+  return key ? key(payload) : null;
+};
+
+type SyncKeyOf<Collection extends SyncCollection> = Collection extends SyncCollection
+  ? SyncCollectionDefinitions[Collection]['key'] extends undefined
+    ? null
+    : string
+  : never;
+
+/** Keys preserve case/whitespace. A collection with no key returns null; use its syncId. */
+export function deriveSyncKey<Collection extends SyncCollection>(
+  collection: Collection,
+  payload: z.output<SyncCollectionDefinitions[Collection]['send']>
+): SyncKeyOf<Collection>;
+export function deriveSyncKey(collection: SyncCollection, payload: SyncPayload): string | null {
+  return keyOf(collection, SYNC_COLLECTION_DEFINITIONS[collection].send.parse(payload));
+}
+
+export type ParsedSyncPayload =
+  | { ok: true; payload: SyncPayload; key: string | null }
+  | { ok: false; error: string };
+
+export function parseSyncPayload(collection: SyncCollection, raw: unknown): ParsedSyncPayload {
+  const parsed = SYNC_COLLECTION_DEFINITIONS[collection].send.safeParse(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map(issue => `${issue.path.join('.') || 'payload'}: ${issue.message}`)
+      .join('; ');
+    return { ok: false, error: issues };
+  }
+
+  const key = keyOf(collection, parsed.data);
+  if (key !== null && !key.trim())
+    return { ok: false, error: `${collection} key must not be blank` };
+  return { ok: true, payload: parsed.data, key };
+}
+
+export const SyncPushMutationSchema = z.discriminatedUnion(
+  'collection',
+  schemaOfEach(definition => definition.pushMutation)
+);
 export type SyncPushMutation = z.input<typeof SyncPushMutationSchema>;
 export type ParsedSyncPushMutation = z.output<typeof SyncPushMutationSchema>;
 
@@ -236,32 +324,16 @@ export const SyncPushRequestSchema = z
   .strict()
   .refine(
     ({ mutations }) =>
-      !mutations.some(item => item.collection === 'note') ||
-      mutations.length <= NOTE_SYNC_LIMITS.maxPushBatch,
-    `pushes containing notes allow at most ${NOTE_SYNC_LIMITS.maxPushBatch} mutations`
+      mutations.length <= maxPushBatchFor(mutations.map(mutation => mutation.collection)),
+    'too many mutations for a push with large items'
   );
 export type SyncPushRequest = z.input<typeof SyncPushRequestSchema>;
 export type ParsedSyncPushRequest = z.output<typeof SyncPushRequestSchema>;
 
-const SyncCanonicalItemBaseSchema = z.object({
-  syncId: SyncIdSchema,
-  syncVersion: SyncVersionSchema,
-});
-
-export const SyncCanonicalItemSchema = z.discriminatedUnion('collection', [
-  SyncCanonicalItemBaseSchema.extend({
-    collection: z.literal('vocabulary'),
-    payload: VocabularyResponsePayloadSchema.nullable(),
-  }).strip(),
-  SyncCanonicalItemBaseSchema.extend({
-    collection: z.literal('snippet'),
-    payload: SnippetResponsePayloadSchema.nullable(),
-  }).strip(),
-  SyncCanonicalItemBaseSchema.extend({
-    collection: z.literal('note'),
-    payload: NoteResponsePayloadSchema.nullable(),
-  }).strip(),
-]);
+export const SyncCanonicalItemSchema = z.discriminatedUnion(
+  'collection',
+  schemaOfEach(definition => definition.canonicalItem)
+);
 export type SyncCanonicalItem = z.infer<typeof SyncCanonicalItemSchema>;
 
 export const SyncPushResultSchema = z.discriminatedUnion('status', [
@@ -276,6 +348,8 @@ export const SyncPushResultSchema = z.discriminatedUnion('status', [
   z
     .object({
       status: z.literal('conflict'),
+      // The server no longer sends duplicate_key_conflict or conflictingItem: the latest change
+      // that uses a key wins. They stay until released clients have no code for them.
       reason: z.enum(['version_conflict', 'duplicate_key_conflict']),
       syncId: SyncIdSchema,
       canonical: SyncCanonicalItemSchema.nullable(),
@@ -324,6 +398,15 @@ export const SyncBootstrapResponseSchema = z
             maxPayloadBytes: z.number().int().positive(),
             maxPushBatch: z.number().int().positive(),
             maxPullLimit: z.number().int().positive(),
+          })
+          .strip()
+          .optional(),
+        /** Only when this user can have notes as Yjs documents (sync-doc.ts). */
+        noteDoc: z
+          .object({
+            /** The highest set of blocks that the server can read. */
+            format: z.number().int().positive(),
+            maxStateBytes: z.number().int().positive(),
           })
           .strip()
           .optional(),

@@ -17,6 +17,7 @@ import { retryOnceAfterAuthenticationRequired } from "./auth-retry";
 import type { AuthService, AuthState } from "./auth-service";
 import {
   SettingsSyncRunner,
+  type NotifyRenderers,
   type SyncAttemptResult,
   type SyncClient,
 } from "./settings-sync-runner";
@@ -177,7 +178,7 @@ export class SettingsSyncSupervisor {
     private events: Queue.Queue<ControlEvent>,
     private readonly dbSemaphore: Semaphore.Semaphore,
     private supervisorDone: Deferred.Deferred<void>,
-    private readonly notifyRenderers: () => void,
+    private readonly notifyRenderers: NotifyRenderers,
   ) {
     this.runner = new SettingsSyncRunner(
       client,
@@ -189,7 +190,7 @@ export class SettingsSyncSupervisor {
   static make(
     authService: AuthService,
     client: SyncClient,
-    notifyRenderers: () => void,
+    notifyRenderers: NotifyRenderers,
     context: Context.Context<never> = Context.empty(),
   ): Effect.Effect<SettingsSyncSupervisor> {
     return Effect.gen(function* () {

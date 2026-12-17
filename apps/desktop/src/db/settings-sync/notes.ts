@@ -1,17 +1,16 @@
 import { and, eq, isNull, or } from "drizzle-orm";
-import { NotePayloadSchema } from "@amical/api-contracts/apps/v1";
+import { syncPayloadError } from "../../types/settings-sync";
 import {
   notes,
-  syncOutbox,
   syncItemState,
   type Note,
   type NoteSyncPayload,
 } from "../schema";
 import { activeUserIdentity } from "./active-state";
-import { getUserDataAccountId } from "../user-data";
+import { getUserDataAccountId } from "../user-data-account";
 import { enqueueLocalMutation } from "./mutations";
-import { itemWhere, outboxWhere } from "./query";
-import type { SyncContext, SyncDatabase } from "./types";
+import { itemWhere } from "./query";
+import type { SyncCollectionAdapter, SyncContext, SyncDatabase } from "./types";
 
 export function visibleNotesWhere() {
   const accountId = activeUserIdentity()?.scopeId ?? getUserDataAccountId();
@@ -49,13 +48,6 @@ export function noteSyncPayload(note: Note): NoteSyncPayload {
   };
 }
 
-export function notePayloadError(payload: unknown): string | null {
-  const result = NotePayloadSchema.safeParse(payload);
-  return result.success
-    ? null
-    : result.error.issues.map((issue) => issue.message).join("; ");
-}
-
 export function recordNoteMutation(
   database: SyncDatabase,
   note: Note,
@@ -85,63 +77,16 @@ export function recordNoteMutation(
         }),
       )
       .run();
-  if (!deleted)
+  if (payload)
     database
       .update(notes)
-      .set({ syncError: notePayloadError(payload) })
+      .set({ syncError: syncPayloadError("note", payload) })
       .where(eq(notes.id, note.id))
       .run();
 }
 
-export function noteIdentity(
-  fence: Pick<SyncContext, "scopeType" | "scopeId">,
-  syncId: string,
-) {
-  if (fence.scopeType !== "user")
-    throw new Error("Notes only support user scope");
-  return and(eq(notes.accountId, fence.scopeId), eq(notes.id, syncId));
-}
-
-export function applyNotePayload(
-  database: SyncDatabase,
-  fence: SyncContext,
-  syncId: string,
-  payload: NoteSyncPayload | null,
-) {
-  const where = noteIdentity(fence, syncId);
-  if (payload === null) {
-    database.delete(notes).where(where).run();
-    return;
-  }
-  const values = {
-    title: payload.title,
-    icon: payload.icon,
-    content: payload.body.content,
-    contentFormat: "markdown-v1",
-    createdAt: new Date(payload.createdAtMs),
-    updatedAt: new Date(payload.updatedAtMs),
-    syncError:
-      database
-        .select({ blockedReason: syncOutbox.blockedReason })
-        .from(syncOutbox)
-        .where(outboxWhere({ ...fence, collection: "note", syncId }))
-        .get()?.blockedReason ?? notePayloadError(payload),
-  };
-  const updated = database
-    .update(notes)
-    .set(values)
-    .where(where)
-    .returning({ id: notes.id })
-    .get();
-  if (!updated)
-    database
-      .insert(notes)
-      .values({ ...values, accountId: fence.scopeId, id: syncId })
-      .run();
-}
-
-// Called in the canonical transaction before a divergent draft is replaced.
-// Replays cannot make another copy after that transaction removes the pending edit.
+// Called in the transaction that replaces a divergent draft. Replays cannot
+// make another copy after that transaction removes the pending edit.
 export function preserveNoteConflict(
   database: SyncDatabase,
   fence: SyncContext,
@@ -166,38 +111,91 @@ export function preserveNoteConflict(
   return copy;
 }
 
-export function blockNoteMutation(
-  database: SyncDatabase,
-  fence: SyncContext,
-  syncId: string,
-  reason: string,
-) {
-  const identity = { ...fence, collection: "note" as const, syncId };
-  const pending = database
-    .select()
-    .from(syncOutbox)
-    .where(outboxWhere(identity))
-    .get();
-  if (!pending) return;
-  const hasNewerEdit =
-    pending.headPresent && pending.desiredSequence !== pending.headSequence;
-  database
-    .update(syncOutbox)
-    .set({
-      blockedReason: hasNewerEdit ? null : reason,
-      headPresent: false,
-      headPayload: null,
-      headSequence: null,
-      headExpectedSyncVersion: null,
-      desiredParentHeadSequence: null,
-      desiredParentSyncVersion: null,
-    })
-    .where(outboxWhere(identity))
-    .run();
-  if (!hasNewerEdit)
+const REJECTION_MESSAGES = {
+  refused:
+    "Cloud sync rejected this note. Your changes are saved on this device.",
+  too_large:
+    "Note exceeds the server sync size limit. Your changes are saved on this device.",
+};
+
+const isNote = (accountId: string, syncId: string) =>
+  and(eq(notes.accountId, accountId), eq(notes.id, syncId));
+
+export const noteAdapter: SyncCollectionAdapter<"note"> = {
+  write(database, fence, syncId, payload) {
+    const where = isNote(fence.scopeId, syncId);
+    if (payload === null) {
+      database.delete(notes).where(where).run();
+      return;
+    }
+    const values = {
+      title: payload.title,
+      icon: payload.icon,
+      content: payload.body.content,
+      contentFormat: "markdown-v1",
+      createdAt: new Date(payload.createdAtMs),
+      updatedAt: new Date(payload.updatedAtMs),
+      syncError: null,
+    };
+    const updated = database
+      .update(notes)
+      .set(values)
+      .where(where)
+      .returning({ id: notes.id })
+      .get();
+    if (!updated)
+      database
+        .insert(notes)
+        .values({ ...values, accountId: fence.scopeId, id: syncId })
+        .run();
+  },
+
+  claimRows(database, accountId) {
     database
       .update(notes)
-      .set({ syncError: reason })
-      .where(noteIdentity(fence, syncId))
+      .set({ accountId })
+      .where(isNull(notes.accountId))
       .run();
-}
+  },
+
+  listUnsynced(database, accountId) {
+    return database
+      .select({ note: notes })
+      .from(notes)
+      .leftJoin(
+        syncItemState,
+        itemWhere({
+          scopeType: "user",
+          scopeId: accountId,
+          collection: "note",
+          syncId: notes.id,
+        }),
+      )
+      .where(
+        and(
+          or(isNull(notes.accountId), eq(notes.accountId, accountId)),
+          eq(notes.contentFormat, "markdown-v1"),
+          isNull(syncItemState.syncId),
+        ),
+      )
+      .all()
+      .map(({ note }) => ({ syncId: note.id, payload: noteSyncPayload(note) }));
+  },
+
+  onLost(database, fence, { lost }) {
+    if (lost) preserveNoteConflict(database, fence, lost);
+  },
+
+  onReject(database, fence, syncId, rejection) {
+    database
+      .update(notes)
+      .set({
+        syncError:
+          rejection.reason === "invalid"
+            ? rejection.message
+            : REJECTION_MESSAGES[rejection.reason],
+      })
+      .where(isNote(fence.scopeId, syncId))
+      .run();
+  },
+};

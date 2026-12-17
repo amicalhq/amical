@@ -223,7 +223,7 @@ it("lets server dedup restore the UUID without migrating it again on the next la
   migrateDatabase(testDb.db, { migrationsFolder: migrations });
   const fence = await beginUserSyncSession("alice");
   await adoptVisibleRows(fence);
-  const heads = await capturePushHeads(fence);
+  const { heads } = await capturePushHeads(fence);
   const id = testDb.db
     .select()
     .from(vocabulary)

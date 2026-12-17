@@ -42,7 +42,7 @@ describe("SettingsSyncClient", () => {
     vi.unstubAllGlobals();
   });
 
-  it("enforces note payload size, Unicode, scope and batch limits", () => {
+  it("enforces note payload size, Unicode and scope", () => {
     const payload = {
       schemaVersion: 1,
       title: "",
@@ -79,16 +79,6 @@ describe("SettingsSyncClient", () => {
       expectedSyncVersion: null,
       payload: null,
     };
-    expect(
-      SettingsSyncPushRequestSchema.safeParse({
-        mutations: Array(3).fill(mutation),
-      }).success,
-    ).toBe(true);
-    expect(
-      SettingsSyncPushRequestSchema.safeParse({
-        mutations: Array(4).fill(mutation),
-      }).success,
-    ).toBe(false);
     expect(
       SettingsSyncPushRequestSchema.safeParse({
         mutations: [{ ...mutation, scopeType: "org" }],
@@ -135,7 +125,7 @@ describe("SettingsSyncClient", () => {
     });
     const capabilities = await runClient(client.bootstrap("user-1"));
     expect(capabilities.collections).toEqual(["vocabulary", "snippet", "note"]);
-    expect(capabilities.note).toEqual({
+    expect(capabilities.itemLimits?.note).toEqual({
       maxPayloadBytes: 65536,
       maxPushBatch: 2,
       maxPullLimit: 10,
@@ -156,7 +146,7 @@ describe("SettingsSyncClient", () => {
         "user-1",
         [{ collection: "note", cursor: 0 }],
         200,
-        capabilities.note?.maxPullLimit,
+        capabilities.itemLimits,
       ),
     );
     const url = fetchMock.mock.calls[1][0] as URL;
@@ -204,6 +194,7 @@ describe("SettingsSyncClient", () => {
         },
       ],
       collections: ["vocabulary", "snippet"],
+      itemLimits: {},
       maxPushBatch: 100,
       maxPushBytes: 524288,
       pullLimit: 500,
@@ -291,6 +282,15 @@ describe("SettingsSyncClient", () => {
     expect(
       SettingsSyncPushRequestSchema.safeParse({
         mutations: Array.from({ length: 101 }, () => mutation),
+      }).success,
+    ).toBe(true);
+    expect(
+      SettingsSyncPushRequestSchema.safeParse({
+        mutations: Array(4).fill({
+          ...mutation,
+          collection: "note",
+          payload: null,
+        }),
       }).success,
     ).toBe(true);
   });
@@ -440,7 +440,7 @@ describe("SettingsSyncClient", () => {
           200,
         ),
       ),
-    ).rejects.toThrow("unrequested collection");
+    ).rejects.toThrow("omitted a collection");
   });
 
   it("rejects an empty pull that advances the cursor", async () => {
@@ -469,7 +469,7 @@ describe("SettingsSyncClient", () => {
           200,
         ),
       ),
-    ).rejects.toThrow("Empty pull");
+    ).rejects.toThrow("does not match the last item");
   });
 
   it("applies the cloud default for an omitted vocabulary replacement", async () => {
@@ -610,7 +610,7 @@ describe("SettingsSyncClient", () => {
           },
         ]),
       ),
-    ).rejects.toThrow("canonical identity");
+    ).rejects.toThrow("collection does not match");
   });
 
   it("rejects a duplicate-conflict winner for another key", async () => {

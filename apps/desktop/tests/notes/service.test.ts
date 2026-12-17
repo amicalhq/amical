@@ -194,7 +194,7 @@ describe("open local editors during automatic adoption", () => {
       };
       // Sync can finish before a busy editor handles its notifications or timer.
       vi.setSystemTime(Date.now() + 10_000);
-      const heads = await capturePushHeads(fence);
+      const { heads } = await capturePushHeads(fence);
       await applyPushResults(fence, heads, [
         { status: "ok", syncId: note.id, syncVersion: 1, applied: true },
       ]);

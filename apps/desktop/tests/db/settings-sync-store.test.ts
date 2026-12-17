@@ -14,7 +14,7 @@ import {
   applyPullPages,
   applyPushResults,
   beginUserSyncSession,
-  capturePushHeads,
+  capturePushHeads as capture,
   getPullCursors,
   pauseSyncSession,
   recordLocalSyncMutation,
@@ -33,6 +33,9 @@ import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
 
 type DesktopDatabase = typeof import("../../src/db").db;
+
+const capturePushHeads = async (...args: Parameters<typeof capture>) =>
+  (await capture(...args)).heads;
 
 async function applyPullPage(
   fence: SyncContext,
@@ -97,7 +100,7 @@ describe("settings sync durable store", () => {
         ],
         database,
       ),
-    ).toBe(true);
+    ).toMatchObject([{ collection: "vocabulary" }, { collection: "snippet" }]);
 
     expect(await getPullCursors(fence, undefined, database)).toEqual([
       { collection: "vocabulary", cursor: 4 },
@@ -426,7 +429,7 @@ describe("settings sync durable store", () => {
         1,
         database,
       ),
-    ).toBe(true);
+    ).toMatchObject([{ collection: "snippet", syncId }]);
 
     const [row] = await database.select().from(snippets);
     database.transaction((tx) => {
@@ -831,7 +834,7 @@ describe("settings sync durable store", () => {
         ],
         database,
       ),
-    ).toBe(false);
+    ).toBeNull();
 
     const outboxes = await database.select().from(syncOutbox);
     expect(outboxes.map((pending) => pending.scopeId)).toEqual(["user-2"]);

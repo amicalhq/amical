@@ -5,34 +5,36 @@ import { syncCollectionState, type SyncCollection } from "../schema";
 import { contextIsActive } from "./active-state";
 import { applyCanonicalItem } from "./canonical";
 import { collectionWhere } from "./query";
-import { SETTINGS_SYNC_COLLECTIONS } from "../../types/settings-sync";
-import {
-  type PullCollectionCursor,
-  type PullCollectionPage,
-  type SyncContext,
-  type SyncDatabase,
+import { SETTINGS_SYNC_COLLECTIONS } from "../../constants/sync-collections";
+import { collectionSupportsScope } from "../../types/settings-sync";
+import type {
+  PullCollectionCursor,
+  PullCollectionPage,
+  SyncContext,
+  SyncDatabase,
+  SyncItemRef,
 } from "./types";
 
+/** Returns the items that changed on this device, or null for an old session. */
 export async function applyPullPages(
   fence: SyncContext,
   pages: PullCollectionPage[],
   database: typeof db = db,
-): Promise<boolean> {
+): Promise<SyncItemRef[] | null> {
   return database.transaction((tx) => {
-    if (!contextIsActive(fence)) return false;
+    if (!contextIsActive(fence)) return null;
 
+    const changed: SyncItemRef[] = [];
     for (const page of pages) {
-      if (page.collection === "note" && fence.scopeType !== "user")
-        throw new Error("Notes only support user scope");
       for (const item of page.items) {
-        applyCanonicalItem(tx, fence, item);
+        if (applyCanonicalItem(tx, fence, item)) changed.push(item);
       }
       tx.update(syncCollectionState)
         .set({ cursor: page.cursor })
         .where(collectionWhere(fence, page.collection))
         .run();
     }
-    return true;
+    return changed;
   });
 }
 
@@ -41,8 +43,8 @@ export async function getPullCursors(
   collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
   database: SyncDatabase = db,
 ): Promise<PullCollectionCursor[] | null> {
-  collections = collections.filter(
-    (collection) => collection !== "note" || fence.scopeType === "user",
+  collections = collections.filter((collection) =>
+    collectionSupportsScope(collection, fence.scopeType),
   );
   if (!contextIsActive(fence)) return null;
   if (collections.length === 0) return [];

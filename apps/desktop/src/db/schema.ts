@@ -1,5 +1,8 @@
 import { createEntityId } from "@amical/types";
-import type { SyncPayload } from "@amical/api-contracts/apps/v1";
+import type {
+  SyncCanonicalItem,
+  SyncPayload,
+} from "@amical/api-contracts/apps/v1";
 import { sql } from "drizzle-orm";
 import {
   sqliteTable,
@@ -16,6 +19,10 @@ import type { RemoteConfig } from "@/types/remote-config";
 import type { HistoryRetentionPeriod } from "../constants/history-retention";
 import type { LocalLanguageModelUnloadMinutes } from "../constants/models";
 import type { DictationActivity } from "../types/activity";
+import {
+  SETTINGS_SYNC_COLLECTIONS,
+  type SyncCollection,
+} from "../constants/sync-collections";
 
 // Transcriptions table
 export const transcriptions = sqliteTable(
@@ -135,11 +142,10 @@ export const snippets = sqliteTable(
   ],
 );
 
-export type { SyncPayload };
+export type { SyncCollection, SyncPayload };
 export type {
   NotePayload as NoteSyncPayload,
   SnippetPayload as SnippetSyncPayload,
-  SyncCollection,
   SyncScopeType,
   VocabularyPayload as VocabularySyncPayload,
 } from "@amical/api-contracts/apps/v1";
@@ -169,7 +175,7 @@ export const syncCollectionState = sqliteTable(
     scopeType: text("scope_type", { enum: ["user", "org"] }).notNull(),
     scopeId: text("scope_id").notNull(),
     collection: text("collection", {
-      enum: ["vocabulary", "snippet", "note"],
+      enum: SETTINGS_SYNC_COLLECTIONS,
     }).notNull(),
     cursor: integer("cursor").notNull().default(0),
   },
@@ -188,15 +194,16 @@ export const syncItemState = sqliteTable(
     scopeType: text("scope_type", { enum: ["user", "org"] }).notNull(),
     scopeId: text("scope_id").notNull(),
     collection: text("collection", {
-      enum: ["vocabulary", "snippet", "note"],
+      enum: SETTINGS_SYNC_COLLECTIONS,
     }).notNull(),
     syncId: text("sync_id").notNull(),
     acceptedSyncVersion: integer("accepted_sync_version"),
-    // Last remote note change; local push acknowledgments do not advance it.
+    // Last remote change; local push acknowledgments do not advance it. Only
+    // the note editor reads it.
     noteRemoteVersion: integer("note_remote_version"),
     acceptedPayload: text("accepted_payload", {
       mode: "json",
-    }).$type<SyncPayload | null>(),
+    }).$type<SyncCanonicalItem["payload"]>(),
   },
   (table) => [
     primaryKey({
@@ -213,7 +220,7 @@ export const syncOutbox = sqliteTable(
     scopeType: text("scope_type", { enum: ["user", "org"] }).notNull(),
     scopeId: text("scope_id").notNull(),
     collection: text("collection", {
-      enum: ["vocabulary", "snippet", "note"],
+      enum: SETTINGS_SYNC_COLLECTIONS,
     }).notNull(),
     syncId: text("sync_id").notNull(),
     desiredPayload: text("desired_payload", {
@@ -232,6 +239,7 @@ export const syncOutbox = sqliteTable(
     headExpectedSyncVersion: integer("head_expected_sync_version"),
     headSequence: integer("head_sequence"),
     blockedReason: text("blocked_reason"),
+    // Not used. Older app versions write it.
     desiredNotBefore: integer("desired_not_before").notNull().default(0),
   },
   (table) => [

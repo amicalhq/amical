@@ -1,5 +1,5 @@
 import { activeUserIdentity } from "./settings-sync/active-state";
-import { getUserDataAccountId } from "./user-data";
+import { getUserDataAccountId } from "./user-data-account";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "./index";
 import { notes, yjsUpdates, syncItemState } from "./schema";

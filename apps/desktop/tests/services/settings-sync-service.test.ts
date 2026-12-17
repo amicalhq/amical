@@ -9,8 +9,8 @@ import { logger } from "../../src/main/logger";
 import {
   type SyncBootstrap,
   type SyncPullPage,
-  type SyncPushMutation,
 } from "../../src/services/settings-sync-client";
+import type { SyncPushMutation } from "../../src/types/settings-sync";
 import {
   SettingsSyncDependencyFailure,
   SettingsSyncFlushFailed,
@@ -465,7 +465,9 @@ describe("SettingsSyncService", () => {
         maxPushBatch: 100,
         maxPushBytes: 524288,
         pullLimit: 200,
-        note: { maxPayloadBytes: 131072, maxPushBatch: 2, maxPullLimit: 10 },
+        itemLimits: {
+          note: { maxPayloadBytes: 131072, maxPushBatch: 2, maxPullLimit: 10 },
+        },
       }),
     );
     service = SettingsSyncService.createForTests(

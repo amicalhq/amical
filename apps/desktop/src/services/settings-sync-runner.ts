@@ -1,5 +1,4 @@
-import { NOTE_SYNC_LIMITS } from "@amical/api-contracts/apps/v1";
-import { Cause, Effect, Exit, Option, Ref } from "effect";
+import { Cause, Effect, Exit, Option } from "effect";
 
 import {
   applyPullPages,
@@ -9,14 +8,12 @@ import {
   getPullCursors,
   reconcileSyncScopes,
   removeOrganizationSyncScope,
+  toPushMutation,
   type CapturedSyncHead,
   type SyncContext,
+  type SyncItemRef,
 } from "../db/sync";
-import {
-  SettingsSyncClient,
-  type SyncBootstrap,
-  type SyncPushMutation,
-} from "./settings-sync-client";
+import { SettingsSyncClient, type SyncBootstrap } from "./settings-sync-client";
 import {
   SettingsSyncContractFailure,
   SettingsSyncDependencyFailure,
@@ -24,11 +21,19 @@ import {
   type SettingsSyncAttemptError,
 } from "./settings-sync-errors";
 import { AccessForbidden } from "../types/errors/cloud-request";
+import {
+  collectionSupportsScope,
+  pushRequestBytes,
+  type SyncPushMutation,
+} from "../types/settings-sync";
 
 export type SyncClient = Pick<
   SettingsSyncClient,
   "bootstrap" | "pull" | "push"
 >;
+
+/** `changed` has the items that a sync changed on this device. */
+export type NotifyRenderers = (changed?: readonly SyncItemRef[]) => void;
 
 export type SyncAttemptResult = { rebootstrap: boolean };
 
@@ -38,7 +43,7 @@ export class SettingsSyncRunner {
   constructor(
     private readonly client: SyncClient,
     private readonly runDb: RunSyncDb,
-    private readonly notifyRenderers: () => void,
+    private readonly notifyRenderers: NotifyRenderers,
   ) {}
 
   run(
@@ -71,9 +76,8 @@ export class SettingsSyncRunner {
 
         const scopedCapabilities = {
           ...capabilities,
-          collections: capabilities.collections.filter(
-            (collection) =>
-              collection !== "note" || scopeContext.scopeType === "user",
+          collections: capabilities.collections.filter((collection) =>
+            collectionSupportsScope(collection, scopeContext.scopeType),
           ),
         };
         if (scopedCapabilities.collections.length === 0)
@@ -140,7 +144,7 @@ export class SettingsSyncRunner {
     capabilities: SyncBootstrap,
   ): Effect.Effect<void, SettingsSyncAttemptError> {
     return Effect.gen({ self: this }, function* () {
-      const changed = yield* Ref.make(false);
+      const changed: SyncItemRef[] = [];
       const pullPage = (): Effect.Effect<void, SettingsSyncAttemptError> =>
         this.db(() => getPullCursors(context, capabilities.collections)).pipe(
           Effect.flatMap((cursors) => {
@@ -151,24 +155,18 @@ export class SettingsSyncRunner {
                 context.scopeId,
                 cursors,
                 capabilities.pullLimit,
-                capabilities.note?.maxPullLimit,
+                capabilities.itemLimits,
               )
               .pipe(
                 Effect.flatMap((page) =>
                   this.db(() => applyPullPages(context, page.collections)).pipe(
-                    Effect.flatMap((applied) => {
-                      if (!applied) return Effect.void;
-                      const pageChanged = page.collections.some(
-                        (collection) => collection.items.length > 0,
-                      );
+                    Effect.flatMap((pageChanges) => {
+                      if (!pageChanges) return Effect.void;
+                      changed.push(...pageChanges);
                       const hasMore = page.collections.some(
                         (collection) => collection.hasMore,
                       );
-                      return (
-                        pageChanged ? Ref.set(changed, true) : Effect.void
-                      ).pipe(
-                        Effect.andThen(hasMore ? pullPage() : Effect.void),
-                      );
+                      return hasMore ? pullPage() : Effect.void;
                     }),
                   ),
                 ),
@@ -178,16 +176,10 @@ export class SettingsSyncRunner {
 
       yield* pullPage().pipe(
         Effect.onExit((exit) =>
-          Exit.hasInterrupts(exit)
-            ? Effect.void
-            : Ref.get(changed).pipe(
-                Effect.tap((didChange) =>
-                  didChange
-                    ? Effect.sync(() => this.notifyRenderers())
-                    : Effect.void,
-                ),
-                Effect.asVoid,
-              ),
+          Effect.sync(() => {
+            if (changed.length > 0 && !Exit.hasInterrupts(exit))
+              this.notifyRenderers(changed);
+          }),
         ),
       );
     });
@@ -199,26 +191,18 @@ export class SettingsSyncRunner {
   ): Effect.Effect<void, SettingsSyncAttemptError> {
     const pushBatch = (): Effect.Effect<void, SettingsSyncAttemptError> =>
       this.db(() =>
-        capturePushHeads(context, undefined, capabilities.collections, {
-          maxPayloadBytes:
-            capabilities.note?.maxPayloadBytes ??
-            NOTE_SYNC_LIMITS.maxPayloadBytes,
-          maxPushBytes: capabilities.maxPushBytes,
-        }),
+        capturePushHeads(
+          context,
+          undefined,
+          capabilities.collections,
+          capabilities,
+        ),
       ).pipe(
-        Effect.flatMap((heads) => {
-          // Validation can block an oversized note without sending a request.
-          if (capabilities.collections.includes("note")) this.notifyRenderers();
+        Effect.flatMap(({ heads, changed }) => {
+          if (changed.length > 0) this.notifyRenderers(changed);
           if (heads.length === 0) return Effect.void;
           return Effect.try({
-            try: () =>
-              this.buildPushBatch(
-                heads,
-                capabilities.maxPushBatch,
-                capabilities.maxPushBytes,
-                capabilities.note?.maxPushBatch ??
-                  NOTE_SYNC_LIMITS.maxPushBatch,
-              ),
+            try: () => this.buildPushBatch(heads, capabilities),
             catch: (error) =>
               new SettingsSyncContractFailure({
                 message:
@@ -253,11 +237,9 @@ export class SettingsSyncRunner {
               return this.db(() =>
                 applyPushResults(context, batch.heads, results),
               ).pipe(
-                Effect.flatMap((applied) => {
-                  if (!applied) return Effect.void;
-                  if (results.some((result) => result.status !== "ok")) {
-                    this.notifyRenderers();
-                  }
+                Effect.flatMap((changed) => {
+                  if (!changed) return Effect.void;
+                  if (changed.length > 0) this.notifyRenderers(changed);
                   return pushBatch();
                 }),
               );
@@ -302,36 +284,20 @@ export class SettingsSyncRunner {
 
   private buildPushBatch(
     heads: CapturedSyncHead[],
-    maxCount: number,
-    maxBytes: number,
-    maxNoteCount: number,
+    { maxPushBatch, maxPushBytes, itemLimits }: SyncBootstrap,
   ): { heads: CapturedSyncHead[]; mutations: SyncPushMutation[] } {
     const selectedHeads: CapturedSyncHead[] = [];
     const mutations: SyncPushMutation[] = [];
+    let maxCount = maxPushBatch;
 
     for (const head of heads) {
-      const containsNote =
-        head.collection === "note" ||
-        mutations.some((item) => item.collection === "note");
-      if (
-        selectedHeads.length >=
-        Math.min(maxCount, containsNote ? maxNoteCount : maxCount)
-      )
-        break;
-      const mutation: SyncPushMutation = {
-        collection: head.collection,
-        scopeType: head.scopeType,
-        scopeId: head.scopeId,
-        syncId: head.syncId,
-        expectedSyncVersion: head.headExpectedSyncVersion,
-        payload: head.headPayload,
-      };
-      const candidate = [...mutations, mutation];
-      const bytes = Buffer.byteLength(
-        JSON.stringify({ mutations: candidate }),
-        "utf8",
+      maxCount = Math.min(
+        maxCount,
+        itemLimits?.[head.collection]?.maxPushBatch ?? maxCount,
       );
-      if (bytes > maxBytes) {
+      if (selectedHeads.length >= maxCount) break;
+      const mutation = toPushMutation(head);
+      if (pushRequestBytes([...mutations, mutation]) > maxPushBytes) {
         if (mutations.length === 0) {
           throw new Error("Valid singleton sync mutation exceeds server cap");
         }

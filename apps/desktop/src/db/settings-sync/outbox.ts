@@ -1,43 +1,51 @@
-import { NOTE_SYNC_LIMITS } from "@amical/api-contracts/apps/v1";
-import { and, eq, getTableColumns, gt, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 
 import { db } from "..";
-import { getUserDataAccountId } from "../user-data";
+import { SETTINGS_SYNC_COLLECTIONS } from "../../constants/sync-collections";
 import {
-  notes,
-  snippets,
-  syncItemState,
+  collectionSupportsScope,
+  pushRequestBytes,
+  syncPayloadError,
+  type LargeItemLimits,
+  type SyncPushMutation,
+} from "../../types/settings-sync";
+import {
   syncOutbox,
-  vocabulary,
   type SyncCollection,
+  type SyncOutbox,
   type SyncPayload,
   type SyncScopeType,
 } from "../schema";
+import { getUserDataAccountId } from "../user-data-account";
 import {
   activeUserIdentity,
   activeWritableOrganizationIdentity,
   contextIsActive,
   notifyLocalSyncMutation,
 } from "./active-state";
+import { SYNC_ADAPTERS } from "./adapters";
 import {
   acceptHead,
   applyCanonicalAbsence,
   applyCanonicalItem,
+  blockPending,
+  findPendingHead,
   findSidecar,
-  permanentlyFailHead,
+  hasNewerEdit,
+  headOf,
+  rejectHead,
   setAcceptedState,
 } from "./canonical";
-import { snippetSyncPayload, vocabularySyncPayload } from "./domain";
 import { enqueueLocalMutation } from "./mutations";
-import { blockNoteMutation, notePayloadError, noteSyncPayload } from "./notes";
-import { itemWhere, outboxWhere } from "./query";
-import {
-  PERSONAL_SCOPE_ID,
-  type CapturedSyncHead,
-  type LocalSyncMutation,
-  type PushSyncResult,
-  type SyncContext,
-  type SyncDatabase,
+import { outboxWhere } from "./query";
+import type {
+  CapturedSyncHead,
+  LocalSyncMutation,
+  PushSyncResult,
+  SyncContext,
+  SyncDatabase,
+  SyncItemRef,
+  SyncRejection,
 } from "./types";
 
 export function recordLocalSyncMutation(
@@ -59,7 +67,8 @@ export function recordOrganizationSyncMutation(
   syncId: string,
   payload: SyncPayload | null,
 ): void {
-  if (collection === "note") throw new Error("Notes only support user scope");
+  if (!collectionSupportsScope(collection, "org"))
+    throw new Error("This collection does not support organization scope");
   const identity = activeWritableOrganizationIdentity();
   if (!identity) {
     throw new Error("Organization language assets are read-only");
@@ -106,6 +115,7 @@ export function recordLocalSyncMutations(
   enqueueLocalSyncMutationsBulk(database, identity, mutations);
 }
 
+/** Queues the rows of this account that were never in the upload queue. */
 export async function adoptVisibleRows(
   fence: SyncContext,
   database: typeof db = db,
@@ -114,95 +124,28 @@ export async function adoptVisibleRows(
     if (!contextIsActive(fence)) return false;
     if (fence.scopeType !== "user") return false;
 
-    tx.update(notes)
-      .set({ accountId: fence.scopeId })
-      .where(isNull(notes.accountId))
-      .run();
-
-    const vocabularyRows = tx
-      .select(getTableColumns(vocabulary))
-      .from(vocabulary)
-      .leftJoin(
-        syncItemState,
-        and(
-          eq(syncItemState.scopeType, "user"),
-          eq(syncItemState.scopeId, fence.scopeId),
-          eq(syncItemState.collection, "vocabulary"),
-          eq(syncItemState.syncId, vocabulary.id),
-        ),
-      )
-      .where(
-        and(
-          eq(vocabulary.scopeType, "user"),
-          eq(vocabulary.scopeId, PERSONAL_SCOPE_ID),
-          isNull(syncItemState.syncId),
-        ),
-      )
-      .all();
-    const snippetRows = tx
-      .select(getTableColumns(snippets))
-      .from(snippets)
-      .leftJoin(
-        syncItemState,
-        and(
-          eq(syncItemState.scopeType, "user"),
-          eq(syncItemState.scopeId, fence.scopeId),
-          eq(syncItemState.collection, "snippet"),
-          eq(syncItemState.syncId, snippets.id),
-        ),
-      )
-      .where(
-        and(
-          eq(snippets.scopeType, "user"),
-          eq(snippets.scopeId, PERSONAL_SCOPE_ID),
-          isNull(syncItemState.syncId),
-        ),
-      )
-      .all();
-    enqueueLocalSyncMutationsBulk(
-      tx,
-      { scopeType: "user", scopeId: fence.scopeId },
-      [
-        ...vocabularyRows.map((row) => ({
-          collection: "vocabulary" as const,
-          syncId: row.id,
-          payload: vocabularySyncPayload(row),
-        })),
-        ...snippetRows.map((row) => ({
-          collection: "snippet" as const,
-          syncId: row.id,
-          payload: snippetSyncPayload(row),
-        })),
-        ...tx
-          .select(getTableColumns(notes))
-          .from(notes)
-          .leftJoin(
-            syncItemState,
-            and(
-              eq(syncItemState.scopeType, "user"),
-              eq(syncItemState.scopeId, fence.scopeId),
-              eq(syncItemState.collection, "note"),
-              eq(syncItemState.syncId, notes.id),
-            ),
-          )
-          .where(
-            and(
-              eq(notes.accountId, fence.accountId),
-              eq(notes.contentFormat, "markdown-v1"),
-              isNull(syncItemState.syncId),
-            ),
-          )
-          .all()
-          .map((row) => ({
-            collection: "note" as const,
-            syncId: row.id,
-            payload: noteSyncPayload(row),
-          })),
-      ],
-    );
-
+    const identity = { scopeType: "user" as const, scopeId: fence.scopeId };
+    const rows = SETTINGS_SYNC_COLLECTIONS.flatMap((collection) => {
+      const adapter = SYNC_ADAPTERS[collection];
+      adapter.claimRows?.(tx, fence.accountId);
+      return adapter
+        .listUnsynced(tx, fence.accountId)
+        .map((row) => ({ collection, ...row }));
+    });
+    enqueueLocalSyncMutationsBulk(tx, identity, rows);
     return true;
   });
+}
+
+export function hasUnsyncedRows(
+  accountId: string,
+  collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
+  database: SyncDatabase = db,
+): boolean {
+  return collections.some(
+    (collection) =>
+      SYNC_ADAPTERS[collection].listUnsynced(database, accountId).length > 0,
+  );
 }
 
 export async function resetNoteUploadDelays(): Promise<boolean> {
@@ -244,20 +187,68 @@ export function getNextNotePushAt(): number | null {
   );
 }
 
+export interface SyncPushLimits {
+  maxPushBytes: number;
+  itemLimits?: Partial<Record<SyncCollection, LargeItemLimits>>;
+}
+
+const captureHead = (
+  fence: SyncContext,
+  pending: SyncOutbox,
+): CapturedSyncHead => ({
+  ...fence,
+  collection: pending.collection,
+  syncId: pending.syncId,
+  ...headOf(pending),
+});
+
+export const toPushMutation = (head: CapturedSyncHead): SyncPushMutation => ({
+  collection: head.collection,
+  scopeType: head.scopeType,
+  scopeId: head.scopeId,
+  syncId: head.syncId,
+  expectedSyncVersion: head.headExpectedSyncVersion,
+  payload: head.headPayload,
+});
+
+/** Why this change cannot be uploaded, for collections that keep such changes. */
+function findRejection(
+  fence: SyncContext,
+  pending: SyncOutbox,
+  limits: SyncPushLimits,
+): SyncRejection | null {
+  const { collection } = pending;
+  if (!SYNC_ADAPTERS[collection].onReject) return null;
+  const mutation = toPushMutation(captureHead(fence, pending));
+  if (mutation.payload !== null) {
+    const message = syncPayloadError(collection, mutation.payload);
+    if (message !== null) return { reason: "invalid", message };
+    const maxBytes = limits.itemLimits?.[collection]?.maxPayloadBytes;
+    const bytes = Buffer.byteLength(JSON.stringify(mutation.payload), "utf8");
+    if (maxBytes !== undefined && bytes > maxBytes)
+      return { reason: "too_large" };
+  }
+  return pushRequestBytes([mutation]) > limits.maxPushBytes
+    ? { reason: "too_large" }
+    : null;
+}
+
+/**
+ * Freezes the waiting changes that can be uploaded now. `changed` has the items
+ * that cannot be uploaded and show that on the device.
+ */
 export async function capturePushHeads(
   fence: SyncContext,
   database: typeof db = db,
-  collections: readonly SyncCollection[] = ["vocabulary", "snippet", "note"],
-  noteLimits = {
-    maxPayloadBytes: NOTE_SYNC_LIMITS.maxPayloadBytes as number,
-    maxPushBytes: Number.MAX_SAFE_INTEGER,
-  },
-): Promise<CapturedSyncHead[]> {
-  if (collections.length === 0) return [];
+  collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
+  limits: SyncPushLimits = { maxPushBytes: Infinity },
+): Promise<{ heads: CapturedSyncHead[]; changed: SyncItemRef[] }> {
+  if (collections.length === 0) return { heads: [], changed: [] };
   return database.transaction((tx) => {
-    if (!contextIsActive(fence)) return [];
+    if (!contextIsActive(fence)) return { heads: [], changed: [] };
 
-    let pendingRows = tx
+    const changed: SyncItemRef[] = [];
+    const waiting = tx
       .select()
       .from(syncOutbox)
       .where(
@@ -268,215 +259,103 @@ export async function capturePushHeads(
           isNull(syncOutbox.blockedReason),
         ),
       )
-      .all();
-
-    pendingRows = pendingRows.filter((pending) => {
-      if (pending.collection !== "note") return true;
-      if (!pending.headPresent && pending.desiredNotBefore > Date.now())
+      .all()
+      .filter((pending) => {
+        if (!pending.headPresent && pending.desiredNotBefore > Date.now())
+          return false;
+        const rejection = findRejection(fence, pending, limits);
+        if (!rejection) return true;
+        blockPending(tx, fence, pending, rejection);
+        changed.push(pending);
         return false;
-      if (fence.scopeType !== "user")
-        throw new Error("Notes only support user scope");
-      const payload = pending.headPresent
-        ? pending.headPayload
-        : pending.desiredPayload;
-      const payloadBytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
-      const mutationBytes = Buffer.byteLength(
-        JSON.stringify({
-          mutations: [
-            {
-              collection: "note",
-              scopeType: "user",
-              scopeId: fence.scopeId,
-              syncId: pending.syncId,
-              expectedSyncVersion: pending.headPresent
-                ? pending.headExpectedSyncVersion
-                : pending.desiredParentHeadSequence === null
-                  ? pending.desiredBaseSyncVersion
-                  : pending.desiredParentSyncVersion,
-              payload,
-            },
-          ],
-        }),
-        "utf8",
-      );
-      const error = payload === null ? null : notePayloadError(payload);
-      const reason =
-        error ??
-        ((payload !== null && payloadBytes > noteLimits.maxPayloadBytes) ||
-        mutationBytes > noteLimits.maxPushBytes
-          ? "Note exceeds the server sync size limit. Your changes are saved on this device."
-          : null);
-      if (!reason) return true;
-      blockNoteMutation(tx, fence, pending.syncId, reason);
-      return false;
-    });
+      });
 
-    const blockedTailSequence = pendingRows.reduce<number | null>(
-      (earliest, pending) => {
-        if (
-          !pending.headPresent ||
-          pending.headSequence === null ||
-          pending.desiredSequence === pending.headSequence
-        ) {
-          return earliest;
-        }
-        return earliest === null
-          ? pending.desiredSequence
-          : Math.min(earliest, pending.desiredSequence);
-      },
-      null,
+    // Changes after the newer edit of an uploading item wait for that edit.
+    const firstNewerEdit = Math.min(
+      ...waiting.flatMap((pending) =>
+        hasNewerEdit(pending) ? [pending.desiredSequence] : [],
+      ),
     );
-    const orderedPendingRows = [...pendingRows].sort((left, right) => {
-      const leftSequence = left.headPresent
-        ? (left.headSequence ?? left.desiredSequence)
-        : left.desiredSequence;
-      const rightSequence = right.headPresent
-        ? (right.headSequence ?? right.desiredSequence)
-        : right.desiredSequence;
-      return leftSequence - rightSequence;
+    const ready = waiting
+      .filter((pending) => headOf(pending).headSequence < firstNewerEdit)
+      .sort(
+        (left, right) => headOf(left).headSequence - headOf(right).headSequence,
+      );
+
+    const heads = ready.map((pending) => {
+      if (!pending.headPresent)
+        tx.update(syncOutbox)
+          .set({ headPresent: true, ...headOf(pending) })
+          .where(outboxWhere(pending))
+          .run();
+      return captureHead(fence, pending);
     });
-
-    for (const pending of orderedPendingRows) {
-      const queueSequence = pending.headPresent
-        ? (pending.headSequence ?? pending.desiredSequence)
-        : pending.desiredSequence;
-      if (
-        blockedTailSequence !== null &&
-        queueSequence >= blockedTailSequence
-      ) {
-        break;
-      }
-      if (pending.headPresent) continue;
-      if (
-        pending.desiredParentHeadSequence !== null &&
-        pending.desiredParentSyncVersion === null
-      ) {
-        break;
-      }
-      const expectedSyncVersion =
-        pending.desiredParentHeadSequence === null
-          ? pending.desiredBaseSyncVersion
-          : pending.desiredParentSyncVersion;
-      tx.update(syncOutbox)
-        .set({
-          headPresent: true,
-          headPayload: pending.desiredPayload,
-          headExpectedSyncVersion: expectedSyncVersion,
-          headSequence: pending.desiredSequence,
-        })
-        .where(outboxWhere(pending))
-        .run();
-    }
-
-    const heads = tx
-      .select()
-      .from(syncOutbox)
-      .where(
-        and(
-          eq(syncOutbox.scopeType, fence.scopeType),
-          eq(syncOutbox.scopeId, fence.scopeId),
-          inArray(syncOutbox.collection, [...collections]),
-          isNull(syncOutbox.blockedReason),
-          eq(syncOutbox.headPresent, true),
-        ),
-      )
-      .all();
-
-    return heads
-      .flatMap((head) =>
-        head.headSequence === null ||
-        (blockedTailSequence !== null &&
-          head.headSequence >= blockedTailSequence)
-          ? []
-          : [
-              {
-                ...fence,
-                collection: head.collection,
-                syncId: head.syncId,
-                headPayload: head.headPayload,
-                headExpectedSyncVersion: head.headExpectedSyncVersion,
-                headSequence: head.headSequence,
-              },
-            ],
-      )
-      .sort((left, right) => left.headSequence - right.headSequence);
+    return { heads, changed };
   });
 }
 
+/** Returns the items that changed on this device, or null for an old session. */
 export async function applyPushResults(
   fence: SyncContext,
   heads: CapturedSyncHead[],
   results: PushSyncResult[],
   database: typeof db = db,
-): Promise<boolean> {
+): Promise<SyncItemRef[] | null> {
   return database.transaction((tx) => {
-    if (!contextIsActive(fence)) return false;
+    if (!contextIsActive(fence)) return null;
 
+    const changed: SyncItemRef[] = [];
     for (const [index, result] of results.entries()) {
       const head = heads[index];
       if (!head || result.syncId !== head.syncId) {
         throw new Error("Push result does not match captured head");
       }
-
-      const current = tx
-        .select()
-        .from(syncOutbox)
-        .where(outboxWhere(head))
-        .limit(1)
-        .get();
-      if (!current?.headPresent || current.headSequence !== head.headSequence) {
-        continue;
-      }
+      const pending = findPendingHead(tx, head);
+      if (!pending) continue;
 
       if (result.status === "ok") {
-        acceptHead(tx, fence, head, result.syncVersion);
+        acceptHead(tx, fence, pending, result.syncVersion);
         continue;
       }
       if (result.status === "error") {
         if (result.reason === "unauthorized_scope") continue;
-        if (head.collection === "note")
-          blockNoteMutation(
-            tx,
-            fence,
-            head.syncId,
-            "Cloud sync rejected this note. Your changes are saved on this device.",
-          );
-        else permanentlyFailHead(tx, fence, head);
+        rejectHead(tx, fence, pending);
+        changed.push(head);
         continue;
       }
       if (result.reason === "version_conflict") {
         if (result.canonical) {
-          applyCanonicalItem(tx, fence, result.canonical, false, true);
+          applyCanonicalItem(tx, fence, result.canonical, { rejected: true });
         } else {
-          applyCanonicalAbsence(tx, fence, head);
+          applyCanonicalAbsence(tx, fence, pending);
         }
+        changed.push(head);
         continue;
       }
 
-      if (result.canonical) {
-        setAcceptedState(tx, fence, result.canonical);
-      } else {
-        const sidecar = findSidecar(tx, fence, head.collection, head.syncId);
-        if (sidecar) {
-          tx.update(syncItemState)
-            .set({ acceptedSyncVersion: null, acceptedPayload: null })
-            .where(itemWhere(head))
-            .run();
-        }
+      const accepted = findSidecar(tx, head)?.acceptedSyncVersion ?? 0;
+      if (!result.canonical) {
+        setAcceptedState(tx, head, null, null);
+      } else if (result.canonical.syncVersion >= accepted) {
+        const { syncVersion, payload } = result.canonical;
+        setAcceptedState(tx, head, syncVersion, payload);
       }
-      permanentlyFailHead(tx, fence, head);
+      rejectHead(tx, fence, pending);
+      changed.push(head);
       if (result.conflictingItem) {
-        applyCanonicalItem(tx, fence, result.conflictingItem, true);
+        applyCanonicalItem(tx, fence, result.conflictingItem, {
+          preservePending: true,
+        });
       }
     }
-    return true;
+    return changed;
   });
 }
 
 export async function hasPendingSyncWork(
   fence: SyncContext,
   database: SyncDatabase = db,
-  collections: readonly SyncCollection[] = ["vocabulary", "snippet", "note"],
+  collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
 ): Promise<boolean> {
   if (collections.length === 0) return false;
   if (!contextIsActive(fence)) return false;

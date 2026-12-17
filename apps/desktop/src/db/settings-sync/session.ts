@@ -1,13 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { db } from "..";
 import {
-  snippets,
   syncCollectionState,
   syncItemState,
   syncOutbox,
   syncScopeState,
-  vocabulary,
 } from "../schema";
 import {
   activateScope,
@@ -22,7 +20,10 @@ import {
   replaceActiveScopes,
 } from "./active-state";
 import { discardPendingScopeMutations } from "./canonical";
-import { SETTINGS_SYNC_COLLECTIONS } from "../../types/settings-sync";
+import { SYNC_ADAPTERS } from "./adapters";
+import { otherOrganizationsWhere } from "./query";
+import { SETTINGS_SYNC_COLLECTIONS } from "../../constants/sync-collections";
+import { collectionSupportsScope } from "../../types/settings-sync";
 import {
   type AdvertisedSyncScope,
   type ReconciledSyncScopes,
@@ -57,6 +58,21 @@ export async function beginUserSyncSession(
   });
   activateScope(accountId, scope.scopeType, scope.scopeId, access);
   return context;
+}
+
+/** Deletes the local data of all organizations except one. */
+function clearOrganizations(
+  database: SyncDatabase,
+  keepScopeId: string | null,
+): void {
+  for (const adapter of Object.values(SYNC_ADAPTERS))
+    adapter.clearOrganizations?.(database, keepScopeId);
+  for (const table of [syncOutbox, syncItemState, syncCollectionState]) {
+    database
+      .delete(table)
+      .where(otherOrganizationsWhere(table, keepScopeId))
+      .run();
+  }
 }
 
 export async function reconcileSyncScopes(
@@ -106,83 +122,7 @@ export async function reconcileSyncScopes(
   });
 
   database.transaction((tx) => {
-    const desiredOrganizationId = desiredOrganization?.scopeId;
-    const vocabularyOrganizations = tx
-      .select({ scopeId: vocabulary.scopeId })
-      .from(vocabulary)
-      .where(eq(vocabulary.scopeType, "org"))
-      .all();
-    const snippetOrganizations = tx
-      .select({ scopeId: snippets.scopeId })
-      .from(snippets)
-      .where(eq(snippets.scopeType, "org"))
-      .all();
-    const metadataOrganizations = tx
-      .select({ scopeId: syncCollectionState.scopeId })
-      .from(syncCollectionState)
-      .where(eq(syncCollectionState.scopeType, "org"))
-      .all();
-    const itemStateOrganizations = tx
-      .select({ scopeId: syncItemState.scopeId })
-      .from(syncItemState)
-      .where(eq(syncItemState.scopeType, "org"))
-      .all();
-    const outboxOrganizations = tx
-      .select({ scopeId: syncOutbox.scopeId })
-      .from(syncOutbox)
-      .where(eq(syncOutbox.scopeType, "org"))
-      .all();
-    const advertisedOrganizations = tx
-      .select({ scopeId: syncScopeState.scopeId })
-      .from(syncScopeState)
-      .where(eq(syncScopeState.scopeType, "org"))
-      .all();
-    const staleOrganizationIds = new Set(
-      [
-        ...vocabularyOrganizations,
-        ...snippetOrganizations,
-        ...metadataOrganizations,
-        ...itemStateOrganizations,
-        ...outboxOrganizations,
-        ...advertisedOrganizations,
-      ]
-        .map((row) => row.scopeId)
-        .filter((scopeId) => scopeId !== desiredOrganizationId),
-    );
-
-    for (const scopeId of staleOrganizationIds) {
-      tx.delete(vocabulary)
-        .where(
-          and(eq(vocabulary.scopeType, "org"), eq(vocabulary.scopeId, scopeId)),
-        )
-        .run();
-      tx.delete(snippets)
-        .where(
-          and(eq(snippets.scopeType, "org"), eq(snippets.scopeId, scopeId)),
-        )
-        .run();
-      tx.delete(syncOutbox)
-        .where(
-          and(eq(syncOutbox.scopeType, "org"), eq(syncOutbox.scopeId, scopeId)),
-        )
-        .run();
-      tx.delete(syncItemState)
-        .where(
-          and(
-            eq(syncItemState.scopeType, "org"),
-            eq(syncItemState.scopeId, scopeId),
-          ),
-        )
-        .run();
-      tx.delete(syncCollectionState)
-        .where(
-          and(
-            eq(syncCollectionState.scopeType, "org"),
-            eq(syncCollectionState.scopeId, scopeId),
-          ),
-        )
-        .run();
-    }
+    clearOrganizations(tx, desiredOrganization?.scopeId ?? null);
 
     tx.delete(syncScopeState).run();
     for (const scope of scopes) {
@@ -195,7 +135,7 @@ export async function reconcileSyncScopes(
         })
         .run();
       for (const collection of SETTINGS_SYNC_COLLECTIONS) {
-        if (scope.scopeType === "org" && collection === "note") continue;
+        if (!collectionSupportsScope(collection, scope.scopeType)) continue;
         tx.insert(syncCollectionState)
           .values({
             scopeType: scope.scopeType,
@@ -266,51 +206,8 @@ export async function removeOrganizationSyncScope(
   if (fence.scopeType !== "org" || !contextIsActive(fence)) return false;
 
   database.transaction((tx) => {
-    tx.delete(vocabulary)
-      .where(
-        and(
-          eq(vocabulary.scopeType, "org"),
-          eq(vocabulary.scopeId, fence.scopeId),
-        ),
-      )
-      .run();
-    tx.delete(snippets)
-      .where(
-        and(eq(snippets.scopeType, "org"), eq(snippets.scopeId, fence.scopeId)),
-      )
-      .run();
-    tx.delete(syncOutbox)
-      .where(
-        and(
-          eq(syncOutbox.scopeType, "org"),
-          eq(syncOutbox.scopeId, fence.scopeId),
-        ),
-      )
-      .run();
-    tx.delete(syncItemState)
-      .where(
-        and(
-          eq(syncItemState.scopeType, "org"),
-          eq(syncItemState.scopeId, fence.scopeId),
-        ),
-      )
-      .run();
-    tx.delete(syncCollectionState)
-      .where(
-        and(
-          eq(syncCollectionState.scopeType, "org"),
-          eq(syncCollectionState.scopeId, fence.scopeId),
-        ),
-      )
-      .run();
-    tx.delete(syncScopeState)
-      .where(
-        and(
-          eq(syncScopeState.scopeType, "org"),
-          eq(syncScopeState.scopeId, fence.scopeId),
-        ),
-      )
-      .run();
+    clearOrganizations(tx, null);
+    tx.delete(syncScopeState).where(eq(syncScopeState.scopeType, "org")).run();
   });
   removeActiveScope("org", fence.scopeId);
   return true;

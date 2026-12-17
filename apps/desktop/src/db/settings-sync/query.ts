@@ -1,12 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne, type AnyColumn } from "drizzle-orm";
 
 import {
   syncCollectionState,
   syncItemState,
   syncOutbox,
   type SyncCollection,
-  type SyncPayload,
   type SyncScopeType,
 } from "../schema";
 import type { SyncContext } from "./types";
@@ -25,7 +24,7 @@ export const itemWhere = (identity: {
   scopeType: SyncScopeType;
   scopeId: string;
   collection: SyncCollection;
-  syncId: string;
+  syncId: string | AnyColumn;
 }) =>
   and(
     eq(syncItemState.scopeType, identity.scopeType),
@@ -47,7 +46,11 @@ export const outboxWhere = (identity: {
     eq(syncOutbox.syncId, identity.syncId),
   );
 
-export const payloadsEqual = (
-  left: SyncPayload | null,
-  right: SyncPayload | null,
-): boolean => isDeepStrictEqual(left, right);
+/** Rows of all organizations except one. */
+export const otherOrganizationsWhere = (
+  table: { scopeType: AnyColumn; scopeId: AnyColumn },
+  keepScopeId: string | null,
+) => and(eq(table.scopeType, "org"), ne(table.scopeId, keepScopeId ?? ""));
+
+export const payloadsEqual = (left: unknown, right: unknown): boolean =>
+  isDeepStrictEqual(left, right);

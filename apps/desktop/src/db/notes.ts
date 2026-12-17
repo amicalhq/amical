@@ -3,7 +3,7 @@ import { db } from "./index";
 import { notes, type Note, type NewNote } from "./schema";
 
 import { activeUserIdentity } from "./settings-sync/active-state";
-import { getUserDataAccountId } from "./user-data";
+import { getUserDataAccountId } from "./user-data-account";
 import {
   visibleNotesWhere,
   recordNoteMutation,

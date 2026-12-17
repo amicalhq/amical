@@ -1,9 +1,8 @@
 import {
-  NOTE_SYNC_LIMITS,
   SyncBootstrapResponseSchema,
   SyncPullResponseSchema,
   SyncPushResponseSchema,
-  parseSyncPayload,
+  type SyncCanonicalItem,
 } from "@amical/api-contracts/apps/v1";
 import { Cause, Effect } from "effect";
 
@@ -24,17 +23,21 @@ import {
   CloudNetworkFailure,
   decodeCloudHttpFailure,
 } from "../types/errors/cloud-request";
+import { SETTINGS_SYNC_COLLECTIONS } from "../constants/sync-collections";
 import {
-  SETTINGS_SYNC_COLLECTIONS,
   SettingsSyncPullRequestSchema,
   SettingsSyncPushRequestSchema,
+  largeItemLimits,
+  syncKeyOf,
+  type LargeItemLimits,
+  type SyncPushMutation,
 } from "../types/settings-sync";
 import type {
   CanonicalSyncItem,
   PullCollectionCursor,
   PushSyncResult,
 } from "../db/sync";
-import type { SyncCollection, SyncPayload, SyncScopeType } from "../db/schema";
+import type { SyncCollection, SyncScopeType } from "../db/schema";
 
 export interface SyncBootstrap {
   scopes: SyncBootstrapScope[];
@@ -42,11 +45,8 @@ export interface SyncBootstrap {
   maxPushBatch: number;
   maxPushBytes: number;
   pullLimit: number;
-  note?: {
-    maxPayloadBytes: number;
-    maxPushBatch: number;
-    maxPullLimit: number;
-  };
+  /** Only for collections with large items. */
+  itemLimits?: Partial<Record<SyncCollection, LargeItemLimits>>;
 }
 
 export interface SyncBootstrapScope {
@@ -68,32 +68,17 @@ export interface SyncPullPage {
   collections: SyncPullCollectionPage[];
 }
 
-export interface SyncPushMutation {
-  collection: SyncCollection;
-  scopeType: SyncScopeType;
-  scopeId: string;
-  syncId: string;
-  expectedSyncVersion: number | null;
-  payload: SyncPayload | null;
-}
-
-// The response schemas parse the payload. Only this check adds the blank-key rule.
-function parseCanonicalItem(item: CanonicalSyncItem): CanonicalSyncItem {
-  if (item.payload !== null) {
-    const parsed = parseSyncPayload(item.collection, item.payload);
-    if (!parsed.ok) throw new Error(parsed.error);
-  }
-  return item;
-}
-
-function payloadKey(
+// The response schemas ignore unknown fields, so an item from a newer app is
+// not an error. They do not have the blank-key rule.
+function parseCanonicalItem(
+  item: SyncCanonicalItem,
   collection: SyncCollection,
-  payload: SyncPayload | null,
-): string | null {
-  if (payload === null || collection === "note") return null;
-  return collection === "vocabulary"
-    ? (payload as { word: string }).word
-    : (payload as { trigger: string }).trigger;
+): CanonicalSyncItem {
+  if (item.collection !== collection)
+    throw new Error("Sync item collection does not match the request");
+  if (syncKeyOf(collection, item.payload)?.trim() === "")
+    throw new Error(`${collection} key must not be blank`);
+  return item as CanonicalSyncItem;
 }
 
 export class SettingsSyncClient {
@@ -135,31 +120,20 @@ export class SettingsSyncClient {
           const collections = SETTINGS_SYNC_COLLECTIONS.filter((collection) =>
             advertisedCollections.has(collection),
           );
+          // The server advertises the limits of a collection under its name.
+          const advertisedLimits: NonNullable<SyncBootstrap["itemLimits"]> =
+            body.capabilities;
+          const itemLimits = Object.fromEntries(
+            collections.map((collection) => [
+              collection,
+              largeItemLimits(collection, advertisedLimits[collection]),
+            ]),
+          );
 
           return {
             scopes: [userScope, ...organizationScopes],
-            ...(collections.includes("note")
-              ? {
-                  note: {
-                    maxPayloadBytes: Math.min(
-                      body.capabilities.note?.maxPayloadBytes ??
-                        NOTE_SYNC_LIMITS.maxPayloadBytes,
-                      NOTE_SYNC_LIMITS.maxPayloadBytes,
-                    ),
-                    maxPushBatch: Math.min(
-                      body.capabilities.note?.maxPushBatch ??
-                        NOTE_SYNC_LIMITS.maxPushBatch,
-                      NOTE_SYNC_LIMITS.maxPushBatch,
-                    ),
-                    maxPullLimit: Math.min(
-                      body.capabilities.note?.maxPullLimit ??
-                        NOTE_SYNC_LIMITS.maxPullLimit,
-                      NOTE_SYNC_LIMITS.maxPullLimit,
-                    ),
-                  },
-                }
-              : {}),
             collections,
+            itemLimits,
             maxPushBatch: body.capabilities.maxPushBatch,
             maxPushBytes: body.capabilities.maxPushBytes,
             pullLimit: Math.min(
@@ -178,7 +152,7 @@ export class SettingsSyncClient {
     scopeId: string,
     cursors: readonly PullCollectionCursor[],
     limit: number,
-    noteLimit = NOTE_SYNC_LIMITS.maxPullLimit as number,
+    itemLimits: SyncBootstrap["itemLimits"] = {},
   ): Effect.Effect<SyncPullPage, SettingsSyncClientError> {
     return Effect.gen({ self: this }, function* () {
       const url = yield* Effect.try({
@@ -189,7 +163,10 @@ export class SettingsSyncClient {
             collections: cursors.map(({ collection, cursor }) => ({
               collection,
               cursor,
-              limit: collection === "note" ? Math.min(limit, noteLimit) : limit,
+              limit: Math.min(
+                limit,
+                itemLimits[collection]?.maxPullLimit ?? limit,
+              ),
             })),
           });
           const url = getCoreApiUrl("/apps/v1/sync/pull");
@@ -212,82 +189,35 @@ export class SettingsSyncClient {
             throw new Error("Pull response scope does not match request");
           }
 
-          const cursorByCollection = new Map(
-            cursors.map((cursor) => [cursor.collection, cursor.cursor]),
-          );
-          if (cursorByCollection.size !== cursors.length) {
-            throw new Error("Pull request contains duplicate collections");
-          }
           if (raw.collections.length !== cursors.length) {
-            throw new Error(
-              "Pull response collection count does not match request",
-            );
+            throw new Error("Pull response collections do not match request");
           }
-
-          const pageByCollection = new Map<
-            SyncCollection,
-            SyncPullCollectionPage
-          >();
-          for (const block of raw.collections) {
-            const { collection } = block;
-            if (!cursorByCollection.has(collection)) {
-              throw new Error(
-                "Pull response contains an unrequested collection",
+          const collections = cursors.map(
+            ({ collection, cursor: inputCursor }): SyncPullCollectionPage => {
+              const block = raw.collections.find(
+                (candidate) => candidate.collection === collection,
               );
-            }
-            if (pageByCollection.has(collection)) {
-              throw new Error("Pull response contains a duplicate collection");
-            }
-
-            const inputCursor = cursorByCollection.get(collection)!;
-            if (block.cursor < inputCursor) {
-              throw new Error("Pull response cursor moved backwards");
-            }
-            if (block.hasMore && block.items.length === 0) {
-              throw new Error("Pull response cannot make cursor progress");
-            }
-            if (block.items.length === 0 && block.cursor !== inputCursor) {
-              throw new Error("Empty pull response advanced the cursor");
-            }
-
-            let previousVersion = inputCursor;
-            const items = block.items.map((item) => {
-              if (item.collection !== collection) {
-                throw new Error(
-                  "Pull item collection does not match its block",
-                );
+              if (!block) throw new Error("Pull response omitted a collection");
+              const { cursor, hasMore } = block;
+              if (hasMore && block.items.length === 0) {
+                throw new Error("Pull response cannot make cursor progress");
               }
-              if (
-                item.syncVersion <= previousVersion ||
-                item.syncVersion > block.cursor
-              ) {
-                throw new Error("Pull items are not strictly cursor ordered");
+
+              let previousVersion = inputCursor;
+              const items = block.items.map((item) => {
+                if (item.syncVersion <= previousVersion) {
+                  throw new Error("Pull items are not strictly cursor ordered");
+                }
+                previousVersion = item.syncVersion;
+                return parseCanonicalItem(item, collection);
+              });
+              if (cursor !== previousVersion) {
+                throw new Error("Pull cursor does not match the last item");
               }
-              previousVersion = item.syncVersion;
-              return parseCanonicalItem(item);
-            });
-            if (
-              items.length > 0 &&
-              block.cursor !== items[items.length - 1].syncVersion
-            ) {
-              throw new Error("Pull cursor does not match the last item");
-            }
-
-            pageByCollection.set(collection, {
-              collection,
-              items,
-              cursor: block.cursor,
-              hasMore: block.hasMore,
-            });
-          }
-
-          return {
-            collections: cursors.map(({ collection }) => {
-              const page = pageByCollection.get(collection);
-              if (!page) throw new Error("Pull response omitted a collection");
-              return page;
-            }),
-          };
+              return { collection, items, cursor, hasMore };
+            },
+          );
+          return { collections };
         },
         catch: (error) => this.contractFailure("pull", "response", error),
       });
@@ -318,7 +248,7 @@ export class SettingsSyncClient {
           }
 
           return raw.results.map((result, index) => {
-            const mutation = request.mutations[index];
+            const mutation = mutations[index];
             if (result.syncId !== mutation.syncId) {
               throw new Error(
                 "Push response result identity does not match request",
@@ -340,33 +270,21 @@ export class SettingsSyncClient {
             if (result.status === "error") return result;
 
             const canonical = result.canonical
-              ? parseCanonicalItem(result.canonical)
+              ? parseCanonicalItem(result.canonical, mutation.collection)
               : null;
-            if (
-              canonical &&
-              (canonical.syncId !== result.syncId ||
-                canonical.collection !== mutation.collection)
-            ) {
+            if (canonical && canonical.syncId !== result.syncId) {
               throw new Error(
                 "Conflict canonical identity does not match result",
               );
             }
             const conflictingItem = result.conflictingItem
-              ? parseCanonicalItem(result.conflictingItem)
+              ? parseCanonicalItem(result.conflictingItem, mutation.collection)
               : undefined;
             if (
-              conflictingItem &&
-              conflictingItem.collection !== mutation.collection
-            ) {
-              throw new Error(
-                "Conflicting item collection does not match request",
-              );
-            }
-            if (
               result.reason === "duplicate_key_conflict" &&
-              mutation.collection === "note"
+              syncKeyOf(mutation.collection, mutation.payload) === null
             ) {
-              throw new Error("Notes have no duplicate keys");
+              throw new Error("Duplicate conflict for an item without a key");
             }
             if (
               result.reason === "duplicate_key_conflict" &&
@@ -379,10 +297,10 @@ export class SettingsSyncClient {
               conflictingItem &&
               (conflictingItem.syncId === result.syncId ||
                 conflictingItem.payload === null ||
-                payloadKey(
+                syncKeyOf(
                   conflictingItem.collection,
                   conflictingItem.payload,
-                ) !== payloadKey(mutation.collection, mutation.payload))
+                ) !== syncKeyOf(mutation.collection, mutation.payload))
             ) {
               throw new Error(
                 "Duplicate conflict winner does not match request key",

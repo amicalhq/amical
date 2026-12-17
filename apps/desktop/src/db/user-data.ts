@@ -16,16 +16,8 @@ import {
   transcriptions,
   vocabulary,
 } from "./schema";
-import type { SyncDatabase } from "./settings-sync/types";
-
-export function getUserDataAccountId(
-  database: SyncDatabase = db,
-): string | null {
-  return (
-    database.select().from(appSettings).where(eq(appSettings.id, 1)).get()?.data
-      .auth?.userInfo?.sub ?? null
-  );
-}
+import { hasUnsyncedRows } from "./settings-sync/outbox";
+import { getUserDataAccountId } from "./user-data-account";
 
 export function hasPendingUserData(): boolean {
   if (
@@ -64,39 +56,8 @@ export function hasPendingUserData(): boolean {
   )
     return true;
 
-  const accountId = getUserDataAccountId() ?? "";
-  // Login adoption is asynchronous. Rows created as a guest must also count
-  // before the sync supervisor has attached them to the account's queue.
-  for (const [table, collection] of [
-    [vocabulary, "vocabulary"],
-    [snippets, "snippet"],
-  ] as const) {
-    if (
-      db
-        .select({ id: table.id })
-        .from(table)
-        .leftJoin(
-          syncItemState,
-          and(
-            eq(syncItemState.scopeType, "user"),
-            eq(syncItemState.scopeId, accountId),
-            eq(syncItemState.collection, collection),
-            eq(syncItemState.syncId, table.id),
-          ),
-        )
-        .where(
-          and(
-            eq(table.scopeType, "user"),
-            eq(table.scopeId, ""),
-            isNull(syncItemState.syncId),
-          ),
-        )
-        .limit(1)
-        .get()
-    )
-      return true;
-  }
-  return false;
+  // Rows from before the sign-in count too, also when they are not in the queue yet.
+  return hasUnsyncedRows(getUserDataAccountId() ?? "");
 }
 
 // Local deletion only: never enqueue cloud tombstones or reset device settings.
