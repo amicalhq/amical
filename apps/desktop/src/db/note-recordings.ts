@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, type SQL } from "drizzle-orm";
 import { db } from "./index";
 import {
   noteRecordings,
@@ -127,23 +127,53 @@ export function allNoteRecordings(): NoteRecording[] {
   return db.select().from(noteRecordings).all();
 }
 
-/**
- * Deletes the rows of these notes, with their transcripts; returns the ids
- * of the recordings.
- */
-export function deleteNoteRecordingsOfNotes(
+/** Deletes rows with their transcripts; returns the ids. */
+function deleteRecordingsWhere(
   database: SyncDatabase,
-  noteIds: string[],
+  where: SQL | undefined,
 ): string[] {
-  if (noteIds.length === 0) return [];
-  const recordingIds = database
+  const ids = database
     .delete(noteRecordings)
-    .where(inArray(noteRecordings.noteId, noteIds))
+    .where(where)
     .returning({ id: noteRecordings.id })
     .all()
     .map(({ id }) => id);
-  deleteTranscriptsOfRecordings(database, recordingIds);
-  return recordingIds;
+  deleteTranscriptsOfRecordings(database, ids);
+  return ids;
+}
+
+/** Returns the ids of the recordings. */
+export function deleteRecordingsOfNote(
+  database: SyncDatabase,
+  noteId: string,
+): string[] {
+  return deleteRecordingsWhere(database, eq(noteRecordings.noteId, noteId));
+}
+
+/**
+ * The note was deleted on another device: the recordings that the server had.
+ * A recording that is only on this device stays; the server answers for one
+ * that is being uploaded.
+ */
+export function deleteServerRecordingsOfNote(
+  database: SyncDatabase,
+  noteId: string,
+): void {
+  deleteRecordingsWhere(
+    database,
+    and(
+      eq(noteRecordings.noteId, noteId),
+      eq(noteRecordings.processing, "cloud"),
+      inArray(noteRecordings.audioState, ["uploaded", "deleted"]),
+    ),
+  );
+}
+
+/** The server deleted the recording, with its note. */
+export function deleteNoteRecording(id: string): void {
+  db.transaction((tx) => {
+    deleteRecordingsWhere(tx, eq(noteRecordings.id, id));
+  });
 }
 
 /** At sign-in: rows made while nobody was signed in get the account. */
@@ -163,11 +193,5 @@ export function adoptNoteRecordings(
  * no other copy, so its row and its transcript stay for its owner.
  */
 export function deleteCloudNoteRecordings(database: SyncDatabase): void {
-  const recordingIds = database
-    .delete(noteRecordings)
-    .where(eq(noteRecordings.processing, "cloud"))
-    .returning({ id: noteRecordings.id })
-    .all()
-    .map(({ id }) => id);
-  deleteTranscriptsOfRecordings(database, recordingIds);
+  deleteRecordingsWhere(database, eq(noteRecordings.processing, "cloud"));
 }

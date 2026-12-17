@@ -358,16 +358,14 @@ describe("logout sync and restart", () => {
     testDb.db
       .insert(schema.noteViews)
       .values({
-        id: "nt_meeting",
+        id: "nt_meeting.summary",
         accountId: "alice",
         noteId: "nt_meeting",
         schemaVersion: 1,
-        kind: "summary",
         language: "auto",
-        editMode: "sync",
         bodyFormat: "markdown",
         content: "Summary\n",
-        generationId: "gen_1",
+        localGenerationId: "gen_1",
         createdAt: 1,
         updatedAt: 1,
         revision: 1,
@@ -378,13 +376,11 @@ describe("logout sync and restart", () => {
       .values({
         id: "gen_1",
         noteId: "nt_meeting",
-        viewId: "nt_meeting",
-        kind: "summary",
+        viewId: "nt_meeting.summary",
         accountId: "alice",
         producer: "local",
         trigger: "auto",
         language: "auto",
-        requestSeq: 1,
         inputs: { transcripts: [] },
         state: "done",
         createdAtMs: 1,

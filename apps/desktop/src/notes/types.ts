@@ -5,8 +5,6 @@ export interface NoteSaveOrigin {
   icon: string | null;
   createdAtMs: number;
   markdown: string;
-  /** The body of a view: the AI run that the loaded text came from. */
-  generationId?: string;
 }
 
 export type NoteBody =

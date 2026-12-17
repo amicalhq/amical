@@ -77,12 +77,13 @@ export function SummaryTab(props: SummaryTabProps) {
   const actions: SummaryActions = {
     // A summary can be written, also when only a short transcript is there.
     canWrite: producer.ok || producer.reason === "no_transcript",
-    write: (trigger, language, confirmed) =>
-      request.mutate({ noteId, trigger, language, confirmed }),
+    write: (language, replacesRevision) =>
+      request.mutate({ noteId, language, replacesRevision }),
     cancel: generation
       ? () => cancel.mutate({ generationId: generation.id })
       : undefined,
-    retry: failed ? () => retry.mutate({ generationId: failed.id }) : undefined,
+    retry: (replacesRevision) =>
+      failed && retry.mutate({ generationId: failed.id, replacesRevision }),
     busy: request.isPending || retry.isPending,
   };
   return summary.view ? (
@@ -94,13 +95,9 @@ export function SummaryTab(props: SummaryTabProps) {
 
 interface SummaryActions {
   canWrite: boolean;
-  write: (
-    trigger: "regenerate" | "language",
-    language: string,
-    confirmed?: boolean,
-  ) => void;
+  write: (language: string, replacesRevision?: number) => void;
   cancel?: () => void;
-  retry?: () => void;
+  retry: (replacesRevision?: number) => void;
   busy: boolean;
 }
 
@@ -138,21 +135,18 @@ function SummaryView({
   const { t } = useTranslation();
   const runTitle = useRunTitle();
   const failureText = useFailureText();
-  const { generation, failed, update, suggestedTitle } = summary;
+  const { generation, failed, suggestedTitle } = summary;
   // What waits for "Replace your edits?".
   const [replacing, setReplacing] = useState<(() => void) | null>(null);
-  const applyUpdate = api.meetingNotes.applyUpdate.useMutation();
-  const dismissUpdate = api.meetingNotes.dismissUpdate.useMutation();
   const deleteView = api.meetingNotes.deleteView.useMutation();
   const applyTitle = api.meetingNotes.useSuggestedTitle.useMutation();
 
   // The run writes over the text, so the text is closed while it goes on.
-  const locked =
-    generation?.trigger === "regenerate" || generation?.trigger === "language";
+  const locked = generation?.trigger === "user";
   // With edits, the user says first that the new text can replace them.
-  const replace = (action: (confirmed: boolean) => void) => {
-    if (view.edited) setReplacing(() => () => action(true));
-    else action(false);
+  const replace = (action: (replacesRevision?: number) => void) => {
+    if (view.edited) setReplacing(() => () => action(view.revision));
+    else action();
   };
   const copy = async () => {
     const body = window.electronAPI.noteViews.loadBody(view.id);
@@ -187,27 +181,10 @@ function SummaryView({
         )}
         {!generation && failed && (
           <Banner text={failureText(failed.code)} alert>
-            <RetryButton actions={actions} />
-          </Banner>
-        )}
-        {update && (
-          <Banner text={t("settings.notes.meeting.summary.update.text")}>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                replace(() => applyUpdate.mutate({ generationId: update.id }))
-              }
-            >
-              {t("settings.notes.meeting.summary.update.apply")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => dismissUpdate.mutate({ generationId: update.id })}
-            >
-              {t("settings.notes.meeting.summary.update.dismiss")}
-            </Button>
+            <RetryButton
+              actions={actions}
+              onClick={() => replace(actions.retry)}
+            />
           </Banner>
         )}
         {title !== null && (
@@ -245,8 +222,8 @@ function SummaryView({
                   <DropdownMenuItem
                     className="gap-2"
                     onSelect={() =>
-                      replace((confirmed) =>
-                        actions.write("regenerate", view.language, confirmed),
+                      replace((revision) =>
+                        actions.write(view.language, revision),
                       )
                     }
                   >
@@ -262,8 +239,8 @@ function SummaryView({
                       <DropdownMenuRadioGroup
                         value={view.language}
                         onValueChange={(language) =>
-                          replace((confirmed) =>
-                            actions.write("language", language, confirmed),
+                          replace((revision) =>
+                            actions.write(language, revision),
                           )
                         }
                       >
@@ -326,7 +303,13 @@ function SummaryView({
 }
 
 /** "Try again" on a run that failed, where a summary can be written. */
-function RetryButton({ actions }: { actions: SummaryActions }) {
+function RetryButton({
+  actions,
+  onClick,
+}: {
+  actions: SummaryActions;
+  onClick: () => void;
+}) {
   const { t } = useTranslation();
   if (!actions.canWrite) return null;
   return (
@@ -334,7 +317,7 @@ function RetryButton({ actions }: { actions: SummaryActions }) {
       variant="outline"
       size="sm"
       disabled={actions.busy}
-      onClick={actions.retry}
+      onClick={onClick}
     >
       {t("settings.notes.meeting.transcript.tryAgain")}
     </Button>
@@ -403,7 +386,7 @@ function SummaryPlaceholder({
       variant="outline"
       size="sm"
       disabled={actions.busy}
-      onClick={() => actions.write("regenerate", AUTO_LANGUAGE)}
+      onClick={() => actions.write(AUTO_LANGUAGE)}
     >
       {t("settings.notes.meeting.summary.write")}
     </Button>
@@ -455,7 +438,7 @@ function SummaryPlaceholder({
   if (failed) {
     return (
       <Placeholder title={failureText(failed.code)} alert>
-        <RetryButton actions={actions} />
+        <RetryButton actions={actions} onClick={() => actions.retry()} />
       </Placeholder>
     );
   }

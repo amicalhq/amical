@@ -35,6 +35,8 @@ export function isSyncScopeType(value: string): value is SyncScopeType {
   return Object.hasOwn(SYNC_SCOPES, value);
 }
 
+const SyncCursorSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+
 const isPostgresCompatibleString = (value: string) => {
   if (value.includes('\0')) return false;
 
@@ -115,42 +117,149 @@ const NotePayloadObjectSchema = z
 
 // Count serialized UTF-8 without requiring Node Buffer or a TextEncoder polyfill
 // in clients. JSON.stringify also accounts for quotes and escaped controls.
-function notePayloadFits(payload: z.infer<typeof NotePayloadObjectSchema>): boolean {
+function jsonFits(payload: unknown, maxBytes: number): boolean {
+  const json = JSON.stringify(payload);
+  // A UTF-16 unit takes 1 to 3 UTF-8 bytes (a surrogate pair: 4 bytes for 2 units).
+  if (json.length > maxBytes) return false;
+  if (json.length * 3 <= maxBytes) return true;
   let bytes = 0;
-  for (const character of JSON.stringify(payload)) {
+  for (const character of json) {
     const code = character.codePointAt(0)!;
     bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
-    if (bytes > NOTE_SYNC_LIMITS.maxPayloadBytes) return false;
+    if (bytes > maxBytes) return false;
   }
   return true;
 }
+const notePayloadFits = (payload: z.infer<typeof NotePayloadObjectSchema>) =>
+  jsonFits(payload, NOTE_SYNC_LIMITS.maxPayloadBytes);
 const noteSizeMessage = `note payload must be at most ${NOTE_SYNC_LIMITS.maxPayloadBytes} UTF-8 JSON bytes`;
 export const NotePayloadSchema = NotePayloadObjectSchema.refine(notePayloadFits, noteSizeMessage);
 export type NotePayloadInput = z.input<typeof NotePayloadSchema>;
 export type NotePayload = z.output<typeof NotePayloadSchema>;
 
+const NOTE_ID = 'nt_[a-z][a-z0-9]{23}';
+const SKILL_ID = '[a-z][a-z0-9_]{0,63}';
+
+/** A note's sync ID, in lowercase. Checked, never transformed. */
+export const NoteIdSchema = z
+  .string()
+  .regex(new RegExp(`^${NOTE_ID}$`), 'must be "nt_" and a 24-character CUID2');
+/** A client-made UUID in lowercase. Checked, never transformed. */
+export const LowercaseUuidSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    'must be a lowercase UUID'
+  );
+
+/**
+ * Language of an AI result: `auto`, or a language tag in canonical case: language, optional
+ * script, optional region (`en`, `pt-BR`, `zh-Hant`, `zh-Hant-TW`, `es-419`). The fixed case
+ * keeps `pt-BR` and `pt-br` from being two values; it does not make `zh-TW` and `zh-Hant`
+ * one value, so clients must offer the same list of languages.
+ */
+export const NoteViewLanguageSchema = z
+  .string()
+  .regex(
+    /^(?:auto|[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?)$/,
+    'must be "auto" or a language tag such as "en", "pt-BR" or "zh-Hant"'
+  );
+
+/**
+ * The id of the AI skill that makes a view: lowercase letters, digits and `_`. Released apps
+ * accept ids they do not know (later skills, user-made skills) and keep such views editable.
+ */
+export const NoteSkillIdSchema = z
+  .string()
+  .regex(new RegExp(`^${SKILL_ID}$`), 'must be lowercase letters, digits and "_"');
+export const NOTE_SKILL_IDS = { summary: 'summary' } as const;
+
+const NoteViewPayloadObjectSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    language: NoteViewLanguageSchema,
+    body: NoteBodySchema,
+    // The AI result of the server that the text came from. An edit keeps it. Null for a text that
+    // was made on a device.
+    generationId: LowercaseUuidSchema.nullable(),
+    // Display metadata only; client clocks never order sync writes.
+    createdAtMs: SyncCursorSchema,
+    updatedAtMs: SyncCursorSchema,
+  })
+  .strict();
+const noteViewSizeMessage = `note view payload must be at most ${NOTE_SYNC_LIMITS.maxPayloadBytes} UTF-8 JSON bytes`;
+
+/**
+ * An AI view of a note: one per note and skill, the summary in v1. Its syncId has the note and the
+ * skill (noteViewSyncId). The server writes the result of an AI run that it made (notes contract).
+ * A client pushes a view that was made on the device, an edit, or a delete.
+ *
+ * - The strict schema checks what a client sends. A client edits or pushes an item only if this
+ *   schema accepts the stored payload. Else it shows the item read-only, so that it cannot erase
+ *   data that it does not know.
+ * - Do not push a view of a deleted note, and drop one that a pull brings. A deleted note deletes
+ *   its views, and a pull does not report them one by one. A push gets a `version_conflict` with a
+ *   deleted item.
+ * - `version_conflict` with `canonical: null` for a view of a live note: the note was deleted and
+ *   came back. Push again with `expectedSyncVersion: null`.
+ * - No field that must be kept is ever added to schemaVersion 1. Such data comes with a new
+ *   schemaVersion, which older clients show read-only.
+ */
+export const NoteViewPayloadSchema = NoteViewPayloadObjectSchema.refine(
+  payload => jsonFits(payload, NOTE_SYNC_LIMITS.maxPayloadBytes),
+  noteViewSizeMessage
+);
+export type NoteViewPayload = z.output<typeof NoteViewPayloadSchema>;
+
+/**
+ * A stored note view as the server returns it. Open on purpose: any stored item parses, also
+ * one with values or fields that a later version adds. Parse it with NoteViewPayloadSchema
+ * before an edit.
+ *
+ * Every version keeps these fields with these types, because released readers require them.
+ * A later version can add fields and values, never remove or retype these.
+ */
+export const NoteViewResponsePayloadSchema = z
+  .object({
+    schemaVersion: z.number(),
+    language: z.string(),
+    body: z.object({ format: z.string(), content: z.string() }).strip(),
+    generationId: z.string().nullable(),
+    createdAtMs: z.number(),
+    updatedAtMs: z.number(),
+  })
+  .strip();
+export type NoteViewResponsePayload = z.output<typeof NoteViewResponsePayloadSchema>;
+
 const NoteResponsePayloadSchema = NotePayloadObjectSchema.strip()
   .extend({ body: NoteBodySchema.strip() })
   .refine(notePayloadFits, noteSizeMessage);
 
-const SYNC_ID_RE =
-  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:nt|voc|snp)_[a-z][a-z0-9]{23})$/;
-export const SyncIdSchema = z
-  .string()
-  .transform(value => value.toLowerCase())
-  .pipe(z.string().regex(SYNC_ID_RE, 'syncId must be a UUID or a full prefixed CUID2'));
-export type SyncId = z.infer<typeof SyncIdSchema>;
-const SyncVersionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const lowercaseId = (form: RegExp, message: string) =>
+  z
+    .string()
+    .transform(value => value.toLowerCase())
+    .pipe(z.string().regex(form, message));
+const ItemSyncIdSchema = lowercaseId(
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:nt|voc|snp)_[a-z][a-z0-9]{23})$/,
+  'must be a UUID or a full prefixed CUID2'
+);
+const NoteViewSyncIdSchema = lowercaseId(
+  new RegExp(`^${NOTE_ID}\\.${SKILL_ID}$`),
+  'must be "<note id>.<skill id>"'
+);
+/** The syncId of the view of a note and skill. */
+export const noteViewSyncId = (noteId: string, skillId: string) => `${noteId}.${skillId}`;
+export function parseNoteViewSyncId(syncId: string): { noteId: string; skillId: string } {
+  const [noteId = '', skillId = ''] = syncId.split('.');
+  return { noteId, skillId };
+}
 
-const SyncCursorSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+export const SyncVersionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
 const SyncPushMutationBaseSchema = z.object({
   scopeId: z.string().min(1),
   expectedSyncVersion: SyncVersionSchema.nullable(),
-});
-
-const SyncCanonicalItemBaseSchema = z.object({
-  syncId: SyncIdSchema,
-  syncVersion: SyncVersionSchema,
 });
 
 function defineCollection<
@@ -171,11 +280,11 @@ function defineCollection<
     maxItemBytes?: number;
     /** A value that only one live item in a scope can have. The latest change that uses it wins. */
     key?: Key;
-    /** A stricter id than SyncIdSchema. */
+    /** The form of the ids. The default is a UUID or a prefixed CUID2. */
     syncId?: z.ZodType<string, string>;
   }
 ) {
-  const syncId = definition.syncId ?? SyncIdSchema;
+  const syncId = definition.syncId ?? ItemSyncIdSchema;
   return {
     scopes: definition.scopes as readonly SyncScopeType[],
     maxItemBytes: definition.maxItemBytes,
@@ -188,18 +297,22 @@ function defineCollection<
       syncId,
       payload: definition.send.nullable(),
     }).strict(),
-    canonicalItem: SyncCanonicalItemBaseSchema.extend({
-      collection: z.literal(name),
-      payload: definition.receive.nullable(),
-    }).strip(),
+    canonicalItem: z
+      .object({
+        collection: z.literal(name),
+        syncId,
+        syncVersion: SyncVersionSchema,
+        payload: definition.receive.nullable(),
+      })
+      .strip(),
   };
 }
 
 /**
  * One definition per collection. Every schema, limit and rule of a collection comes from here.
  *
- * A new collection uses UUID sync ids, or adds its id prefix to SYNC_ID_RE. If it allows only one
- * item per X, it derives its syncId from X and needs no key.
+ * A new collection uses UUID sync ids, adds its id prefix to ItemSyncIdSchema, or gives its own form
+ * in `syncId`. If it allows only one item per X, it derives its syncId from X and needs no key.
  */
 export const SYNC_COLLECTION_DEFINITIONS = {
   vocabulary: defineCollection('vocabulary', {
@@ -220,6 +333,13 @@ export const SYNC_COLLECTION_DEFINITIONS = {
     scopes: ['user'],
     maxItemBytes: NOTE_SYNC_LIMITS.maxPayloadBytes,
   }),
+  note_view: defineCollection('note_view', {
+    send: NoteViewPayloadSchema,
+    receive: NoteViewResponsePayloadSchema,
+    scopes: ['user'],
+    maxItemBytes: NOTE_SYNC_LIMITS.maxPayloadBytes,
+    syncId: NoteViewSyncIdSchema,
+  }),
 };
 
 type SyncCollectionDefinitions = typeof SYNC_COLLECTION_DEFINITIONS;
@@ -239,6 +359,13 @@ export function isSyncCollection(value: string): value is SyncCollection {
 function schemaOfEach<Schema>(pick: (definition: AnyDefinition) => Schema) {
   return Object.values(SYNC_COLLECTION_DEFINITIONS).map(pick) as [Schema, ...Schema[]];
 }
+
+/** The id of an item of any collection. */
+export const SyncIdSchema = z.union(
+  schemaOfEach(definition => definition.syncId),
+  { error: 'syncId has no known form' }
+);
+export type SyncId = z.infer<typeof SyncIdSchema>;
 
 /** Push and pull limits of one collection. */
 export function syncCollectionLimits(collection: SyncCollection): {

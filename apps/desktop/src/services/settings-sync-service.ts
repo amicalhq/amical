@@ -112,6 +112,7 @@ function notifyRenderers(): void {
       }
       window.webContents.send("settings-sync-updated");
       window.webContents.send("notes:bodyChanged", {});
+      window.webContents.send("noteViews:bodyChanged", {});
     } catch (error) {
       logger.main.warn("Failed to notify renderer of settings sync update", {
         error,

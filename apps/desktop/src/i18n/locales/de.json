@@ -1093,11 +1093,6 @@
           "languageAuto": "Automatisch",
           "delete": "Zusammenfassung löschen",
           "write": "Zusammenfassung schreiben",
-          "update": {
-            "text": "Eine neue Zusammenfassung ist fertig. Deine Änderungen sind darin nicht enthalten.",
-            "apply": "Zusammenfassung aktualisieren",
-            "dismiss": "Verwerfen"
-          },
           "title": {
             "text": "Vorgeschlagener Titel: {{title}}",
             "use": "Diesen Titel verwenden"

@@ -3,8 +3,8 @@ import { db } from "./index";
 import { notes, type Note, type NewNote } from "./schema";
 
 import { noteDisplayTitle } from "../notes/title";
-import { deleteNoteRecordingsOfNotes } from "./note-recordings";
-import { deleteNoteViewsOfNotes } from "./note-views";
+import { deleteRecordingsOfNote } from "./note-recordings";
+import { deleteViewsOfNote } from "./note-views";
 import {
   noteOwnerAccountId,
   visibleNotesWhere,
@@ -161,7 +161,7 @@ export async function deleteNote(id: string) {
       .get();
     if (!note) return null;
     recordNoteMutation(tx, note, true);
-    deleteNoteViewsOfNotes(tx, [note.id]);
-    return { note, recordingIds: deleteNoteRecordingsOfNotes(tx, [note.id]) };
+    deleteViewsOfNote(tx, note.id);
+    return { note, recordingIds: deleteRecordingsOfNote(tx, note.id) };
   });
 }

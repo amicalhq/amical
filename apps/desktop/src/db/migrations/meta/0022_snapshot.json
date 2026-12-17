@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4cc4e350-0e63-409d-ba8e-ba2f0cb61d58",
+  "id": "07cd790c-df90-4537-acc7-c32a37cd1412",
   "prevId": "6c7ca881-65d7-4160-bf03-44a942a8447a",
   "tables": {
     "activity_materialization_state": {
@@ -417,13 +417,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "account_id": {
           "name": "account_id",
           "type": "text",
@@ -445,23 +438,16 @@
           "notNull": true,
           "autoincrement": false
         },
-        "language": {
-          "name": "language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "resolved_language": {
-          "name": "resolved_language",
-          "type": "text",
+        "replaces_revision": {
+          "name": "replaces_revision",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "request_seq": {
-          "name": "request_seq",
-          "type": "integer",
+        "language": {
+          "name": "language",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -487,13 +473,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "step": {
-          "name": "step",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "progress": {
           "name": "progress",
           "type": "text",
@@ -510,13 +489,6 @@
         },
         "result_content": {
           "name": "result_content",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "result_format": {
-          "name": "result_format",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -556,14 +528,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
         },
         "applied_at_ms": {
           "name": "applied_at_ms",
@@ -883,22 +847,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "language": {
           "name": "language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "edit_mode": {
-          "name": "edit_mode",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -922,11 +872,11 @@
           "name": "generation_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
-        "generated_sha256": {
-          "name": "generated_sha256",
+        "local_generation_id": {
+          "name": "local_generation_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -944,20 +894,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "extra": {
-          "name": "extra",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "sync_error": {
-          "name": "sync_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "revision": {

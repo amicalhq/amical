@@ -1090,11 +1090,6 @@
           "languageAuto": "Auto",
           "delete": "Delete summary",
           "write": "Write summary",
-          "update": {
-            "text": "A new summary is ready. Your edits are not in it.",
-            "apply": "Update summary",
-            "dismiss": "Dismiss"
-          },
           "title": {
             "text": "Suggested title: {{title}}",
             "use": "Use this title"

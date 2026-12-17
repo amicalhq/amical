@@ -1,5 +1,9 @@
 import { EventEmitter } from "node:events";
-import { SyncIdSchema } from "@amical/api-contracts/apps/v1";
+import {
+  parseNoteViewSyncId,
+  SYNC_COLLECTION_DEFINITIONS,
+  SyncIdSchema,
+} from "@amical/api-contracts/apps/v1";
 import { createEntityId } from "@amical/types";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
@@ -11,11 +15,7 @@ import {
   deleteNote,
 } from "../db/notes";
 import { loadNoteBody, saveNoteBody } from "../db/note-body";
-import {
-  getNoteView,
-  loadNoteViewBody,
-  saveNoteViewBody,
-} from "../db/note-views";
+import { loadNoteViewBody, saveNoteViewBody } from "../db/note-views";
 import type { Note } from "../db/schema";
 import { isEmptyNote } from "../notes/title";
 import type { NoteBody, NoteBodyChange } from "../notes/types";
@@ -42,13 +42,11 @@ const saveSchema = z.object({
     .optional(),
 });
 
-// The body of a view, shaped as the body of a note: the view id is in
-// noteId, and the revision of the row is where a note has its remote version.
+// The body of a view, shaped as the body of a note: the view id is in noteId.
+const viewIdSchema = SYNC_COLLECTION_DEFINITIONS.note_view.syncId;
 const viewSaveSchema = z.object({
-  noteId: SyncIdSchema,
+  noteId: viewIdSchema,
   markdown: z.string(),
-  expectedRemoteVersion: z.number().int().positive().nullable().optional(),
-  origin: z.object({ generationId: z.string().min(1).optional() }).optional(),
 });
 
 export interface NoteCreateOptions {
@@ -74,15 +72,10 @@ export interface NoteDeleted {
   recordingIds: string[];
 }
 
-/** The editor saved the text of a view. */
-export interface NoteViewSaved {
-  noteId: string;
-  viewId: string;
-}
-
 interface NotesServiceEvents {
   "note-deleted": [NoteDeleted];
-  "note-view-saved": [NoteViewSaved];
+  /** The editor saved the text of a view of the note. */
+  "note-view-saved": [{ noteId: string }];
 }
 
 class NotesService extends EventEmitter<NotesServiceEvents> {
@@ -125,7 +118,7 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
     ipcMain.on("noteViews:loadBody", (event, viewId: unknown) => {
       try {
         event.returnValue = {
-          body: loadNoteViewBody(SyncIdSchema.parse(viewId)),
+          body: loadNoteViewBody(viewIdSchema.parse(viewId)),
         };
       } catch (error) {
         logger.main.error("Failed to load note view body", error);
@@ -134,23 +127,13 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
     });
     ipcMain.on("noteViews:saveBody", (event, input: unknown) => {
       try {
-        const {
-          noteId: viewId,
-          markdown,
-          expectedRemoteVersion,
-          origin,
-        } = viewSaveSchema.parse(input);
-        const noteId = getNoteView(viewId)?.noteId;
-        const result = saveNoteViewBody(
-          viewId,
-          markdown,
-          expectedRemoteVersion,
-          origin?.generationId,
-        );
+        const { noteId: viewId, markdown } = viewSaveSchema.parse(input);
+        const result = saveNoteViewBody(viewId, markdown);
         event.returnValue = result;
-        if (result.status === "saved" && noteId) {
+        if (result.status === "saved") {
           this.notifyViewBodyChange(viewId);
-          this.emit("note-view-saved", { noteId, viewId });
+          const { noteId } = parseNoteViewSyncId(viewId);
+          this.emit("note-view-saved", { noteId });
         }
       } catch (error) {
         logger.main.error("Failed to save note view body", error);

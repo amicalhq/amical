@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { Effect, Layer, Scope } from "effect";
 import {
-  dismissGenerationResult,
   getNoteGeneration,
   insertNoteGeneration,
   isOpenGeneration,
@@ -17,10 +16,10 @@ import {
   applyGenerationResult,
   deleteNoteView,
   getNoteView,
-  isViewEdited,
   isViewReadOnly,
-  SUMMARY_VIEW_KIND,
+  noteStatus,
   summaryViewId,
+  userChangeOf,
 } from "../../db/note-views";
 import { getNoteById, getNoteTitle } from "../../db/notes";
 import type {
@@ -43,10 +42,7 @@ import {
   TranscriptionServiceTag,
 } from "../../main/runtime/tags";
 import type { NoteRecordingRef } from "../note-recording/service";
-import NotesService, {
-  type NoteDeleted,
-  type NoteViewSaved,
-} from "../notes-service";
+import NotesService, { type NoteDeleted } from "../notes-service";
 import { CloudResultProducer } from "./cloud-producer";
 import type { NoteLanguageModel } from "./language-model-client";
 import { LocalResultProducer } from "./local-producer";
@@ -70,6 +66,7 @@ export interface NoteSummaryState {
     /** The text is not the result of a run any more. */
     edited: boolean;
     readOnly: boolean;
+    revision: number;
   } | null;
   /** The run of the view that is open. */
   generation:
@@ -81,8 +78,6 @@ export interface NoteSummaryState {
     | null;
   /** The newest run failed, and no other run came after it. */
   failed: { id: string; code: string | null } | null;
-  /** A result that waits, because the user edited the summary. */
-  update: Pick<NoteGeneration, "id"> | null;
   /** The title that came with the summary, for a note that still has forTitle. */
   suggestedTitle: { title: string; forTitle: string } | null;
   producer: ProducerChoice;
@@ -90,12 +85,10 @@ export interface NoteSummaryState {
 
 export interface GenerationRequest {
   noteId: string;
-  /** "regenerate" is also the first summary that the user asks for. */
-  trigger: Extract<GenerationTrigger, "regenerate" | "language">;
   /** BCP 47, or "auto". */
   language: string;
-  /** The user said that the result can replace the edits. */
-  confirmed?: boolean;
+  /** The edited view that the user saw, and agreed to replace. */
+  replacesRevision?: number;
 }
 
 export interface NoteGenerationServiceOptions {
@@ -124,8 +117,6 @@ interface NoteGenerationEvents {
 export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
   private readonly producers: Record<GenerationProducer, NoteResultProducer>;
   private languageModel: NoteLanguageModel["status"] = "no_language_model";
-  /** Runs whose result can replace the edits of the user. */
-  private readonly confirmed = new Set<string>();
 
   constructor(private readonly options: NoteGenerationServiceOptions) {
     super();
@@ -191,8 +182,10 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       const onDownloadComplete = (_modelId: string, model: Model) => {
         if (model.type === "language") reconcileAll();
       };
-      const onNoteChanged = ({ noteId }: NoteDeleted | NoteViewSaved) =>
+      const onNoteDeleted = ({ noteId }: NoteDeleted) =>
         service.emit("changed", { noteId });
+      const onViewSaved = ({ noteId }: { noteId: string }) =>
+        service.viewSaved(noteId);
       transcripts.on("changed", onTranscriptChanged);
       recordingService?.on("loaded", reconcileAll);
       recordingService?.on("capture-ended", onCaptureEnded);
@@ -201,8 +194,8 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       modelService.on("model-deleted", reconcileAll);
       settingsService.on("formatter-config-changed", reconcileAll);
       authService.on("authenticated", reconcileAll);
-      notesService.on("note-deleted", onNoteChanged);
-      notesService.on("note-view-saved", onNoteChanged);
+      notesService.on("note-deleted", onNoteDeleted);
+      notesService.on("note-view-saved", onViewSaved);
       yield* Scope.addFinalizer(
         appScope,
         Effect.sync(() => {
@@ -214,8 +207,8 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
           modelService.off("model-deleted", reconcileAll);
           settingsService.off("formatter-config-changed", reconcileAll);
           authService.off("authenticated", reconcileAll);
-          notesService.off("note-deleted", onNoteChanged);
-          notesService.off("note-view-saved", onNoteChanged);
+          notesService.off("note-deleted", onNoteDeleted);
+          notesService.off("note-view-saved", onViewSaved);
           service.close();
         }),
       );
@@ -284,7 +277,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
 
   /** A request of the user. It ends the run of the view that is open. */
   async requestGeneration(request: GenerationRequest): Promise<void> {
-    const { noteId, trigger, language, confirmed } = request;
+    const { noteId, language, replacesRevision } = request;
     await this.refreshLanguageModel();
     const choice = this.chooseProducer(noteId);
     if (!choice.ok && choice.reason !== "no_transcript") {
@@ -302,13 +295,13 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     const producer = choice.ok ? choice.producer : "local";
     const id = insertRun(noteId, {
       producer,
-      trigger,
+      trigger: "user",
       language,
       inputs,
       state: waits ? "waiting_transcript" : "queued",
       noteTitle: note.title,
+      replacesRevision,
     });
-    if (confirmed) this.confirmed.add(id);
     if (!waits) this.producers[producer].run(id);
     this.emit("changed", { noteId });
   }
@@ -319,57 +312,47 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     if (row) this.producerOf(row).cancel(generationId);
   }
 
-  /** "Try again" on a failed run: a new run that keeps what the old one wrote. */
-  retry(generationId: string): void {
+  /**
+   * "Try again" on a failed run: a new run that keeps what the old one wrote.
+   * replacesRevision: as in a GenerationRequest.
+   */
+  retry(generationId: string, replacesRevision?: number): void {
     const failed = getNoteGeneration(generationId);
     if (failed?.state !== "failed") return;
-    const { noteId, producer, trigger, language } = failed;
-    const { inputs, modelId, partials, attempts, noteTitle } = failed;
+    const { noteId, producer, language } = failed;
+    const { inputs, modelId, partials, noteTitle } = failed;
     this.cancelOpenRuns(noteId);
     const id = insertRun(noteId, {
       producer,
-      trigger,
+      // Also after an automatic run: the user asks for it now.
+      trigger: "user",
       language,
       inputs,
       modelId,
       partials,
-      attempts,
       noteTitle,
+      replacesRevision,
       state: "queued",
     });
     this.producerOf(failed).run(id);
     this.emit("changed", { noteId });
   }
 
-  /**
-   * "Delete summary". No automatic run writes it again for the recordings
-   * that the note has now; a later recording gives a new summary.
-   */
+  /** "Delete summary". Only the user can make a new one after it. */
   deleteView(noteId: string): void {
     const viewId = summaryViewId(noteId);
-    for (const generationId of deleteNoteView(viewId)) {
-      for (const producer of Object.values(this.producers)) {
-        producer.cancel(generationId);
-      }
-    }
+    this.cancelOpenRuns(noteId);
+    deleteNoteView(viewId);
     this.options.viewBodyChanged(viewId);
     this.emit("changed", { noteId });
   }
 
-  /** "Update summary": the result that waits replaces the text of the user. */
-  applyUpdate(generationId: string): void {
-    const row = getNoteGeneration(generationId);
-    if (!row) return;
-    this.apply(row, true);
-    this.emit("changed", { noteId: row.noteId });
-  }
-
-  /** "Dismiss" on a result that waits. */
-  dismissUpdate(generationId: string): void {
-    const row = getNoteGeneration(generationId);
-    if (row && dismissGenerationResult(generationId)) {
-      this.emit("changed", { noteId: row.noteId });
+  /** The editor saved a summary. No automatic run can replace edits. */
+  viewSaved(noteId: string): void {
+    if (userChangeOf(summaryViewId(noteId)) !== null) {
+      this.cancelOpenRuns(noteId, "auto");
     }
+    this.emit("changed", { noteId });
   }
 
   /** "Use this title": writes the title that came with the summary. */
@@ -386,14 +369,14 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     const generations = listNoteGenerations(noteId);
     const open = generations.findLast(isOpenGeneration) ?? null;
     const newest = generations.at(-1);
-    const update = generations.findLast(waitsForUser) ?? null;
-    const shown = generations.find(({ id }) => id === view?.generationId);
+    const shown = generations.find(({ id }) => id === view?.localGenerationId);
     return {
       view: view && {
         id: view.id,
         language: view.language,
-        edited: isViewEdited(view),
+        edited: userChangeOf(view.id) === "edited",
         readOnly: isViewReadOnly(view),
+        revision: view.revision,
       },
       generation: open && {
         id: open.id,
@@ -403,7 +386,6 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
         startedAtMs: open.createdAtMs,
       },
       failed: newest?.state === "failed" ? failure(newest) : null,
-      update: update && { id: update.id },
       suggestedTitle:
         shown?.suggestedTitle && shown.noteTitle !== null
           ? { title: shown.suggestedTitle, forTitle: shown.noteTitle }
@@ -420,7 +402,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
   private reconcileNote(noteId: string): boolean {
     const generations = listNoteGenerations(noteId);
     let changed = false;
-    for (const row of generations.filter(waitsForUser)) {
+    for (const row of generations.filter(isNotApplied)) {
       if (this.apply(row)) changed = true;
     }
 
@@ -458,11 +440,14 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       (item) => hasSpeech(item) && !summarized.has(item.recording.id),
     );
     if (!needsSummary) return changed;
-    const view = getNoteView(summaryViewId(noteId));
+    // A recording that is only on this device stays after such a delete.
+    if (noteStatus(noteId) === "deleted") return changed;
+    const viewId = summaryViewId(noteId);
+    if (userChangeOf(viewId) !== null) return changed;
     const id = insertRun(noteId, {
       producer: "local",
-      trigger: view ? "update" : "auto",
-      language: view?.language ?? AUTO_LANGUAGE,
+      trigger: "auto",
+      language: getNoteView(viewId)?.language ?? AUTO_LANGUAGE,
       inputs: readableInputs(recordings, false),
       state: "queued",
       noteTitle: getNoteTitle(noteId),
@@ -475,26 +460,24 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
   private onReport(generationId: string): void {
     const row = getNoteGeneration(generationId);
     if (!row) return;
-    // A result that covers too little is dropped, and a new run starts.
-    if (waitsForUser(row)) this.reconcileNote(row.noteId);
+    // Also starts the run for a transcript that came while this one ran.
+    if (isNotApplied(row)) this.reconcileNote(row.noteId);
     this.emit("changed", { noteId: row.noteId });
   }
 
-  /** True when the result does not wait any more. */
-  private apply(
-    row: NoteGeneration,
-    confirmed = this.confirmed.has(row.id),
-  ): boolean {
-    const outcome = applyGenerationResult(row.id, { confirmed });
-    if (outcome === "held" || outcome === "none") return false;
-    this.confirmed.delete(row.id);
+  /** True when a row changed. */
+  private apply(row: NoteGeneration): boolean {
+    const outcome = applyGenerationResult(row);
     if (outcome === "written") this.options.viewBodyChanged(row.viewId);
-    return true;
+    return outcome !== "waiting";
   }
 
-  private cancelOpenRuns(noteId: string): void {
+  /** trigger: only the runs with this trigger. */
+  private cancelOpenRuns(noteId: string, trigger?: GenerationTrigger): void {
     for (const row of listNoteGenerations(noteId).filter(isOpenGeneration)) {
-      this.producerOf(row).cancel(row.id);
+      if (trigger === undefined || row.trigger === trigger) {
+        this.producerOf(row).cancel(row.id);
+      }
     }
   }
 
@@ -523,7 +506,7 @@ function insertRun(
   noteId: string,
   run: Omit<
     Parameters<typeof insertNoteGeneration>[0],
-    "id" | "noteId" | "viewId" | "kind" | "accountId"
+    "id" | "noteId" | "viewId" | "accountId"
   >,
 ): string {
   return insertNoteGeneration({
@@ -531,7 +514,6 @@ function insertRun(
     id: randomUUID(),
     noteId,
     viewId: summaryViewId(noteId),
-    kind: SUMMARY_VIEW_KIND,
     accountId: noteOwnerAccountId(),
   }).id;
 }
@@ -553,8 +535,8 @@ const transcriptComes = (item: NoteRecordingTranscript) =>
 
 const failure = ({ id, errorCode: code }: NoteGeneration) => ({ id, code });
 
-/** A result that is done and not in its view. */
-const waitsForUser = ({ state, appliedAtMs }: NoteGeneration) =>
+/** A result that is done and not in its view yet. */
+const isNotApplied = ({ state, appliedAtMs }: NoteGeneration) =>
   state === "done" && appliedAtMs === null;
 
 /**

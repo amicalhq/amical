@@ -7,6 +7,8 @@ import { createRouter, procedure } from "../trpc";
 
 const noteInput = z.object({ noteId: SyncIdSchema });
 const generationInput = z.object({ generationId: z.string().uuid() });
+// The edited summary that the user saw, and agreed to replace.
+const revisionInput = z.number().int().positive().optional();
 
 export const meetingNotesRouter = createRouter({
   transcript: createRouter({
@@ -45,10 +47,8 @@ export const meetingNotesRouter = createRouter({
     .input(
       z.object({
         noteId: SyncIdSchema,
-        trigger: z.enum(["regenerate", "language"]),
         language: z.string().min(1).max(35),
-        // The user said that the result can replace the edits.
-        confirmed: z.boolean().optional(),
+        replacesRevision: revisionInput,
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -63,9 +63,12 @@ export const meetingNotesRouter = createRouter({
 
   // "Try again" on a summary run that failed.
   retry: procedure
-    .input(generationInput)
+    .input(generationInput.extend({ replacesRevision: revisionInput }))
     .mutation(({ ctx, input }) =>
-      ctx.services.noteGenerationService.retry(input.generationId),
+      ctx.services.noteGenerationService.retry(
+        input.generationId,
+        input.replacesRevision,
+      ),
     ),
 
   // "Delete summary".
@@ -73,18 +76,6 @@ export const meetingNotesRouter = createRouter({
     .input(noteInput)
     .mutation(({ ctx, input }) =>
       ctx.services.noteGenerationService.deleteView(input.noteId),
-    ),
-
-  // "Update summary" and "Dismiss" on a result that waits for the user.
-  applyUpdate: procedure
-    .input(generationInput)
-    .mutation(({ ctx, input }) =>
-      ctx.services.noteGenerationService.applyUpdate(input.generationId),
-    ),
-  dismissUpdate: procedure
-    .input(generationInput)
-    .mutation(({ ctx, input }) =>
-      ctx.services.noteGenerationService.dismissUpdate(input.generationId),
     ),
 
   useSuggestedTitle: procedure

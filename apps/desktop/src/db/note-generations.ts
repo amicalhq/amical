@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "./index";
 import {
   noteGenerations,
@@ -10,7 +10,8 @@ import { visibleOwnerWhere } from "./settings-sync/notes";
 import type { SyncDatabase } from "./settings-sync/types";
 
 export type GenerationProducer = "local" | "cloud";
-export type GenerationTrigger = "auto" | "update" | "regenerate" | "language";
+/** user: Regenerate, another language, "Write summary", "Try again". */
+export type GenerationTrigger = "auto" | "user";
 /** Open text in the row; the UI has a text for each of these. */
 export type GenerationErrorCode =
   | "no_language_model"
@@ -26,7 +27,7 @@ export const OPEN_GENERATION_STATES = [
   "running",
 ];
 /** How an open run can end. A row that ended never changes its state again. */
-export type GenerationEnd = "done" | "failed" | "cancelled" | "dismissed";
+export type GenerationEnd = "done" | "failed" | "cancelled";
 
 export const isOpenGeneration = ({ state }: Pick<NoteGeneration, "state">) =>
   OPEN_GENERATION_STATES.includes(state);
@@ -39,9 +40,12 @@ const openWhere = (id: string) =>
     inArray(noteGenerations.state, OPEN_GENERATION_STATES),
   );
 
-export function getNoteGeneration(id: string): NoteGeneration | null {
+export function getNoteGeneration(
+  id: string,
+  database: SyncDatabase = db,
+): NoteGeneration | null {
   return (
-    db
+    database
       .select()
       .from(noteGenerations)
       .where(and(eq(noteGenerations.id, id), ownedWhere()))
@@ -55,7 +59,7 @@ export function listNoteGenerations(noteId: string): NoteGeneration[] {
     .select()
     .from(noteGenerations)
     .where(and(eq(noteGenerations.noteId, noteId), ownedWhere()))
-    .orderBy(asc(noteGenerations.requestSeq), asc(noteGenerations.createdAtMs))
+    .orderBy(asc(noteGenerations.createdAtMs), asc(sql`rowid`))
     .all();
 }
 
@@ -81,31 +85,14 @@ export function listMeetingNoteIds(): string[] {
   return [...new Set(ids)];
 }
 
-/** Writes the row of a new run, after the other runs of its producer. */
 export function insertNoteGeneration(
-  row: Omit<NewNoteGeneration, "requestSeq" | "createdAtMs">,
+  row: Omit<NewNoteGeneration, "createdAtMs">,
 ): NoteGeneration {
-  return db.transaction((tx) => {
-    const last = tx
-      .select({ seq: max(noteGenerations.requestSeq) })
-      .from(noteGenerations)
-      .where(
-        and(
-          eq(noteGenerations.noteId, row.noteId),
-          eq(noteGenerations.producer, row.producer),
-        ),
-      )
-      .get();
-    return tx
-      .insert(noteGenerations)
-      .values({
-        ...row,
-        requestSeq: (last?.seq ?? 0) + 1,
-        createdAtMs: Date.now(),
-      })
-      .returning()
-      .get();
-  });
+  return db
+    .insert(noteGenerations)
+    .values({ ...row, createdAtMs: Date.now() })
+    .returning()
+    .get();
 }
 
 /** A write of a run that goes on. False, and no write, when the run ended. */
@@ -114,13 +101,7 @@ export function updateOpenGeneration(
   patch: Partial<
     Pick<
       NoteGeneration,
-      | "state"
-      | "step"
-      | "progress"
-      | "partials"
-      | "inputs"
-      | "modelId"
-      | "attempts"
+      "state" | "progress" | "partials" | "inputs" | "modelId"
     >
   >,
 ): boolean {
@@ -141,47 +122,28 @@ export function updateOpenGeneration(
 export function endGeneration(
   id: string,
   state: GenerationEnd,
-  result: GenerationResult = {},
-): boolean {
-  return db.transaction((tx) => endGenerationIn(tx, id, state, result));
-}
-
-type GenerationResult = Partial<
-  Pick<
-    NoteGeneration,
-    | "resultContent"
-    | "resultFormat"
-    | "suggestedTitle"
-    | "resolvedLanguage"
-    | "errorCode"
-  >
->;
-
-export function endGenerationIn(
-  database: SyncDatabase,
-  id: string,
-  state: GenerationEnd,
-  result: GenerationResult = {},
+  result: Partial<
+    Pick<NoteGeneration, "resultContent" | "suggestedTitle" | "errorCode">
+  > = {},
 ): boolean {
   const nowMs = Date.now();
-  const [ended] = database
-    .update(noteGenerations)
-    .set({
-      state,
-      ...result,
-      progress: null,
-      ...(state === "done" ? { partials: null, completedAtMs: nowMs } : {}),
-    })
-    .where(openWhere(id))
-    .returning({ inputs: noteGenerations.inputs })
-    .all();
-  if (!ended) return false;
-  const recordingIds = ended.inputs.transcripts.map(
-    ({ recordingId }) => recordingId,
-  );
-  if (recordingIds.length > 0) {
-    database
-      .update(noteRecordings)
+  return db.transaction((tx) => {
+    const [ended] = tx
+      .update(noteGenerations)
+      .set({
+        state,
+        ...result,
+        progress: null,
+        ...(state === "done" ? { partials: null, completedAtMs: nowMs } : {}),
+      })
+      .where(openWhere(id))
+      .returning({ inputs: noteGenerations.inputs })
+      .all();
+    if (!ended) return false;
+    const recordingIds = ended.inputs.transcripts.map(
+      ({ recordingId }) => recordingId,
+    );
+    tx.update(noteRecordings)
       .set({ summarizedAtMs: nowMs })
       .where(
         and(
@@ -190,24 +152,6 @@ export function endGenerationIn(
         ),
       )
       .run();
-  }
-  return true;
-}
-
-/** "Dismiss" on a result that waits for the user. */
-export function dismissGenerationResult(id: string): boolean {
-  const changed = db
-    .update(noteGenerations)
-    .set({ state: "dismissed", resultContent: null })
-    .where(
-      and(
-        eq(noteGenerations.id, id),
-        eq(noteGenerations.state, "done"),
-        isNull(noteGenerations.appliedAtMs),
-        ownedWhere(),
-      ),
-    )
-    .returning({ id: noteGenerations.id })
-    .all();
-  return changed.length > 0;
+    return true;
+  });
 }

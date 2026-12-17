@@ -1,22 +1,22 @@
-import { createHash } from "node:crypto";
-import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
+import {
+  NOTE_SKILL_IDS,
+  NoteViewPayloadSchema,
+  noteViewSyncId,
+  parseNoteViewSyncId,
+  type NoteViewResponsePayload,
+} from "@amical/api-contracts/apps/v1";
 import { db } from "./index";
 import {
   noteGenerations,
-  noteRecordings,
   notes,
-  noteTranscripts,
   noteViews,
   syncItemState,
   syncOutbox,
   type NoteGeneration,
   type NoteView,
 } from "./schema";
-import {
-  endGenerationIn,
-  OPEN_GENERATION_STATES,
-  type GenerationProducer,
-} from "./note-generations";
+import { getNoteGeneration } from "./note-generations";
 import {
   noteOwnerAccountId,
   visibleNotesWhere,
@@ -26,38 +26,49 @@ import type { SyncDatabase } from "./settings-sync/types";
 import { normalizeNoteMarkdown } from "../notes/markdown";
 import type { NoteBody, NoteSaveResult } from "../notes/types";
 
-export const SUMMARY_VIEW_KIND = "summary";
-const VIEW_SCHEMA_VERSION = 1;
-const VIEW_EDIT_MODE = "sync";
-const VIEW_BODY_FORMAT = "markdown";
+/** The id of the one summary of a note. */
+export const summaryViewId = (noteId: string): string =>
+  noteViewSyncId(noteId, NOTE_SKILL_IDS.summary);
 
-/** The id of the one summary view of a note. */
-export function summaryViewId(noteId: string): string {
-  return noteId;
-}
-
-const sha256 = (text: string) =>
-  createHash("sha256").update(text).digest("hex");
+const viewRow = (viewId: string, database: SyncDatabase) =>
+  database.select().from(noteViews).where(eq(noteViews.id, viewId)).get();
 
 /**
- * Whether the text is not the result that a run wrote. A view with no known
- * result (it came from another device) counts as edited: the safe side.
+ * What the user did to a view; nothing happens by itself to it then. A text
+ * that no run of this device wrote counts as edited: the safe side.
  */
-export function isViewEdited(
-  view: Pick<NoteView, "content" | "generatedSha256">,
-): boolean {
-  return sha256(view.content) !== view.generatedSha256;
+export function userChangeOf(
+  viewId: string,
+  database: SyncDatabase = db,
+): "edited" | "deleted" | null {
+  const view = viewRow(viewId, database);
+  if (view) {
+    const run =
+      view.localGenerationId !== null &&
+      getNoteGeneration(view.localGenerationId, database);
+    return run && run.resultContent === view.content ? null : "edited";
+  }
+  const written = database
+    .select({ id: noteGenerations.id })
+    .from(noteGenerations)
+    .where(
+      and(
+        eq(noteGenerations.viewId, viewId),
+        isNotNull(noteGenerations.appliedAtMs),
+      ),
+    )
+    .get();
+  return written ? "deleted" : null;
 }
 
-/** A view of a newer app version, or of a kind of body that this app cannot edit. */
-export function isViewReadOnly(
-  view: Pick<NoteView, "schemaVersion" | "editMode" | "bodyFormat">,
-): boolean {
-  return (
-    view.schemaVersion > VIEW_SCHEMA_VERSION ||
-    view.editMode !== VIEW_EDIT_MODE ||
-    view.bodyFormat !== VIEW_BODY_FORMAT
-  );
+/** A view that this app cannot write, for example of a newer app version. */
+export function isViewReadOnly(view: NoteView): boolean {
+  const { body, ...payload } = noteViewSyncPayload(view);
+  // Without the text: a text that is too long can still be made shorter.
+  return !NoteViewPayloadSchema.safeParse({
+    ...payload,
+    body: { ...body, content: "" },
+  }).success;
 }
 
 /** The view, when this user sees its note. */
@@ -126,90 +137,45 @@ export function noteStatus(
 export type ApplyOutcome =
   /** The view has the result now. */
   | "written"
-  /** The view had it already. */
-  | "applied"
-  /** The result waits: for the note, or for the user ("Update available"). */
-  | "held"
-  /** The result is of no use any more; the run is dismissed or superseded. */
+  /** The view stays as it is, and the result is of no use any more. */
   | "dropped"
-  /** No result to apply. */
-  | "none";
+  /** The note is not on this device (yet). */
+  | "waiting";
 
 /**
  * Writes the result of a run that is done into its view. The only writer of
- * a result. Safe to call again for the same run. confirmed: the user said
- * that the result can replace the edits.
+ * a result. An automatic result never touches what the user changed; one
+ * that the user asked for replaces an edited view only at the revision that
+ * the user agreed to replace.
  */
 export function applyGenerationResult(
-  generationId: string,
-  { confirmed = false }: { confirmed?: boolean } = {},
+  generation: NoteGeneration,
 ): ApplyOutcome {
   return db.transaction((tx) => {
-    const byId = eq(noteGenerations.id, generationId);
-    const generation = tx.select().from(noteGenerations).where(byId).get();
-    if (generation?.state !== "done") return "none";
-    const drop = (state: "dismissed" | "superseded"): ApplyOutcome => {
+    if (noteStatus(generation.noteId, tx) !== "present") return "waiting";
+    const byId = eq(noteGenerations.id, generation.id);
+    const view = viewRow(generation.viewId, tx);
+    const change = userChangeOf(generation.viewId, tx);
+    const agreed =
+      generation.trigger === "user" &&
+      (change === "deleted" || generation.replacesRevision === view?.revision);
+    if ((view && isViewReadOnly(view)) || (change !== null && !agreed)) {
       tx.update(noteGenerations)
-        .set({ state, resultContent: null })
+        .set({ state: "superseded", resultContent: null })
         .where(byId)
         .run();
       return "dropped";
-    };
-
-    const status = noteStatus(generation.noteId, tx);
-    if (status === "deleted") return drop("dismissed");
-    // The note can still come by sync; the result is written then.
-    if (status === "absent") return "held";
-
-    const view = tx
-      .select()
-      .from(noteViews)
-      .where(eq(noteViews.id, generation.viewId))
-      .get();
-    if (
-      generation.appliedAtMs !== null ||
-      view?.generationId === generationId
-    ) {
-      if (generation.appliedAtMs === null) {
-        tx.update(noteGenerations)
-          .set({ appliedAtMs: Date.now() })
-          .where(byId)
-          .run();
-      }
-      return "applied";
     }
 
-    // A transcript that the run did not read: a run that reads it comes.
-    if (hasUncoveredTranscript(tx, generation)) return drop("superseded");
-
-    if (view) {
-      if (isViewReadOnly(view)) return "held";
-      const shown = tx
-        .select()
-        .from(noteGenerations)
-        .where(eq(noteGenerations.id, view.generationId))
-        .get();
-      const order = resultOrder(shown, generation);
-      if (order === "older") return drop("superseded");
-      if (order === "hold") return "held";
-      // The run of the text is not known here: no way to tell an edit.
-      const edited = !shown || isViewEdited(view);
-      if (edited && !confirmed) return "held";
-    }
-
-    const bodyFormat = generation.resultFormat ?? VIEW_BODY_FORMAT;
-    const result = generation.resultContent ?? "";
     // In the form that the editor saves: a load and a save with no edit
-    // then leaves the text, and its hash, as they are.
-    const content =
-      bodyFormat === VIEW_BODY_FORMAT ? normalizeNoteMarkdown(result) : result;
+    // then leaves the text as it is.
+    const content = normalizeNoteMarkdown(generation.resultContent ?? "");
     const writtenAtMs = generation.completedAtMs ?? Date.now();
     const written = {
       content,
-      generationId,
-      generatedSha256: sha256(content),
+      generationId: null,
+      localGenerationId: generation.id,
       language: generation.language,
-      bodyFormat,
       updatedAt: writtenAtMs,
     };
     if (view) {
@@ -224,30 +190,24 @@ export function applyGenerationResult(
           id: generation.viewId,
           accountId: generation.accountId,
           noteId: generation.noteId,
-          schemaVersion: VIEW_SCHEMA_VERSION,
-          kind: generation.kind,
-          editMode: VIEW_EDIT_MODE,
+          schemaVersion: 1,
+          bodyFormat: "markdown",
           createdAt: writtenAtMs,
           revision: 1,
         })
         .run();
     }
     tx.update(noteGenerations)
-      .set({ appliedAtMs: Date.now() })
+      .set({ appliedAtMs: Date.now(), resultContent: content })
       .where(byId)
       .run();
-    // The text of a result is kept for the run that the view shows, and for
-    // a result that waits for the user.
     tx.update(noteGenerations)
       .set({ resultContent: null })
       .where(
         and(
           eq(noteGenerations.viewId, generation.viewId),
-          ne(noteGenerations.id, generationId),
-          or(
-            isNotNull(noteGenerations.appliedAtMs),
-            ne(noteGenerations.state, "done"),
-          ),
+          ne(noteGenerations.id, generation.id),
+          isNotNull(noteGenerations.appliedAtMs),
         ),
       )
       .run();
@@ -255,65 +215,7 @@ export function applyGenerationResult(
   });
 }
 
-/**
- * Where a new result stands against the run that the view shows. The request
- * numbers of the two producers are never compared.
- */
-function resultOrder(
-  shown: NoteGeneration | undefined,
-  next: NoteGeneration,
-): "older" | "newer" | "hold" {
-  const producer = next.producer as GenerationProducer;
-  if (!shown) {
-    // The view was made from inputs that the server does not have.
-    const automatic = next.trigger === "auto" || next.trigger === "update";
-    return producer === "cloud" && automatic ? "hold" : "newer";
-  }
-  if (shown.producer === producer) {
-    return next.requestSeq > shown.requestSeq ? "newer" : "older";
-  }
-  // A local summary reads recordings that a cloud run cannot read.
-  return producer === "cloud" ? "hold" : "newer";
-}
-
-/** A recording of the note has a final transcript that the run did not read. */
-function hasUncoveredTranscript(
-  database: SyncDatabase,
-  generation: NoteGeneration,
-): boolean {
-  const finals = database
-    .select({
-      recordingId: noteTranscripts.recordingId,
-      rev: noteTranscripts.rev,
-    })
-    .from(noteTranscripts)
-    .innerJoin(
-      noteRecordings,
-      eq(noteRecordings.id, noteTranscripts.recordingId),
-    )
-    .where(
-      and(
-        eq(noteRecordings.noteId, generation.noteId),
-        visibleOwnerWhere(noteRecordings.accountId),
-        eq(noteTranscripts.state, "final"),
-        eq(noteTranscripts.outcome, "ok"),
-      ),
-    )
-    .all();
-  const newest = new Map<string, number>();
-  for (const { recordingId, rev } of finals) {
-    newest.set(recordingId, Math.max(rev, newest.get(recordingId) ?? rev));
-  }
-  const read = generation.inputs.transcripts;
-  return [...newest].some(
-    ([recordingId, rev]) =>
-      !read.some(
-        (input) => input.recordingId === recordingId && input.rev === rev,
-      ),
-  );
-}
-
-/** The body of a view for the editor; the revision is its version. */
+/** The body of a view for the editor. */
 export function loadNoteViewBody(viewId: string): NoteBody {
   const view = getNoteView(viewId);
   if (!view) return { status: "deleted", noteId: viewId };
@@ -324,117 +226,53 @@ export function loadNoteViewBody(viewId: string): NoteBody {
       reason: "This summary needs a newer version of the app",
     };
   }
-  return {
-    status: "ready",
-    noteId: viewId,
-    markdown: view.content,
-    remoteVersion: view.revision,
-    origin: {
-      accountId: view.accountId,
-      title: "",
-      icon: null,
-      createdAtMs: view.createdAt,
-      markdown: view.content,
-      generationId: view.generationId,
-    },
-  };
+  return { status: "ready", noteId: viewId, markdown: view.content };
 }
 
 /**
- * A save of the editor. The text of the user always wins the row. When a run
- * wrote its result under text that the editor had not saved yet, the view
- * goes back to the run that the editor started from, and the newer result
- * waits for the user.
+ * A save of the editor. The text of the user always wins the row, also over
+ * a result that a run wrote while the editor held text.
  */
 export function saveNoteViewBody(
   viewId: string,
   markdown: string,
-  baseRevision?: number | null,
-  baseGenerationId?: string,
 ): NoteSaveResult {
   return db.transaction((tx) => {
     const view = getNoteView(viewId, tx);
     if (!view) return { status: "deleted" };
     if (isViewReadOnly(view)) throw new Error("This summary is read-only");
-    if (view.content === markdown) {
-      return { status: "saved", remoteVersion: view.revision };
-    }
-    const resultWritten =
-      baseRevision != null &&
-      baseRevision !== view.revision &&
-      baseGenerationId !== undefined &&
-      baseGenerationId !== view.generationId;
-    if (resultWritten) {
-      tx.update(noteGenerations)
-        .set({ appliedAtMs: null })
-        .where(eq(noteGenerations.id, view.generationId))
+    if (view.content !== markdown) {
+      tx.update(noteViews)
+        .set({
+          content: markdown,
+          updatedAt: Date.now(),
+          revision: view.revision + 1,
+        })
+        .where(eq(noteViews.id, viewId))
         .run();
     }
-    const revision = view.revision + 1;
-    tx.update(noteViews)
-      .set({
-        content: markdown,
-        updatedAt: Date.now(),
-        revision,
-        ...(resultWritten
-          ? { generationId: baseGenerationId, generatedSha256: null }
-          : {}),
-      })
-      .where(eq(noteViews.id, viewId))
-      .run();
-    return { status: "saved", remoteVersion: revision };
+    return { status: "saved" };
   });
 }
 
-/**
- * "Delete summary": the view goes, and so does each run of it that is open
- * or whose result waits. The recordings stay summarized, so no automatic run
- * writes the summary again. Returns the runs that were open.
- */
-export function deleteNoteView(viewId: string): string[] {
-  return db.transaction((tx) => {
-    const ofView = and(
-      eq(noteGenerations.viewId, viewId),
-      visibleOwnerWhere(noteGenerations.accountId),
-    );
-    const open = tx
-      .select({ id: noteGenerations.id })
-      .from(noteGenerations)
-      .where(
-        and(ofView, inArray(noteGenerations.state, OPEN_GENERATION_STATES)),
-      )
-      .all()
-      .map(({ id }) => id);
-    for (const id of open) endGenerationIn(tx, id, "dismissed");
-    tx.update(noteGenerations)
-      .set({ state: "dismissed", resultContent: null })
-      .where(
-        and(
-          ofView,
-          eq(noteGenerations.state, "done"),
-          isNull(noteGenerations.appliedAtMs),
-        ),
-      )
-      .run();
-    tx.delete(noteViews)
-      .where(
-        and(eq(noteViews.id, viewId), visibleOwnerWhere(noteViews.accountId)),
-      )
-      .run();
-    return open;
-  });
+/** "Delete summary". */
+export function deleteNoteView(viewId: string): void {
+  db.delete(noteViews)
+    .where(
+      and(eq(noteViews.id, viewId), visibleOwnerWhere(noteViews.accountId)),
+    )
+    .run();
 }
 
 /** With the note: its views and its runs have no other owner. */
-export function deleteNoteViewsOfNotes(
+export function deleteViewsOfNote(
   database: SyncDatabase,
-  noteIds: string[],
+  noteId: string,
 ): void {
-  if (noteIds.length === 0) return;
-  database.delete(noteViews).where(inArray(noteViews.noteId, noteIds)).run();
+  database.delete(noteViews).where(eq(noteViews.noteId, noteId)).run();
   database
     .delete(noteGenerations)
-    .where(inArray(noteGenerations.noteId, noteIds))
+    .where(eq(noteGenerations.noteId, noteId))
     .run();
 }
 
@@ -461,30 +299,11 @@ export function adoptNoteViews(
     .run();
 }
 
-/** The sync form of a view. Fields that this app does not know pass through. */
-export interface NoteViewPayload {
-  id: string;
-  noteId: string;
-  schemaVersion: number;
-  kind: string;
-  language: string;
-  editMode: string;
-  body: { format: string; content: string };
-  generationId: string;
-  createdAtMs: number;
-  updatedAtMs: number;
-  [field: string]: unknown;
-}
-
-export function noteViewSyncPayload(view: NoteView): NoteViewPayload {
+/** The sync form of a view. The id has the note and the skill. */
+export function noteViewSyncPayload(view: NoteView): NoteViewResponsePayload {
   return {
-    ...view.extra,
-    id: view.id,
-    noteId: view.noteId,
     schemaVersion: view.schemaVersion,
-    kind: view.kind,
     language: view.language,
-    editMode: view.editMode,
     body: { format: view.bodyFormat, content: view.content },
     generationId: view.generationId,
     createdAtMs: view.createdAt,
@@ -492,66 +311,51 @@ export function noteViewSyncPayload(view: NoteView): NoteViewPayload {
   };
 }
 
-/** Writes a view that came by sync. */
+/**
+ * Writes a view that came by sync. A view of a note that is deleted here is
+ * dropped: one pull can have both. A view can come before its note.
+ */
 export function applyNoteViewPayload(
   database: SyncDatabase,
-  payload: NoteViewPayload,
+  viewId: string,
+  payload: NoteViewResponsePayload,
 ): void {
-  const {
-    id,
-    noteId,
-    schemaVersion,
-    kind,
-    language,
-    editMode,
-    body,
-    generationId,
-    createdAtMs,
-    updatedAtMs,
-    ...extra
-  } = payload;
-  const before = database
-    .select()
-    .from(noteViews)
-    .where(eq(noteViews.id, id))
-    .get();
+  const { noteId } = parseNoteViewSyncId(viewId);
+  if (noteStatus(noteId, database) === "deleted") return;
+  const before = viewRow(viewId, database);
   const values = {
     noteId,
-    schemaVersion,
-    kind,
-    language,
-    editMode,
-    bodyFormat: body.format,
-    content: body.content,
-    generationId,
-    // The hash says which result the text is; it holds for that run only.
-    generatedSha256:
-      before?.generationId === generationId ? before.generatedSha256 : null,
-    createdAt: createdAtMs,
-    updatedAt: updatedAtMs,
-    extra: Object.keys(extra).length > 0 ? extra : null,
+    schemaVersion: payload.schemaVersion,
+    language: payload.language,
+    bodyFormat: payload.body.format,
+    content: payload.body.content,
+    generationId: payload.generationId,
+    localGenerationId:
+      payload.generationId === null
+        ? (before?.localGenerationId ?? null)
+        : null,
+    createdAt: payload.createdAtMs,
+    updatedAt: payload.updatedAtMs,
   };
   if (before) {
     database
       .update(noteViews)
-      .set({ ...values, revision: before.revision + 1 })
-      .where(eq(noteViews.id, id))
+      .set({
+        ...values,
+        // The same text again, for example after an upload, is no new one.
+        revision: before.revision + (before.content === values.content ? 0 : 1),
+      })
+      .where(eq(noteViews.id, viewId))
       .run();
   } else {
     database
       .insert(noteViews)
-      .values({ ...values, id, accountId: noteOwnerAccountId(), revision: 1 })
+      .values({
+        ...values,
+        id: viewId,
+        accountId: noteOwnerAccountId(),
+        revision: 1,
+      })
       .run();
   }
-  // Another device wrote this result into the view: it does not wait here.
-  database
-    .update(noteGenerations)
-    .set({ appliedAtMs: Date.now() })
-    .where(
-      and(
-        eq(noteGenerations.id, generationId),
-        isNull(noteGenerations.appliedAtMs),
-      ),
-    )
-    .run();
 }

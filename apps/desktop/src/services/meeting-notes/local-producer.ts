@@ -10,7 +10,6 @@ import type { NoteGeneration } from "../../db/schema";
 import { logger } from "../../main/logger";
 import type { TranscriptionService } from "../transcription-service";
 import type { NoteResultProducer, ReportGeneration } from "./result-producer";
-import { AUTO_LANGUAGE } from "./summary-prompt";
 import {
   summarize,
   type SummarizeResult,
@@ -97,12 +96,7 @@ export class LocalResultProducer implements NoteResultProducer {
     const write = (patch: Parameters<typeof updateOpenGeneration>[1]) => {
       if (!updateOpenGeneration(generationId, patch)) run.stopped = true;
     };
-    write({
-      state: "running",
-      step: "writing",
-      modelId: client.modelId,
-      attempts: row.attempts + 1,
-    });
+    write({ state: "running", modelId: client.modelId });
     if (run.stopped) return;
     report(generationId);
 
@@ -151,12 +145,7 @@ export class LocalResultProducer implements NoteResultProducer {
     } else {
       endGeneration(generationId, "done", {
         resultContent: result.content,
-        resultFormat: "markdown",
         suggestedTitle: result.suggestedTitle,
-        resolvedLanguage:
-          row.language === AUTO_LANGUAGE
-            ? this.mainLanguage(row)
-            : row.language,
       });
     }
     logger.noteRecording.info("Note summary run finished", {
@@ -204,26 +193,6 @@ export class LocalResultProducer implements NoteResultProducer {
         afterSeq = page.at(-1)!.seq;
       }
     });
-  }
-
-  /** The language that most of the transcripts of the run are in, if known. */
-  private mainLanguage({ noteId, inputs }: NoteGeneration): string | null {
-    const counts = new Map<string, number>();
-    for (const { recording, transcript } of this.options.transcripts.forNote(
-      noteId,
-    )) {
-      const language = transcript?.language;
-      const read = inputs.transcripts.some(
-        ({ recordingId }) => recordingId === recording.id,
-      );
-      if (!language || !read) continue;
-      counts.set(
-        language,
-        (counts.get(language) ?? 0) + (recording.durationMs ?? 0),
-      );
-    }
-    const [main] = [...counts].sort((a, b) => b[1] - a[1]);
-    return main?.[0] ?? null;
   }
 }
 

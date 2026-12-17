@@ -2,8 +2,11 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
-import { adoptNoteRecordings } from "../note-recordings";
-import { adoptNoteViews } from "../note-views";
+import {
+  adoptNoteRecordings,
+  deleteServerRecordingsOfNote,
+} from "../note-recordings";
+import { adoptNoteViews, deleteViewsOfNote } from "../note-views";
 import {
   notes,
   syncItemState,
@@ -144,6 +147,8 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
     const where = isNote(fence.scopeId, syncId);
     if (payload === null) {
       database.delete(notes).where(where).run();
+      deleteViewsOfNote(database, syncId);
+      deleteServerRecordingsOfNote(database, syncId);
       return;
     }
     const values = {

@@ -5,14 +5,20 @@ import {
   listNoteGenerations,
   type GenerationProducer,
 } from "../../../src/db/note-generations";
-import { saveNoteViewBody } from "../../../src/db/note-views";
+import {
+  getNoteView,
+  saveNoteViewBody,
+  summaryViewId,
+} from "../../../src/db/note-views";
 import { createNote, getNoteTitle, updateNote } from "../../../src/db/notes";
 import {
   noteGenerations,
   noteRecordings,
+  notes,
   noteTranscripts,
   noteTranscriptSegments,
   noteViews,
+  syncItemState,
 } from "../../../src/db/schema";
 import { pauseSyncSession } from "../../../src/db/sync";
 import { NoteGenerationService } from "../../../src/services/meeting-notes/generation-service";
@@ -50,7 +56,6 @@ class FakeProducer implements NoteResultProducer {
   finish(generationId: string, text: string): void {
     endGeneration(generationId, "done", {
       resultContent: text,
-      resultFormat: "markdown",
       suggestedTitle: "Design sync",
     });
     this.report(generationId);
@@ -64,6 +69,7 @@ describe("note generation service", () => {
   let local: FakeProducer;
   let cloud: FakeProducer;
   let noteId: string;
+  let viewId: string;
   let languageModel: NoteLanguageModel["status"];
   let signedIn: boolean;
   const viewBodyChanged = vi.fn();
@@ -78,7 +84,13 @@ describe("note generation service", () => {
     noteId = (await createNote({ title: "Note - Dec 10" })).id;
     languageModel = "ready";
     signedIn = false;
-    service = new NoteGenerationService({
+    viewId = summaryViewId(noteId);
+    service = makeService();
+    service.on("changed", changed);
+  });
+  /** A run of the app; local and cloud are its producers. */
+  const makeService = () =>
+    new NoteGenerationService({
       transcripts: store,
       languageModelStatus: async () => languageModel,
       isSignedIn: () => signedIn,
@@ -90,8 +102,6 @@ describe("note generation service", () => {
       viewBodyChanged,
       setNoteTitle: (id, title) => updateNote(id, { title }),
     });
-    service.on("changed", changed);
-  });
   afterEach(async () => {
     store.close();
     await database.close();
@@ -155,6 +165,7 @@ describe("note generation service", () => {
       state,
       read: inputs.transcripts.map(({ recordingId }) => recordingId),
     }));
+  const viewText = () => getNoteView(viewId)?.content;
   const choice = async () => {
     await service.reconcile(noteId);
     const producer = service.chooseProducer(noteId);
@@ -196,15 +207,12 @@ describe("note generation service", () => {
       database.db
         .insert(noteViews)
         .values({
-          id: noteId,
+          id: viewId,
           noteId,
           schemaVersion: 1,
-          kind: "summary",
           language: "auto",
-          editMode: "sync",
           bodyFormat: "markdown",
           content: "From another device\n",
-          generationId: "gen_other",
           createdAt: 1,
           updatedAt: 1,
           revision: 1,
@@ -246,12 +254,11 @@ describe("note generation service", () => {
 
     changed.mockClear();
     local.finish(local.runs[0]!, "Summary one\n");
-    expect(viewBodyChanged).toHaveBeenCalledWith(noteId);
+    expect(viewBodyChanged).toHaveBeenCalledWith(viewId);
     expect(changed).toHaveBeenCalledWith({ noteId });
     expect(service.stateForNote(noteId)).toMatchObject({
-      view: { id: noteId, language: "auto", edited: false },
+      view: { id: viewId, language: "auto", edited: false },
       generation: null,
-      update: null,
       suggestedTitle: { title: "Design sync", forTitle: "Note - Dec 10" },
       producer: { ok: true, producer: "local" },
     });
@@ -267,22 +274,26 @@ describe("note generation service", () => {
     });
   });
 
-  it("starts no automatic run after Delete summary, until there is a new recording", async () => {
+  it("starts no automatic run after Delete summary, also for a new recording", async () => {
     await withSummary();
     service.deleteView(noteId);
     expect(service.stateForNote(noteId).view).toBeNull();
-    expect(viewBodyChanged).toHaveBeenLastCalledWith(noteId);
-
-    await service.reconcile(noteId);
-    expect(local.runs).toHaveLength(1);
+    expect(viewBodyChanged).toHaveBeenLastCalledWith(viewId);
 
     addRecording("rec_b");
     await service.reconcile(noteId);
-    expect(runs().at(-1)).toEqual({
-      trigger: "auto",
-      state: "queued",
-      read: ["rec_a", "rec_b"],
+    expect(local.runs).toHaveLength(1);
+
+    // "Write summary" makes a new one, and then the automatic work goes on.
+    await service.requestGeneration({
+      noteId,
+      language: "auto",
     });
+    expect(runs().at(-1)!.read).toEqual(["rec_a", "rec_b"]);
+    local.finish(local.runs[1]!, "Summary of both\n");
+    addRecording("rec_c");
+    await service.reconcile(noteId);
+    expect(local.runs).toHaveLength(3);
   });
 
   it("keeps a request that waits for a transcript, and starts it when the transcript is final", async () => {
@@ -290,17 +301,16 @@ describe("note generation service", () => {
     addRecording("rec_b", { state: "running" });
     await service.requestGeneration({
       noteId,
-      trigger: "regenerate",
       language: "de",
     });
     expect(runs().at(-1)).toEqual({
-      trigger: "regenerate",
+      trigger: "user",
       state: "waiting_transcript",
       read: [],
     });
     expect(local.runs).toHaveLength(1);
     expect(service.stateForNote(noteId).generation).toMatchObject({
-      trigger: "regenerate",
+      trigger: "user",
       state: "waiting_transcript",
     });
 
@@ -308,7 +318,7 @@ describe("note generation service", () => {
     finishTranscript("rec_b");
     await service.reconcile(noteId);
     expect(runs().at(-1)).toEqual({
-      trigger: "regenerate",
+      trigger: "user",
       state: "queued",
       read: ["rec_a", "rec_b"],
     });
@@ -328,7 +338,6 @@ describe("note generation service", () => {
     await withSummary();
     const request = {
       noteId,
-      trigger: "regenerate",
       language: "auto",
     } as const;
     await service.requestGeneration(request);
@@ -341,41 +350,84 @@ describe("note generation service", () => {
     ]);
   });
 
-  it("offers the result of a later recording as an update when the user edited the summary", async () => {
+  it("writes a later recording into the summary by itself, but never over edits", async () => {
     await withSummary();
-    saveNoteViewBody(noteId, "My own text\n", 1);
     addRecording("rec_b");
     await service.reconcile(noteId);
-    expect(runs().at(-1)).toMatchObject({ trigger: "update" });
     local.finish(local.runs[1]!, "Summary of both\n");
+    expect(viewText()).toBe("Summary of both\n");
 
-    const { update, view } = service.stateForNote(noteId);
-    expect(view).toMatchObject({ edited: true });
-    expect(update).toEqual({ id: local.runs[1] });
-    expect(viewBodyChanged).toHaveBeenCalledTimes(1);
-
-    service.applyUpdate(update!.id);
-    expect(service.stateForNote(noteId)).toMatchObject({
-      view: { edited: false },
-      update: null,
-    });
-    expect(viewBodyChanged).toHaveBeenCalledTimes(2);
+    saveNoteViewBody(viewId, "My own text\n");
+    addRecording("rec_c");
+    await service.reconcile(noteId);
+    expect(local.runs).toHaveLength(2);
   });
 
-  it("replaces edits with the result of a request that the user confirmed", async () => {
+  it("ends an automatic run when the user edits the summary", async () => {
     await withSummary();
-    saveNoteViewBody(noteId, "My own text\n", 1);
+    addRecording("rec_b");
+    await service.reconcile(noteId);
+    service.viewSaved(noteId);
+    expect(local.cancels).toEqual([]);
+    saveNoteViewBody(viewId, "My own text\n");
+    service.viewSaved(noteId);
+    expect(local.cancels).toEqual([local.runs[1]]);
+    expect(service.stateForNote(noteId).generation).toBeNull();
+  });
+
+  it("leaves edits that the user made just before an automatic run ended", async () => {
+    await withSummary();
+    addRecording("rec_b");
+    await service.reconcile(noteId);
+    saveNoteViewBody(viewId, "My own text\n");
+    local.finish(local.runs[1]!, "Summary of both\n");
+    expect(viewText()).toBe("My own text\n");
+    expect(service.stateForNote(noteId)).toMatchObject({
+      view: { edited: true },
+      generation: null,
+      failed: null,
+    });
+  });
+
+  it("replaces edits with the result of a request that the user confirmed, also after a restart and a new transcript", async () => {
+    await withSummary();
+    saveNoteViewBody(viewId, "My own text\n");
     await service.requestGeneration({
       noteId,
-      trigger: "regenerate",
       language: "auto",
-      confirmed: true,
+      replacesRevision: service.stateForNote(noteId).view!.revision,
     });
-    local.finish(local.runs[1]!, "Summary two\n");
-    expect(service.stateForNote(noteId)).toMatchObject({
-      view: { edited: false },
-      update: null,
+    // The transcript is final only after the run started.
+    addRecording("rec_b");
+    const restarted = makeService();
+    await restarted.reconcile(noteId);
+    // As a model writes it; the view gets the form of the editor.
+    local.finish(local.runs[0]!, "Summary two\n* one");
+    expect(viewText()).toBe("Summary two\n\n- one\n");
+    // The new transcript gets a run of its own.
+    expect(runs().at(-1)).toEqual({
+      trigger: "auto",
+      state: "queued",
+      read: ["rec_a", "rec_b"],
     });
+  });
+
+  it("starts no run for a recording whose note was deleted on another device", async () => {
+    addRecording("rec_a");
+    database.db.delete(notes).run();
+    database.db
+      .insert(syncItemState)
+      .values({
+        scopeType: "user",
+        scopeId: "alice",
+        collection: "note",
+        syncId: noteId,
+        acceptedSyncVersion: 3,
+        acceptedPayload: null,
+      })
+      .run();
+    await service.reconcileAll();
+    expect(local.runs).toEqual([]);
   });
 
   it("goes on with an open run after a restart, and tries a failed run again with what it wrote", async () => {
@@ -405,7 +457,8 @@ describe("note generation service", () => {
     const [, retried] = listNoteGenerations(noteId);
     expect(retried).toMatchObject({
       state: "queued",
-      trigger: "auto",
+      // The editor is closed while a run goes on that the user asked for.
+      trigger: "user",
       partials,
       modelId: "model-a",
       inputs: { transcripts: [{ recordingId: "rec_a", rev: 1 }] },

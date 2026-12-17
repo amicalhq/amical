@@ -1,3 +1,4 @@
+import { NoteViewPayloadSchema } from "@amical/api-contracts/apps/v1";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createNote, deleteNote } from "../../src/db/notes";
@@ -6,11 +7,11 @@ import {
   applyNoteViewPayload,
   deleteNoteView,
   getNoteView,
-  isViewEdited,
   loadNoteViewBody,
   noteViewSyncPayload,
   saveNoteViewBody,
   summaryViewId,
+  userChangeOf,
 } from "../../src/db/note-views";
 import {
   noteGenerations,
@@ -21,7 +22,11 @@ import {
   syncItemState,
   type NewNoteGeneration,
 } from "../../src/db/schema";
-import { pauseSyncSession } from "../../src/db/sync";
+import {
+  applyPullPages,
+  beginUserSyncSession,
+  pauseSyncSession,
+} from "../../src/db/sync";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
 
@@ -41,16 +46,20 @@ describe("note views", () => {
   afterEach(() => database.close());
 
   /** A recording with a final transcript. */
-  const addRecording = (id: string) => {
+  const addRecording = (
+    id: string,
+    processing: "local" | "cloud" = "local",
+    audioState = "on_device",
+  ) => {
     database.db
       .insert(noteRecordings)
       .values({
         id,
         noteId,
-        processing: "local",
+        processing,
         startedAtMs: 1,
         tracks: ["mic"],
-        audioState: "on_device",
+        audioState,
       })
       .run();
     database.db
@@ -65,10 +74,10 @@ describe("note views", () => {
       })
       .run();
   };
-  /** A run that is done, with a result that reads rec_a. */
+  /** A run that is done, and whose result is not in the view yet. */
   const addResult = (
     id: string,
-    requestSeq: number,
+    order: number,
     row: Partial<NewNoteGeneration> = {},
   ) =>
     database.db
@@ -77,17 +86,14 @@ describe("note views", () => {
         id,
         noteId,
         viewId,
-        kind: "summary",
         producer: "local",
         trigger: "auto",
         language: "auto",
-        requestSeq,
         inputs: { transcripts: [{ recordingId: "rec_a", rev: 1 }] },
         state: "done",
         resultContent: `result of ${id.replace("gen_", "run ")}\n`,
-        resultFormat: "markdown",
-        createdAtMs: requestSeq,
-        completedAtMs: 1000 + requestSeq,
+        createdAtMs: order,
+        completedAtMs: 1000 + order,
         ...row,
       })
       .run();
@@ -97,18 +103,200 @@ describe("note views", () => {
       .from(noteGenerations)
       .where(eq(noteGenerations.id, id))
       .get()!;
+  const apply = (id: string) => applyGenerationResult(generation(id));
   const view = () => getNoteView(viewId)!;
-  /** The view shows the result of gen_1; edited = the user changed it. */
-  const withView = (edited = false) => {
+  const edited = () => userChangeOf(viewId) === "edited";
+  /** The view shows the result of gen_1; withEdit = the user changed it. */
+  const withView = (withEdit = false) => {
     addResult("gen_1", 1);
-    expect(applyGenerationResult("gen_1")).toBe("written");
-    if (edited) saveNoteViewBody(viewId, "my text\n", view().revision);
+    expect(apply("gen_1")).toBe("written");
+    if (withEdit) saveNoteViewBody(viewId, "my text\n");
   };
 
   describe("a result is written into the view", () => {
-    it("dismisses the result of a note that was deleted", () => {
+    it("waits while the note is not here, and is written when the note is", () => {
       addResult("gen_1", 1);
+      const [note] = database.db.delete(notes).returning().all();
+      expect(apply("gen_1")).toBe("waiting");
+      expect(generation("gen_1")).toMatchObject({
+        state: "done",
+        appliedAtMs: null,
+      });
+
+      database.db.insert(notes).values(note!).run();
+      expect(apply("gen_1")).toBe("written");
+    });
+
+    it("makes the view of the first result", () => {
+      addResult("gen_1", 1);
+      expect(apply("gen_1")).toBe("written");
+      expect(view()).toMatchObject({
+        id: `${noteId}.summary`,
+        noteId,
+        language: "auto",
+        bodyFormat: "markdown",
+        schemaVersion: 1,
+        content: "result of run 1\n",
+        // Only a run of the server goes into the sync form.
+        generationId: null,
+        localGenerationId: "gen_1",
+        createdAt: 1001,
+        updatedAt: 1001,
+        revision: 1,
+      });
+      expect(edited()).toBe(false);
+      expect(generation("gen_1").appliedAtMs).not.toBeNull();
+    });
+
+    it("has the form that the editor saves, so that an open with no edit is no edit", () => {
+      addResult("gen_1", 1, { resultContent: "Intro\n\n* one\n* two" });
+      apply("gen_1");
+      expect(view().content).toBe("Intro\n\n- one\n- two\n");
+      expect(edited()).toBe(false);
+    });
+
+    it("replaces a view with no edits, and keeps the text only of the run that the view shows", () => {
+      withView();
+      addResult("gen_2", 2, { language: "de" });
+      expect(apply("gen_2")).toBe("written");
+      expect(view()).toMatchObject({
+        content: "result of run 2\n",
+        localGenerationId: "gen_2",
+        language: "de",
+        createdAt: 1001,
+        updatedAt: 1002,
+        revision: 2,
+      });
+      expect(generation("gen_1").resultContent).toBeNull();
+      expect(generation("gen_2").resultContent).not.toBeNull();
+    });
+
+    it("leaves a view with edits as it is", () => {
+      withView(true);
+      addResult("gen_2", 2);
+      expect(apply("gen_2")).toBe("dropped");
+      expect(view().content).toBe("my text\n");
+      expect(generation("gen_2")).toMatchObject({
+        state: "superseded",
+        resultContent: null,
+      });
+    });
+
+    it("replaces the edits that the user agreed to replace, and no later ones", () => {
+      withView(true);
+      const replacesRevision = view().revision;
+      addResult("gen_2", 2, { trigger: "user", replacesRevision });
+      expect(apply("gen_2")).toBe("written");
+      expect(view().content).toBe("result of run 2\n");
+
+      saveNoteViewBody(viewId, "my text\n");
+      addResult("gen_3", 3, {
+        trigger: "user",
+        replacesRevision: view().revision,
+      });
+      saveNoteViewBody(viewId, "my newer text\n");
+      expect(apply("gen_3")).toBe("dropped");
+      expect(view().content).toBe("my newer text\n");
+    });
+
+    it("leaves a view that this app cannot write as it is", () => {
+      withView();
+      database.db.update(noteViews).set({ schemaVersion: 2 }).run();
+      addResult("gen_2", 2, {
+        trigger: "user",
+        replacesRevision: view().revision,
+      });
+      expect(apply("gen_2")).toBe("dropped");
+      expect(view().localGenerationId).toBe("gen_1");
+      expect(loadNoteViewBody(viewId).status).toBe("blocked");
+    });
+  });
+
+  it("keeps the text of the user when a result was written while the editor held text", () => {
+    withView();
+    addResult("gen_2", 2);
+    expect(apply("gen_2")).toBe("written");
+
+    saveNoteViewBody(viewId, "typed over the old text\n");
+    expect(view().content).toBe("typed over the old text\n");
+    expect(edited()).toBe(true);
+  });
+
+  it("an edit back to the result is no edit", () => {
+    withView(true);
+    expect(edited()).toBe(true);
+    saveNoteViewBody(viewId, "result of run 1\n");
+    expect(edited()).toBe(false);
+  });
+
+  it("a text that is too long to sync can still be edited", () => {
+    withView();
+    saveNoteViewBody(viewId, "a".repeat(200_000));
+    expect(loadNoteViewBody(viewId).status).toBe("ready");
+  });
+
+  it("a deleted view is written again only for the user", () => {
+    withView();
+    deleteNoteView(viewId);
+    expect(loadNoteViewBody(viewId).status).toBe("deleted");
+    addResult("gen_2", 2);
+    expect(apply("gen_2")).toBe("dropped");
+    addResult("gen_3", 3, { trigger: "user" });
+    expect(apply("gen_3")).toBe("written");
+  });
+
+  it("deletes the view and the runs of a note with the note", async () => {
+    withView();
+    addResult("gen_2", 2, { state: "running" });
+    await deleteNote(noteId);
+    expect(database.db.select().from(noteViews).all()).toEqual([]);
+    expect(database.db.select().from(noteGenerations).all()).toEqual([]);
+  });
+
+  describe("the sync form", () => {
+    it("is what the server accepts, and gives the same row back", () => {
+      withView(true);
+      const row = view();
+      const payload = noteViewSyncPayload(row);
+      expect(NoteViewPayloadSchema.parse(payload)).toEqual(payload);
+
+      // The same text, for example after an upload, is no new revision.
+      applyNoteViewPayload(database.db, viewId, payload);
+      expect(view()).toEqual(row);
+      applyNoteViewPayload(database.db, viewId, {
+        ...payload,
+        body: { format: "markdown", content: "from another device\n" },
+      });
+      expect(view().revision).toBe(row.revision + 1);
+
+      // On a device that never had the view. Its run is not known there.
+      database.db.delete(noteViews).run();
+      applyNoteViewPayload(database.db, viewId, payload);
+      expect(view()).toEqual({ ...row, localGenerationId: null, revision: 1 });
+      expect(edited()).toBe(true);
+    });
+
+    it("replaces a local summary with one of the server, which counts as edited", () => {
+      withView();
+      applyNoteViewPayload(database.db, viewId, {
+        ...noteViewSyncPayload(view()),
+        generationId: "90909090-9090-4090-9090-909090909090",
+      });
+      expect(view().localGenerationId).toBeNull();
+    });
+
+    it("is hidden until its note comes, and is dropped when its note is deleted here", () => {
+      withView();
+      const payload = noteViewSyncPayload(view());
+      const [note] = database.db.delete(notes).returning().all();
+      database.db.delete(noteViews).run();
+      applyNoteViewPayload(database.db, viewId, payload);
+      expect(getNoteView(viewId)).toBeNull();
+      database.db.insert(notes).values(note!).run();
+      expect(view().content).toBe(payload.body.content);
+
       database.db.delete(notes).run();
+      database.db.delete(noteViews).run();
       database.db
         .insert(syncItemState)
         .values({
@@ -120,256 +308,45 @@ describe("note views", () => {
           acceptedPayload: null,
         })
         .run();
-      expect(applyGenerationResult("gen_1")).toBe("dropped");
-      expect(generation("gen_1")).toMatchObject({
-        state: "dismissed",
-        resultContent: null,
-      });
+      applyNoteViewPayload(database.db, viewId, payload);
       expect(database.db.select().from(noteViews).all()).toEqual([]);
     });
-
-    it("keeps the result while the note is not here yet, and writes it when the note is", () => {
-      addResult("gen_1", 1);
-      const [note] = database.db.delete(notes).returning().all();
-      expect(applyGenerationResult("gen_1")).toBe("held");
-      expect(generation("gen_1")).toMatchObject({
-        state: "done",
-        appliedAtMs: null,
-      });
-
-      database.db.insert(notes).values(note!).run();
-      expect(applyGenerationResult("gen_1")).toBe("written");
-    });
-
-    it("makes the view of the first result, and writes one result only once", () => {
-      addResult("gen_1", 1);
-      expect(applyGenerationResult("gen_1")).toBe("written");
-      expect(view()).toMatchObject({
-        id: noteId,
-        noteId,
-        kind: "summary",
-        language: "auto",
-        editMode: "sync",
-        bodyFormat: "markdown",
-        schemaVersion: 1,
-        content: "result of run 1\n",
-        generationId: "gen_1",
-        createdAt: 1001,
-        updatedAt: 1001,
-        revision: 1,
-      });
-      expect(isViewEdited(view())).toBe(false);
-      expect(generation("gen_1").appliedAtMs).not.toBeNull();
-
-      saveNoteViewBody(viewId, "my text\n", 1);
-      expect(applyGenerationResult("gen_1")).toBe("applied");
-      expect(view().content).toBe("my text\n");
-    });
-
-    it("writes a result in the form that the editor saves, so that an open with no edit is no edit", () => {
-      addResult("gen_1", 1, { resultContent: "Intro\n\n* one\n* two" });
-      applyGenerationResult("gen_1");
-      expect(view().content).toBe("Intro\n\n- one\n- two\n");
-      expect(isViewEdited(view())).toBe(false);
-    });
-
-    it("drops a result that did not read a transcript of the note", () => {
-      withView();
-      addRecording("rec_b");
-      addResult("gen_2", 2);
-      expect(applyGenerationResult("gen_2")).toBe("dropped");
-      expect(generation("gen_2").state).toBe("superseded");
-      expect(view().generationId).toBe("gen_1");
-    });
-
-    it("leaves a view of a newer app version as it is", () => {
-      withView();
-      database.db.update(noteViews).set({ schemaVersion: 2 }).run();
-      addResult("gen_2", 2);
-      expect(applyGenerationResult("gen_2")).toBe("held");
-      expect(view().generationId).toBe("gen_1");
-      expect(loadNoteViewBody(viewId).status).toBe("blocked");
-    });
-
-    it("writes a newer result over a view with no edits, and keeps its text only for that run", () => {
-      withView();
-      addResult("gen_2", 2, { language: "de" });
-      expect(applyGenerationResult("gen_2")).toBe("written");
-      expect(view()).toMatchObject({
-        content: "result of run 2\n",
-        generationId: "gen_2",
-        language: "de",
-        createdAt: 1001,
-        updatedAt: 1002,
-        revision: 2,
-      });
-      expect(generation("gen_1").resultContent).toBeNull();
-      expect(generation("gen_2").resultContent).not.toBeNull();
-    });
-
-    it("drops a result of an older request of the same producer", () => {
-      addResult("gen_1", 1);
-      addResult("gen_2", 2);
-      expect(applyGenerationResult("gen_2")).toBe("written");
-      expect(applyGenerationResult("gen_1")).toBe("dropped");
-      expect(generation("gen_1").state).toBe("superseded");
-      expect(view().generationId).toBe("gen_2");
-    });
-
-    it("holds a cloud result over a local summary, with any request number", () => {
-      withView();
-      addResult("gen_cloud", 9, { producer: "cloud" });
-      expect(applyGenerationResult("gen_cloud")).toBe("held");
-      expect(generation("gen_cloud").state).toBe("done");
-      expect(view().generationId).toBe("gen_1");
-    });
-
-    it("takes a local result as newer than a cloud summary, with any request number", () => {
-      addResult("gen_cloud", 9, { producer: "cloud" });
-      expect(applyGenerationResult("gen_cloud")).toBe("written");
-      addResult("gen_local", 1);
-      expect(applyGenerationResult("gen_local")).toBe("written");
-      expect(view().generationId).toBe("gen_local");
-    });
-
-    it("does not know the run of the view: holds an automatic cloud result, and takes any other as an edit to confirm", () => {
-      withView();
-      database.db.delete(noteGenerations).run();
-      addResult("gen_cloud", 1, { producer: "cloud" });
-      expect(applyGenerationResult("gen_cloud", { confirmed: true })).toBe(
-        "held",
-      );
-
-      // The text has no edit, but that cannot be known without the run.
-      addResult("gen_local", 1, { trigger: "regenerate" });
-      expect(applyGenerationResult("gen_local")).toBe("held");
-      expect(applyGenerationResult("gen_local", { confirmed: true })).toBe(
-        "written",
-      );
-    });
-
-    it("holds an automatic result over edits until the user takes it", () => {
-      withView(true);
-      addResult("gen_2", 2, { trigger: "update" });
-      expect(applyGenerationResult("gen_2")).toBe("held");
-      expect(view().content).toBe("my text\n");
-      expect(generation("gen_2")).toMatchObject({
-        state: "done",
-        appliedAtMs: null,
-      });
-
-      expect(applyGenerationResult("gen_2", { confirmed: true })).toBe(
-        "written",
-      );
-      expect(view().content).toBe("result of run 2\n");
-      expect(isViewEdited(view())).toBe(false);
-    });
-
-    it("writes a result that the user asked for over edits only when confirmed", () => {
-      withView(true);
-      addResult("gen_2", 2, { trigger: "regenerate" });
-      expect(applyGenerationResult("gen_2")).toBe("held");
-      expect(view().content).toBe("my text\n");
-      expect(applyGenerationResult("gen_2", { confirmed: true })).toBe(
-        "written",
-      );
-      expect(view().content).toBe("result of run 2\n");
-    });
   });
 
-  it("keeps the text of the user when a result was written under it, and makes the result wait", () => {
-    withView();
-    // The editor loaded the view, and holds text that it has not saved yet.
-    const body = loadNoteViewBody(viewId);
-    if (body.status !== "ready") throw new Error("not ready");
-    addResult("gen_2", 2, { trigger: "update" });
-    expect(applyGenerationResult("gen_2")).toBe("written");
-
-    expect(
-      saveNoteViewBody(
-        viewId,
-        "typed over the old text\n",
-        body.remoteVersion,
-        body.origin?.generationId,
-      ),
-    ).toEqual({ status: "saved", remoteVersion: 3 });
-    expect(view()).toMatchObject({
-      content: "typed over the old text\n",
-      generationId: "gen_1",
-    });
-    expect(isViewEdited(view())).toBe(true);
-    // "Update available": the result is still there for the user to take.
-    expect(generation("gen_2")).toMatchObject({
-      state: "done",
-      appliedAtMs: null,
-      resultContent: "result of run 2\n",
-    });
-    expect(applyGenerationResult("gen_2")).toBe("held");
-    expect(applyGenerationResult("gen_2", { confirmed: true })).toBe("written");
-    expect(view().content).toBe("result of run 2\n");
-  });
-
-  it("an edit back to the result is no edit", () => {
+  it("goes with a note that was deleted on another device, and so do the recordings that the server had", async () => {
+    const fence = await beginUserSyncSession("alice");
+    database.db.update(notes).set({ accountId: "alice" }).run();
     withView(true);
-    expect(isViewEdited(view())).toBe(true);
-    saveNoteViewBody(viewId, "result of run 1\n", view().revision);
-    expect(isViewEdited(view())).toBe(false);
-  });
+    addRecording("rec_uploaded", "cloud", "uploaded");
+    addRecording("rec_uploading", "cloud");
 
-  it("deletes the view with its open runs and its waiting results", () => {
-    withView(true);
-    addRecording("rec_b");
-    const inputs = { transcripts: [{ recordingId: "rec_b", rev: 1 }] };
-    addResult("gen_open", 2, { state: "running", inputs });
-    addResult("gen_waiting", 3);
-
-    expect(deleteNoteView(viewId)).toEqual(["gen_open"]);
-    expect(getNoteView(viewId)).toBeNull();
-    expect(loadNoteViewBody(viewId).status).toBe("deleted");
-    expect(generation("gen_open").state).toBe("dismissed");
-    expect(generation("gen_waiting").state).toBe("dismissed");
-    // No automatic run starts for the recording of the run that was open.
-    const recordings = database.db.select().from(noteRecordings).all();
-    expect(
-      recordings.find(({ id }) => id === "rec_b")!.summarizedAtMs,
-    ).not.toBeNull();
-  });
-
-  it("deletes the view and the runs of a note with the note", async () => {
-    withView();
-    addResult("gen_2", 2, { state: "running" });
-    await deleteNote(noteId);
+    await applyPullPages(fence, [
+      {
+        collection: "note",
+        items: [
+          { collection: "note", syncId: noteId, syncVersion: 5, payload: null },
+        ],
+        cursor: 5,
+      },
+    ]);
+    expect(database.db.select().from(notes).all()).toEqual([]);
     expect(database.db.select().from(noteViews).all()).toEqual([]);
     expect(database.db.select().from(noteGenerations).all()).toEqual([]);
-  });
-
-  it("gives the same row after the way to the sync form and back", () => {
-    withView(true);
-    database.db
-      .update(noteViews)
-      .set({ extra: { pinned: true, later: { a: 1 } } })
-      .run();
-    const row = view();
-    const payload = noteViewSyncPayload(row);
-    expect(payload).toMatchObject({
-      id: viewId,
-      noteId,
-      body: { format: "markdown", content: "my text\n" },
-      generationId: "gen_1",
-      pinned: true,
-    });
-
-    // Over the same row: only the revision moves.
-    applyNoteViewPayload(database.db, payload);
-    expect(view()).toEqual({ ...row, revision: row.revision + 1 });
-
-    // On a device that never had the view: the result is not known there.
-    database.db.delete(noteViews).run();
-    database.db.update(noteGenerations).set({ appliedAtMs: null }).run();
-    applyNoteViewPayload(database.db, payload);
-    expect(view()).toEqual({ ...row, generatedSha256: null, revision: 1 });
-    expect(noteViewSyncPayload(view())).toEqual(payload);
-    // The result of that run does not wait any more.
-    expect(generation("gen_1").appliedAtMs).not.toBeNull();
+    // rec_a exists only here; the server answers for the one that uploads.
+    const left = ["rec_a", "rec_uploading"];
+    expect(
+      database.db
+        .select()
+        .from(noteRecordings)
+        .all()
+        .map(({ id }) => id),
+    ).toEqual(left);
+    expect(
+      database.db
+        .select()
+        .from(noteTranscripts)
+        .all()
+        .map(({ recordingId }) => recordingId),
+    ).toEqual(left);
   });
 });

@@ -1,8 +1,4 @@
 import { createEntityId } from "@amical/types";
-import type {
-  SyncCanonicalItem,
-  SyncPayload,
-} from "@amical/api-contracts/apps/v1";
 import { sql } from "drizzle-orm";
 import {
   sqliteTable,
@@ -23,6 +19,7 @@ import {
   SETTINGS_SYNC_COLLECTIONS,
   type SyncCollection,
 } from "../constants/sync-collections";
+import type { ReceivedPayload, SentPayload } from "./settings-sync/types";
 
 // Transcriptions table
 export const transcriptions = sqliteTable(
@@ -142,7 +139,9 @@ export const snippets = sqliteTable(
   ],
 );
 
-export type { SyncCollection, SyncPayload };
+export type { SyncCollection };
+// The contract can have more collections than this app.
+export type SyncPayload = SentPayload<SyncCollection>;
 export type {
   NotePayload as NoteSyncPayload,
   SnippetPayload as SnippetSyncPayload,
@@ -203,7 +202,7 @@ export const syncItemState = sqliteTable(
     noteRemoteVersion: integer("note_remote_version"),
     acceptedPayload: text("accepted_payload", {
       mode: "json",
-    }).$type<SyncCanonicalItem["payload"]>(),
+    }).$type<ReceivedPayload<SyncCollection> | null>(),
   },
   (table) => [
     primaryKey({
@@ -545,41 +544,33 @@ export const noteRecordings = sqliteTable(
   (table) => [index("note_recordings_note_id_idx").on(table.noteId)],
 );
 
-// One row per AI text of a note; the summary is the only kind today. The
-// columns map 1:1 to the sync payload of a view, but for the columns marked
-// local. No foreign key: code deletes the rows with the note.
+// One row per AI text of a note; the summary is the only skill today. No
+// foreign key: code deletes the rows with the note, and a view can arrive
+// before its note.
 export const noteViews = sqliteTable(
   "note_views",
   {
-    // The summary of a note has the id of the note.
+    // The sync id: "<note id>.<skill id>".
     id: text("id").primaryKey().notNull(),
     // Local. The owner at write time; null = nobody was signed in.
     accountId: text("account_id"),
     noteId: text("note_id").notNull(),
-    // Written as 1. A higher value = read-only.
+    // Written as 1. A view that this app cannot write is read-only.
     schemaVersion: integer("schema_version").notNull(),
-    // "summary"; open text.
-    kind: text("kind").notNull(),
     // BCP 47, or "auto".
     language: text("language").notNull(),
-    // "sync"; open text. Another value = read-only.
-    editMode: text("edit_mode").notNull(),
-    // "markdown"; open text. Another value = read-only.
+    // Written as "markdown"; open text.
     bodyFormat: text("body_format").notNull(),
     content: text("content").notNull(),
-    // The AI run that the text came from. Not a version.
-    generationId: text("generation_id").notNull(),
-    // Local. The hash of the result text that was written; the content has
-    // another hash after an edit. Null = not known, which counts as edited.
-    generatedSha256: text("generated_sha256"),
+    // The run of the server that the text came from; an edit keeps it. Null =
+    // the text was made on a device.
+    generationId: text("generation_id"),
+    // Local. The run of this device that the text came from.
+    localGenerationId: text("local_generation_id"),
     // Milliseconds, so that the payload is rebuilt with no rounding.
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
-    // Fields of a newer payload version, kept and sent back.
-    extra: text("extra", { mode: "json" }).$type<Record<string, unknown>>(),
-    // Local.
-    syncError: text("sync_error"),
-    // Local. +1 on every write of the row; what a save of the editor checks.
+    // Local. +1 with every new text; see replacesRevision of a run.
     revision: integer("revision").notNull(),
   },
   (table) => [index("note_views_note_id_idx").on(table.noteId)],
@@ -611,27 +602,23 @@ export const noteGenerations = sqliteTable(
     id: text("id").primaryKey().notNull(),
     noteId: text("note_id").notNull(),
     viewId: text("view_id").notNull(),
-    kind: text("kind").notNull(),
     accountId: text("account_id"),
     // "local" | "cloud"; open text.
     producer: text("producer").notNull(),
-    // "auto" | "update" | "regenerate" | "language"; open text.
+    // "auto" | "user"; open text.
     trigger: text("trigger").notNull(),
+    // The revision of the edited view that the user agreed to replace.
+    replacesRevision: integer("replaces_revision"),
     // Requested: BCP 47, or "auto".
     language: text("language").notNull(),
-    // What the text is written in, if known.
-    resolvedLanguage: text("resolved_language"),
-    // The order of the requests within one producer of one note.
-    requestSeq: integer("request_seq").notNull(),
     inputs: text("inputs", { mode: "json" })
       .$type<NoteGenerationInputs>()
       .notNull(),
     // Local run: the selection key of the language model.
     modelId: text("model_id"),
     // Open: "queued" | "waiting_transcript" | "running". Final: "done" |
-    // "failed" | "cancelled" | "dismissed" | "superseded". Open text.
+    // "failed" | "cancelled" | "superseded". Open text.
     state: text("state").notNull(),
-    step: text("step"),
     // The unit of work that runs, of how many.
     progress: text("progress", { mode: "json" }).$type<{
       part: number;
@@ -641,8 +628,8 @@ export const noteGenerations = sqliteTable(
     partials: text("partials", { mode: "json" }).$type<
       NoteGenerationPartial[]
     >(),
+    // Markdown. Kept for the run that the view shows: other text is an edit.
     resultContent: text("result_content"),
-    resultFormat: text("result_format"),
     suggestedTitle: text("suggested_title"),
     // The title of the note at request time: a suggested title is offered
     // only while the note still has it.
@@ -650,7 +637,6 @@ export const noteGenerations = sqliteTable(
     createdAtMs: integer("created_at_ms").notNull(),
     completedAtMs: integer("completed_at_ms"),
     errorCode: text("error_code"),
-    attempts: integer("attempts").notNull().default(0),
     // When this device wrote the result into the view.
     appliedAtMs: integer("applied_at_ms"),
   },

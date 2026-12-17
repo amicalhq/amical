@@ -4,6 +4,7 @@ import { Data, Effect, Exit, Fiber, Layer, Scope } from "effect";
 import { createEntityId } from "@amical/types";
 import {
   allNoteRecordings,
+  deleteNoteRecording,
   insertNoteRecording,
   listNoteRecordingsWithDueAudio,
   setNoteRecordingAudioDeleted,
@@ -121,7 +122,7 @@ export interface NoteRecordingRef {
 interface NoteRecordingEvents {
   "recording-started": [NoteRecordingRef];
   "capture-ended": [NoteRecordingRef & { processing: RecordingProcessing }];
-  /** The user deleted the note; the audio of the recording is deleted. */
+  /** The note was deleted; the recording and its audio are deleted. */
   "recording-removed": [NoteRecordingRef];
   /** The audio of a local recording was kept long enough and is deleted. */
   "audio-deleted": [NoteRecordingRef];
@@ -574,14 +575,23 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         // The server's two reasons to delete audio.
         case "secured":
         case "deleted": {
-          const { recordingId } = entry.files;
+          const { recordingId, spec } = entry.files;
           if (recordingId === this.recorder?.recordingId) yield* this.stop();
           this.entries.delete(recordingId);
+          // The row first: a folder that stays after a crash is uploaded
+          // again, and gets the same answer.
+          if (result === "secured") {
+            setNoteRecordingAudioState(recordingId, "uploaded");
+          } else {
+            deleteNoteRecording(recordingId);
+          }
           yield* Effect.promise(() => entry.files.delete());
-          setNoteRecordingAudioState(
-            recordingId,
-            result === "secured" ? "uploaded" : "deleted",
-          );
+          if (result === "deleted") {
+            this.emit("recording-removed", {
+              recordingId,
+              noteId: spec.noteId,
+            });
+          }
         }
       }
     });

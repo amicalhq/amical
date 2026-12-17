@@ -32,13 +32,12 @@ describe("the editor of a summary", () => {
   it("does not save a generated summary that the user opens and does not edit", async () => {
     Range.prototype.getBoundingClientRect = () => new DOMRect();
     const markdown = normalizeNoteMarkdown(MODEL_TEXT);
-    const viewId = "nt_aaaaaaaaaaaaaaaaaaaaaaaa";
+    const viewId = "nt_aaaaaaaaaaaaaaaaaaaaaaaa.summary";
     const api = {
       loadBody: vi.fn(() => ({
         status: "ready" as const,
         noteId: viewId,
         markdown,
-        remoteVersion: 1,
       })),
       saveBody: vi.fn(() => ({ status: "saved" as const })),
       onBodyChange: vi.fn(() => () => {}),

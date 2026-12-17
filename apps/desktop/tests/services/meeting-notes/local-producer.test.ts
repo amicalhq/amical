@@ -5,6 +5,7 @@ import {
   insertNoteGeneration,
 } from "../../../src/db/note-generations";
 import { listNoteRecordings } from "../../../src/db/note-recordings";
+import { summaryViewId } from "../../../src/db/note-views";
 import { createNote } from "../../../src/db/notes";
 import {
   noteRecordings,
@@ -125,8 +126,7 @@ describe("local result producer", () => {
     insertNoteGeneration({
       id: crypto.randomUUID(),
       noteId,
-      viewId: noteId,
-      kind: "summary",
+      viewId: summaryViewId(noteId),
       producer: "local",
       trigger: "auto",
       language: "auto",
@@ -143,7 +143,6 @@ describe("local result producer", () => {
     expect(getNoteGeneration(id)).toMatchObject({
       state: "running",
       modelId: "model-a",
-      attempts: 1,
       progress: { part: 1, parts: 1 },
     });
     const { user } = calls[0]!.request;
@@ -157,9 +156,7 @@ describe("local result producer", () => {
     expect(getNoteGeneration(id)).toMatchObject({
       state: "done",
       resultContent: "They said hello.",
-      resultFormat: "markdown",
       suggestedTitle: "Greetings",
-      resolvedLanguage: "de",
       progress: null,
       appliedAtMs: null,
     });

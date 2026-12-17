@@ -234,13 +234,12 @@ export function NoteEditor({
 
   const initialConfig = useMemo(
     () => ({
-      // A view can have the id of its note; the two editors stay apart.
-      namespace: `${source ? "view" : "note"}-${noteId}`,
+      namespace: `note-${noteId}`,
       theme,
       onError,
       nodes: EDITOR_NODES,
     }),
-    [noteId, source !== undefined],
+    [noteId],
   );
 
   if (loadError)

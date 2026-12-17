@@ -1083,11 +1083,6 @@
           "languageAuto": "自动",
           "delete": "删除摘要",
           "write": "撰写摘要",
-          "update": {
-            "text": "新摘要已完成，其中不含你的编辑内容。",
-            "apply": "更新摘要",
-            "dismiss": "忽略"
-          },
           "title": {
             "text": "建议标题：{{title}}",
             "use": "使用此标题"
