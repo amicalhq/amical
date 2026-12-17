@@ -301,7 +301,10 @@ export function applyCanonicalItem(
   const pending = findPending(database, identity);
   const acceptedVersion = sidecar?.acceptedSyncVersion ?? null;
 
-  if (acceptedVersion !== null && syncVersion < acceptedVersion) return false;
+  // The answer to a refused change is the newest state, also with an older
+  // version.
+  if (acceptedVersion !== null && syncVersion < acceptedVersion && !rejected)
+    return false;
 
   // The waiting change is already based on this version.
   if (pending && syncVersion === acceptedVersion && !rejected) {
