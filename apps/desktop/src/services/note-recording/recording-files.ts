@@ -133,12 +133,7 @@ export class RecordingFiles {
   }
 
   /** Deletes the folder of a recording that is not open. */
-  static remove(root: string, recordingId: string): Promise<void> {
-    return removeDir(path.join(root, recordingId));
-  }
-
-  /** As remove(), for a caller that cannot wait. */
-  static removeNow(root: string, recordingId: string): void {
+  static remove(root: string, recordingId: string): void {
     fs.rmSync(path.join(root, recordingId), { recursive: true, force: true });
   }
 

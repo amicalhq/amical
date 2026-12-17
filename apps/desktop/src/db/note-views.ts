@@ -19,7 +19,6 @@ import {
 } from "./schema";
 import { isReadOnlyDoc } from "./settings-sync/note-docs";
 import { queueNoteView } from "./settings-sync/note-views";
-import { isNoteKnownToServer } from "./settings-sync/notes";
 import { acceptedSyncVersion } from "./settings-sync/query";
 import type { SyncDatabase } from "./settings-sync/types";
 import {
@@ -91,23 +90,6 @@ const visibleNote = (noteId: string, database: SyncDatabase) =>
     .from(notes)
     .where(and(eq(notes.id, noteId), visibleNotesWhere()))
     .get();
-
-export type NoteStatus = "present" | "deleted" | "absent";
-
-/**
- * present: this user sees the note. deleted: no row, and the server has or had
- * the note. absent: no row, and the note can still come.
- */
-export function noteStatus(
-  noteId: string,
-  database: SyncDatabase = db,
-): NoteStatus {
-  if (visibleNote(noteId, database)) return "present";
-  const accountId = noteOwnerAccountId();
-  return accountId && isNoteKnownToServer(database, accountId, noteId)
-    ? "deleted"
-    : "absent";
-}
 
 /** A change that was made on this device: the row, and its upload. */
 const changeView = (

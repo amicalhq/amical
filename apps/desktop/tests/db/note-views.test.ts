@@ -5,7 +5,13 @@ import {
 import { NOTE_DOC_FORMAT, noteDocToMarkdown } from "@amical/note-doc";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createNote, deleteNote } from "../../src/db/notes";
+import {
+  deleteCloudNoteRecordings,
+  getNoteRecording,
+  setNoteRecordingAudioState,
+  setNoteRecordingCaptureEnded,
+} from "../../src/db/note-recordings";
+import { createNote, deleteNote, updateNote } from "../../src/db/notes";
 import {
   applyGenerationResult,
   deleteNoteView,
@@ -503,40 +509,78 @@ describe("note views", () => {
     });
   });
 
-  it("goes with a note that was deleted on another device, and so do the recordings that the server had", async () => {
-    const fence = await beginUserSyncSession("alice");
-    database.db.update(notes).set({ accountId: "alice" }).run();
-    withView(true);
-    addRecording("rec_uploaded", "cloud", "uploaded");
-    addRecording("rec_uploading", "cloud");
-
-    await applyPullPages(fence, [
-      {
-        collection: "note",
-        items: [
-          { collection: "note", syncId: noteId, syncVersion: 5, payload: null },
-        ],
-        cursor: 5,
-      },
-    ]);
-    expect(database.db.select().from(notes).all()).toEqual([]);
-    expect(database.db.select().from(noteViews).all()).toEqual([]);
-    expect(database.db.select().from(noteGenerations).all()).toEqual([]);
-    // rec_a exists only here; the server answers for the one that uploads.
-    const left = ["rec_a", "rec_uploading"];
-    expect(
+  describe("a note that another device deleted", () => {
+    let noteFence: SyncContext;
+    const recordings = () =>
       database.db
         .select()
         .from(noteRecordings)
         .all()
-        .map(({ id }) => id),
-    ).toEqual(left);
-    expect(
-      database.db
-        .select()
-        .from(noteTranscripts)
-        .all()
-        .map(({ recordingId }) => recordingId),
-    ).toEqual(left);
+        .map(({ id, audioState }) => [id, audioState]);
+
+    beforeEach(async () => {
+      noteFence = await beginUserSyncSession("alice");
+      database.db.update(notes).set({ accountId: "alice" }).run();
+      withView(true);
+      addRecording("rec_cloud", "cloud", "uploaded");
+    });
+
+    it("takes its views and transcripts with it, and marks its recordings", async () => {
+      await applyPullPages(noteFence, [
+        {
+          collection: "note",
+          items: [
+            {
+              collection: "note",
+              syncId: noteId,
+              syncVersion: 5,
+              payload: null,
+            },
+          ],
+          cursor: 5,
+        },
+      ]);
+      for (const table of [notes, noteViews, noteGenerations, noteTranscripts])
+        expect(database.db.select().from(table).all()).toEqual([]);
+      expect(recordings()).toEqual([
+        ["rec_a", "removed"],
+        ["rec_cloud", "removed"],
+      ]);
+      expect(getNoteRecording("rec_a")).toBeNull();
+      // What ends later changes nothing, and a sign-out neither.
+      deleteCloudNoteRecordings(database.db);
+      setNoteRecordingAudioState("rec_cloud", "uploaded");
+      setNoteRecordingCaptureEnded("rec_a", {
+        durationMs: 1,
+        audioDeleteAfterMs: null,
+        pauses: [],
+      });
+      expect(recordings().map(([, state]) => state)).toEqual([
+        "removed",
+        "removed",
+      ]);
+    });
+
+    it("keeps its recordings when the server only does not have the note", async () => {
+      const upload = async () =>
+        (await capturePushHeads(noteFence, undefined, ["note"])).heads;
+      await updateNote(noteId, { title: "Renamed" });
+      await applyPushResults(noteFence, await upload(), [
+        { syncId: noteId, status: "ok", applied: true, syncVersion: 5 },
+      ]);
+      await updateNote(noteId, { title: "Again" });
+      await applyPushResults(noteFence, await upload(), [
+        {
+          syncId: noteId,
+          status: "conflict",
+          reason: "version_conflict",
+          canonical: null,
+        },
+      ]);
+      expect(recordings()).toEqual([
+        ["rec_a", "on_device"],
+        ["rec_cloud", "uploaded"],
+      ]);
+    });
   });
 });

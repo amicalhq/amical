@@ -220,7 +220,8 @@ device saves one that it made, an edit and a delete.
 - An automatic result never replaces a text that the user changed or deleted.
 - A delete always wins, also over an edit that another device did not send yet.
   After it, only the user can ask for a new summary.
-- A view goes with its note, also with an edit that was not uploaded.
+- A view goes with its note, also with an edit that was not uploaded. So do the
+  recordings and transcripts, also those that exist only on this device.
 
 ## Verification
 

@@ -14,9 +14,8 @@ import {
   noteTranscripts,
   noteTranscriptSegments,
   noteViews,
-  syncItemState,
 } from "../../../src/db/schema";
-import { beginUserSyncSession, pauseSyncSession } from "../../../src/db/sync";
+import { pauseSyncSession } from "../../../src/db/sync";
 import { NoteGenerationService } from "../../../src/services/meeting-notes/generation-service";
 import type { NoteLanguageModel } from "../../../src/services/meeting-notes/language-model-client";
 import type {
@@ -409,25 +408,6 @@ describe("note generation service", () => {
       state: "queued",
       read: ["rec_a", "rec_b"],
     });
-  });
-
-  it("starts no run for a recording whose note was deleted on another device", async () => {
-    addRecording("rec_a");
-    await beginUserSyncSession("alice");
-    database.db.delete(notes).run();
-    database.db
-      .insert(syncItemState)
-      .values({
-        scopeType: "user",
-        scopeId: "alice",
-        collection: "note",
-        syncId: noteId,
-        acceptedSyncVersion: 3,
-        acceptedPayload: null,
-      })
-      .run();
-    await service.reconcileAll();
-    expect(local.runs).toEqual([]);
   });
 
   it("goes on with an open run after a restart, and tries a failed run again with what it wrote", async () => {
