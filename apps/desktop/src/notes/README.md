@@ -130,6 +130,28 @@ Expired credentials preserve the data and its owner for reauthentication; a
 different account requires explicit logout first. Work created after logout is
 local until the next sign-in.
 
+### Rules of the sync engine
+
+The engine in `src/db/settings-sync` is the same for all collections:
+
+- Limits, scopes, unique names and id forms come from
+  `SYNC_COLLECTION_DEFINITIONS` in the sync contract.
+- `adapters.ts` has one adapter per collection, for its local table: write an
+  item, list rows that were never queued, and optional steps for a lost or a
+  refused change. The collections that this app implements are in
+  `src/constants/sync-collections.ts`.
+- If two items have the same name, the latest upload wins and the server deletes
+  the other item. So a change that gives up a name uploads before the change that
+  takes it, and both sides of a swap are in one push.
+- A waiting change keeps its name when a pull brings another item with that name.
+  The other item has no local row until the change uploads, or loses.
+
+To add a collection: copy its definition, add it to the two files above, and add
+its table and UI. `clearUserData` must also delete the table at logout. The push
+and pull code does not change.
+
+### Notes
+
 Create, body/title/icon edits, and deletion update the note and durable outbox in
 one transaction. Pushes use accepted server versions; wall-clock timestamps do
 not resolve conflicts. The editor marker advances only on remote changes, not on local
@@ -178,7 +200,7 @@ New note, vocabulary, and snippet IDs use `nt_`, `voc_`, and `snp_` prefixes plu
 the full 24-character CUID2 output. Migration `0012_settings_ids` rekeys existing
 live vocabulary/snippet UUIDs once after clearing their outbox, saved server
 state, and pull cursors, including pending deletions. Normal sync enrolls the remaining rows again. Content, timestamps, and scope are preserved locally;
-server natural-key dedup may restore the canonical UUID and content. The migration
+the first download may restore the UUID and content of the account. The migration
 journal prevents repeatedly rekeying those returned UUIDs. Notes are unaffected
 by this settings migration. Both ID formats remain valid. Upgrade the cloud ID contract before
 releasing clients that create prefixed IDs. All receiving clients must accept
