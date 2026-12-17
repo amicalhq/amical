@@ -107,6 +107,7 @@ describe("settings sync durable store", () => {
       { collection: "vocabulary", cursor: 4 },
       { collection: "snippet", cursor: 7 },
       { collection: "note", cursor: 0 },
+      { collection: "note_view", cursor: 0 },
     ]);
   });
 

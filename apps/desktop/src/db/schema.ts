@@ -197,8 +197,8 @@ export const syncItemState = sqliteTable(
     }).notNull(),
     syncId: text("sync_id").notNull(),
     acceptedSyncVersion: integer("accepted_sync_version"),
-    // Last remote change; local push acknowledgments do not advance it. Only
-    // the note editor reads it.
+    // Last remote change; local push acknowledgments do not advance it. The
+    // editors of notes and summaries read it.
     noteRemoteVersion: integer("note_remote_version"),
     acceptedPayload: text("accepted_payload", {
       mode: "json",
@@ -565,8 +565,6 @@ export const noteViews = sqliteTable(
     // The run of the server that the text came from; an edit keeps it. Null =
     // the text was made on a device.
     generationId: text("generation_id"),
-    // Local. The run of this device that the text came from.
-    localGenerationId: text("local_generation_id"),
     // Milliseconds, so that the payload is rebuilt with no rounding.
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),

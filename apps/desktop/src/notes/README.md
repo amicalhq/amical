@@ -197,6 +197,20 @@ Local timestamps retain the existing SQLite second precision and are explicitly
 converted to milliseconds in the wire payload. Network retries use the frozen
 outbox payload, including its timestamps.
 
+### Summaries of notes
+
+The collection `note_view` has the AI views of a note, the summary in v1. A view
+is a row of `note_views`, and its id is `<note id>.<skill id>`. The server saves a
+summary that it made. The device saves one that it made, an edit and a delete.
+
+- An edit that loses to another text becomes a “(conflict copy)” note. An AI text
+  that nobody edited is dropped, because it can be written again.
+- An edit, or a result that the user asked for, wins over a delete of the summary
+  on another device. An automatic result does not.
+- A delete also deletes a new AI result of the server that it meets, but not a text
+  that another device made or edited.
+- A view goes with its note, also with an edit that was not uploaded.
+
 ## Verification
 
 Run the repository scripts:

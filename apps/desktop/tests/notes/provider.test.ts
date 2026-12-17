@@ -107,6 +107,31 @@ describe("Markdown editor persistence order", () => {
     vi.runAllTimers();
     expect(api.saveBody).not.toHaveBeenCalled();
   });
+  it("saves pending text of a view that another device deleted, and goes on with it", () => {
+    const id = "nt_aaaaaaaaaaaaaaaaaaaaaaaa.summary";
+    let onServer: string | null = "original\n";
+    vi.mocked(api.loadBody).mockImplementation(() =>
+      onServer === null
+        ? { status: "deleted", noteId: id }
+        : { status: "ready", noteId: id, markdown: onServer, remoteVersion: 5 },
+    );
+    vi.mocked(api.saveBody).mockImplementation((_id, body) => {
+      onServer = body;
+      return { status: "saved", remoteVersion: 6 };
+    });
+    const provider = new NoteSyncProvider(id, api);
+    const status = vi.fn();
+    provider.onStatus = status;
+    provider.queue("typed");
+    onServer = null;
+    listeners.forEach((fn) => fn({}));
+    expect(api.saveBody).toHaveBeenCalledWith(id, "typed", 5, undefined);
+    expect(status).toHaveBeenLastCalledWith(false, null);
+
+    provider.queue("typed more");
+    provider.destroy();
+    expect(onServer).toBe("typed more");
+  });
   it("keeps an unsupported local edit visible when another window saves", () => {
     const provider = new NoteSyncProvider(
       "11111111-1111-4111-8111-111111111111",

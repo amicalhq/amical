@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   syncClientState,
   syncItemState,
@@ -10,7 +10,7 @@ import {
 } from "../schema";
 import { notifyLocalSyncMutation } from "./active-state";
 import { itemWhere, outboxWhere } from "./query";
-import type { SyncDatabase } from "./types";
+import type { SyncContext, SyncDatabase } from "./types";
 
 function allocateOutboxSequence(database: SyncDatabase): number {
   const client = database
@@ -139,4 +139,29 @@ export function enqueueLocalMutation(
     })
     .run();
   if (options.notify !== false) notifyLocalSyncMutation();
+}
+
+/**
+ * Removes what sync knows of these items, with their waiting changes: the
+ * server deleted them together with another item, and does not report it.
+ */
+export function forgetItems(
+  database: SyncDatabase,
+  { scopeType, scopeId }: Pick<SyncContext, "scopeType" | "scopeId">,
+  collection: SyncCollection,
+  syncIds: string[],
+): void {
+  for (const table of [syncOutbox, syncItemState]) {
+    database
+      .delete(table)
+      .where(
+        and(
+          eq(table.scopeType, scopeType),
+          eq(table.scopeId, scopeId),
+          eq(table.collection, collection),
+          inArray(table.syncId, syncIds),
+        ),
+      )
+      .run();
+  }
 }

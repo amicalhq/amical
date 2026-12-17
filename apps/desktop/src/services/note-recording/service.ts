@@ -13,7 +13,7 @@ import {
   type RecordingAudioState,
   type RecordingProcessing,
 } from "../../db/note-recordings";
-import { noteOwnerAccountId } from "../../db/settings-sync/notes";
+import { noteOwnerAccountId } from "../../db/user-data-account";
 import { logger } from "../../main/logger";
 import { addRelease, step, up } from "../../main/runtime/layer-helpers";
 import {

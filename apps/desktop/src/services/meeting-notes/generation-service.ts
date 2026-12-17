@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { parseNoteViewSyncId } from "@amical/api-contracts/apps/v1";
 import { Effect, Layer, Scope } from "effect";
 import {
   getNoteGeneration,
   insertNoteGeneration,
+  isEditedText,
   isOpenGeneration,
+  lastWrittenRun,
   listMeetingNoteIds,
   listNoteGenerations,
   updateOpenGeneration,
@@ -28,7 +31,8 @@ import type {
   NoteGenerationInputs,
 } from "../../db/schema";
 import { activeUserIdentity } from "../../db/settings-sync/active-state";
-import { noteOwnerAccountId } from "../../db/settings-sync/notes";
+import { noteOwnerAccountId } from "../../db/user-data-account";
+import type { SyncItemRef } from "../../db/settings-sync/types";
 import { logger } from "../../main/logger";
 import { up } from "../../main/runtime/layer-helpers";
 import {
@@ -39,6 +43,7 @@ import {
   NoteRecordingServiceTag,
   NoteTranscriptStoreTag,
   SettingsServiceTag,
+  SettingsSyncServiceTag,
   TranscriptionServiceTag,
 } from "../../main/runtime/tags";
 import type { NoteRecordingRef } from "../note-recording/service";
@@ -134,6 +139,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     | AuthServiceTag
     | NoteRecordingServiceTag
     | NoteTranscriptStoreTag
+    | SettingsSyncServiceTag
     | AppScopeTag
   > = Layer.effect(
     NoteGenerationServiceTag,
@@ -144,6 +150,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       const authService = yield* AuthServiceTag;
       const recordingService = yield* NoteRecordingServiceTag;
       const transcripts = yield* NoteTranscriptStoreTag;
+      const syncService = yield* SettingsSyncServiceTag;
       const appScope = yield* AppScopeTag;
       const notesService = NotesService.getInstance();
 
@@ -185,7 +192,13 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       const onNoteDeleted = ({ noteId }: NoteDeleted) =>
         service.emit("changed", { noteId });
       const onViewSaved = ({ noteId }: { noteId: string }) =>
-        service.viewSaved(noteId);
+        service.viewChanged(noteId);
+      const onItemsSynced = (items: readonly SyncItemRef[]) => {
+        for (const { collection, syncId } of items) {
+          if (collection === "note_view")
+            service.viewChanged(parseNoteViewSyncId(syncId).noteId);
+        }
+      };
       transcripts.on("changed", onTranscriptChanged);
       recordingService?.on("loaded", reconcileAll);
       recordingService?.on("capture-ended", onCaptureEnded);
@@ -196,6 +209,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       authService.on("authenticated", reconcileAll);
       notesService.on("note-deleted", onNoteDeleted);
       notesService.on("note-view-saved", onViewSaved);
+      syncService.on("items-changed", onItemsSynced);
       yield* Scope.addFinalizer(
         appScope,
         Effect.sync(() => {
@@ -209,6 +223,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
           authService.off("authenticated", reconcileAll);
           notesService.off("note-deleted", onNoteDeleted);
           notesService.off("note-view-saved", onViewSaved);
+          syncService.off("items-changed", onItemsSynced);
           service.close();
         }),
       );
@@ -347,8 +362,8 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     this.emit("changed", { noteId });
   }
 
-  /** The editor saved a summary. No automatic run can replace edits. */
-  viewSaved(noteId: string): void {
+  /** The editor or a sync changed a summary. No automatic run can replace it. */
+  viewChanged(noteId: string): void {
     if (userChangeOf(summaryViewId(noteId)) !== null) {
       this.cancelOpenRuns(noteId, "auto");
     }
@@ -369,12 +384,14 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     const generations = listNoteGenerations(noteId);
     const open = generations.findLast(isOpenGeneration) ?? null;
     const newest = generations.at(-1);
-    const shown = generations.find(({ id }) => id === view?.localGenerationId);
+    // A text of the server did not come from a run of this device.
+    const written =
+      view?.generationId === null ? lastWrittenRun(view.id) : undefined;
     return {
       view: view && {
         id: view.id,
         language: view.language,
-        edited: userChangeOf(view.id) === "edited",
+        edited: isEditedText(written, view.content),
         readOnly: isViewReadOnly(view),
         revision: view.revision,
       },
@@ -387,8 +404,8 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       },
       failed: newest?.state === "failed" ? failure(newest) : null,
       suggestedTitle:
-        shown?.suggestedTitle && shown.noteTitle !== null
-          ? { title: shown.suggestedTitle, forTitle: shown.noteTitle }
+        written?.suggestedTitle && written.noteTitle !== null
+          ? { title: written.suggestedTitle, forTitle: written.noteTitle }
           : null,
       producer: this.chooseProducer(noteId),
     };

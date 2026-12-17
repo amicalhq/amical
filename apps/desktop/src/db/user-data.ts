@@ -7,7 +7,6 @@ import {
   dailyStatsBackup,
   dictationStats,
   notes,
-  noteViews,
   snippets,
   syncClientState,
   syncCollectionState,
@@ -18,7 +17,7 @@ import {
   vocabulary,
 } from "./schema";
 import { deleteCloudNoteRecordings } from "./note-recordings";
-import { deleteAllNoteViews } from "./note-views";
+import { deleteAllNoteViews } from "./note-view-rows";
 import { hasUnsyncedRows } from "./settings-sync/outbox";
 import { getUserDataAccountId } from "./user-data-account";
 
@@ -55,9 +54,7 @@ export function hasPendingUserData(): boolean {
         or(ne(notes.contentFormat, "markdown-v1"), isNull(notes.accountId)),
       )
       .limit(1)
-      .get() ||
-    // A summary is not uploaded yet: it exists on this device only.
-    db.select({ id: noteViews.id }).from(noteViews).limit(1).get()
+      .get()
   )
     return true;
 

@@ -323,9 +323,8 @@ export function applyCanonicalItem(
     return false;
   }
 
-  const before = pending
-    ? pending.desiredPayload
-    : (sidecar?.acceptedPayload ?? null);
+  const base = sidecar?.acceptedPayload ?? null;
+  const before = pending ? pending.desiredPayload : base;
   const changed = !payloadsEqual(before, payload);
 
   setAcceptedState(database, identity, syncVersion, payload);
@@ -343,6 +342,7 @@ export function applyCanonicalItem(
     SYNC_ADAPTERS[collection].onLost?.(database, fence, {
       syncId,
       lost: pending.desiredPayload,
+      base,
       server: { syncVersion, payload },
     });
   return changed;
@@ -355,12 +355,14 @@ export function applyCanonicalAbsence(
   pending: SyncOutbox,
 ): void {
   const { collection, syncId, desiredPayload: lost } = pending;
+  const base = findSidecar(database, pending)?.acceptedPayload ?? null;
   setAcceptedState(database, pending, null, null);
   deletePending(database, pending);
   writeLocal(database, fence, collection, syncId, null);
   SYNC_ADAPTERS[collection].onLost?.(database, fence, {
     syncId,
     lost,
+    base,
     server: null,
   });
 }

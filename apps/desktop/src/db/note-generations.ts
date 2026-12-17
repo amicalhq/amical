@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { parseNoteViewSyncId } from "@amical/api-contracts/apps/v1";
 import { db } from "./index";
 import {
   noteGenerations,
@@ -6,7 +7,7 @@ import {
   type NewNoteGeneration,
   type NoteGeneration,
 } from "./schema";
-import { visibleOwnerWhere } from "./settings-sync/notes";
+import { visibleOwnerWhere } from "./user-data-account";
 import type { SyncDatabase } from "./settings-sync/types";
 
 export type GenerationProducer = "local" | "cloud";
@@ -62,6 +63,31 @@ export function listNoteGenerations(noteId: string): NoteGeneration[] {
     .orderBy(asc(noteGenerations.createdAtMs), asc(sql`rowid`))
     .all();
 }
+
+/** The last run of this device that wrote the view. Only it has its text. */
+export const lastWrittenRun = (
+  viewId: string,
+  database: SyncDatabase = db,
+): NoteGeneration | undefined =>
+  database
+    .select()
+    .from(noteGenerations)
+    .where(
+      and(
+        // The index is on the note.
+        eq(noteGenerations.noteId, parseNoteViewSyncId(viewId).noteId),
+        eq(noteGenerations.viewId, viewId),
+        isNotNull(noteGenerations.appliedAtMs),
+        isNotNull(noteGenerations.resultContent),
+      ),
+    )
+    .get();
+
+/** run: the last one that wrote the view. No run counts as edited: the safe side. */
+export const isEditedText = (
+  run: NoteGeneration | undefined,
+  content: string,
+): boolean => run?.resultContent !== content;
 
 /** The notes that the automatic work looks at: with a recording or a run. */
 export function listMeetingNoteIds(): string[] {

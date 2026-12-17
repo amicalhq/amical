@@ -23,7 +23,13 @@ export type NoteBody =
   | { status: "deleted"; noteId: string };
 
 export type NoteSaveResult =
-  | { status: "saved"; recovered?: boolean; remoteVersion?: number | null }
+  | {
+      status: "saved";
+      recovered?: boolean;
+      remoteVersion?: number | null;
+      /** The text that was there is a new note now. */
+      madeCopy?: boolean;
+    }
   | { status: "deleted" }
   | { status: "error"; message: string };
 

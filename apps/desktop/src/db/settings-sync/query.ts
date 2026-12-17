@@ -1,5 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, eq, ne, type AnyColumn } from "drizzle-orm";
+import {
+  and,
+  eq,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+  type AnyColumn,
+} from "drizzle-orm";
 
 import {
   syncCollectionState,
@@ -8,7 +16,7 @@ import {
   type SyncCollection,
   type SyncScopeType,
 } from "../schema";
-import type { SyncContext } from "./types";
+import type { SyncContext, SyncDatabase, SyncItemIdentity } from "./types";
 
 export const collectionWhere = (
   context: Pick<SyncContext, "scopeType" | "scopeId">,
@@ -45,6 +53,47 @@ export const outboxWhere = (identity: {
     eq(syncOutbox.collection, identity.collection),
     eq(syncOutbox.syncId, identity.syncId),
   );
+
+/** The kind of the change of an item that waits for the upload. */
+export function waitingChange(
+  database: SyncDatabase,
+  identity: SyncItemIdentity,
+): "edit" | "delete" | null {
+  // Does not read the payload, which can be long.
+  const pending = database
+    .select({ isDelete: sql<number>`${syncOutbox.desiredPayload} is null` })
+    .from(syncOutbox)
+    .where(outboxWhere(identity))
+    .get();
+  if (!pending) return null;
+  return pending.isDelete ? "delete" : "edit";
+}
+
+/** The last state that the server sent of the item is a delete. */
+export const isDeletedOnServer = (
+  database: SyncDatabase,
+  identity: SyncItemIdentity,
+): boolean =>
+  !!database
+    .select({ syncId: syncItemState.syncId })
+    .from(syncItemState)
+    .where(
+      and(
+        itemWhere(identity),
+        isNotNull(syncItemState.acceptedSyncVersion),
+        isNull(syncItemState.acceptedPayload),
+      ),
+    )
+    .get();
+
+/** The item is deleted on the server, or its delete waits for the upload. */
+export function isDeletedInSync(
+  database: SyncDatabase,
+  identity: SyncItemIdentity,
+): boolean {
+  const waiting = waitingChange(database, identity);
+  return waiting ? waiting === "delete" : isDeletedOnServer(database, identity);
+}
 
 /** Rows of all organizations except one. */
 export const otherOrganizationsWhere = (

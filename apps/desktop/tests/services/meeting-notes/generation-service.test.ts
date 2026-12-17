@@ -20,7 +20,7 @@ import {
   noteViews,
   syncItemState,
 } from "../../../src/db/schema";
-import { pauseSyncSession } from "../../../src/db/sync";
+import { beginUserSyncSession, pauseSyncSession } from "../../../src/db/sync";
 import { NoteGenerationService } from "../../../src/services/meeting-notes/generation-service";
 import type { NoteLanguageModel } from "../../../src/services/meeting-notes/language-model-client";
 import type {
@@ -272,6 +272,10 @@ describe("note generation service", () => {
     expect(service.stateForNote(noteId).suggestedTitle).toMatchObject({
       forTitle: "Note - Dec 10",
     });
+
+    // The title came with the old text, not with one that the server made.
+    database.db.update(noteViews).set({ generationId: "run-of-server" }).run();
+    expect(service.stateForNote(noteId).suggestedTitle).toBeNull();
   });
 
   it("starts no automatic run after Delete summary, also for a new recording", async () => {
@@ -367,10 +371,10 @@ describe("note generation service", () => {
     await withSummary();
     addRecording("rec_b");
     await service.reconcile(noteId);
-    service.viewSaved(noteId);
+    service.viewChanged(noteId);
     expect(local.cancels).toEqual([]);
     saveNoteViewBody(viewId, "My own text\n");
-    service.viewSaved(noteId);
+    service.viewChanged(noteId);
     expect(local.cancels).toEqual([local.runs[1]]);
     expect(service.stateForNote(noteId).generation).toBeNull();
   });
@@ -414,6 +418,7 @@ describe("note generation service", () => {
 
   it("starts no run for a recording whose note was deleted on another device", async () => {
     addRecording("rec_a");
+    await beginUserSyncSession("alice");
     database.db.delete(notes).run();
     database.db
       .insert(syncItemState)

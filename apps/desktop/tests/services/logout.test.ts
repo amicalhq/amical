@@ -365,7 +365,6 @@ describe("logout sync and restart", () => {
         language: "auto",
         bodyFormat: "markdown",
         content: "Summary\n",
-        localGenerationId: "gen_1",
         createdAt: 1,
         updatedAt: 1,
         revision: 1,

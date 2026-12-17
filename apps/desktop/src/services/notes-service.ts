@@ -44,10 +44,9 @@ const saveSchema = z.object({
 
 // The body of a view, shaped as the body of a note: the view id is in noteId.
 const viewIdSchema = SYNC_COLLECTION_DEFINITIONS.note_view.syncId;
-const viewSaveSchema = z.object({
-  noteId: viewIdSchema,
-  markdown: z.string(),
-});
+const viewSaveSchema = saveSchema
+  .omit({ origin: true })
+  .extend({ noteId: viewIdSchema });
 
 export interface NoteCreateOptions {
   title?: string;
@@ -127,11 +126,20 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
     });
     ipcMain.on("noteViews:saveBody", (event, input: unknown) => {
       try {
-        const { noteId: viewId, markdown } = viewSaveSchema.parse(input);
-        const result = saveNoteViewBody(viewId, markdown);
+        const {
+          noteId: viewId,
+          markdown,
+          expectedRemoteVersion,
+        } = viewSaveSchema.parse(input);
+        const result = saveNoteViewBody(
+          viewId,
+          markdown,
+          expectedRemoteVersion,
+        );
         event.returnValue = result;
         if (result.status === "saved") {
           this.notifyViewBodyChange(viewId);
+          if (result.madeCopy) this.notifyBodyChange({});
           const { noteId } = parseNoteViewSyncId(viewId);
           this.emit("note-view-saved", { noteId });
         }

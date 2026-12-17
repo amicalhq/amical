@@ -62,6 +62,6 @@ export interface ElectronAPI {
     onBodyChange: (callback: (change: NoteBodyChange) => void) => () => void;
   };
   // The text of a view of a note (the summary), with the shape of notes: the
-  // id is the view id, and there is no remote version.
+  // id is the view id.
   noteViews: ElectronAPI["notes"];
 }

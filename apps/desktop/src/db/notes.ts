@@ -4,15 +4,14 @@ import { notes, type Note, type NewNote } from "./schema";
 
 import { noteDisplayTitle } from "../notes/title";
 import { deleteRecordingsOfNote } from "./note-recordings";
-import { deleteViewsOfNote } from "./note-views";
+import { deleteRunsOfNote, deleteViewsOfNote } from "./note-view-rows";
 import {
-  noteOwnerAccountId,
-  visibleNotesWhere,
   recordNoteMutation,
   findNoteSyncState,
   noteSyncPayload,
   preserveNoteConflict,
 } from "./settings-sync/notes";
+import { noteOwnerAccountId, visibleNotesWhere } from "./user-data-account";
 
 // Create a new note
 export function createNote(
@@ -161,7 +160,10 @@ export async function deleteNote(id: string) {
       .get();
     if (!note) return null;
     recordNoteMutation(tx, note, true);
-    deleteViewsOfNote(tx, note.id);
+    // With an account, the views are only hidden until the server has the
+    // delete: an edit on another device can win, and the note comes back.
+    if (note.accountId) deleteRunsOfNote(tx, note.id);
+    else deleteViewsOfNote(tx, note.id);
     return { note, recordingIds: deleteRecordingsOfNote(tx, note.id) };
   });
 }

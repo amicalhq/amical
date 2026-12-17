@@ -31,7 +31,6 @@ CREATE TABLE `note_views` (
 	`body_format` text NOT NULL,
 	`content` text NOT NULL,
 	`generation_id` text,
-	`local_generation_id` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	`revision` integer NOT NULL

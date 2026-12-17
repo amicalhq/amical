@@ -10,8 +10,8 @@ import {
   deleteTranscriptsOfRecordings,
   failLocalTranscriptWithoutAudio,
 } from "./note-transcripts";
-import { visibleNotesWhere, visibleOwnerWhere } from "./settings-sync/notes";
 import type { SyncDatabase } from "./settings-sync/types";
+import { visibleNotesWhere, visibleOwnerWhere } from "./user-data-account";
 
 export type RecordingProcessing = "local" | "cloud";
 export type RecordingAudioState =

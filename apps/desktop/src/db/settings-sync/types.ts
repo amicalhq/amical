@@ -125,8 +125,8 @@ export interface SyncCollectionAdapter<
   /**
    * A waiting change lost to the server. Runs after the server state is saved, so
    * it can keep the lost change as another item, or queue it again for the same
-   * item. A null payload is a delete. `server` is null if the server does not have
-   * the item.
+   * item. A null payload is a delete. `base` is the server state that the change
+   * was made on. `server` is null if the server does not have the item.
    */
   onLost?(
     database: SyncDatabase,
@@ -134,6 +134,7 @@ export interface SyncCollectionAdapter<
     change: {
       syncId: string;
       lost: SentPayload<Collection> | null;
+      base: ReceivedPayload<Collection> | null;
       server: {
         syncVersion: number;
         payload: ReceivedPayload<Collection> | null;

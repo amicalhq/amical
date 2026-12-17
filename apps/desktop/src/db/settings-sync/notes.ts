@@ -1,43 +1,28 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
 import {
   adoptNoteRecordings,
   deleteServerRecordingsOfNote,
 } from "../note-recordings";
-import { adoptNoteViews, deleteViewsOfNote } from "../note-views";
+import { deleteViewsOfNote } from "../note-view-rows";
 import {
   notes,
   syncItemState,
   type Note,
   type NoteSyncPayload,
 } from "../schema";
-import { activeUserIdentity } from "./active-state";
-import { getUserDataAccountId } from "../user-data-account";
-import { enqueueLocalMutation } from "./mutations";
+import { enqueueLocalMutation, forgetItems } from "./mutations";
 import { itemWhere } from "./query";
 import type { SyncCollectionAdapter, SyncContext, SyncDatabase } from "./types";
 
-/** The account that a new note (and its recordings) gets; null = none. */
-export function noteOwnerAccountId(): string | null {
-  return activeUserIdentity()?.scopeId ?? getUserDataAccountId();
-}
-
-/** Rows with no owner, and rows of the account that is signed in. */
-export function visibleOwnerWhere(accountColumn: AnySQLiteColumn) {
-  const accountId = noteOwnerAccountId();
-  return accountId
-    ? or(isNull(accountColumn), eq(accountColumn, accountId))!
-    : isNull(accountColumn);
-}
-
-export function visibleNotesWhere() {
-  return visibleOwnerWhere(notes.accountId);
-}
-
-export function findNoteSyncState(database: SyncDatabase, note: Note) {
-  if (!note.accountId) return null;
+/** What sync knows of a note, or of a view of a note. */
+export function findNoteSyncState(
+  database: SyncDatabase,
+  item: Pick<Note, "id" | "accountId">,
+  collection: "note" | "note_view" = "note",
+) {
+  if (!item.accountId) return null;
   return (
     database
       .select({ remoteVersion: syncItemState.noteRemoteVersion })
@@ -45,9 +30,9 @@ export function findNoteSyncState(database: SyncDatabase, note: Note) {
       .where(
         itemWhere({
           scopeType: "user",
-          scopeId: note.accountId,
-          collection: "note",
-          syncId: note.id,
+          scopeId: item.accountId,
+          collection,
+          syncId: item.id,
         }),
       )
       .get() ?? null
@@ -147,7 +132,8 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
     const where = isNote(fence.scopeId, syncId);
     if (payload === null) {
       database.delete(notes).where(where).run();
-      deleteViewsOfNote(database, syncId);
+      const viewIds = deleteViewsOfNote(database, syncId);
+      forgetItems(database, fence, "note_view", viewIds);
       deleteServerRecordingsOfNote(database, syncId);
       return;
     }
@@ -180,7 +166,6 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
       .where(isNull(notes.accountId))
       .run();
     adoptNoteRecordings(database, accountId);
-    adoptNoteViews(database, accountId);
   },
 
   listUnsynced(database, accountId) {

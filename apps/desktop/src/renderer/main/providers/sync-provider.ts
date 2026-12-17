@@ -30,8 +30,11 @@ export class NoteSyncProvider {
       try {
         const latest = api.loadBody(noteId);
         if (latest.status === "deleted") {
-          if (this.pending !== null && this.body.origin && !this.flush())
-            return;
+          if (this.pending !== null && this.body.remoteVersion !== undefined) {
+            this.flush();
+            // It failed, or the text is saved again under the same id.
+            if (this.issue !== "recovered" && this.issue !== "deleted") return;
+          }
           this.markDeleted();
         } else if (latest.status === "ready") {
           // Pending editors retain their cloud base until their own save.
