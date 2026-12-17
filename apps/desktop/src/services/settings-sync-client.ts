@@ -281,38 +281,6 @@ export class SettingsSyncClient {
                 "Conflict canonical identity does not match result",
               );
             }
-            const conflictingItem = result.conflictingItem
-              ? parseCanonicalItem(result.conflictingItem, mutation.collection)
-              : undefined;
-            if (
-              result.reason === "duplicate_key_conflict" &&
-              syncKeyOf(mutation.collection, mutation.payload) === null
-            ) {
-              throw new Error("Duplicate conflict for an item without a key");
-            }
-            if (
-              result.reason === "duplicate_key_conflict" &&
-              !conflictingItem
-            ) {
-              throw new Error("Duplicate conflict omitted the winning item");
-            }
-            if (
-              result.reason === "duplicate_key_conflict" &&
-              conflictingItem &&
-              (conflictingItem.syncId === result.syncId ||
-                conflictingItem.payload === null ||
-                syncKeyOf(
-                  conflictingItem.collection,
-                  conflictingItem.payload,
-                ) !== syncKeyOf(mutation.collection, mutation.payload))
-            ) {
-              throw new Error(
-                "Duplicate conflict winner does not match request key",
-              );
-            }
-            if (result.reason === "version_conflict" && conflictingItem) {
-              throw new Error("Version conflict included an unrelated item");
-            }
             if (
               result.reason === "version_conflict" &&
               ((mutation.expectedSyncVersion === null && canonical === null) ||
@@ -324,17 +292,8 @@ export class SettingsSyncClient {
                 "Version conflict returned a non-conflicting version",
               );
             }
-            if (
-              result.reason === "duplicate_key_conflict" &&
-              ((mutation.expectedSyncVersion === null && canonical !== null) ||
-                (mutation.expectedSyncVersion !== null &&
-                  canonical?.syncVersion !== mutation.expectedSyncVersion))
-            ) {
-              throw new Error(
-                "Duplicate conflict canonical does not match base",
-              );
-            }
-            return { ...result, canonical, conflictingItem };
+            const { status, reason, syncId } = result;
+            return { status, reason, syncId, canonical };
           });
         },
         catch: (error) => this.contractFailure("push", "response", error),

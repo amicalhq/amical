@@ -17,7 +17,6 @@ export type PushSyncResult =
   | Exclude<SyncPushResult, PushConflict>
   | (Omit<PushConflict, "canonical" | "conflictingItem"> & {
       canonical: CanonicalSyncItem | null;
-      conflictingItem?: CanonicalSyncItem;
     });
 
 export type SyncDatabase = Pick<

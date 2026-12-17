@@ -655,43 +655,6 @@ describe("SettingsSyncClient", () => {
     ).rejects.toThrow("collection does not match");
   });
 
-  it("rejects a duplicate-conflict winner for another key", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        results: [
-          {
-            status: "conflict",
-            reason: "duplicate_key_conflict",
-            syncId: SYNC_ID,
-            canonical: null,
-            conflictingItem: {
-              collection: "snippet",
-              syncId: "22222222-2222-4222-8222-222222222222",
-              syncVersion: 1,
-              payload: { trigger: "another-key", content: "server" },
-            },
-          },
-        ],
-      }),
-    });
-
-    await expect(
-      runClient(
-        client.push([
-          {
-            collection: "snippet",
-            scopeType: "user",
-            scopeId: "user-1",
-            syncId: SYNC_ID,
-            expectedSyncVersion: null,
-            payload: { trigger: "sig", content: "local" },
-          },
-        ]),
-      ),
-    ).rejects.toThrow("does not match request key");
-  });
-
   it("rejects a non-advancing version conflict", async () => {
     fetchMock.mockResolvedValue({
       ok: true,

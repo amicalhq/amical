@@ -32,11 +32,9 @@ import {
   applyCanonicalItem,
   blockPending,
   findPendingHead,
-  findSidecar,
   hasNewerEdit,
   headOf,
   rejectHead,
-  setAcceptedState,
 } from "./canonical";
 import { enqueueLocalMutation } from "./mutations";
 import { orderByKey } from "./key-order";
@@ -306,30 +304,12 @@ export async function applyPushResults(
         changed.push(head);
         continue;
       }
-      if (result.reason === "version_conflict") {
-        if (result.canonical) {
-          applyCanonicalItem(tx, fence, result.canonical, { rejected: true });
-        } else {
-          applyCanonicalAbsence(tx, fence, pending);
-        }
-        changed.push(head);
-        continue;
+      if (result.canonical) {
+        applyCanonicalItem(tx, fence, result.canonical, { rejected: true });
+      } else {
+        applyCanonicalAbsence(tx, fence, pending);
       }
-
-      const accepted = findSidecar(tx, head)?.acceptedSyncVersion ?? 0;
-      if (!result.canonical) {
-        setAcceptedState(tx, head, null, null);
-      } else if (result.canonical.syncVersion >= accepted) {
-        const { syncVersion, payload } = result.canonical;
-        setAcceptedState(tx, head, syncVersion, payload);
-      }
-      rejectHead(tx, fence, pending);
       changed.push(head);
-      if (result.conflictingItem) {
-        applyCanonicalItem(tx, fence, result.conflictingItem, {
-          preservePending: true,
-        });
-      }
     }
     return changed;
   });

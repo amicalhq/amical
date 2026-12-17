@@ -28,7 +28,7 @@ const NO_HEAD = {
   headSequence: null,
 };
 
-export function findSidecar(
+function findSidecar(
   database: SyncDatabase,
   identity: SyncItemIdentity,
 ): SyncItemState | undefined {
@@ -189,7 +189,7 @@ export function discardPendingScopeMutations(
   for (const pending of discarded) restoreAccepted(database, fence, pending);
 }
 
-export function setAcceptedState(
+function setAcceptedState(
   database: SyncDatabase,
   identity: SyncItemIdentity,
   acceptedSyncVersion: number | null,
@@ -293,7 +293,7 @@ export function applyCanonicalItem(
   database: SyncDatabase,
   fence: SyncContext,
   item: CanonicalSyncItem,
-  { rejected = false, preservePending = false } = {},
+  { rejected = false } = {},
 ): boolean {
   const { collection, syncId, syncVersion, payload } = item;
   const identity = { ...fence, collection, syncId };
@@ -304,10 +304,7 @@ export function applyCanonicalItem(
   if (acceptedVersion !== null && syncVersion < acceptedVersion) return false;
 
   // The waiting change is already based on this version.
-  if (
-    pending &&
-    (preservePending || (syncVersion === acceptedVersion && !rejected))
-  ) {
+  if (pending && syncVersion === acceptedVersion && !rejected) {
     setAcceptedState(database, identity, syncVersion, payload);
     return false;
   }

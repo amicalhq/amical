@@ -21,7 +21,7 @@ import {
   beginUserSyncSession,
   adoptVisibleRows,
   capturePushHeads,
-  applyPushResults,
+  applyPullPages,
   pauseSyncSession,
 } from "@/db/sync";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
@@ -219,36 +219,24 @@ it("clears settings sync including pending deletions, then rekeys IDs without ch
   expect(db.select().from(syncClientState).get()!.lastOutboxSequence).toBe(10);
 });
 
-it("lets server dedup restore the UUID without migrating it again on the next launch", async () => {
+it("lets the account item restore the UUID without migrating it again on the next launch", async () => {
   migrateDatabase(testDb.db, { migrationsFolder: migrations });
   const fence = await beginUserSyncSession("alice");
-  await adoptVisibleRows(fence);
-  const { heads } = await capturePushHeads(fence);
-  const id = testDb.db
-    .select()
-    .from(vocabulary)
-    .all()
-    .find((row) => row.word === "Word" && row.scopeType === "user")!.id;
-  const head = heads.find((row) => row.syncId === id)!;
-  expect(head.headExpectedSyncVersion).toBeNull();
-  await applyPushResults(
-    fence,
-    [head],
-    [
-      {
-        status: "conflict",
-        reason: "duplicate_key_conflict",
-        syncId: head.syncId,
-        canonical: null,
-        conflictingItem: {
+  await applyPullPages(fence, [
+    {
+      collection: "vocabulary",
+      items: [
+        {
           collection: "vocabulary",
           syncId: WORD,
           syncVersion: 5,
           payload: { word: "Word", replacement: "Old text" },
         },
-      },
-    ],
-  );
+      ],
+      cursor: 5,
+    },
+  ]);
+  await adoptVisibleRows(fence);
   const personal = () =>
     testDb.db
       .select()
@@ -259,11 +247,11 @@ it("lets server dedup restore the UUID without migrating it again on the next la
   migrateDatabase(testDb.db, { migrationsFolder: migrations });
   expect(personal()).toMatchObject([{ id: WORD, replacementWord: "Old text" }]);
   expect(
-    testDb.db
-      .select()
-      .from(syncOutbox)
-      .all()
-      .some((row) => row.syncId === head.syncId),
+    (await capturePushHeads(fence)).heads.some(
+      (head) =>
+        head.collection === "vocabulary" &&
+        (head.headPayload as { word: string }).word === "Word",
+    ),
   ).toBe(false);
 });
 
