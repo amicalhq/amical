@@ -472,6 +472,48 @@ describe("SettingsSyncClient", () => {
     ).rejects.toThrow("does not match the last item");
   });
 
+  it("accepts a collection without items only if another one has items", async () => {
+    const cursors = [
+      { collection: "vocabulary" as const, cursor: 0 },
+      { collection: "snippet" as const, cursor: 0 },
+    ];
+    const pull = (items: unknown[]) => {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          scopeType: "user",
+          scopeId: "user-1",
+          collections: [
+            {
+              collection: "vocabulary",
+              items,
+              cursor: items.length,
+              hasMore: false,
+            },
+            { collection: "snippet", items: [], cursor: 0, hasMore: true },
+          ],
+        }),
+      });
+      return runClient(client.pull("user", "user-1", cursors, 200));
+    };
+
+    const page = await pull([
+      {
+        collection: "vocabulary",
+        syncId: SYNC_ID,
+        syncVersion: 1,
+        payload: { word: "Amical", replacement: null },
+      },
+    ]);
+    expect(page.collections[1]).toEqual({
+      collection: "snippet",
+      items: [],
+      cursor: 0,
+      hasMore: true,
+    });
+    await expect(pull([])).rejects.toThrow("cannot make cursor progress");
+  });
+
   it("applies the cloud default for an omitted vocabulary replacement", async () => {
     fetchMock.mockResolvedValue({
       ok: true,

@@ -199,10 +199,6 @@ export class SettingsSyncClient {
               );
               if (!block) throw new Error("Pull response omitted a collection");
               const { cursor, hasMore } = block;
-              if (hasMore && block.items.length === 0) {
-                throw new Error("Pull response cannot make cursor progress");
-              }
-
               let previousVersion = inputCursor;
               const items = block.items.map((item) => {
                 if (item.syncVersion <= previousVersion) {
@@ -217,6 +213,14 @@ export class SettingsSyncClient {
               return { collection, items, cursor, hasMore };
             },
           );
+          // A full page of one collection can leave no space for another. But a
+          // reply without any item would repeat the same request forever.
+          if (
+            collections.some((page) => page.hasMore) &&
+            collections.every((page) => page.items.length === 0)
+          ) {
+            throw new Error("Pull response cannot make cursor progress");
+          }
           return { collections };
         },
         catch: (error) => this.contractFailure("pull", "response", error),
