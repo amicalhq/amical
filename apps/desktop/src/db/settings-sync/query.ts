@@ -23,7 +23,7 @@ export const collectionWhere = (
 export const itemWhere = (identity: {
   scopeType: SyncScopeType;
   scopeId: string;
-  collection: SyncCollection;
+  collection: SyncCollection | AnyColumn;
   syncId: string | AnyColumn;
 }) =>
   and(
@@ -36,7 +36,7 @@ export const itemWhere = (identity: {
 export const outboxWhere = (identity: {
   scopeType: SyncScopeType;
   scopeId: string;
-  collection: SyncCollection;
+  collection: SyncCollection | AnyColumn;
   syncId: string | AnyColumn;
 }) =>
   and(

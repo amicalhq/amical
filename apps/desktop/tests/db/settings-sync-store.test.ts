@@ -639,6 +639,81 @@ describe("settings sync durable store", () => {
     ]);
   });
 
+  describe("upload order of changes that share a name", () => {
+    const FIRST_ID = "77777777-7777-4777-8777-777777777777";
+    const SECOND_ID = "88888888-8888-4888-8888-888888888888";
+    const uploads = async (fence: SyncContext) =>
+      (await capturePushHeads(fence, database)).map(
+        ({ syncId, headPayload }) => [
+          syncId,
+          (headPayload as { trigger: string } | null)?.trigger ?? null,
+        ],
+      );
+
+    async function signInWithItems() {
+      const fence = await beginUserSyncSession("user-1", database);
+      const items = [
+        { syncId: FIRST_ID, trigger: "work" },
+        { syncId: SECOND_ID, trigger: "addr" },
+      ].map(({ syncId, trigger }, index) => ({
+        collection: "snippet" as const,
+        syncId,
+        syncVersion: index + 1,
+        payload: { trigger, content: "text" },
+      }));
+      await applyPullPage(fence, items, 2, database);
+      return fence;
+    }
+
+    it("sends the change that gives up a name before the one that takes it", async () => {
+      const fence = await signInWithItems();
+      await updateSnippet(FIRST_ID, { content: "edited first" });
+      await updateSnippet(SECOND_ID, { trigger: "home" });
+      await updateSnippet(FIRST_ID, { trigger: "addr" });
+
+      expect(await uploads(fence)).toEqual([
+        [SECOND_ID, "home"],
+        [FIRST_ID, "addr"],
+      ]);
+    });
+
+    it("sends both sides of a swap first, so that they are in one push", async () => {
+      const fence = await signInWithItems();
+      const other = await createSnippet({ trigger: "other", content: "text" });
+      await updateSnippet(FIRST_ID, { trigger: "temporary" });
+      await updateSnippet(SECOND_ID, { trigger: "work" });
+      await updateSnippet(FIRST_ID, { trigger: "addr" });
+
+      expect(await uploads(fence)).toEqual([
+        [SECOND_ID, "work"],
+        [FIRST_ID, "addr"],
+        [other.id, "other"],
+      ]);
+    });
+
+    it("keeps a change back until the item that has the name uploads its rename", async () => {
+      const fence = await signInWithItems();
+      await updateSnippet(SECOND_ID, { content: "edited" });
+      const captured = await capturePushHeads(fence, database);
+      await updateSnippet(FIRST_ID, { content: "edited" });
+      await updateSnippet(SECOND_ID, { trigger: "home" });
+      await updateSnippet(FIRST_ID, { trigger: "addr" });
+
+      expect(await uploads(fence)).toEqual([[SECOND_ID, "addr"]]);
+
+      await applyPushResults(
+        fence,
+        captured,
+        [{ status: "ok", syncId: SECOND_ID, syncVersion: 3, applied: true }],
+        database,
+      );
+      expect(await uploads(fence)).toEqual([
+        [SECOND_ID, "home"],
+        [FIRST_ID, "addr"],
+      ]);
+    });
+  });
+
   describe("when another item takes the name of a waiting rename", () => {
     const RENAMED_ID = "77777777-7777-4777-8777-777777777777";
     const OTHER_ID = "88888888-8888-4888-8888-888888888888";

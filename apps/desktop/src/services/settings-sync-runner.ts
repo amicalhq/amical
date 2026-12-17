@@ -308,8 +308,12 @@ export class SettingsSyncRunner {
       if (pushRequestBytes([...mutations, mutation]) > maxPushBytes) break;
       mutations.push(mutation);
     }
-    if (mutations.length > 0)
-      return Effect.succeed(heads.slice(0, mutations.length));
+    if (mutations.length > 0) {
+      // Does not cut a swap, unless the swap alone is larger than a push.
+      let end = mutations.length;
+      while (heads[end]?.withPrevious) end -= 1;
+      return Effect.succeed(heads.slice(0, end || mutations.length));
+    }
     return Effect.fail(
       new SettingsSyncContractFailure({
         message: "A sync change is larger than the maximum push size",

@@ -11,6 +11,7 @@ import {
 } from "../../types/settings-sync";
 import {
   syncClientState,
+  syncItemState,
   syncOutbox,
   type SyncCollection,
   type SyncOutbox,
@@ -38,7 +39,8 @@ import {
   setAcceptedState,
 } from "./canonical";
 import { enqueueLocalMutation } from "./mutations";
-import { outboxWhere } from "./query";
+import { orderByKey } from "./key-order";
+import { itemWhere, outboxWhere } from "./query";
 import type {
   CapturedSyncHead,
   LocalSyncMutation,
@@ -218,8 +220,16 @@ export async function capturePushHeads(
 
     const changed: SyncItemRef[] = [];
     const waiting = tx
-      .select()
+      .select({ pending: syncOutbox, accepted: syncItemState.acceptedPayload })
       .from(syncOutbox)
+      .leftJoin(
+        syncItemState,
+        itemWhere({
+          ...fence,
+          collection: syncOutbox.collection,
+          syncId: syncOutbox.syncId,
+        }),
+      )
       .where(
         and(
           eq(syncOutbox.scopeType, fence.scopeType),
@@ -229,7 +239,7 @@ export async function capturePushHeads(
         ),
       )
       .all()
-      .filter((pending) => {
+      .filter(({ pending }) => {
         const rejection = findRejection(fence, pending, limits);
         if (!rejection) return true;
         blockPending(tx, fence, pending, rejection);
@@ -239,11 +249,12 @@ export async function capturePushHeads(
 
     // Changes after the newer edit of an uploading item wait for that edit.
     const firstNewerEdit = Math.min(
-      ...waiting.flatMap((pending) =>
+      ...waiting.flatMap(({ pending }) =>
         hasNewerEdit(pending) ? [pending.desiredSequence] : [],
       ),
     );
     const ready = waiting
+      .map(({ pending }) => pending)
       .filter((pending) => {
         const { headSequence } = headOf(pending);
         return headSequence < firstNewerEdit && headSequence <= lastSequence;
@@ -252,14 +263,16 @@ export async function capturePushHeads(
         (left, right) => headOf(left).headSequence - headOf(right).headSequence,
       );
 
-    const heads = ready.map((pending) => {
-      if (!pending.headPresent)
-        tx.update(syncOutbox)
-          .set({ headPresent: true, ...headOf(pending) })
-          .where(outboxWhere(pending))
-          .run();
-      return captureHead(fence, pending);
-    });
+    const heads = orderByKey(waiting, ready).map(
+      ({ pending, withPrevious }) => {
+        if (!pending.headPresent)
+          tx.update(syncOutbox)
+            .set({ headPresent: true, ...headOf(pending) })
+            .where(outboxWhere(pending))
+            .run();
+        return { ...captureHead(fence, pending), withPrevious };
+      },
+    );
     return { heads, changed };
   });
 }

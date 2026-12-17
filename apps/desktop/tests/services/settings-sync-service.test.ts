@@ -47,7 +47,11 @@ import {
 } from "../../src/db/vocabulary";
 import { createNote } from "../../src/db/notes";
 import { saveNoteBody } from "../../src/db/note-body";
-import { createSnippet } from "../../src/db/snippets";
+import {
+  createSnippet,
+  deleteSnippet,
+  updateSnippet,
+} from "../../src/db/snippets";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
 
@@ -1568,6 +1572,38 @@ describe("SettingsSyncService", () => {
 
     expect(client.calls.indexOf("pull")).toBe(102);
     expect(client.calls.at(-1)).toBe("pull");
+  });
+
+  it("does not cut a swap of two names between two pushes", async () => {
+    const client = new InMemorySyncClient(["snippet"], 3);
+    service = SettingsSyncService.createForTests(
+      auth as unknown as AuthService,
+      client,
+    );
+    await Effect.runPromise(service.initialize());
+    const create = (trigger: string) =>
+      createSnippet({ trigger, content: trigger });
+    const [old, left, right] = [
+      await create("addr"),
+      await create("left"),
+      await create("right"),
+    ];
+    await Effect.runPromise(service.flush());
+    client.push.mockClear();
+
+    await deleteSnippet(old.id);
+    const replacement = await create("addr");
+    await updateSnippet(left.id, { trigger: "temporary" });
+    await updateSnippet(right.id, { trigger: "left" });
+    await updateSnippet(left.id, { trigger: "right" });
+    await Effect.runPromise(service.flush());
+
+    expect(
+      client.push.mock.calls.map(([batch]) => batch.map((item) => item.syncId)),
+    ).toEqual([
+      [old.id, replacement.id],
+      [right.id, left.id],
+    ]);
   });
 
   it("activates organization sync and applies advertised write capability", async () => {

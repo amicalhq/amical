@@ -47,6 +47,8 @@ export interface CapturedSyncHead extends SyncContext {
   headPayload: SyncPayload | null;
   headExpectedSyncVersion: number | null;
   headSequence: number;
+  /** Must be in the same push as the head before it. */
+  withPrevious?: boolean;
 }
 
 export interface AdvertisedSyncScope {
