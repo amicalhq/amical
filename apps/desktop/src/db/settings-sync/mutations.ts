@@ -12,8 +12,6 @@ import { notifyLocalSyncMutation } from "./active-state";
 import { itemWhere, outboxWhere } from "./query";
 import type { SyncDatabase } from "./types";
 
-const NOTE_UPLOAD_DELAY_MS = 10_000;
-
 function allocateOutboxSequence(database: SyncDatabase): number {
   const client = database
     .insert(syncClientState)
@@ -110,13 +108,10 @@ export function enqueueLocalMutation(
     desiredParentSyncVersion = pending.desiredParentSyncVersion;
   }
 
-  const desiredNotBefore =
-    collection === "note" ? Date.now() + NOTE_UPLOAD_DELAY_MS : 0;
   database
     .insert(syncOutbox)
     .values({
       ...identityWithItem,
-      desiredNotBefore,
       desiredPayload: payload,
       desiredBaseSyncVersion,
       desiredSequence,
@@ -135,7 +130,6 @@ export function enqueueLocalMutation(
         syncOutbox.syncId,
       ],
       set: {
-        desiredNotBefore,
         desiredPayload: payload,
         desiredBaseSyncVersion,
         desiredSequence,
@@ -144,5 +138,5 @@ export function enqueueLocalMutation(
       },
     })
     .run();
-  if (options.notify !== false) notifyLocalSyncMutation(collection);
+  if (options.notify !== false) notifyLocalSyncMutation();
 }

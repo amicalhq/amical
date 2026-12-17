@@ -36,8 +36,6 @@ import {
   adoptVisibleRows,
   beginUserSyncSession,
   deactivateOrganizationSyncScopes,
-  getNextNotePushAt,
-  resetNoteUploadDelays,
   pauseSyncSession,
   reconcileSyncScopes,
   registerLocalSyncMutationHandler,
@@ -376,8 +374,6 @@ export class SettingsSyncSupervisor {
       this.supervisorStarted = false;
       this.wakeEventQueued = false;
       this.localMutationEventQueued = false;
-      this.localMutationDeadline = 0;
-      yield* this.db(resetNoteUploadDelays);
       return this.lifecycleGeneration;
     });
   }
@@ -459,18 +455,14 @@ export class SettingsSyncSupervisor {
     this.authService.on("authenticated", this.onAuthenticated);
     this.authService.on("logged-out", this.onLoggedOut);
     this.authService.on("token-refreshed", this.onTokenRefreshed);
-    this.unregisterLocalMutation = registerLocalSyncMutationHandler(
-      (collection) => {
-        if (!this.initialized || this.stopping || !this.wakeAdmissionOpen)
-          return;
-        this.localMutationEpoch = this.boundaryEpoch;
-        if (collection !== "note")
-          this.localMutationDeadline = Date.now() + EDIT_DEBOUNCE_MS;
-        if (this.localMutationEventQueued) return;
-        this.localMutationEventQueued = true;
-        this.offer({ _tag: "LocalMutation" });
-      },
-    );
+    this.unregisterLocalMutation = registerLocalSyncMutationHandler(() => {
+      if (!this.initialized || this.stopping || !this.wakeAdmissionOpen) return;
+      this.localMutationEpoch = this.boundaryEpoch;
+      this.localMutationDeadline = Date.now() + EDIT_DEBOUNCE_MS;
+      if (this.localMutationEventQueued) return;
+      this.localMutationEventQueued = true;
+      this.offer({ _tag: "LocalMutation" });
+    });
     ipcMain.on("settings-sync-wake", this.onExternalWake);
   }
 
@@ -840,10 +832,9 @@ export class SettingsSyncSupervisor {
             return yield* Effect.interrupt;
           this.currentAttemptId = refreshMarker.attemptId;
           this.guardedAuthenticationRefresh = refreshMarker;
-          this.localMutationDeadline = 0;
-          yield* this.db(resetNoteUploadDelays);
-          while (true) {
-            const result = yield* retryOnceAfterAuthenticationRequired(
+          let result: SyncAttemptResult;
+          do {
+            result = yield* retryOnceAfterAuthenticationRequired(
               () => this.runner.run(context),
               () =>
                 this.refreshAuthenticationForAttempt(
@@ -854,10 +845,7 @@ export class SettingsSyncSupervisor {
             );
             if (!this.boundaryIsCurrent(event.epoch))
               return yield* Effect.interrupt;
-            // Conflict copies created during transfer also need to upload now.
-            const delayedNotes = yield* this.db(resetNoteUploadDelays);
-            if (!result.rebootstrap && !delayedNotes) break;
-          }
+          } while (result.rebootstrap);
         }).pipe(
           Effect.ensuring(
             state.attempt ? Fiber.interrupt(state.attempt.fiber) : Effect.void,
@@ -999,13 +987,7 @@ export class SettingsSyncSupervisor {
       return Effect.succeed(state);
     }
 
-    const deadline = Math.min(
-      this.localMutationDeadline || Infinity,
-      getNextNotePushAt() ?? Infinity,
-    );
-    const remainingDelay = Number.isFinite(deadline)
-      ? Math.max(0, deadline - Date.now())
-      : 0;
+    const remainingDelay = Math.max(0, this.localMutationDeadline - Date.now());
 
     return Effect.gen({ self: this }, function* () {
       const withoutPrevious = yield* this.interruptDebounce(state);
@@ -1014,8 +996,6 @@ export class SettingsSyncSupervisor {
           Effect.tap(() =>
             Effect.sync(() => {
               this.currentDebounceFiber = null;
-              if (this.localMutationDeadline <= Date.now())
-                this.localMutationDeadline = 0;
             }),
           ),
           Effect.tap(() => Effect.sync(() => this.wake())),
@@ -1054,11 +1034,7 @@ export class SettingsSyncSupervisor {
       };
       return next.rerunRequested
         ? this.startAttempt({ ...next, rerunRequested: false })
-        : getNextNotePushAt() !== null
-          ? Effect.sync(() => {
-              this.localMutationEpoch = next.epoch;
-            }).pipe(Effect.flatMap(() => this.handleLocalMutation(next)))
-          : Effect.succeed(next);
+        : Effect.succeed(next);
     }
     if (Cause.hasDies(event.exit.cause)) {
       logger.main.error("Settings sync attempt failed unexpectedly", {

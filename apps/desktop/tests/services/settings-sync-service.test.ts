@@ -230,7 +230,7 @@ describe("SettingsSyncService", () => {
     vi.restoreAllMocks();
   });
 
-  it("flushes delayed edits across scopes after the current request and token refresh", async () => {
+  it("flushes edits across scopes after the current request and token refresh", async () => {
     const run = useFakeEffectTimers();
     const client = new InMemorySyncClient(["vocabulary", "snippet", "note"]);
     const bootstrap: SyncBootstrap = {
@@ -326,7 +326,7 @@ describe("SettingsSyncService", () => {
     },
   );
 
-  it("flushes conflict copies created during the final upload even after their delay expires", async () => {
+  it("flushes a conflict copy that the download creates", async () => {
     const run = useFakeEffectTimers();
     const client = new InMemorySyncClient(["note"]);
     service = SettingsSyncService.createForTests(
@@ -336,30 +336,30 @@ describe("SettingsSyncService", () => {
     await run(service.initialize());
     await vi.waitFor(() => expect(client.pull).toHaveBeenCalledOnce());
     const note = await createNote({ title: "My draft" });
-    saveNoteBody(note.id, "Unsynced body");
-    client.push.mockImplementationOnce(() =>
-      Effect.succeed([
-        {
-          status: "conflict",
-          reason: "version_conflict",
-          syncId: note.id,
-          canonical: {
-            collection: "note",
-            syncId: note.id,
-            syncVersion: 1,
-            payload: null,
-          },
-        },
-      ]),
-    );
     client.pull.mockImplementationOnce(() =>
-      Effect.sleep(12_000).pipe(Effect.as({ collections: [] })),
+      Effect.sync(() => {
+        saveNoteBody(note.id, "Typed during the download");
+        return {
+          collections: [
+            {
+              collection: "note",
+              items: [
+                {
+                  collection: "note",
+                  syncId: note.id,
+                  syncVersion: 2,
+                  payload: null,
+                },
+              ],
+              cursor: 2,
+              hasMore: false,
+            },
+          ],
+        };
+      }),
     );
 
-    const flush = run(service.flush());
-    await vi.waitFor(() => expect(client.pull).toHaveBeenCalledTimes(2));
-    await vi.advanceTimersByTimeAsync(12_000);
-    await flush;
+    await run(service.flush());
 
     expect(client.push).toHaveBeenCalledTimes(2);
     expect(client.push.mock.calls[1][0]).toMatchObject([
@@ -367,7 +367,7 @@ describe("SettingsSyncService", () => {
         collection: "note",
         payload: {
           title: "My draft (conflict copy)",
-          body: { content: "Unsynced body" },
+          body: { content: "Typed during the download" },
         },
       },
     ]);
@@ -2385,7 +2385,7 @@ describe("SettingsSyncService", () => {
     expect(client.bootstrap).toHaveBeenCalledTimes(3);
   });
 
-  it("syncs pending notes immediately on restart and debounces new edits without delaying vocabulary", async () => {
+  it("uploads 750 ms after the last edit, also for notes", async () => {
     const run = useFakeEffectTimers();
     const client = new InMemorySyncClient(["vocabulary", "snippet", "note"]);
     service = SettingsSyncService.createForTests(
@@ -2396,52 +2396,41 @@ describe("SettingsSyncService", () => {
     await vi.waitFor(() => expect(client.pull).toHaveBeenCalledOnce());
 
     const note = await createNote({ title: "Draft" });
-    await vi.advanceTimersByTimeAsync(5000);
-    saveNoteBody(note.id, "B");
-    await createVocabularyWord({ word: "Ready now" });
-    await vi.advanceTimersByTimeAsync(750);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(
-      client.push.mock.calls
-        .flatMap(([batch]) => batch)
-        .map((item) => item.collection),
-    ).toEqual(["vocabulary"]);
-    expect(testDb.db.select().from(syncOutbox).get()).toMatchObject({
-      syncId: note.id,
-      headPresent: false,
-    });
+    await vi.advanceTimersByTimeAsync(500);
+    saveNoteBody(note.id, "Last edit");
+    await vi.advanceTimersByTimeAsync(749);
+    expect(client.push).not.toHaveBeenCalled();
 
-    saveNoteBody(note.id, "C");
-    await run(service.shutdown());
-    // A slow startup pull must not strand the note past its old deadline.
-    const originalPull = client.pull.getMockImplementation()!;
-    client.pull.mockImplementationOnce((...args) =>
-      Effect.sleep(11_000).pipe(Effect.andThen(originalPull(...args))),
-    );
-    await run(service.initialize());
-    await vi.advanceTimersByTimeAsync(0);
-    expect(client.push).toHaveBeenCalledTimes(2);
-    expect(client.push.mock.calls[1][0]).toMatchObject([
-      {
-        collection: "note",
-        syncId: note.id,
-        payload: { body: { content: "C" } },
-      },
-    ]);
-    await vi.advanceTimersByTimeAsync(11_000);
-    saveNoteBody(note.id, "D");
-    await vi.advanceTimersByTimeAsync(9999);
-    expect(client.push).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(client.push).toHaveBeenCalledTimes(3);
-    expect(client.push.mock.calls[2][0]).toMatchObject([
-      {
-        collection: "note",
-        syncId: note.id,
-        payload: { body: { content: "D" } },
-      },
+    await vi.waitFor(() => expect(client.push).toHaveBeenCalledOnce());
+    expect(client.push.mock.calls[0][0]).toMatchObject([
+      { syncId: note.id, payload: { body: { content: "Last edit" } } },
     ]);
+  });
+
+  it("leaves edits during an upload for a later upload", async () => {
+    const client = new InMemorySyncClient(["note"]);
+    await beginUserSyncSession("user-1");
+    const note = await createNote({ title: "Draft" });
+    const push = client.push.getMockImplementation()!;
+    let saves = 0;
+    client.push.mockImplementation((mutations) =>
+      push(mutations).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => saveNoteBody(note.id, `Save ${++saves}`)),
+        ),
+      ),
+    );
+    service = SettingsSyncService.createForTests(
+      auth as unknown as AuthService,
+      client,
+    );
+
+    await Effect.runPromise(service.initialize());
+    await vi.waitFor(() => expect(saves).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(client.calls).toEqual(["bootstrap", "push", "pull", "push"]);
   });
 
   it("resets the edit debounce and cancels it on shutdown", async () => {

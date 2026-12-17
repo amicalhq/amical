@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { db } from "..";
 import { SETTINGS_SYNC_COLLECTIONS } from "../../constants/sync-collections";
@@ -10,6 +10,7 @@ import {
   type SyncPushMutation,
 } from "../../types/settings-sync";
 import {
+  syncClientState,
   syncOutbox,
   type SyncCollection,
   type SyncOutbox,
@@ -148,45 +149,6 @@ export function hasUnsyncedRows(
   );
 }
 
-export async function resetNoteUploadDelays(): Promise<boolean> {
-  const result = db
-    .update(syncOutbox)
-    .set({ desiredNotBefore: 0 })
-    .where(
-      and(
-        eq(syncOutbox.collection, "note"),
-        gt(syncOutbox.desiredNotBefore, 0),
-        isNull(syncOutbox.blockedReason),
-      ),
-    )
-    .run();
-  return result.changes > 0;
-}
-
-// During this run, unrelated sync wakes must still respect note edit deadlines.
-export function getNextNotePushAt(): number | null {
-  const identity = activeUserIdentity();
-  if (!identity) return null;
-  return (
-    db
-      .select({ deadline: syncOutbox.desiredNotBefore })
-      .from(syncOutbox)
-      .where(
-        and(
-          eq(syncOutbox.scopeType, "user"),
-          eq(syncOutbox.scopeId, identity.scopeId),
-          eq(syncOutbox.collection, "note"),
-          eq(syncOutbox.headPresent, false),
-          isNull(syncOutbox.blockedReason),
-          gt(syncOutbox.desiredNotBefore, Date.now()),
-        ),
-      )
-      .orderBy(syncOutbox.desiredNotBefore)
-      .limit(1)
-      .get()?.deadline ?? null
-  );
-}
-
 export interface SyncPushLimits {
   maxPushBytes: number;
   itemLimits?: Partial<Record<SyncCollection, LargeItemLimits>>;
@@ -233,8 +195,12 @@ function findRejection(
     : null;
 }
 
+export function getLastOutboxSequence(database: SyncDatabase = db): number {
+  return database.select().from(syncClientState).get()?.lastOutboxSequence ?? 0;
+}
+
 /**
- * Freezes the waiting changes that can be uploaded now. `changed` has the items
+ * Freezes the waiting changes that can be uploaded now, up to `lastSequence`. `changed` has the items
  * that cannot be uploaded and show that on the device.
  */
 export async function capturePushHeads(
@@ -242,6 +208,7 @@ export async function capturePushHeads(
   database: typeof db = db,
   collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
   limits: SyncPushLimits = { maxPushBytes: Infinity },
+  lastSequence = Infinity,
 ): Promise<{ heads: CapturedSyncHead[]; changed: SyncItemRef[] }> {
   if (collections.length === 0) return { heads: [], changed: [] };
   return database.transaction((tx) => {
@@ -261,8 +228,6 @@ export async function capturePushHeads(
       )
       .all()
       .filter((pending) => {
-        if (!pending.headPresent && pending.desiredNotBefore > Date.now())
-          return false;
         const rejection = findRejection(fence, pending, limits);
         if (!rejection) return true;
         blockPending(tx, fence, pending, rejection);
@@ -277,7 +242,10 @@ export async function capturePushHeads(
       ),
     );
     const ready = waiting
-      .filter((pending) => headOf(pending).headSequence < firstNewerEdit)
+      .filter((pending) => {
+        const { headSequence } = headOf(pending);
+        return headSequence < firstNewerEdit && headSequence <= lastSequence;
+      })
       .sort(
         (left, right) => headOf(left).headSequence - headOf(right).headSequence,
       );
@@ -350,27 +318,4 @@ export async function applyPushResults(
     }
     return changed;
   });
-}
-
-export async function hasPendingSyncWork(
-  fence: SyncContext,
-  database: SyncDatabase = db,
-  collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
-): Promise<boolean> {
-  if (collections.length === 0) return false;
-  if (!contextIsActive(fence)) return false;
-  const pending = database
-    .select({ syncId: syncOutbox.syncId })
-    .from(syncOutbox)
-    .where(
-      and(
-        eq(syncOutbox.scopeType, fence.scopeType),
-        eq(syncOutbox.scopeId, fence.scopeId),
-        inArray(syncOutbox.collection, [...collections]),
-        isNull(syncOutbox.blockedReason),
-      ),
-    )
-    .limit(1)
-    .get();
-  return Boolean(pending);
 }

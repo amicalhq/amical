@@ -5,6 +5,7 @@ import {
   applyPushResults,
   capturePushHeads,
   deactivateOrganizationSyncScopes,
+  getLastOutboxSequence,
   getPullCursors,
   reconcileSyncScopes,
   removeOrganizationSyncScope,
@@ -82,13 +83,16 @@ export class SettingsSyncRunner {
         };
         if (scopedCapabilities.collections.length === 0)
           return syncScope(index + 1);
-        const transfer = scope.canWrite
-          ? this.pushUntilDrained(scopeContext, scopedCapabilities).pipe(
-              Effect.andThen(
-                this.pullUntilCurrent(scopeContext, scopedCapabilities),
-              ),
-            )
-          : this.pullUntilCurrent(scopeContext, scopedCapabilities);
+        const push = scope.canWrite
+          ? this.pushUntilDrained(scopeContext, scopedCapabilities)
+          : Effect.void;
+        const transfer = push.pipe(
+          Effect.andThen(
+            this.pullUntilCurrent(scopeContext, scopedCapabilities),
+          ),
+          // The pull can queue changes, for example a conflict copy.
+          Effect.andThen(push),
+        );
 
         return transfer.pipe(
           Effect.as<SyncAttemptResult>({ rebootstrap: false }),
@@ -189,65 +193,51 @@ export class SettingsSyncRunner {
     context: SyncContext,
     capabilities: SyncBootstrap,
   ): Effect.Effect<void, SettingsSyncAttemptError> {
-    const pushBatch = (): Effect.Effect<void, SettingsSyncAttemptError> =>
-      this.db(() =>
-        capturePushHeads(
-          context,
-          undefined,
-          capabilities.collections,
-          capabilities,
-        ),
-      ).pipe(
-        Effect.flatMap(({ heads, changed }) => {
-          if (changed.length > 0) this.notifyRenderers(changed);
-          if (heads.length === 0) return Effect.void;
-          return Effect.try({
-            try: () => this.buildPushBatch(heads, capabilities),
-            catch: (error) =>
-              new SettingsSyncContractFailure({
-                message:
-                  error instanceof Error
-                    ? error.message
-                    : "Unable to construct a settings sync push batch",
-                operation: "push",
-                phase: "batch",
-                cause: error,
-              }),
-          }).pipe(
-            Effect.flatMap((batch) =>
-              this.client
-                .push(batch.mutations)
-                .pipe(Effect.map((results) => ({ batch, results }))),
-            ),
-            Effect.flatMap(({ batch, results }) => {
-              if (
-                results.some(
-                  (result) =>
-                    result.status === "error" &&
-                    result.reason === "unauthorized_scope",
-                )
-              ) {
-                return Effect.fail(
-                  new SettingsSyncScopeRejected({
-                    message: `Cloud rejected the active ${context.scopeType} sync scope`,
-                    context,
-                  }),
-                );
-              }
-              return this.db(() =>
-                applyPushResults(context, batch.heads, results),
-              ).pipe(
-                Effect.flatMap((changed) => {
-                  if (!changed) return Effect.void;
-                  if (changed.length > 0) this.notifyRenderers(changed);
-                  return pushBatch();
-                }),
-              );
-            }),
+    return Effect.gen({ self: this }, function* () {
+      // Edits during the upload wait for the next run. Otherwise the upload does
+      // not end while a person types.
+      const lastSequence = yield* this.dbSync(() => getLastOutboxSequence());
+      while (true) {
+        const { heads, changed } = yield* this.db(() =>
+          capturePushHeads(
+            context,
+            undefined,
+            capabilities.collections,
+            capabilities,
+            lastSequence,
+          ),
+        );
+        if (changed.length > 0) this.notifyRenderers(changed);
+        if (heads.length === 0) return;
+
+        for (let remaining = heads; remaining.length > 0; ) {
+          const batch = yield* this.nextPushBatch(remaining, capabilities);
+          const results = yield* this.client.push(
+            batch.map((head) => toPushMutation(head)),
           );
-        }),
-      );
-    return pushBatch();
+          if (
+            results.some(
+              (result) =>
+                result.status === "error" &&
+                result.reason === "unauthorized_scope",
+            )
+          ) {
+            return yield* Effect.fail(
+              new SettingsSyncScopeRejected({
+                message: `Cloud rejected the active ${context.scopeType} sync scope`,
+                context,
+              }),
+            );
+          }
+          const changedByPush = yield* this.db(() =>
+            applyPushResults(context, batch, results),
+          );
+          if (!changedByPush) return;
+          if (changedByPush.length > 0) this.notifyRenderers(changedByPush);
+          remaining = remaining.slice(batch.length);
+        }
+      }
+    });
   }
 
   private db<T>(
@@ -282,34 +272,32 @@ export class SettingsSyncRunner {
     );
   }
 
-  private buildPushBatch(
+  /** The first changes that fit in one push. */
+  private nextPushBatch(
     heads: CapturedSyncHead[],
     { maxPushBatch, maxPushBytes, itemLimits }: SyncBootstrap,
-  ): { heads: CapturedSyncHead[]; mutations: SyncPushMutation[] } {
-    const selectedHeads: CapturedSyncHead[] = [];
+  ): Effect.Effect<CapturedSyncHead[], SettingsSyncContractFailure> {
     const mutations: SyncPushMutation[] = [];
     let maxCount = maxPushBatch;
-
     for (const head of heads) {
       maxCount = Math.min(
         maxCount,
         itemLimits?.[head.collection]?.maxPushBatch ?? maxCount,
       );
-      if (selectedHeads.length >= maxCount) break;
+      if (mutations.length >= maxCount) break;
       const mutation = toPushMutation(head);
-      if (pushRequestBytes([...mutations, mutation]) > maxPushBytes) {
-        if (mutations.length === 0) {
-          throw new Error("Valid singleton sync mutation exceeds server cap");
-        }
-        break;
-      }
-      selectedHeads.push(head);
+      if (pushRequestBytes([...mutations, mutation]) > maxPushBytes) break;
       mutations.push(mutation);
     }
-
-    if (mutations.length === 0) {
-      throw new Error("Unable to construct a settings sync push batch");
-    }
-    return { heads: selectedHeads, mutations };
+    if (mutations.length > 0)
+      return Effect.succeed(heads.slice(0, mutations.length));
+    return Effect.fail(
+      new SettingsSyncContractFailure({
+        message: "A sync change is larger than the maximum push size",
+        operation: "push",
+        phase: "batch",
+        cause: null,
+      }),
+    );
   }
 }

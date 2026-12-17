@@ -15,7 +15,7 @@ import {
   applyPushResults,
   adoptVisibleRows,
   beginUserSyncSession,
-  capturePushHeads as captureEligibleHeads,
+  capturePushHeads as captureHeadsAndChanges,
   getPullCursors,
   pauseSyncSession,
 } from "@/db/sync";
@@ -46,13 +46,9 @@ afterEach(async () => {
   await testDb.close();
   vi.useRealTimers();
 });
-// Existing protocol scenarios operate on notes whose upload delay has elapsed.
 const capturePushHeads = async (
-  ...args: Parameters<typeof captureEligibleHeads>
-) => {
-  vi.setSystemTime(Date.now() + 10_000);
-  return (await captureEligibleHeads(...args)).heads;
-};
+  ...args: Parameters<typeof captureHeadsAndChanges>
+) => (await captureHeadsAndChanges(...args)).heads;
 const pending = () => testDb.db.select().from(syncOutbox).all();
 const all = () => testDb.db.select().from(notes).all();
 async function pull(
@@ -170,13 +166,12 @@ describe("personal note sync", () => {
     expect(pending()).toEqual([]);
   });
 
-  it("does not requeue adopted notes or reset their upload deadline on resume", async () => {
+  it("does not queue adopted notes again on resume", async () => {
     await createNote({ title: "Adopt once" });
     const fence = await beginUserSyncSession("alice");
     await adoptVisibleRows(fence);
     const before = pending();
 
-    vi.setSystemTime(Date.now() + 5000);
     await adoptVisibleRows(fence);
     const resumed = await beginUserSyncSession("alice");
     await adoptVisibleRows(resumed);
@@ -287,7 +282,6 @@ describe("personal note sync", () => {
     await applyPushResults(fence, heads, [
       { status: "ok", syncId: note.id, syncVersion: 1, applied: true },
     ]);
-    expect((await captureEligibleHeads(fence)).heads).toEqual([]);
     expect(await capturePushHeads(fence)).toMatchObject([
       {
         headExpectedSyncVersion: 1,

@@ -115,7 +115,7 @@ on login or when an existing session resumes, including notes previously kept
 on the device. Notes stay local while signed out. Uploads require connectivity
 and a server that advertises the `note` collection.
 Logout checks persisted data for pending uploads. When changes remain, it
-immediately shows sync progress and attempts to upload them without the normal
+immediately shows sync progress and attempts to upload them without the 750 ms
 delay. The whole attempt has a 15-second limit. Editors keep their normal
 autosave behavior; logout does not check or force-save unsaved body/title drafts.
 Successful sync automatically logs out; failed or timed-out sync offers Cancel
@@ -135,13 +135,10 @@ not resolve conflicts. The editor marker advances only on remote changes, not on
 saves or their push acknowledgments. Title autosaves wait for the previous local
 save to finish and carry its updated base into the next draft.
 
-Note uploads wait 10 seconds after the latest local mutation for that note. The
-deadline is stored in the outbox, so background wakes cannot capture a draft early.
-Startup clears existing note deadlines so pending changes can sync immediately;
-new edits receive the normal 10-second delay.
+Uploads wait 750 ms after the last saved edit. This is the same for all
+collections. Pending changes from an earlier run upload at the first sync after the start.
 An already-captured head can finish while later edits wait; uncaptured edits
-coalesce into the latest payload. Vocabulary and snippet edits retain their
-750 ms wake debounce. Local body and title saves both use a 250 ms debounce.
+coalesce into the latest payload. Local body and title saves both use a 250 ms debounce.
 
 Pull application and cursor advancement are atomic.
 Divergent pending edits become separate “(conflict copy)” notes before canonical
