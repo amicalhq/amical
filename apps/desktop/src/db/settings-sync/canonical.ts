@@ -362,7 +362,10 @@ export function applyCanonicalItem(
   const sidecar = findSidecar(database, identity);
   const acceptedVersion = sidecar?.acceptedSyncVersion ?? null;
 
-  if (acceptedVersion !== null && syncVersion < acceptedVersion) return false;
+  // The answer to a refused change is the newest state, also with an older
+  // version.
+  if (acceptedVersion !== null && syncVersion < acceptedVersion && !rejected)
+    return false;
 
   if (SYNC_ADAPTERS[collection].docIdOf) {
     if (syncVersion === acceptedVersion && !rejected) return false;
