@@ -711,6 +711,47 @@ describe("SettingsSyncClient", () => {
     ).rejects.toThrow("non-conflicting version");
   });
 
+  it("accepts a conflict with an older delete", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: [
+          {
+            status: "conflict",
+            reason: "version_conflict",
+            syncId: SYNC_ID,
+            canonical: {
+              collection: "snippet",
+              syncId: SYNC_ID,
+              syncVersion: 1,
+              payload: null,
+              etag: "snippet-2",
+            },
+            serverTraceId: "trace-1",
+          },
+        ],
+        protocolVersion: 1,
+      }),
+    });
+
+    await expect(
+      runClient(
+        client.push([
+          {
+            collection: "snippet",
+            scopeType: "user",
+            scopeId: "user-1",
+            syncId: SYNC_ID,
+            expectedSyncVersion: 2,
+            payload: { trigger: "sig", content: "local" },
+          },
+        ]),
+      ),
+    ).resolves.toMatchObject([
+      { status: "conflict", canonical: { syncVersion: 1, payload: null } },
+    ]);
+  });
+
   it("surfaces HTTP status without changing durable state itself", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 503 });
 

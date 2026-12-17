@@ -284,6 +284,9 @@ export class SettingsSyncClient {
               ((mutation.expectedSyncVersion === null && canonical === null) ||
                 (mutation.expectedSyncVersion !== null &&
                   canonical !== null &&
+                  // The server keeps nothing of an item that went with another
+                  // one, so the delete can have an older version.
+                  canonical.payload !== null &&
                   canonical.syncVersion <= mutation.expectedSyncVersion))
             ) {
               throw new Error(
