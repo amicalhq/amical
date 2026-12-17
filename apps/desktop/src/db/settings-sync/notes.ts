@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { syncPayloadError } from "../../types/settings-sync";
 import {
   notes,
@@ -159,27 +159,35 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
   },
 
   listUnsynced(database, accountId) {
-    return database
-      .select({ note: notes })
+    // Finds the ids in the index first. The account and the format are stored
+    // after the text, so a filter on them reads the text of every note.
+    const unsyncedIds = database
+      .select({ id: notes.id })
       .from(notes)
-      .leftJoin(
-        syncItemState,
-        itemWhere({
-          scopeType: "user",
-          scopeId: accountId,
-          collection: "note",
-          syncId: notes.id,
-        }),
-      )
+      .except(
+        database
+          .select({ id: syncItemState.syncId })
+          .from(syncItemState)
+          .where(
+            and(
+              eq(syncItemState.scopeType, "user"),
+              eq(syncItemState.scopeId, accountId),
+              eq(syncItemState.collection, "note"),
+            ),
+          ),
+      );
+    return database
+      .select()
+      .from(notes)
       .where(
         and(
+          inArray(notes.id, unsyncedIds),
           or(isNull(notes.accountId), eq(notes.accountId, accountId)),
           eq(notes.contentFormat, "markdown-v1"),
-          isNull(syncItemState.syncId),
         ),
       )
       .all()
-      .map(({ note }) => ({ syncId: note.id, payload: noteSyncPayload(note) }));
+      .map((note) => ({ syncId: note.id, payload: noteSyncPayload(note) }));
   },
 
   onLost(database, fence, { lost }) {

@@ -110,9 +110,10 @@ The pending schema migrations run in order: `0011_notes_ids`,
 `0017_notes_auto_adoption` removes the obsolete local-only flag. Note primary keys and Yjs note
 foreign keys are strings (`nt_` plus a complete 24-character CUID2). The note's `id` is also the cloud `syncId`; there
 is no separate sync-ID column or permanent integer-ID mapping. Notes created while signed in belong to that account. Existing
-unowned notes automatically join the signed-in account and enter its sync queue
-on login or when an existing session resumes, including notes previously kept
-on the device. Notes stay local while signed out. Uploads require connectivity
+unowned notes automatically join the signed-in account. Rows from before the
+sign-in (notes, words and snippets) enter the sync queue only after the first
+download, so that an item of the account wins over an old local item with the
+same name. An edit after the sign-in enters the queue at once. Notes stay local while signed out. Uploads require connectivity
 and a server that advertises the `note` collection.
 Logout checks persisted data for pending uploads. When changes remain, it
 immediately shows sync progress and attempts to upload them without the 750 ms

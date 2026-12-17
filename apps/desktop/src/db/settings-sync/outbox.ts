@@ -89,8 +89,6 @@ function enqueueLocalSyncMutationsBulk(
   identity: { scopeType: SyncScopeType; scopeId: string },
   mutations: LocalSyncMutation[],
 ): void {
-  if (mutations.length === 0) return;
-
   for (const mutation of mutations) {
     enqueueLocalMutation(
       database,
@@ -101,8 +99,6 @@ function enqueueLocalSyncMutationsBulk(
       { notify: false },
     );
   }
-
-  notifyLocalSyncMutation();
 }
 
 export function recordLocalSyncMutations(
@@ -111,33 +107,16 @@ export function recordLocalSyncMutations(
 ): void {
   const accountId =
     activeUserIdentity()?.scopeId ?? getUserDataAccountId(database);
-  if (!accountId) return;
+  if (!accountId || mutations.length === 0) return;
   const identity = { scopeType: "user" as const, scopeId: accountId };
   enqueueLocalSyncMutationsBulk(database, identity, mutations);
+  notifyLocalSyncMutation();
 }
 
-/** Queues the rows of this account that were never in the upload queue. */
-export async function adoptVisibleRows(
-  fence: SyncContext,
-  database: typeof db = db,
-): Promise<boolean> {
-  return database.transaction((tx) => {
-    if (!contextIsActive(fence)) return false;
-    if (fence.scopeType !== "user") return false;
-
-    const identity = { scopeType: "user" as const, scopeId: fence.scopeId };
-    const rows = SETTINGS_SYNC_COLLECTIONS.flatMap((collection) => {
-      const adapter = SYNC_ADAPTERS[collection];
-      adapter.claimRows?.(tx, fence.accountId);
-      return adapter
-        .listUnsynced(tx, fence.accountId)
-        .map((row) => ({ collection, ...row }));
-    });
-    enqueueLocalSyncMutationsBulk(tx, identity, rows);
-    return true;
-  });
-}
-
+/**
+ * Rows from before the sign-in that are not in the upload queue. Later changes
+ * go in the queue at once.
+ */
 export function hasUnsyncedRows(
   accountId: string,
   collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
@@ -147,6 +126,29 @@ export function hasUnsyncedRows(
     (collection) =>
       SYNC_ADAPTERS[collection].listUnsynced(database, accountId).length > 0,
   );
+}
+
+/** Gives the rows from before the sign-in to this account and queues them. */
+export async function adoptVisibleRows(
+  fence: SyncContext,
+  database: typeof db = db,
+  collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
+): Promise<boolean> {
+  return database.transaction((tx) => {
+    if (!contextIsActive(fence)) return false;
+    if (fence.scopeType !== "user") return false;
+
+    const identity = { scopeType: "user" as const, scopeId: fence.scopeId };
+    const rows = collections.flatMap((collection) => {
+      const adapter = SYNC_ADAPTERS[collection];
+      adapter.claimRows?.(tx, fence.accountId);
+      return adapter
+        .listUnsynced(tx, fence.accountId)
+        .map((row) => ({ collection, ...row }));
+    });
+    enqueueLocalSyncMutationsBulk(tx, identity, rows);
+    return true;
+  });
 }
 
 export interface SyncPushLimits {

@@ -1,12 +1,14 @@
 import { Cause, Effect, Exit, Option } from "effect";
 
 import {
+  adoptVisibleRows,
   applyPullPages,
   applyPushResults,
   capturePushHeads,
   deactivateOrganizationSyncScopes,
   getLastOutboxSequence,
   getPullCursors,
+  hasUnsyncedRows,
   reconcileSyncScopes,
   removeOrganizationSyncScope,
   toPushMutation,
@@ -83,16 +85,9 @@ export class SettingsSyncRunner {
         };
         if (scopedCapabilities.collections.length === 0)
           return syncScope(index + 1);
-        const push = scope.canWrite
-          ? this.pushUntilDrained(scopeContext, scopedCapabilities)
-          : Effect.void;
-        const transfer = push.pipe(
-          Effect.andThen(
-            this.pullUntilCurrent(scopeContext, scopedCapabilities),
-          ),
-          // The pull can queue changes, for example a conflict copy.
-          Effect.andThen(push),
-        );
+        const transfer = scope.canWrite
+          ? this.transfer(scopeContext, scopedCapabilities)
+          : this.pullUntilCurrent(scopeContext, scopedCapabilities);
 
         return transfer.pipe(
           Effect.as<SyncAttemptResult>({ rebootstrap: false }),
@@ -140,6 +135,30 @@ export class SettingsSyncRunner {
       };
 
       return yield* syncScope(0);
+    });
+  }
+
+  private transfer(
+    context: SyncContext,
+    capabilities: SyncBootstrap,
+  ): Effect.Effect<void, SettingsSyncAttemptError> {
+    const { collections } = capabilities;
+    return Effect.gen({ self: this }, function* () {
+      // Rows from before the sign-in can be old, and the latest upload of a name
+      // wins. So the items of the account come first.
+      const hasOldRows =
+        context.scopeType === "user" &&
+        (yield* this.dbSync(() =>
+          hasUnsyncedRows(context.accountId, collections),
+        ));
+      if (!hasOldRows) yield* this.pushUntilDrained(context, capabilities);
+      yield* this.pullUntilCurrent(context, capabilities);
+      if (hasOldRows) {
+        yield* this.db(() => adoptVisibleRows(context, undefined, collections));
+        this.notifyRenderers();
+      }
+      // The download can queue changes, for example a conflict copy.
+      yield* this.pushUntilDrained(context, capabilities);
     });
   }
 

@@ -33,7 +33,6 @@ import {
   AuthenticationRequired,
 } from "../types/errors/cloud-request";
 import {
-  adoptVisibleRows,
   beginUserSyncSession,
   deactivateOrganizationSyncScopes,
   pauseSyncSession,
@@ -1238,11 +1237,6 @@ export class SettingsSyncSupervisor {
         return null;
       }
 
-      const adopted = yield* this.db(() => adoptVisibleRows(context));
-      if (!adopted || !this.boundaryIsCurrent(epoch)) {
-        if (!this.boundaryIsCurrent(epoch)) pauseSyncSession();
-        return null;
-      }
       this.notifyRenderers();
       return context;
     });

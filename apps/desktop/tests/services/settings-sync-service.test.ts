@@ -35,6 +35,7 @@ import {
 } from "../../src/db/schema";
 import {
   beginUserSyncSession,
+  hasUnsyncedRows,
   pauseSyncSession,
   reconcileSyncScopes,
 } from "../../src/db/sync";
@@ -143,13 +144,8 @@ class InMemorySyncClient {
       Effect.sync(() => {
         this.calls.push("push");
         return mutations.map((mutation) => {
-          this.version += 1;
-          this.items.set(mutation.syncId, {
-            collection: mutation.collection,
-            syncId: mutation.syncId,
-            syncVersion: this.version,
-            payload: mutation.payload,
-          } as CanonicalSyncItem);
+          const { collection, syncId, payload } = mutation;
+          this.addItem({ collection, syncId, payload } as CanonicalSyncItem);
           return {
             status: "ok" as const,
             syncId: mutation.syncId,
@@ -191,6 +187,14 @@ class InMemorySyncClient {
 
   private version = 0;
   private readonly items = new Map<string, CanonicalSyncItem>();
+
+  addItem(item: Omit<CanonicalSyncItem, "syncVersion">): void {
+    this.version += 1;
+    this.items.set(item.syncId, {
+      ...item,
+      syncVersion: this.version,
+    } as CanonicalSyncItem);
+  }
 }
 
 // Let deferred work arm its timers through microtasks before advancing time.
@@ -423,14 +427,12 @@ describe("SettingsSyncService", () => {
         auth.state = AUTH_STATE;
         auth.emit("authenticated", AUTH_STATE);
       }
-      await vi.waitFor(() => expect(client.pull).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(client.push).toHaveBeenCalledOnce());
       expect(testDb.db.select().from(notes).get()).toMatchObject({
         id: local.id,
         accountId: "user-1",
         content: "# Saved before login\n",
       });
-      await vi.advanceTimersByTimeAsync(10_000);
-      await vi.waitFor(() => expect(client.push).toHaveBeenCalledOnce());
 
       expect(client.push.mock.calls[0][0]).toMatchObject([
         {
@@ -861,10 +863,11 @@ describe("SettingsSyncService", () => {
   });
 
   it("resumes a pending outbox after restart without logout", async () => {
+    await beginUserSyncSession("user-1");
     await createVocabularyWord({
       word: "Pending",
     });
-    const local = await createNote({ title: "Adopted while offline" });
+    const local = await createNote({ title: "Written while offline" });
     saveNoteBody(local.id, "Pending offline note");
     const unavailableClient = {
       bootstrap: vi.fn(() =>
@@ -921,7 +924,7 @@ describe("SettingsSyncService", () => {
         syncId: local.id,
         expectedSyncVersion: null,
         payload: {
-          title: "Adopted while offline",
+          title: "Written while offline",
           body: { content: "Pending offline note" },
         },
       },
@@ -934,27 +937,57 @@ describe("SettingsSyncService", () => {
     ]);
   });
 
-  it("adopts local rows before the first startup pull", async () => {
-    await createVocabularyWord({
-      word: "Amical",
-    });
+  it("downloads before it uploads rows from before the sign-in", async () => {
+    await createVocabularyWord({ word: "teh", replacementWord: "old" });
+    await createVocabularyWord({ word: "Only here" });
     const client = new InMemorySyncClient();
+    client.addItem({
+      collection: "vocabulary",
+      syncId: "11111111-1111-4111-8111-111111111111",
+      payload: { word: "teh", replacement: "the" },
+    });
     service = SettingsSyncService.createForTests(
       auth as unknown as AuthService,
       client,
     );
 
     await Effect.runPromise(service.initialize());
-    await vi.waitFor(async () => {
-      expect(client.push).toHaveBeenCalledOnce();
-      expect(await testDb.db.select().from(syncOutbox)).toEqual([]);
-    });
+    await vi.waitFor(() => expect(client.push).toHaveBeenCalledOnce());
 
-    expect(client.calls.slice(0, 3)).toEqual(["bootstrap", "push", "pull"]);
-    expect(client.pull.mock.calls[0][2]).toEqual([
-      { collection: "vocabulary", cursor: 0 },
-      { collection: "snippet", cursor: 0 },
+    expect(client.calls).toEqual(["bootstrap", "pull", "push"]);
+    expect(client.push.mock.calls[0][0]).toMatchObject([
+      { payload: { word: "Only here" } },
     ]);
+    await vi.waitFor(() =>
+      expect(testDb.db.select().from(syncOutbox).all()).toEqual([]),
+    );
+    expect(
+      testDb.db.select().from(vocabulary).orderBy(vocabulary.word).all(),
+    ).toMatchObject([
+      { word: "Only here" },
+      { word: "teh", replacementWord: "the" },
+    ]);
+  });
+
+  it("keeps rows from before the sign-in out of the queue until a download succeeds", async () => {
+    await createVocabularyWord({ word: "Old" });
+    const client = new InMemorySyncClient();
+    client.pull.mockImplementationOnce(() =>
+      Effect.fail(new CloudNetworkFailure({ message: "Offline", cause: null })),
+    );
+    service = SettingsSyncService.createForTests(
+      auth as unknown as AuthService,
+      client,
+    );
+    await Effect.runPromise(service.initialize());
+    await vi.waitFor(() => expect(client.pull).toHaveBeenCalledOnce());
+    expect(testDb.db.select().from(syncOutbox).all()).toEqual([]);
+
+    await vi.waitFor(() => {
+      service!.wake();
+      expect(client.push).toHaveBeenCalledOnce();
+    });
+    expect(client.calls.slice(-2)).toEqual(["pull", "push"]);
   });
 
   it("syncs only collections advertised by bootstrap", async () => {
@@ -980,9 +1013,8 @@ describe("SettingsSyncService", () => {
     expect(client.pull.mock.calls[0][2]).toEqual([
       { collection: "vocabulary", cursor: 0 },
     ]);
-    expect(await testDb.db.select().from(syncOutbox)).toEqual([
-      expect.objectContaining({ collection: "snippet" }),
-    ]);
+    expect(await testDb.db.select().from(syncOutbox)).toEqual([]);
+    expect(hasUnsyncedRows("user-1", ["snippet"])).toBe(true);
   });
 
   it("resumes existing cursors when signing back in", async () => {
@@ -1125,6 +1157,7 @@ describe("SettingsSyncService", () => {
   });
 
   it("retries once after AuthenticationRequired without forcing a second refresh", async () => {
+    await beginUserSyncSession("user-1");
     await createVocabularyWord({ word: "Pending" });
     auth.refreshTokenIfNeeded.mockImplementationOnce(() =>
       Effect.sync(() => {
@@ -1160,6 +1193,7 @@ describe("SettingsSyncService", () => {
   });
 
   it("retries once and retains blocked work when forced refresh emits no event", async () => {
+    await beginUserSyncSession("user-1");
     await createVocabularyWord({ word: "Pending" });
     const client = {
       bootstrap: vi.fn(() =>
@@ -1457,7 +1491,7 @@ describe("SettingsSyncService", () => {
       expect(client.push).toHaveBeenCalledTimes(1);
       expect(await testDb.db.select().from(syncOutbox)).toEqual([]);
     });
-    expect(client.calls.slice(0, 3)).toEqual(["bootstrap", "push", "pull"]);
+    expect(client.calls).toEqual(["bootstrap", "pull", "push"]);
     expect(client.push.mock.calls[0][0][0]).toMatchObject({
       collection: "vocabulary",
       scopeType: "user",
@@ -1511,6 +1545,7 @@ describe("SettingsSyncService", () => {
   });
 
   it("drains every bounded push batch before pulling", async () => {
+    await beginUserSyncSession("user-1");
     await bulkImportVocabulary(
       Array.from({ length: 101 }, (_, index) => ({
         word: `Word ${index}`,
@@ -2105,6 +2140,7 @@ describe("SettingsSyncService", () => {
   });
 
   it("retains pending writes and ignores a bootstrap response after authentication expires", async () => {
+    await beginUserSyncSession("user-1");
     const row = await createVocabularyWord({
       word: "Keep local",
     });
