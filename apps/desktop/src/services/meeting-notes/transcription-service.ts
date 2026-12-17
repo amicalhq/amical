@@ -29,7 +29,6 @@ import {
   RecordingFiles,
 } from "../note-recording/recording-files";
 import type { NoteRecordingRef } from "../note-recording/service";
-import NotesService, { type NoteDeleted } from "../notes-service";
 import {
   DecodeSpeed,
   runLocalTranscript,
@@ -97,7 +96,6 @@ export class NoteTranscriptionService {
         rootDir: noteRecordingsDir(),
       });
 
-      const notesService = NotesService.getInstance();
       // The folders are known only after the recording service loaded them.
       const scan = () => {
         if (recordingService?.isLoaded) service.scan();
@@ -114,13 +112,10 @@ export class NoteTranscriptionService {
         service.ensure(recordingId);
       const onRemoved = ({ recordingId }: NoteRecordingRef) =>
         service.drop(recordingId);
-      const onNoteDeleted = ({ recordingIds }: NoteDeleted) =>
-        recordingIds.forEach((recordingId) => service.drop(recordingId));
       recordingService?.on("loaded", scan);
       recordingService?.on("capture-ended", onCaptureEnded);
       recordingService?.on("recording-removed", onRemoved);
       recordingService?.on("audio-deleted", onRemoved);
-      notesService.on("note-deleted", onNoteDeleted);
       modelService.on("download-complete", scan);
       modelService.on("selection-changed", onSelectionChanged);
       authService.on("authenticated", scan);
@@ -131,7 +126,6 @@ export class NoteTranscriptionService {
           recordingService?.off("capture-ended", onCaptureEnded);
           recordingService?.off("recording-removed", onRemoved);
           recordingService?.off("audio-deleted", onRemoved);
-          notesService.off("note-deleted", onNoteDeleted);
           modelService.off("download-complete", scan);
           modelService.off("selection-changed", onSelectionChanged);
           authService.off("authenticated", scan);

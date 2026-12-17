@@ -59,14 +59,9 @@ export interface NoteUpdateOptions {
 
 type NoteDraft = NonNullable<Awaited<ReturnType<typeof getNoteById>>>;
 
-/** A user deleted a note on this device; the rows of its recordings are gone. */
-export interface NoteDeleted {
-  noteId: string;
-  recordingIds: string[];
-}
-
 interface NotesServiceEvents {
-  "note-deleted": [NoteDeleted];
+  /** The user deleted a note on this device. */
+  "note-deleted": [{ noteId: string }];
   /** The editor saved the text of a view of the note. */
   "note-view-saved": [{ noteId: string }];
 }
@@ -262,19 +257,13 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
   }
 
   async deleteNote(id: string) {
-    const draft = this.drafts.get(id);
+    const deleted = this.drafts.get(id) ?? (await deleteNote(id));
     this.drafts.delete(id);
     dropMarkdownDoc(id);
-    const deleted = draft
-      ? { note: draft, recordingIds: [] }
-      : await deleteNote(id);
     if (!deleted) return null;
     this.notifyBodyChange({ noteId: id, deleted: true });
-    this.emit("note-deleted", {
-      noteId: id,
-      recordingIds: deleted.recordingIds,
-    });
-    return deleted.note;
+    this.emit("note-deleted", { noteId: id });
+    return deleted;
   }
 
   // No Yjs writes or compaction: legacy rows are retained migration backups.

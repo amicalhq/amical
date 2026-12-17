@@ -3,7 +3,7 @@ import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
 import {
   adoptNoteRecordings,
-  deleteServerRecordingsOfNote,
+  removeRecordingsOfNote,
 } from "../note-recordings";
 import { deleteViewsOfNote } from "../note-view-rows";
 import {
@@ -168,7 +168,10 @@ export function writeNote(
   if (payload === null) {
     database.delete(notes).where(where).run();
     deleteNoteViews(database, { id, accountId });
-    deleteServerRecordingsOfNote(database, id);
+    // Audio can have no other copy, so it goes only with a delete, and not
+    // because the server does not have the note.
+    if (isNoteKnownToServer(database, accountId, id))
+      removeRecordingsOfNote(database, id);
     return;
   }
   const values = {

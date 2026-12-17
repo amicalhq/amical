@@ -7,6 +7,7 @@ import {
   deleteNoteRecording,
   insertNoteRecording,
   listNoteRecordingsWithDueAudio,
+  listRemovedNoteRecordings,
   setNoteRecordingAudioDeleted,
   setNoteRecordingAudioState,
   setNoteRecordingCaptureEnded,
@@ -23,6 +24,7 @@ import {
   NoteTranscriptStoreTag,
   RemoteConfigServiceTag,
   SettingsServiceTag,
+  SettingsSyncServiceTag,
 } from "../../main/runtime/tags";
 import { DESKTOP_NOTE_RECORDING_FLAG } from "../../types/remote-config";
 import { getAmicalClientInfo, getUserAgent } from "../../utils/http-client";
@@ -34,7 +36,7 @@ import {
   type AuthState,
 } from "../auth-service";
 import { resolveRecordingMode } from "../meeting-notes/recording-mode";
-import NotesService, { type NoteDeleted } from "../notes-service";
+import NotesService from "../notes-service";
 import { loadDictationContext } from "../transcription/load-dictation-context";
 import { openAudioCapture, type OpenCapture } from "./capture-process";
 import {
@@ -171,6 +173,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     | SettingsServiceTag
     | RemoteConfigServiceTag
     | NoteTranscriptStoreTag
+    | SettingsSyncServiceTag
     | AppScopeTag
   > = Layer.effect(
     NoteRecordingServiceTag,
@@ -180,6 +183,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       const settingsService = yield* SettingsServiceTag;
       const remoteConfigService = yield* RemoteConfigServiceTag;
       const transcript = yield* NoteTranscriptStoreTag;
+      const syncService = yield* SettingsSyncServiceTag;
       const appScope = yield* AppScopeTag;
 
       const isLocalEnabled = () =>
@@ -217,19 +221,21 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       const onAuthenticated = (state: AuthState) =>
         service.setUser(state.userInfo?.sub ?? null);
       const onLoggedOut = () => service.setUser(null);
-      const onNoteDeleted = (event: NoteDeleted) => {
-        Effect.runFork(service.removeNoteRecordings(event));
+      const onNotesChanged = () => {
+        Effect.runFork(service.deleteRemovedRecordings());
       };
       authService.on("authenticated", onAuthenticated);
       authService.on("logged-out", onLoggedOut);
-      notesService.on("note-deleted", onNoteDeleted);
+      notesService.on("note-deleted", onNotesChanged);
+      syncService.on("items-changed", onNotesChanged);
       const stopConfig = remoteConfigService.onChange(() => service.refresh());
       yield* Scope.addFinalizer(
         appScope,
         Effect.sync(() => {
           authService.off("authenticated", onAuthenticated);
           authService.off("logged-out", onLoggedOut);
-          notesService.off("note-deleted", onNoteDeleted);
+          notesService.off("note-deleted", onNotesChanged);
+          syncService.off("items-changed", onNotesChanged);
           stopConfig();
         }),
       );
@@ -350,28 +356,31 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   }
 
   /**
-   * The user deleted a note on this device: its capture stops, its uploads
-   * end, and its audio is deleted at once.
+   * Deletes the recordings whose note was deleted, here or on another device:
+   * the capture stops, the upload ends, and the audio goes. The row goes last,
+   * so what does not work now is tried again later.
    */
-  removeNoteRecordings({
-    noteId,
-    recordingIds,
-  }: NoteDeleted): Effect.Effect<void> {
+  deleteRemovedRecordings(): Effect.Effect<void> {
     return Effect.gen({ self: this }, function* () {
-      const capturing = this.recorder?.recordingId;
-      if (capturing && recordingIds.includes(capturing)) yield* this.stop();
-      for (const recordingId of recordingIds) {
-        const entry = this.entries.get(recordingId);
+      for (const { id, noteId } of listRemovedNoteRecordings()) {
+        if (id === this.recorder?.recordingId) yield* this.stop();
+        const entry = this.entries.get(id);
         if (entry) {
-          this.entries.delete(recordingId);
+          this.entries.delete(id);
           if (entry.fiber) yield* Fiber.interrupt(entry.fiber);
-          yield* Effect.promise(() => entry.files.delete());
-        } else {
-          yield* Effect.promise(() =>
-            RecordingFiles.remove(this.options.rootDir, recordingId),
-          );
+          entry.files.close();
         }
-        this.emit("recording-removed", { recordingId, noteId });
+        try {
+          RecordingFiles.remove(this.options.rootDir, id);
+        } catch (error) {
+          logger.noteRecording.error("Cannot delete a recording", {
+            recordingId: id,
+            error,
+          });
+          continue;
+        }
+        deleteNoteRecording(id);
+        this.emit("recording-removed", { recordingId: id, noteId });
       }
     });
   }
@@ -466,12 +475,21 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   /** Opens what earlier runs left, and makes the index agree with the folders. */
   private load(): void {
     const { rootDir } = this.options;
-    this.sweepAudio();
-    this.audioSweep = setInterval(() => this.sweepAudio(), DAY_MS);
+    const sweep = () => {
+      this.sweepAudio();
+      Effect.runFork(this.deleteRemovedRecordings());
+    };
+    sweep();
+    this.audioSweep = setInterval(sweep, DAY_MS);
     const owner = noteOwnerAccountId();
     const rows = new Map(allNoteRecordings().map((row) => [row.id, row]));
     for (const files of RecordingFiles.loadAll(rootDir)) {
       const row = rows.get(files.recordingId);
+      // Its folder could not be deleted; the next sweep tries again.
+      if (row?.audioState === "removed") {
+        files.close();
+        continue;
+      }
       // The app ended during capture; loadAll has ended the capture.
       if (row?.audioState === "capturing") {
         setNoteRecordingCaptureEnded(row.id, captureEnded(files));
@@ -501,7 +519,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   /** Deletes the audio that was kept long enough; for every owner. */
   private sweepAudio(): void {
     for (const { id, noteId } of listNoteRecordingsWithDueAudio(Date.now())) {
-      RecordingFiles.removeNow(this.options.rootDir, id);
+      RecordingFiles.remove(this.options.rootDir, id);
       setNoteRecordingAudioDeleted(id);
       this.emit("audio-deleted", { recordingId: id, noteId });
     }
@@ -578,15 +596,15 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
           const { recordingId, spec } = entry.files;
           if (recordingId === this.recorder?.recordingId) yield* this.stop();
           this.entries.delete(recordingId);
-          // The row first: a folder that stays after a crash is uploaded
-          // again, and gets the same answer.
-          if (result === "secured") {
-            setNoteRecordingAudioState(recordingId, "uploaded");
-          } else {
-            deleteNoteRecording(recordingId);
-          }
+          // First the state: after a crash, a secured folder is uploaded again
+          // and gets the same answer, and a removed one is deleted.
+          setNoteRecordingAudioState(
+            recordingId,
+            result === "secured" ? "uploaded" : "removed",
+          );
           yield* Effect.promise(() => entry.files.delete());
           if (result === "deleted") {
+            deleteNoteRecording(recordingId);
             this.emit("recording-removed", {
               recordingId,
               noteId: spec.noteId,

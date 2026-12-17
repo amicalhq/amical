@@ -5,7 +5,7 @@ import { notes, type Note, type NewNote } from "./schema";
 import { updateNoteDoc } from "@amical/note-doc";
 import { dropMarkdownDoc, markdownDocOf } from "../notes/markdown-docs";
 import { noteDisplayTitle } from "../notes/title";
-import { deleteRecordingsOfNote } from "./note-recordings";
+import { removeRecordingsOfNote } from "./note-recordings";
 import { isActiveCollection } from "./settings-sync/active-state";
 import {
   addNoteDoc,
@@ -172,7 +172,7 @@ export async function updateNote(
   });
 }
 
-// Delete note; also the rows of its recordings, whose ids are returned
+// Delete note, with its views and recordings
 export async function deleteNote(id: string) {
   // Delete the note (yjs updates and metadata will be cascade deleted)
   return db.transaction((tx) => {
@@ -186,6 +186,7 @@ export async function deleteNote(id: string) {
     if (hasDoc) queueNoteDoc(tx, note, null);
     else recordNoteMutation(tx, note, true);
     deleteNoteViews(tx, note);
-    return { note, recordingIds: deleteRecordingsOfNote(tx, note.id) };
+    removeRecordingsOfNote(tx, note.id);
+    return note;
   });
 }

@@ -305,6 +305,7 @@ export const AppLive: Layer.Layer<
   Layer.provideMerge(
     Layer.mergeAll(NoteTranscriptionService.Live, NoteGenerationService.Live),
   ),
+  Layer.provideMerge(NoteRecordingService.Live),
   Layer.provideMerge(
     Layer.mergeAll(
       ShortcutManager.Live,
@@ -314,7 +315,6 @@ export const AppLive: Layer.Layer<
       ActivityReportingService.Live,
       UsageService.Live,
       WidgetFeedService.Live,
-      NoteRecordingService.Live,
     ),
   ),
   Layer.provideMerge(RecordingLifecycleLive),

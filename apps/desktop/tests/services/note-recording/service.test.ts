@@ -9,8 +9,10 @@ import {
   expect,
   it,
   onTestFinished,
+  vi,
 } from "vitest";
 import { updateSettingsSection } from "../../../src/db/app-settings";
+import { listNoteRecordings } from "../../../src/db/note-recordings";
 import { createNote } from "../../../src/db/notes";
 import {
   noteRecordings,
@@ -18,12 +20,14 @@ import {
   noteTranscripts,
   noteTranscriptSegments,
 } from "../../../src/db/schema";
-import { pauseSyncSession } from "../../../src/db/sync";
+import {
+  applyPullPages,
+  beginUserSyncSession,
+  pauseSyncSession,
+} from "../../../src/db/sync";
 import type { RecordingMode } from "../../../src/services/meeting-notes/recording-mode";
 import { NoteTranscriptStore } from "../../../src/services/meeting-notes/transcript-store";
-import NotesService, {
-  type NoteDeleted,
-} from "../../../src/services/notes-service";
+import NotesService from "../../../src/services/notes-service";
 import { RecordingFiles } from "../../../src/services/note-recording/recording-files";
 import {
   NoteRecordingService,
@@ -647,8 +651,8 @@ describe("note recording service", () => {
     service.setUser(ALICE);
     // As the Live layer subscribes.
     const notes = NotesService.getInstance();
-    const onNoteDeleted = (event: NoteDeleted) => {
-      Effect.runFork(service.removeNoteRecordings(event));
+    const onNoteDeleted = () => {
+      Effect.runFork(service.deleteRemovedRecordings());
     };
     notes.on("note-deleted", onNoteDeleted);
     onTestFinished(() => {
@@ -697,6 +701,82 @@ describe("note recording service", () => {
     await sleep(200);
     expect(server.streams).toHaveLength(1);
     expect(server.statusCalls.length).toBe(calls);
+  });
+
+  describe("a delete of the note on another device", () => {
+    const pullDelete = async (noteId: string) => {
+      const fence = await beginUserSyncSession(ALICE);
+      await applyPullPages(fence, [
+        {
+          collection: "note",
+          items: [
+            {
+              collection: "note",
+              syncId: noteId,
+              syncVersion: 5,
+              payload: null,
+            },
+          ],
+          cursor: 5,
+        },
+      ]);
+    };
+
+    it("stops capture and removes folders and rows", async () => {
+      await setAccount(ALICE);
+      const service = makeService();
+      service.setUser(ALICE);
+      const noteId = await newNote();
+      const kept = await start(service, await newNote());
+      await stop(service);
+      const cloud = await start(service, noteId);
+      await stop(service);
+      cloudSpeech = false;
+      const local = await start(service, noteId);
+      capture.last.emit(500);
+
+      await pullDelete(noteId);
+      await Effect.runPromise(service.deleteRemovedRecordings());
+      expect(capture.last.closed).toBe(true);
+      expect(service.current()).toBeNull();
+      expect(fs.existsSync(dir(cloud))).toBe(false);
+      expect(fs.existsSync(dir(local))).toBe(false);
+      expect(fs.existsSync(dir(kept))).toBe(true);
+      expect(rows().map(({ id }) => id)).toEqual([kept]);
+      expect(service.status().recordings).toMatchObject([
+        { recordingId: kept },
+      ]);
+    });
+
+    it("is finished at the next start, also when a folder could not be deleted before", async () => {
+      await setAccount(ALICE);
+      const first = makeService();
+      first.setUser(ALICE);
+      const noteId = await newNote();
+      const stuck = await start(first, noteId);
+      await stop(first);
+      const other = await start(first, noteId);
+      await stop(first);
+      await pullDelete(noteId);
+
+      const remove = vi
+        .spyOn(RecordingFiles, "remove")
+        .mockImplementationOnce(() => {
+          throw new Error("busy");
+        });
+      await Effect.runPromise(first.deleteRemovedRecordings());
+      remove.mockRestore();
+      expect(rows().map(({ id }) => id)).toEqual([stuck]);
+      expect(listNoteRecordings(noteId)).toEqual([]);
+      expect(fs.existsSync(dir(other))).toBe(false);
+      await Effect.runPromise(first.shutdown());
+
+      const second = makeService();
+      second.setUser(ALICE);
+      expect(rows()).toEqual([]);
+      expect(fs.existsSync(dir(stuck))).toBe(false);
+      expect(second.status().recordings).toEqual([]);
+    });
   });
 
   it("repairs the index at load", async () => {

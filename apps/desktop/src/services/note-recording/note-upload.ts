@@ -59,9 +59,9 @@ export interface NoteUploadDeps {
 }
 
 /**
- * secured: the server has the final audio. deleted: the note was deleted.
- * denied: not this user's note, or the note was deleted before the server had
- * the recording; the files stay, and nothing more until the user changes.
+ * secured: the server has the final audio. deleted: the note was deleted, also
+ * before the server had the recording. denied: not this user's note; the files
+ * stay, and nothing more until the user changes.
  */
 export type NoteUploadResult = "secured" | "deleted" | "denied";
 
@@ -267,10 +267,10 @@ export class NoteUpload {
       };
       switch (end.reason) {
         case "NOTE_DELETED":
+        case "PARENT_NOTE_DELETED":
           logger.noteRecording.info("Note was deleted", details);
           return "deleted";
         case "NOTE_ACCESS_DENIED":
-        case "PARENT_NOTE_DELETED":
           logger.noteRecording.warn("Note recording refused", details);
           return "denied";
         case "INVALID_REQUEST":

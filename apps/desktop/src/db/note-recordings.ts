@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lte, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, ne, type SQL } from "drizzle-orm";
 import { db } from "./index";
 import {
   noteRecordings,
@@ -18,10 +18,15 @@ export type RecordingAudioState =
   | "capturing"
   | "on_device"
   | "uploaded"
-  | "deleted";
+  | "deleted"
+  /** The note was deleted: everything of the recording is to be deleted. */
+  | "removed";
 
+// No other state can follow after "removed".
+const notRemoved = ne(noteRecordings.audioState, "removed");
 // Rows of another owner are kept on the device but never shown.
-const ownedWhere = () => visibleOwnerWhere(noteRecordings.accountId);
+const ownedWhere = () =>
+  and(visibleOwnerWhere(noteRecordings.accountId), notRemoved);
 
 /**
  * Writes the row of a new recording. False, and no row, when the note is not
@@ -47,7 +52,7 @@ export function setNoteRecordingCaptureEnded(
 ): void {
   db.update(noteRecordings)
     .set({ audioState: "on_device", ...ended })
-    .where(eq(noteRecordings.id, id))
+    .where(and(eq(noteRecordings.id, id), notRemoved))
     .run();
 }
 
@@ -57,7 +62,7 @@ export function setNoteRecordingAudioState(
 ): void {
   db.update(noteRecordings)
     .set({ audioState })
-    .where(eq(noteRecordings.id, id))
+    .where(and(eq(noteRecordings.id, id), notRemoved))
     .run();
 }
 
@@ -142,34 +147,34 @@ function deleteRecordingsWhere(
   return ids;
 }
 
-/** Returns the ids of the recordings. */
-export function deleteRecordingsOfNote(
-  database: SyncDatabase,
-  noteId: string,
-): string[] {
-  return deleteRecordingsWhere(database, eq(noteRecordings.noteId, noteId));
-}
-
 /**
- * The note was deleted on another device: the recordings that the server had.
- * A recording that is only on this device stays; the server answers for one
- * that is being uploaded.
+ * With the note. The transcripts go now; the row stays, for nobody to see,
+ * until the recording service has deleted the audio.
  */
-export function deleteServerRecordingsOfNote(
+export function removeRecordingsOfNote(
   database: SyncDatabase,
   noteId: string,
 ): void {
-  deleteRecordingsWhere(
-    database,
-    and(
-      eq(noteRecordings.noteId, noteId),
-      eq(noteRecordings.processing, "cloud"),
-      inArray(noteRecordings.audioState, ["uploaded", "deleted"]),
-    ),
-  );
+  const ids = database
+    .update(noteRecordings)
+    .set({ audioState: "removed" })
+    .where(eq(noteRecordings.noteId, noteId))
+    .returning({ id: noteRecordings.id })
+    .all()
+    .map(({ id }) => id);
+  deleteTranscriptsOfRecordings(database, ids);
 }
 
-/** The server deleted the recording, with its note. */
+/** The recordings of every owner whose note was deleted. */
+export function listRemovedNoteRecordings(): NoteRecording[] {
+  return db
+    .select()
+    .from(noteRecordings)
+    .where(eq(noteRecordings.audioState, "removed"))
+    .all();
+}
+
+/** The note was deleted, and the audio of the recording too. */
 export function deleteNoteRecording(id: string): void {
   db.transaction((tx) => {
     deleteRecordingsWhere(tx, eq(noteRecordings.id, id));
@@ -193,5 +198,8 @@ export function adoptNoteRecordings(
  * no other copy, so its row and its transcript stay for its owner.
  */
 export function deleteCloudNoteRecordings(database: SyncDatabase): void {
-  deleteRecordingsWhere(database, eq(noteRecordings.processing, "cloud"));
+  deleteRecordingsWhere(
+    database,
+    and(eq(noteRecordings.processing, "cloud"), notRemoved),
+  );
 }

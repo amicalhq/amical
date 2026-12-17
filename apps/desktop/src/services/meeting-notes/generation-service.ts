@@ -18,7 +18,6 @@ import {
   applyGenerationResult,
   deleteNoteView,
   getNoteView,
-  noteStatus,
   summaryViewId,
   userChangeOf,
 } from "../../db/note-views";
@@ -46,7 +45,7 @@ import {
   TranscriptionServiceTag,
 } from "../../main/runtime/tags";
 import type { NoteRecordingRef } from "../note-recording/service";
-import NotesService, { type NoteDeleted } from "../notes-service";
+import NotesService from "../notes-service";
 import { CloudResultProducer } from "./cloud-producer";
 import type { NoteLanguageModel } from "./language-model-client";
 import { LocalResultProducer } from "./local-producer";
@@ -188,7 +187,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       const onDownloadComplete = (_modelId: string, model: Model) => {
         if (model.type === "language") reconcileAll();
       };
-      const onNoteDeleted = ({ noteId }: NoteDeleted) =>
+      const onNoteDeleted = ({ noteId }: { noteId: string }) =>
         service.emit("changed", { noteId });
       const onViewSaved = ({ noteId }: { noteId: string }) =>
         service.viewChanged(noteId);
@@ -456,8 +455,6 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       (item) => hasSpeech(item) && !summarized.has(item.recording.id),
     );
     if (!needsSummary) return changed;
-    // A recording that is only on this device stays after such a delete.
-    if (noteStatus(noteId) === "deleted") return changed;
     const viewId = summaryViewId(noteId);
     if (userChangeOf(viewId) !== null) return changed;
     const id = insertRun(noteId, {
