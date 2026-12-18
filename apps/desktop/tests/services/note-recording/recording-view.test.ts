@@ -48,7 +48,12 @@ describe("note recording view", () => {
   });
 
   it("is not live while no stream is open; capture still shows", () => {
-    for (const state of ["idle", "waiting to open", "opening"] as const) {
+    for (const state of [
+      "idle",
+      "waiting for the note",
+      "waiting to open",
+      "opening",
+    ] as const) {
       expect(
         noteRecordingView(
           NOTE_ID,
@@ -91,5 +96,24 @@ describe("note recording view", () => {
       noteRecordingView(NOTE_ID, "cloud", null, upload("idle")),
     ).toBeNull();
     expect(noteRecordingView(NOTE_ID, "cloud", null, null)).toBeNull();
+  });
+
+  it("says that the note cannot sync, while capture goes on", () => {
+    expect(
+      noteRecordingView(
+        NOTE_ID,
+        "cloud",
+        capture("recording"),
+        upload("note cannot sync"),
+      ),
+    ).toMatchObject({ live: false, noteCannotSync: true });
+    // Nothing is sent after capture, so the window closes.
+    expect(
+      noteRecordingView(NOTE_ID, "cloud", null, upload("note cannot sync")),
+    ).toBeNull();
+    expect(
+      noteRecordingView(NOTE_ID, "cloud", null, upload("waiting for the note"))
+        ?.phase,
+    ).toBe("finishing");
   });
 });

@@ -453,6 +453,7 @@
     "finishing": "Finalizando…",
     "listening": "Escuchando…",
     "noLiveText": "El texto en vivo está en pausa. La grabación continúa.",
+    "noteCannotSync": "Esta nota no se puede sincronizar, así que el texto en vivo está desactivado. La grabación continúa.",
     "pause": "Pausar",
     "resume": "Reanudar",
     "stop": "Detener",

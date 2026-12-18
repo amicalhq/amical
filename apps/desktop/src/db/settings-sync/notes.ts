@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
 import {
@@ -9,11 +9,12 @@ import { deleteViewsOfNote } from "../note-view-rows";
 import {
   notes,
   syncItemState,
+  syncOutbox,
   type Note,
   type NoteSyncPayload,
 } from "../schema";
 import { enqueueLocalMutation, forgetItems } from "./mutations";
-import { isDeletedOnServer, itemWhere } from "./query";
+import { isDeletedOnServer, itemWhere, outboxWhere } from "./query";
 import type { SyncCollectionAdapter, SyncContext, SyncDatabase } from "./types";
 
 /** What sync knows of a note, or of a view of a note. */
@@ -37,6 +38,54 @@ export function findNoteSyncState(
       )
       .get() ?? null
   );
+}
+
+/**
+ * Where a note is on its way to the server of an account. blocked: it cannot
+ * get there now, for example too large or of another account; an edit can fix
+ * some of these.
+ */
+export function noteServerState(
+  database: SyncDatabase,
+  noteId: string,
+  accountId: string,
+): "on_server" | "waiting" | "blocked" {
+  const identity = {
+    scopeType: "user" as const,
+    scopeId: accountId,
+    collection: "note" as const,
+    syncId: noteId,
+  };
+  // Does not read the payloads, which can be long. A push acknowledgement sets
+  // the accepted state, also when a newer edit waits.
+  const accepted = database
+    .select({
+      live: sql<number>`${syncItemState.acceptedPayload} is not null`,
+    })
+    .from(syncItemState)
+    .where(
+      and(itemWhere(identity), isNotNull(syncItemState.acceptedSyncVersion)),
+    )
+    .get();
+  if (accepted?.live) return "on_server";
+  const note = database
+    .select({ accountId: notes.accountId, contentFormat: notes.contentFormat })
+    .from(notes)
+    .where(eq(notes.id, noteId))
+    .get();
+  // A note from before the sign-in gets the account with the next sync.
+  if (
+    !note ||
+    (note.accountId !== null && note.accountId !== accountId) ||
+    note.contentFormat !== "markdown-v1"
+  )
+    return "blocked";
+  const pending = database
+    .select({ reason: syncOutbox.blockedReason })
+    .from(syncOutbox)
+    .where(outboxWhere(identity))
+    .get();
+  return pending?.reason ? "blocked" : "waiting";
 }
 
 export function noteSyncPayload(note: Note): NoteSyncPayload {
