@@ -1112,9 +1112,11 @@
             "contextOverflow": "無法撰寫摘要。部分文字對語言模型來說太長。",
             "modelFailed": "無法撰寫摘要。語言模型因錯誤而停止。",
             "providerFailed": "無法撰寫摘要。語言模型的供應商回傳錯誤。",
-            "noLanguageModel": "無法撰寫摘要。尚未設定語言模型。"
+            "noLanguageModel": "無法撰寫摘要。尚未設定語言模型。",
+            "noTranscript": "無法撰寫摘要。沒有逐字稿文字。"
           },
           "waitingSpeechModel": "尚未設定語音模型。設定後就會製作逐字稿和摘要。",
+          "uploading": "錄音上傳完成後會撰寫摘要。",
           "noLanguageModel": {
             "title": "尚未設定語言模型。",
             "description": "逐字稿已完成。設定語言模型後就會撰寫摘要。",

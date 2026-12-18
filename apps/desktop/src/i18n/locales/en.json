@@ -1109,9 +1109,11 @@
             "contextOverflow": "The summary could not be written. A part of the text is too long for the language model.",
             "modelFailed": "The summary could not be written. The language model stopped with an error.",
             "providerFailed": "The summary could not be written. The provider of the language model gave an error.",
-            "noLanguageModel": "The summary could not be written. No language model is set."
+            "noLanguageModel": "The summary could not be written. No language model is set.",
+            "noTranscript": "The summary could not be written. There is no transcript text."
           },
           "waitingSpeechModel": "No speech model is set. The transcript and the summary are made when you set one.",
+          "uploading": "The summary is written when the recording is uploaded.",
           "noLanguageModel": {
             "title": "No language model is set.",
             "description": "The transcript is ready. The summary is written when you set a language model.",

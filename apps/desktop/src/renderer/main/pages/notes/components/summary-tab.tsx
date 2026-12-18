@@ -47,12 +47,16 @@ type Generation = NonNullable<NoteSummaryState["generation"]>;
 const isCapturing = ({ recording }: Recording) =>
   recording.audioState === "capturing";
 
-// The run failures that have a text of their own.
+// The run failures that have a text of their own; the last three come from
+// the server.
 const FAILURE_TEXTS = {
   context_overflow: "contextOverflow",
   model_failed: "modelFailed",
   provider_failed: "providerFailed",
   no_language_model: "noLanguageModel",
+  too_long: "contextOverflow",
+  llm_failed: "providerFailed",
+  no_transcript: "noTranscript",
 } as const;
 
 type SummaryTabProps = {
@@ -147,9 +151,9 @@ function SummaryView({
   // The run writes over the text, so the text is closed while it goes on.
   const locked = generation?.trigger === "user";
   // With edits, the user says first that the new text can replace them.
-  const replace = (action: (replacesRevision?: number) => void) => {
+  const replace = (action: (replacesRevision: number) => void) => {
     if (view.edited) setReplacing(() => () => action(view.revision));
-    else action();
+    else action(view.revision);
   };
   const copy = async () => {
     const body = window.electronAPI.noteViews.loadBody(view.id);
@@ -472,15 +476,28 @@ function SummaryPlaceholder({
       />
     );
   }
-  if (
-    !producer.ok &&
-    (producer.reason === "not_ready" || producer.reason === "signed_out")
-  ) {
+  if (!producer.ok && producer.reason === "signed_out") {
     return (
       <Placeholder
         title={t("settings.notes.meeting.summary.emptyTitle")}
         description={t("settings.notes.meeting.summary.emptyDescription")}
       />
+    );
+  }
+  if (producer.ok && producer.producer === "cloud") {
+    // The automatic summary starts when the server has all audio.
+    const uploading = recordings.some(
+      ({ recording }) => recording.audioState === "on_device",
+    );
+    return (
+      <Placeholder
+        title={t("settings.notes.meeting.summary.emptyTitle")}
+        description={
+          uploading ? t("settings.notes.meeting.summary.uploading") : undefined
+        }
+      >
+        {!uploading && writeButton}
+      </Placeholder>
     );
   }
   if (outcome("ok")) {

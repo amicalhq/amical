@@ -5,6 +5,7 @@ import {
   listNoteGenerations,
   type GenerationProducer,
 } from "../../../src/db/note-generations";
+import { writeViewRow } from "../../../src/db/note-view-rows";
 import { getNoteView, summaryViewId } from "../../../src/db/note-views";
 import {
   createNote,
@@ -12,6 +13,7 @@ import {
   setNoteTitleIfEmpty,
   updateNote,
 } from "../../../src/db/notes";
+import { updateSettingsSection } from "../../../src/db/app-settings";
 import {
   noteGenerations,
   noteRecordings,
@@ -19,6 +21,8 @@ import {
   noteTranscripts,
   noteTranscriptSegments,
   noteViews,
+  syncItemState,
+  syncOutbox,
 } from "../../../src/db/schema";
 import { pauseSyncSession } from "../../../src/db/sync";
 import { NoteGenerationService } from "../../../src/services/meeting-notes/generation-service";
@@ -55,6 +59,11 @@ class FakeProducer implements NoteResultProducer {
   }
   close(): void {}
 
+  fail(generationId: string): void {
+    endGeneration(generationId, "failed", { errorCode: "llm_failed" });
+    this.report(generationId);
+  }
+
   finish(generationId: string, text: string): void {
     endGeneration(generationId, "done", {
       resultContent: text,
@@ -75,6 +84,7 @@ describe("note generation service", () => {
   let languageModel: NoteLanguageModel["status"];
   let signedIn: boolean;
   const viewBodyChanged = vi.fn();
+  let syncNow: () => void;
   const changed = vi.fn();
 
   beforeEach(async () => {
@@ -86,6 +96,7 @@ describe("note generation service", () => {
     noteId = (await createNote({ title: "" })).id;
     languageModel = "ready";
     signedIn = false;
+    syncNow = () => {};
     viewId = summaryViewId(noteId);
     service = makeService();
     service.on("changed", changed);
@@ -103,6 +114,7 @@ describe("note generation service", () => {
       },
       viewBodyChanged,
       setNoteTitleIfEmpty,
+      syncNow: async () => syncNow(),
     });
   afterEach(async () => {
     store.close();
@@ -192,11 +204,11 @@ describe("note generation service", () => {
       expect(await choice()).toBe("local");
     });
 
-    it("no run yet, when the server has every recording", async () => {
+    it("cloud when every recording goes to the server; no run before it has the audio", async () => {
       addRecording("rec_a", { state: "running" }, "cloud");
       expect(await choice()).toBe("signed_out");
       signedIn = true;
-      expect(await choice()).toBe("not_ready");
+      expect(await choice()).toBe("cloud");
       expect(runs()).toEqual([]);
     });
 
@@ -275,6 +287,199 @@ describe("note generation service", () => {
     local.finish(local.runs[0]!, "Summary one\n");
     expect(service.stateForNote(noteId).view).not.toBeNull();
     expect((await getNoteById(noteId))?.title).toBe("Weekly");
+  });
+
+  describe("cloud summaries", () => {
+    const ACCOUNT = "acct_a";
+    const viewIdentity = () => ({
+      scopeType: "user" as const,
+      scopeId: ACCOUNT,
+      collection: "note_view" as const,
+      syncId: viewId,
+    });
+    beforeEach(async () => {
+      signedIn = true;
+      await updateSettingsSection("auth", {
+        isAuthenticated: true,
+        idToken: null,
+        accessToken: null,
+        refreshToken: null,
+        expiresAt: null,
+        userInfo: { sub: ACCOUNT },
+      });
+      database.db.update(notes).set({ accountId: ACCOUNT }).run();
+    });
+    const uploaded = (id: string) =>
+      database.db
+        .update(noteRecordings)
+        .set({ audioState: "sent" })
+        .where(eq(noteRecordings.id, id))
+        .run();
+    /** The view as the server wrote it, with the text of a run. */
+    const serverView = (generationId: string, content: string) =>
+      writeViewRow(database.db, {
+        id: viewId,
+        accountId: ACCOUNT,
+        language: "auto",
+        ...viewTextColumns(content),
+        generationId,
+        createdAt: 1,
+      });
+
+    it("asks once for the automatic run after the server has the audio", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      await service.reconcile(noteId);
+      expect(cloud.runs).toEqual([]);
+
+      uploaded("rec_a");
+      await service.reconcile(noteId);
+      await service.reconcile(noteId);
+      expect(runs()).toEqual([
+        { trigger: "auto", state: "queued", read: ["rec_a"] },
+      ]);
+      expect(cloud.runs).toHaveLength(1);
+
+      cloud.finish(cloud.runs[0]!, "Cloud summary\n");
+      // The server writes the view; the app writes nothing.
+      expect(getNoteView(viewId)).toBeNull();
+      expect(viewBodyChanged).not.toHaveBeenCalled();
+      expect((await getNoteById(noteId))?.title).toBe("Design sync");
+
+      // The text of the server is not an edit while it is the text of the run.
+      serverView(cloud.runs[0]!, "Cloud summary\n");
+      expect(service.stateForNote(noteId).view?.edited).toBe(false);
+      serverView(cloud.runs[0]!, "Cloud summary, edited\n");
+      expect(service.stateForNote(noteId).view?.edited).toBe(true);
+
+      // One automatic run for each recording.
+      await service.reconcile(noteId);
+      expect(cloud.runs).toHaveLength(1);
+    });
+
+    it("a text of the server from a run that this device did not ask for counts as edited", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      serverView("run-of-another-device", "Cloud summary\n");
+      expect(service.stateForNote(noteId).view?.edited).toBe(true);
+    });
+
+    it("Regenerate sends the version of the summary that the user sees", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      serverView("run-1", "Cloud summary\n");
+      database.db
+        .insert(syncItemState)
+        .values({ ...viewIdentity(), acceptedSyncVersion: 7 })
+        .run();
+      await service.requestGeneration({ noteId, language: "de" });
+      expect(cloud.runs).toHaveLength(1);
+      expect(listNoteGenerations(noteId).at(-1)).toMatchObject({
+        producer: "cloud",
+        trigger: "user",
+        language: "de",
+        replacesSyncVersion: 7,
+      });
+
+      // The edited text that the user agreed to replace changed since.
+      await expect(
+        service.requestGeneration({
+          noteId,
+          language: "de",
+          replacesRevision: 0,
+        }),
+      ).rejects.toThrow("changed");
+    });
+
+    it("Regenerate stops when the upload brings a text that the user did not see", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      serverView("run-1", "Cloud summary\n");
+      const { revision } = getNoteView(viewId)!;
+      database.db
+        .insert(syncOutbox)
+        .values({
+          ...viewIdentity(),
+          desiredPayload: null,
+          desiredSequence: 1,
+        })
+        .run();
+      // The server merges the waiting edit with one of another device.
+      syncNow = () => {
+        database.db.delete(syncOutbox).run();
+        serverView("run-1", "Edited on another device\n");
+      };
+      await expect(
+        service.requestGeneration({
+          noteId,
+          language: "auto",
+          replacesRevision: revision,
+        }),
+      ).rejects.toThrow("changed");
+      expect(cloud.runs).toEqual([]);
+    });
+
+    it("a run of the user leaves a recording that still uploads to its automatic run", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      addRecording("rec_b", { state: "running" }, "cloud");
+      uploaded("rec_a");
+      await service.reconcile(noteId);
+      cloud.finish(cloud.runs[0]!, "Cloud summary\n");
+
+      await service.requestGeneration({ noteId, language: "auto" });
+      expect(runs().at(-1)).toMatchObject({ trigger: "user", read: ["rec_a"] });
+      cloud.finish(cloud.runs[1]!, "Cloud summary 2\n");
+
+      uploaded("rec_b");
+      await service.reconcile(noteId);
+      expect(runs().at(-1)).toMatchObject({ trigger: "auto", read: ["rec_b"] });
+    });
+
+    it("starts the automatic run of the next recording when a run fails", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      addRecording("rec_b", { state: "running" }, "cloud");
+      uploaded("rec_a");
+      await service.reconcile(noteId);
+      // rec_b is sent while the run of rec_a goes on.
+      uploaded("rec_b");
+      await service.reconcile(noteId);
+      expect(cloud.runs).toHaveLength(1);
+      cloud.fail(cloud.runs[0]!);
+      expect(runs().at(-1)).toMatchObject({
+        trigger: "auto",
+        state: "queued",
+        read: ["rec_b"],
+      });
+    });
+
+    it("Regenerate during an automatic run starts no automatic run beside it", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      addRecording("rec_b", { state: "running" }, "cloud");
+      uploaded("rec_a");
+      await service.reconcile(noteId);
+      uploaded("rec_b");
+      await service.reconcile(noteId);
+      await service.requestGeneration({ noteId, language: "de" });
+      expect(cloud.cancels).toEqual([cloud.runs[0]]);
+      expect(
+        listNoteGenerations(noteId)
+          .filter(({ state }) => state === "queued")
+          .map(({ trigger }) => trigger),
+      ).toEqual(["user"]);
+    });
+
+    it("Regenerate first uploads the edits of the summary", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      serverView("run-1", "Cloud summary\n");
+      database.db
+        .insert(syncOutbox)
+        .values({
+          ...viewIdentity(),
+          desiredPayload: null,
+          desiredSequence: 1,
+        })
+        .run();
+      await expect(
+        service.requestGeneration({ noteId, language: "auto" }),
+      ).rejects.toThrow("not synced");
+      expect(cloud.runs).toEqual([]);
+    });
   });
 
   it("starts no automatic run after Delete summary, also for a new recording", async () => {
