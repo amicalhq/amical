@@ -19,6 +19,8 @@ export interface NoteRecordingView {
   tracks: { track: NoteTrack; level: number }[];
   /** False while no live text can come. Capture does not depend on it. */
   live: boolean;
+  /** The note cannot reach the server, so the recording stays on the device. */
+  noteCannotSync: boolean;
   segments: TranscriptSegment[];
   partials: { track: NoteTrack; text: string }[];
 }
@@ -32,6 +34,7 @@ export function noteRecordingView(
 ): NoteRecordingView | null {
   const active = capture && capture.state !== "stopped" ? capture : null;
   const sending =
+    upload?.state === "waiting for the note" ||
     upload?.state === "waiting to open" ||
     upload?.state === "opening" ||
     upload?.state === "open";
@@ -48,6 +51,7 @@ export function noteRecordingView(
     elapsedMs: Math.max(0, ...tracks.map(({ capturedMs }) => capturedMs)),
     tracks: tracks.map(({ track, level }) => ({ track, level })),
     live: upload?.state === "open",
+    noteCannotSync: upload?.state === "note cannot sync",
     segments: upload?.segments.slice(-VIEW_SEGMENTS) ?? [],
     partials: upload?.partials ?? [],
   };

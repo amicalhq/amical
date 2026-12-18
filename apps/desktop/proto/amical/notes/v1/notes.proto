@@ -67,7 +67,8 @@ enum Track {
 
 enum ErrorReason {
   ERROR_REASON_UNSPECIFIED = 0;
-  // PERMISSION_DENIED. Keep the files; retry when the user changes.
+  // PERMISSION_DENIED. The recording, or the note of a new recording, belongs to
+  // another user. Keep the files; retry when the user changes.
   ERROR_REASON_NOTE_ACCESS_DENIED = 1;
   // FAILED_PRECONDITION. Delete the files; do not open the recording again. The
   // server remembers deleted recording IDs, so that a late stream does not create
@@ -76,9 +77,11 @@ enum ErrorReason {
   // INVALID_ARGUMENT. A client bug. Keep the files, report it, retry hourly.
   ERROR_REASON_INVALID_REQUEST = 3;
   // FAILED_PRECONDITION. The first StreamOpen of a new recording names a note that
-  // is deleted. Keep the files and ask the user: Keep (restore the note, then open
-  // the recording again) or Discard (delete the files).
+  // the user deleted. Delete the files; do not open the recording again.
   ERROR_REASON_PARENT_NOTE_DELETED = 4;
+  // FAILED_PRECONDITION. The first StreamOpen of a new recording names a note that
+  // the server does not have. Keep the files; sync the note, then open again.
+  ERROR_REASON_NOTE_NOT_FOUND = 5;
 }
 
 // ---------------------------------------------------------------------------

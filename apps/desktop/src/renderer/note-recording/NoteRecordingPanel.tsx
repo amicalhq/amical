@@ -148,7 +148,11 @@ export function NoteRecordingPanel({
         {liveTextStopped && phase === "recording" && (
           <p className="flex shrink-0 items-center gap-1.5 text-amber-300/90">
             <WifiOff className="size-3.5 shrink-0" />
-            <span className="min-w-0">{t("noteRecording.noLiveText")}</span>
+            <span className="min-w-0">
+              {view.noteCannotSync
+                ? t("noteRecording.noteCannotSync")
+                : t("noteRecording.noLiveText")}
+            </span>
           </p>
         )}
       </div>

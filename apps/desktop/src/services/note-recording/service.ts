@@ -37,6 +37,7 @@ import {
 } from "../auth-service";
 import { resolveRecordingMode } from "../meeting-notes/recording-mode";
 import NotesService from "../notes-service";
+import { waitForNoteOnServer } from "../notes/note-on-server";
 import { loadDictationContext } from "../transcription/load-dictation-context";
 import { openAudioCapture, type OpenCapture } from "./capture-process";
 import {
@@ -99,6 +100,7 @@ export interface NoteRecordingServiceOptions {
   openCapture: OpenCapture;
   timings: NoteUploadTimings;
   transcript: NoteUploadDeps["transcript"];
+  noteOnServer: NoteUploadDeps["noteOnServer"];
 }
 
 /** The upload of a cloud recording. A local recording has none. */
@@ -215,6 +217,11 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         openCapture: openAudioCapture,
         timings: NOTE_UPLOAD_TIMINGS,
         transcript,
+        noteOnServer: (noteId, userId, onBlocked) =>
+          waitForNoteOnServer(noteId, userId, {
+            wake: () => syncService.wake(),
+            onBlocked,
+          }),
       });
 
       const notesService = NotesService.getInstance();
@@ -546,7 +553,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   }
 
   private addEntry(files: RecordingFiles): Entry {
-    const { auth, client, timings, transcript } = this.options;
+    const { auth, client, timings, transcript, noteOnServer } = this.options;
     const entry: Entry = {
       files,
       upload: new NoteUpload(files, {
@@ -554,6 +561,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         client,
         timings,
         transcript,
+        noteOnServer,
         gate: this.gate,
       }),
       fiber: null,

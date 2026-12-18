@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { status as grpcStatus } from "@grpc/grpc-js";
+import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   Harness,
@@ -708,6 +709,46 @@ describe("note upload", () => {
     await recording.capture(WINDOW_MS);
     await finish(recording);
     expect(server.streams).toHaveLength(2);
+  });
+
+  it("opens the first stream only when the server has the note", async () => {
+    const server = await setup();
+    const recording = harness.record();
+    let onServer = false;
+    const waits: string[] = [];
+    harness.noteOnServer = (noteId, userId, onBlocked) =>
+      Effect.gen(function* () {
+        waits.push(`${noteId} ${userId}`);
+        onBlocked(true);
+        while (!onServer) yield* Effect.sleep(5);
+      });
+    recording.startUpload();
+    await recording.capture(WINDOW_MS, 10);
+    expect(server.streams).toEqual([]);
+    expect(recording.upload.status().state).toBe("note cannot sync");
+    // Capture goes on, and the audio is there for the stream.
+    onServer = true;
+    await until(() => recording.upload.status().state === "open", "open");
+    // A recording that the server has opened needs no check.
+    server.lastStream.fail(grpcStatus.UNAVAILABLE);
+    await finish(recording);
+    expect(waits).toEqual([`${testSpec().noteId} ${recording.files.userId}`]);
+  });
+
+  it("NOTE_NOT_FOUND waits for the note again, and opens again", async () => {
+    const server = await setup();
+    const recording = harness.record();
+    let waits = 0;
+    harness.noteOnServer = () => Effect.sync(() => void waits++);
+    server.openAnswers.push({
+      code: grpcStatus.FAILED_PRECONDITION,
+      reason: "NOTE_NOT_FOUND",
+    });
+    recording.startUpload();
+    await recording.capture(WINDOW_MS);
+    await finish(recording);
+    expect(server.streams).toHaveLength(2);
+    expect(waits).toBe(2);
   });
 
   it("UNAUTHENTICATED refreshes the token first", async () => {

@@ -82,7 +82,7 @@ describe("note recording service", () => {
   });
 
   const makeService = (options: Partial<NoteRecordingServiceOptions> = {}) => {
-    const { client, timings } = harness.deps();
+    const { client, timings, noteOnServer } = harness.deps();
     const service = new NoteRecordingService({
       isLocalEnabled: () => enabled,
       isCloudEnabled: () => enabled,
@@ -99,6 +99,7 @@ describe("note recording service", () => {
       chooseMode: Effect.succeed("dual"),
       openCapture: capture.open,
       transcript: transcripts,
+      noteOnServer,
       ...options,
     });
     services.push(service);

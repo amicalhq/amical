@@ -9,6 +9,7 @@ import { deleteViewsOfNote } from "../note-view-rows";
 import {
   notes,
   syncItemState,
+  syncOutbox,
   type Note,
   type NoteSyncPayload,
 } from "../schema";
@@ -57,6 +58,46 @@ export const isNoteKnownToServer = (
         syncId: noteId,
       }) !== null,
   );
+
+/**
+ * Where a note is on its way to the server of an account. blocked: it cannot
+ * get there now, for example too large or of another account; an edit can fix
+ * some of these.
+ */
+export function noteServerState(
+  database: SyncDatabase,
+  noteId: string,
+  accountId: string,
+): "on_server" | "waiting" | "blocked" {
+  const note = database
+    .select({ accountId: notes.accountId, contentFormat: notes.contentFormat })
+    .from(notes)
+    .where(eq(notes.id, noteId))
+    .get();
+  // A note from before the sign-in gets the account with the next sync.
+  if (
+    !note ||
+    (note.accountId !== null && note.accountId !== accountId) ||
+    note.contentFormat !== "markdown-v1"
+  )
+    return "blocked";
+  // A note that the server deleted is not here.
+  if (isNoteKnownToServer(database, accountId, noteId)) return "on_server";
+  const refused = database
+    .select({ syncId: syncOutbox.syncId })
+    .from(syncOutbox)
+    .where(
+      and(
+        eq(syncOutbox.scopeType, "user"),
+        eq(syncOutbox.scopeId, accountId),
+        inArray(syncOutbox.collection, ["note", "note_v2"]),
+        eq(syncOutbox.syncId, noteId),
+        isNotNull(syncOutbox.blockedReason),
+      ),
+    )
+    .get();
+  return refused ? "blocked" : "waiting";
+}
 
 /** The views go with their note, and the server does not report it. */
 export function deleteNoteViews(
