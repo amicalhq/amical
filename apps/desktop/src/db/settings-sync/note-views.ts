@@ -4,7 +4,7 @@ import {
   type NoteViewPayload,
 } from "@amical/api-contracts/apps/v1";
 import { logger } from "../../main/logger";
-import { isEditedText, lastWrittenRun } from "../note-generations";
+import { isEditedText, runOfText } from "../note-generations";
 import { writeViewRow } from "../note-view-rows";
 import {
   noteGenerations,
@@ -149,7 +149,7 @@ export const noteViewAdapter: SyncCollectionAdapter<"note_view"> = {
       return;
     }
 
-    const run = lastWrittenRun(syncId, database);
+    const run = runOfText(syncId, lost.generationId, database);
     const isEdited = isEditedText(run, lost.body.content);
     if (remote) {
       // An AI text that nobody edited can be written again.

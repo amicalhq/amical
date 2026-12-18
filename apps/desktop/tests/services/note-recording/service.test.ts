@@ -169,6 +169,8 @@ describe("note recording service", () => {
   it("records into a note, uploads live, and deletes the files when they are secured", async () => {
     await setAccount(ALICE);
     const service = makeService();
+    const sent: unknown[] = [];
+    service.on("audio-sent", (recording) => sent.push(recording));
     service.setUser(ALICE);
     const noteId = await newNote();
     const recordingId = await start(service, noteId);
@@ -201,6 +203,9 @@ describe("note recording service", () => {
     });
     await halfClosed();
     expectServerHas(recordingId, pcm);
+    // The automatic summary can start; the files stay until audio_secured.
+    await until(() => row(recordingId)?.audioState === "sent", "sent row");
+    expect(sent).toEqual([{ recordingId, noteId }]);
     expect(server.streams[0]!.open.spec).toMatchObject({
       recordingId,
       noteId,
@@ -811,13 +816,17 @@ describe("note recording service", () => {
     leave("rec_gone", "nt_gone", localMode(ALICE));
     leave("rec_other", "nt_gone", localMode(BOB));
     leave("rec_cloud", "nt_gone", cloudMode(ALICE));
-    // The app ended during capture.
+    // The app ended during capture; one after its upload was done.
     leave("rec_crashed", noteId, localMode(ALICE), false);
+    leave("rec_sent_crashed", noteId, cloudMode(ALICE), false);
     database.db
       .insert(noteRecordings)
       .values([
         indexRow("rec_crashed", "capturing"),
         indexRow("rec_lost", "on_device"),
+        // The server has all audio of these.
+        { ...indexRow("rec_sent", "sent"), processing: "cloud" },
+        { ...indexRow("rec_sent_crashed", "sent"), processing: "cloud" },
       ])
       .run();
 
@@ -837,6 +846,8 @@ describe("note recording service", () => {
         tracks: ["mic"],
         audioState: "on_device",
       },
+      { id: "rec_sent", audioState: "sent" },
+      { id: "rec_sent_crashed", audioState: "sent", durationMs: 1440 },
     ]);
     await until(() => !fs.existsSync(dir("rec_gone")), "deleted folder");
     for (const kept of ["rec_note", "rec_other", "rec_cloud", "rec_crashed"]) {
@@ -845,17 +856,20 @@ describe("note recording service", () => {
     expect(fs.statSync(path.join(dir("rec_crashed"), "mic.pcm")).size).toBe(
       aligned,
     );
-    // Only the cloud folder is uploaded, by the upload rule.
+    // Only the cloud folders are uploaded, by the upload rule.
     expect(
-      service.status().recordings.map(({ recordingId }) => recordingId),
-    ).toEqual(["rec_cloud"]);
+      service
+        .status()
+        .recordings.map(({ recordingId }) => recordingId)
+        .sort(),
+    ).toEqual(["rec_cloud", "rec_sent_crashed"]);
     await until(
-      () => harness.server.streams.length > 0,
-      "stream of the cloud folder",
+      () => harness.server.streams.length > 1,
+      "streams of the cloud folders",
     );
     expect(
-      harness.server.streams.map(({ open }) => open.spec.recordingId),
-    ).toEqual(["rec_cloud"]);
+      harness.server.streams.map(({ open }) => open.spec.recordingId).sort(),
+    ).toEqual(["rec_cloud", "rec_sent_crashed"]);
   });
 
   it("at load, deletes the audio that was kept long enough, of every owner", async () => {

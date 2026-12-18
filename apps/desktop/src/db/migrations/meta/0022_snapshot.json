@@ -445,6 +445,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "replaces_sync_version": {
+          "name": "replaces_sync_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "language": {
           "name": "language",
           "type": "text",

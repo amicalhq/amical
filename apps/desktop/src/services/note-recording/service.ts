@@ -8,6 +8,7 @@ import {
   insertNoteRecording,
   listNoteRecordingsWithDueAudio,
   listRemovedNoteRecordings,
+  markNoteRecordingSent,
   setNoteRecordingAudioDeleted,
   setNoteRecordingAudioState,
   setNoteRecordingCaptureEnded,
@@ -40,6 +41,7 @@ import NotesService from "../notes-service";
 import { waitForNoteOnServer } from "../notes/note-on-server";
 import { loadDictationContext } from "../transcription/load-dictation-context";
 import { openAudioCapture, type OpenCapture } from "./capture-process";
+import { notesEndpoint } from "./endpoint";
 import {
   NOTE_UPLOAD_TIMINGS,
   NoteUpload,
@@ -64,18 +66,12 @@ import {
 } from "./types";
 import { UploadGate } from "./upload-gate";
 
-const DEV_ENDPOINT = "http://localhost:5003";
 const NOTE_MISSING = "The note does not exist.";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // The audio of a local recording stays this long after capture; when its
 // transcript is final, the transcription service gives it a nearer date.
 const AUDIO_KEPT_WITHOUT_TRANSCRIPT_MS = 30 * DAY_MS;
-
-const endpointFromEnvironment = (): string =>
-  process.env.NOTES_ENDPOINT ||
-  __BUNDLED_NOTES_ENDPOINT ||
-  (app.isPackaged ? "" : DEV_ENDPOINT);
 
 /** A recording could not start; the message is for the user. */
 export class NoteRecordingFailed extends Data.TaggedError(
@@ -126,6 +122,8 @@ export interface NoteRecordingRef {
 interface NoteRecordingEvents {
   "recording-started": [NoteRecordingRef];
   "capture-ended": [NoteRecordingRef & { processing: RecordingProcessing }];
+  /** The server has all audio of a cloud recording; also in later runs. */
+  "audio-sent": [NoteRecordingRef];
   /** The note was deleted; the recording and its audio are deleted. */
   "recording-removed": [NoteRecordingRef];
   /** The audio of a local recording was kept long enough and is deleted. */
@@ -138,6 +136,7 @@ interface NoteRecordingEvents {
 export const NOTE_RECORDING_CHANGE_EVENTS = [
   "recording-started",
   "capture-ended",
+  "audio-sent",
   "recording-removed",
   "audio-deleted",
 ] as const;
@@ -194,17 +193,16 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
           true;
       const service = new NoteRecordingService({
         isLocalEnabled,
-        isCloudEnabled: () =>
-          isLocalEnabled() && endpointFromEnvironment() !== "",
+        isCloudEnabled: () => isLocalEnabled() && notesEndpoint() !== "",
         cloudSpeechSelected: Effect.promise(async () =>
           isAmicalCloudSelectionValue(
             await settingsService.getDefaultSpeechModel(),
           ),
         ),
-        auth: makeUploadAuth(authService),
+        auth: makeNoteAuth(authService),
         rootDir: noteRecordingsDir(),
         client: () => ({
-          endpoint: endpointFromEnvironment(),
+          endpoint: notesEndpoint(),
           userAgent: getUserAgent(),
           clientInfo: getAmicalClientInfo(),
         }),
@@ -497,8 +495,9 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         files.close();
         continue;
       }
-      // The app ended during capture; loadAll has ended the capture.
-      if (row?.audioState === "capturing") {
+      // The app ended during capture, maybe after the upload; loadAll has
+      // ended the capture.
+      if (row && row.durationMs === null) {
         setNoteRecordingCaptureEnded(row.id, captureEnded(files));
       }
       // Without a note, a folder stays only for another owner or for the
@@ -514,6 +513,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       else files.close();
     }
     for (const row of rows.values()) {
+      // A sent recording is on the server also without its files.
       const onDevice =
         row.audioState === "capturing" || row.audioState === "on_device";
       if (onDevice && !RecordingFiles.exists(rootDir, row.id)) {
@@ -562,6 +562,10 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         timings,
         transcript,
         noteOnServer,
+        onAudioSent: (recordingId) => {
+          if (markNoteRecordingSent(recordingId))
+            this.emit("audio-sent", { recordingId, noteId: files.spec.noteId });
+        },
         gate: this.gate,
       }),
       fiber: null,
@@ -641,7 +645,7 @@ const captureEnded = (files: RecordingFiles) => ({
 const durationMs = ({ captureEndBytes }: RecordingFiles): number | null =>
   captureEndBytes === null ? null : captureEndBytes / PCM_BYTES_PER_MS;
 
-function makeUploadAuth(authService: AuthService): NoteUploadAuth {
+export function makeNoteAuth(authService: AuthService): NoteUploadAuth {
   return {
     token: (userId) =>
       authService.refreshTokenIfNeeded().pipe(

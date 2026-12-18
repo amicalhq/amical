@@ -77,13 +77,38 @@ export const lastWrittenRun = (
         // The index is on the note.
         eq(noteGenerations.noteId, parseNoteViewSyncId(viewId).noteId),
         eq(noteGenerations.viewId, viewId),
+        eq(noteGenerations.producer, "local"),
         isNotNull(noteGenerations.appliedAtMs),
         isNotNull(noteGenerations.resultContent),
       ),
     )
     .get();
 
-/** run: the last one that wrote the view. No run counts as edited: the safe side. */
+/**
+ * The run whose text a view has, when this device knows that text. A text of
+ * the server names its run; this device knows the text of a run that it asked
+ * for. A text without a run is one that this device wrote.
+ */
+export const runOfText = (
+  viewId: string,
+  generationId: string | null,
+  database: SyncDatabase = db,
+): NoteGeneration | undefined =>
+  generationId === null
+    ? lastWrittenRun(viewId, database)
+    : database
+        .select()
+        .from(noteGenerations)
+        .where(
+          and(
+            eq(noteGenerations.id, generationId),
+            eq(noteGenerations.producer, "cloud"),
+            isNotNull(noteGenerations.resultContent),
+          ),
+        )
+        .get();
+
+/** run: the one whose text the view has. No run counts as edited: the safe side. */
 export const isEditedText = (
   run: NoteGeneration | undefined,
   content: string,
@@ -138,6 +163,14 @@ export function updateOpenGeneration(
     .returning({ id: noteGenerations.id })
     .all();
   return changed.length > 0;
+}
+
+/** A cloud result that this device has handled: title, and a pull of the view. */
+export function markRunHandled(id: string): void {
+  db.update(noteGenerations)
+    .set({ appliedAtMs: Date.now() })
+    .where(eq(noteGenerations.id, id))
+    .run();
 }
 
 /**

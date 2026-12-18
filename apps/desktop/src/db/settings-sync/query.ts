@@ -69,6 +69,17 @@ export function waitingChange(
   return pending.isDelete ? "delete" : "edit";
 }
 
+/** The version of the last state of the item that the server sent. */
+export const acceptedSyncVersion = (
+  database: SyncDatabase,
+  identity: SyncItemIdentity,
+): number | null =>
+  database
+    .select({ version: syncItemState.acceptedSyncVersion })
+    .from(syncItemState)
+    .where(itemWhere(identity))
+    .get()?.version ?? null;
+
 /** The last state that the server sent of the item is a delete. */
 export const isDeletedOnServer = (
   database: SyncDatabase,

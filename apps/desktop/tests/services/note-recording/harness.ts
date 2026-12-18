@@ -112,6 +112,8 @@ export class Harness {
   token: string | null = "token-1";
   /** The server has every note, unless a test says otherwise. */
   noteOnServer: NoteOnServer = () => Effect.void;
+  /** The recordings whose audio the server has, in call order. */
+  readonly audioSent: string[] = [];
 
   private constructor(readonly server: FakeNoteServer) {
     this.proxy = new ChaosProxy(() => server.port);
@@ -130,6 +132,7 @@ export class Harness {
   deps(timings: Partial<NoteUploadTimings> = {}): NoteUploadDeps {
     return {
       noteOnServer: (...args) => this.noteOnServer(...args),
+      onAudioSent: (recordingId) => this.audioSent.push(recordingId),
       client: () => ({
         endpoint: `http://127.0.0.1:${this.proxy.port}`,
         userAgent: "test-agent",

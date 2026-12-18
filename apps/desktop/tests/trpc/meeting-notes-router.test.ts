@@ -39,6 +39,8 @@ describe("meetingNotesRouter", () => {
       }),
       viewBodyChanged: () => {},
       setNoteTitleIfEmpty: () => {},
+      pullNow: () => {},
+      flushSync: async () => {},
     });
     noteId = (await createNote({ title: "Meeting" })).id;
   });

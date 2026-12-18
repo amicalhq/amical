@@ -7,7 +7,7 @@ import {
   type NoteViewPayload,
 } from "@amical/api-contracts/apps/v1";
 import { db } from "./index";
-import { isEditedText, lastWrittenRun } from "./note-generations";
+import { isEditedText, lastWrittenRun, runOfText } from "./note-generations";
 import { writeViewRow } from "./note-view-rows";
 import {
   noteGenerations,
@@ -22,7 +22,11 @@ import {
   recordNoteViewMutation,
 } from "./settings-sync/note-views";
 import { findNoteSyncState } from "./settings-sync/notes";
-import { isDeletedInSync, waitingChange } from "./settings-sync/query";
+import {
+  acceptedSyncVersion,
+  isDeletedInSync,
+  waitingChange,
+} from "./settings-sync/query";
 import type { SyncDatabase, SyncItemIdentity } from "./settings-sync/types";
 import {
   noteOwnerAccountId,
@@ -54,12 +58,31 @@ export function userChangeOf(
   database: SyncDatabase = db,
 ): "edited" | "deleted" | null {
   const view = viewRow(viewId, database);
+  if (view) {
+    const run = runOfText(viewId, view.generationId, database);
+    return isEditedText(run, view.content) ? "edited" : null;
+  }
   const run = lastWrittenRun(viewId, database);
-  if (view) return isEditedText(run, view.content) ? "edited" : null;
   const identity = syncIdentity("note_view", viewId);
   return run || (identity && isDeletedInSync(database, identity))
     ? "deleted"
     : null;
+}
+
+/**
+ * The version that the server has of a view of the signed-in user, also of a
+ * delete; null when it has none. waiting: a change of this device is not
+ * uploaded yet. Null without a signed-in user.
+ */
+export function serverViewState(
+  viewId: string,
+): { version: number | null; waiting: boolean } | null {
+  const identity = syncIdentity("note_view", viewId);
+  if (!identity) return null;
+  return {
+    version: acceptedSyncVersion(db, identity),
+    waiting: waitingChange(db, identity) !== null,
+  };
 }
 
 /** A view that this app cannot write, for example of a newer app version. */

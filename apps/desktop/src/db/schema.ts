@@ -528,8 +528,8 @@ export const noteRecordings = sqliteTable(
     tracks: text("tracks", { mode: "json" })
       .$type<("mic" | "system")[]>()
       .notNull(),
-    // "capturing" | "on_device" | "uploaded" | "deleted" | "removed"; open
-    // text. removed: the note was deleted, and the audio is to be deleted.
+    // "capturing" | "on_device" | "sent" | "uploaded" | "deleted" | "removed";
+    // open text. removed: the note was deleted, and the audio is to be deleted.
     audioState: text("audio_state").notNull(),
     // When the audio of a local recording is deleted from the device.
     audioDeleteAfterMs: integer("audio_delete_after_ms"),
@@ -608,6 +608,8 @@ export const noteGenerations = sqliteTable(
     trigger: text("trigger").notNull(),
     // The revision of the edited view that the user agreed to replace.
     replacesRevision: integer("replaces_revision"),
+    // Cloud run of the user: the sync version of the view that it replaces.
+    replacesSyncVersion: integer("replaces_sync_version"),
     // Requested: BCP 47, or "auto".
     language: text("language").notNull(),
     inputs: text("inputs", { mode: "json" })
