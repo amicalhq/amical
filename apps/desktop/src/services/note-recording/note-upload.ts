@@ -59,6 +59,8 @@ export type NoteOnServer = (
 export interface NoteUploadDeps {
   readonly client: () => NoteClientOptions;
   readonly noteOnServer: NoteOnServer;
+  /** The server has all audio of the recording; called again in later runs. */
+  readonly onAudioSent: (recordingId: string) => void;
   readonly auth: NoteUploadAuth;
   readonly gate: UploadGate;
   readonly timings: NoteUploadTimings;
@@ -177,12 +179,15 @@ export class NoteUpload {
 
   private upload(): Effect.Effect<NoteUploadResult> {
     return Effect.gen({ self: this }, function* () {
+      let secured = false;
       if (!this.files.uploaded) {
         const result = yield* this.streamUntilUploaded();
-        if (result !== "uploaded") return result;
-        this.files.markUploaded();
+        if (result === "deleted" || result === "denied") return result;
+        if (result === "uploaded") this.files.markUploaded();
+        secured = result === "secured";
       }
-      return yield* this.pollUntilSecured();
+      this.deps.onAudioSent(this.files.recordingId);
+      return secured ? "secured" : yield* this.pollUntilSecured();
     });
   }
 

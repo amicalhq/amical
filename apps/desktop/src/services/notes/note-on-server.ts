@@ -22,7 +22,8 @@ export interface NoteOnServerOptions {
 
 /**
  * Ends when the server has the note in this account, for features that need
- * it there first, for example a recording. It asks sync to upload the note at
+ * it there first, for example a recording. It also ends when only the server
+ * can say more: for a note that is deleted there, or not on this device. It asks sync to upload the note at
  * once, and again with backoff while it waits: offline, a server error, or
  * note sync paused. A note that cannot reach the server costs no network
  * calls; it is checked again from time to time, because an edit can fix it.
@@ -38,7 +39,7 @@ export function waitForNoteOnServer(
     let nextWakeAt = 0;
     while (true) {
       const state = noteServerState(db, noteId, accountId);
-      if (state === "on_server") return;
+      if (state === "ready") return;
       onBlocked(state === "blocked");
       if (state === "blocked") {
         yield* Effect.sleep(timings.blockedCheckMs);

@@ -46,6 +46,8 @@ describe("note upload", () => {
     );
     // Nothing deletes the files before audio_secured.
     await until(() => server.statusCalls.length >= 2, "status calls");
+    // The automatic summary can start.
+    expect(harness.audioSent).toEqual([recording.id]);
     expect(fs.existsSync(recording.files.dir)).toBe(true);
     const { length } = server.streams;
     server.recording(recording.id).secured = true;
@@ -733,6 +735,18 @@ describe("note upload", () => {
     server.lastStream.fail(grpcStatus.UNAVAILABLE);
     await finish(recording);
     expect(waits).toEqual([`${testSpec().noteId} ${recording.files.userId}`]);
+  });
+
+  it("counts audio that the server secured at a new open as sent", async () => {
+    const server = await setup();
+    const recording = harness.record();
+    recording.startUpload();
+    await recording.capture(WINDOW_MS, 10);
+    await until(() => server.streams.length === 1, "stream");
+    server.recording(recording.id).secured = true;
+    server.lastStream.fail(grpcStatus.UNAVAILABLE);
+    expect(await recording.result()).toBe("secured");
+    expect(harness.audioSent).toEqual([recording.id]);
   });
 
   it("NOTE_NOT_FOUND waits for the note again, and opens again", async () => {

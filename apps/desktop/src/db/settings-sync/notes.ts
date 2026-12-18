@@ -60,29 +60,30 @@ export const isNoteKnownToServer = (
   );
 
 /**
- * Where a note is on its way to the server of an account. blocked: it cannot
- * get there now, for example too large or of another account; an edit can fix
- * some of these.
+ * Where a note is on its way to the server of an account. ready: the server
+ * has it, or only the server can say more, because the note is not on this
+ * device. blocked: it cannot get there now, for example too large or of another
+ * account; an edit can fix some of these.
  */
 export function noteServerState(
   database: SyncDatabase,
   noteId: string,
   accountId: string,
-): "on_server" | "waiting" | "blocked" {
+): "ready" | "waiting" | "blocked" {
   const note = database
     .select({ accountId: notes.accountId, contentFormat: notes.contentFormat })
     .from(notes)
     .where(eq(notes.id, noteId))
     .get();
+  if (!note) return "ready";
   // A note from before the sign-in gets the account with the next sync.
   if (
-    !note ||
     (note.accountId !== null && note.accountId !== accountId) ||
     note.contentFormat !== "markdown-v1"
   )
     return "blocked";
   // A note that the server deleted is not here.
-  if (isNoteKnownToServer(database, accountId, noteId)) return "on_server";
+  if (isNoteKnownToServer(database, accountId, noteId)) return "ready";
   const refused = database
     .select({ syncId: syncOutbox.syncId })
     .from(syncOutbox)

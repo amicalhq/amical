@@ -8,7 +8,7 @@ import {
 import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { NOTE_SKILL_IDS, noteViewSyncId } from "@amical/api-contracts/apps/v1";
 import { db } from "./index";
-import { isEditedText, lastWrittenRun } from "./note-generations";
+import { isEditedText, lastWrittenRun, runOfText } from "./note-generations";
 import { writeViewRow } from "./note-view-rows";
 import {
   noteGenerations,
@@ -17,6 +17,7 @@ import {
   type NoteGeneration,
   type NoteView,
 } from "./schema";
+import { findPending } from "./settings-sync/canonical";
 import { isReadOnlyDoc } from "./settings-sync/note-docs";
 import { queueNoteView } from "./settings-sync/note-views";
 import { acceptedSyncVersion } from "./settings-sync/query";
@@ -55,13 +56,32 @@ export function userChangeOf(
   database: SyncDatabase = db,
 ): "edited" | "deleted" | null {
   const view = viewRow(viewId, database);
+  if (view) {
+    const run = runOfText(viewId, view.generationId, database);
+    return isEditedText(run, view.content) ? "edited" : null;
+  }
   const run = lastWrittenRun(viewId, database);
-  if (view) return isEditedText(run, view.content) ? "edited" : null;
   const identity = syncIdentity(viewId);
   // A view that the server has or had, and that is not here, is deleted.
   return run || (identity && acceptedSyncVersion(database, identity) !== null)
     ? "deleted"
     : null;
+}
+
+/**
+ * The version that the server has of a view of the signed-in user, also of a
+ * delete; null when it has none. waiting: a change of this device is not
+ * uploaded yet. Null without a signed-in user.
+ */
+export function serverViewState(
+  viewId: string,
+): { version: number | null; waiting: boolean } | null {
+  const identity = syncIdentity(viewId);
+  if (!identity) return null;
+  return {
+    version: acceptedSyncVersion(db, identity),
+    waiting: !!findPending(db, identity),
+  };
 }
 
 /** The view, when this user sees its note. */

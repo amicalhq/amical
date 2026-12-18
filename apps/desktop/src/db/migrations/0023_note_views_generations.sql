@@ -6,6 +6,7 @@ CREATE TABLE `note_generations` (
 	`producer` text NOT NULL,
 	`trigger` text NOT NULL,
 	`replaces_revision` integer,
+	`replaces_sync_version` integer,
 	`language` text NOT NULL,
 	`inputs` text NOT NULL,
 	`model_id` text,

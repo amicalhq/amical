@@ -140,7 +140,7 @@ describe("waitForNoteOnServer", () => {
     await Effect.runPromise(Fiber.join(fiber));
   });
 
-  it("is blocked by a note of an old format, of another account, or not here", async () => {
+  it("is blocked by a note of an old format or of another account", async () => {
     database.db
       .update(notes)
       .set({ contentFormat: "lexical" })
@@ -153,19 +153,19 @@ describe("waitForNoteOnServer", () => {
 
     database.db
       .update(notes)
-      .set({ accountId: "acct_b" })
+      .set({ contentFormat: "markdown-v1", accountId: "acct_b" })
       .where(eq(notes.id, noteId))
       .run();
     fiber = wait();
     await sleep(20);
     expect(waits.at(-1)).toBe(true);
-    await Effect.runPromise(Fiber.interrupt(fiber));
-
-    database.db.delete(notes).where(eq(notes.id, noteId)).run();
-    fiber = wait();
-    await sleep(20);
-    expect(waits.at(-1)).toBe(true);
     expect(wakes).toBe(0);
     await Effect.runPromise(Fiber.interrupt(fiber));
+  });
+
+  it("ends when only the server can say more: the note is not here", async () => {
+    database.db.delete(notes).where(eq(notes.id, noteId)).run();
+    await Effect.runPromise(Fiber.join(wait()));
+    expect(wakes).toBe(0);
   });
 });

@@ -1,4 +1,14 @@
-import { and, asc, eq, isNull, lte, ne, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "./index";
 import {
   noteRecordings,
@@ -17,6 +27,9 @@ export type RecordingProcessing = "local" | "cloud";
 export type RecordingAudioState =
   | "capturing"
   | "on_device"
+  /** The server has all audio of a cloud recording; the files stay until it secures them. */
+  | "sent"
+  /** The server secured the audio, and the files are deleted. */
   | "uploaded"
   | "deleted"
   /** The note was deleted: everything of the recording is to be deleted. */
@@ -51,7 +64,11 @@ export function setNoteRecordingCaptureEnded(
   ended: Pick<NoteRecording, "durationMs" | "audioDeleteAfterMs" | "pauses">,
 ): void {
   db.update(noteRecordings)
-    .set({ audioState: "on_device", ...ended })
+    .set({
+      // The upload can be done first.
+      audioState: sql`case when ${noteRecordings.audioState} = 'capturing' then 'on_device' else ${noteRecordings.audioState} end`,
+      ...ended,
+    })
     .where(and(eq(noteRecordings.id, id), notRemoved))
     .run();
 }
@@ -64,6 +81,22 @@ export function setNoteRecordingAudioState(
     .set({ audioState })
     .where(and(eq(noteRecordings.id, id), notRemoved))
     .run();
+}
+
+/** The server has all audio of a cloud recording; true when that is new. */
+export function markNoteRecordingSent(id: string): boolean {
+  return (
+    db
+      .update(noteRecordings)
+      .set({ audioState: "sent" })
+      .where(
+        and(
+          eq(noteRecordings.id, id),
+          inArray(noteRecordings.audioState, ["capturing", "on_device"]),
+        ),
+      )
+      .run().changes > 0
+  );
 }
 
 /** The recordings of a note, oldest first. */

@@ -28,7 +28,6 @@ export type ProducerChoice =
         | "no_language_model"
         | "local_models_unsupported"
         | "signed_out"
-        | "not_ready"
         | "no_transcript"
         | "transcript_on_other_device";
     };

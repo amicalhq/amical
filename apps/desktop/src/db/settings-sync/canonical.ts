@@ -37,7 +37,7 @@ function findSidecar(
   return database.select().from(syncItemState).where(itemWhere(identity)).get();
 }
 
-function findPending(
+export function findPending(
   database: SyncDatabase,
   identity: SyncItemIdentity,
 ): SyncOutbox | undefined {

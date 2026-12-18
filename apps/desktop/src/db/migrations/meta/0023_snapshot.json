@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0de4b7cb-982c-47a7-808a-538fd312c79d",
+  "id": "d6619fa1-d186-4409-bc9f-9a83ae92b0c8",
   "prevId": "b1ddceec-0141-437e-b074-61df25f82472",
   "tables": {
     "activity_materialization_state": {
@@ -492,6 +492,13 @@
         },
         "replaces_revision": {
           "name": "replaces_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "replaces_sync_version": {
+          "name": "replaces_sync_version",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
