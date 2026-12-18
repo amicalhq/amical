@@ -450,6 +450,7 @@
     "finishing": "Finishing…",
     "listening": "Listening…",
     "noLiveText": "Live text is paused. Still recording.",
+    "noteCannotSync": "This note cannot sync, so live text is off. Still recording.",
     "pause": "Pause",
     "resume": "Resume",
     "stop": "Stop",

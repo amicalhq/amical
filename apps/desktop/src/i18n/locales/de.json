@@ -453,6 +453,7 @@
     "finishing": "Wird abgeschlossen…",
     "listening": "Hört zu…",
     "noLiveText": "Live-Text ist pausiert. Die Aufnahme läuft weiter.",
+    "noteCannotSync": "Diese Notiz kann nicht synchronisiert werden, daher ist der Live-Text aus. Die Aufnahme läuft weiter.",
     "pause": "Pausieren",
     "resume": "Fortsetzen",
     "stop": "Stoppen",

@@ -453,6 +453,7 @@
     "finishing": "正在完成…",
     "listening": "聆聽中…",
     "noLiveText": "即時文字已暫停，錄音仍在繼續。",
+    "noteCannotSync": "此筆記無法同步，因此即時文字已關閉。錄音仍在繼續。",
     "pause": "暫停",
     "resume": "繼續",
     "stop": "停止",

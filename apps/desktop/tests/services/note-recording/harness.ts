@@ -5,6 +5,7 @@ import { Effect, Fiber, Option } from "effect";
 import { vi } from "vitest";
 import {
   NoteUpload,
+  type NoteOnServer,
   type NoteUploadDeps,
   type NoteUploadResult,
   type NoteUploadTimings,
@@ -109,6 +110,8 @@ export class Harness {
   /** The highest seq of live text that each recording wrote. */
   readonly liveSeqs = new Map<string, number>();
   token: string | null = "token-1";
+  /** The server has every note, unless a test says otherwise. */
+  noteOnServer: NoteOnServer = () => Effect.void;
 
   private constructor(readonly server: FakeNoteServer) {
     this.proxy = new ChaosProxy(() => server.port);
@@ -126,6 +129,7 @@ export class Harness {
 
   deps(timings: Partial<NoteUploadTimings> = {}): NoteUploadDeps {
     return {
+      noteOnServer: (...args) => this.noteOnServer(...args),
       client: () => ({
         endpoint: `http://127.0.0.1:${this.proxy.port}`,
         userAgent: "test-agent",

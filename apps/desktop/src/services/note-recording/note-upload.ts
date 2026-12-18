@@ -46,8 +46,19 @@ export interface NoteUploadAuth {
   readonly refresh: () => Effect.Effect<void>;
 }
 
+/**
+ * Ends when the server has the note of a recording. onBlocked: true while the
+ * note cannot reach the server, false while it is on its way.
+ */
+export type NoteOnServer = (
+  noteId: string,
+  userId: string,
+  onBlocked: (blocked: boolean) => void,
+) => Effect.Effect<void>;
+
 export interface NoteUploadDeps {
   readonly client: () => NoteClientOptions;
+  readonly noteOnServer: NoteOnServer;
   readonly auth: NoteUploadAuth;
   readonly gate: UploadGate;
   readonly timings: NoteUploadTimings;
@@ -74,6 +85,8 @@ type StreamOutcome =
 
 type NoteUploadState =
   | "idle"
+  | "waiting for the note"
+  | "note cannot sync"
   | "waiting to open"
   | "opening"
   | "open"
@@ -140,6 +153,7 @@ export class NoteUpload {
     switch (this.state) {
       // This audio is not sent now.
       case "idle":
+      case "note cannot sync":
       case "invalid request":
       case "failed":
         return 0;
@@ -195,6 +209,9 @@ export class NoteUpload {
         }
         waitBeforeOpen = true;
 
+        // The server takes a new recording only into a note that it has; also
+        // after NOTE_NOT_FOUND.
+        if (!this.files.negotiated) yield* this.waitForNote();
         this.state = "opening";
         const token = yield* auth.token(this.files.userId);
         if (token === null) continue;
@@ -225,6 +242,14 @@ export class NoteUpload {
         if (result) return result;
       }
     }).pipe(Effect.ensuring(closeConnection));
+  }
+
+  private waitForNote(): Effect.Effect<void> {
+    const { noteId } = this.files.spec;
+    this.state = "waiting for the note";
+    return this.deps.noteOnServer(noteId, this.files.userId!, (blocked) => {
+      this.state = blocked ? "note cannot sync" : "waiting for the note";
+    });
   }
 
   private pollUntilSecured(): Effect.Effect<NoteUploadResult> {
