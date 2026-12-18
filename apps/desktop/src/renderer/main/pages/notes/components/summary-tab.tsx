@@ -44,6 +44,9 @@ import { ProgressCard } from "./progress-card";
 type Recording = MeetingNoteState["recordings"][number];
 type Generation = NonNullable<NoteSummaryState["generation"]>;
 
+const isCapturing = ({ recording }: Recording) =>
+  recording.audioState === "capturing";
+
 // The run failures that have a text of their own.
 const FAILURE_TEXTS = {
   context_overflow: "contextOverflow",
@@ -75,9 +78,12 @@ export function SummaryTab(props: SummaryTabProps) {
   const retry = api.meetingNotes.retry.useMutation({ onError });
 
   const { producer, generation, failed } = summary;
+  // The automatic summary after the recording reads all recordings of the note.
+  const capturing = props.recordings.some(isCapturing);
   const actions: SummaryActions = {
     // A summary can be written, also when only a short transcript is there.
-    canWrite: producer.ok || producer.reason === "no_transcript",
+    canWrite:
+      !capturing && (producer.ok || producer.reason === "no_transcript"),
     write: (language, replacesRevision) =>
       request.mutate({ noteId, language, replacesRevision }),
     cancel: generation
@@ -366,9 +372,7 @@ function SummaryPlaceholder({
   const stop = api.noteRecording.stop.useMutation();
   const { generation, failed, producer } = summary;
 
-  const capturing = recordings.some(
-    ({ recording }) => recording.audioState === "capturing",
-  );
+  const capturing = recordings.some(isCapturing);
   const state = (item: Recording) => item.transcript?.state;
   // A local recording whose transcript this device makes now, or next.
   const transcribing = recordings.find(
