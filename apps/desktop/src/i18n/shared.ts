@@ -4,6 +4,7 @@ import en from "./locales/en.json";
 import es from "./locales/es.json";
 import ja from "./locales/ja.json";
 import ko from "./locales/ko.json";
+import zhCN from "./locales/zh-CN.json";
 import zhTW from "./locales/zh-TW.json";
 
 export const resources = {
@@ -22,6 +23,9 @@ export const resources = {
   ko: {
     translation: ko,
   },
+  "zh-CN": {
+    translation: zhCN,
+  },
   "zh-TW": {
     translation: zhTW,
   },
@@ -33,6 +37,7 @@ export const supportedLocales = [
   "es",
   "ja",
   "ko",
+  "zh-CN",
   "zh-TW",
 ] as const;
 export type SupportedLocale = (typeof supportedLocales)[number];
@@ -54,18 +59,18 @@ export const matchSupportedLocale = (
     return normalized as SupportedLocale;
   }
 
-  const base = normalized.split("-")[0];
+  const [base, subtag = ""] = normalized.split("-");
   if (supportedLocales.includes(base as SupportedLocale)) {
     return base as SupportedLocale;
   }
 
-  if (
-    normalized === "zh" ||
-    normalized === "zh-HK" ||
-    normalized === "zh-MO" ||
-    normalized.startsWith("zh-Hant")
-  ) {
-    return "zh-TW";
+  if (base === "zh") {
+    if (["", "Hans", "CN", "SG"].includes(subtag)) {
+      return "zh-CN";
+    }
+    if (["Hant", "TW", "HK", "MO"].includes(subtag)) {
+      return "zh-TW";
+    }
   }
 
   return undefined;

@@ -83,7 +83,7 @@ brew install --cask amical
 
 🎚️ **Microphone priority.** Set the order of microphones that Amical uses.
 
-🌐 **Six interface languages.** English, German, Spanish, Japanese, Korean, and Traditional Chinese.
+🌐 **Seven interface languages.** English, German, Spanish, Japanese, Korean, Simplified Chinese, and Traditional Chinese.
 
 > ⭐ **Like Amical? [Star the repo](https://github.com/amicalhq/amical).** It helps other people find it.
 

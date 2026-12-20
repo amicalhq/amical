@@ -1,0 +1,1319 @@
+{
+  "app": {
+    "loading": "正在加载 Amical…"
+  },
+  "errors": {
+    "generic": "出错了，请重试。",
+    "renderer": {
+      "title": "出错了",
+      "description": "Amical 遇到了意外错误。",
+      "tryAgain": "重试",
+      "reload": "重新加载窗口",
+      "supportNote": "如果问题一直出现，请联系支持团队。"
+    }
+  },
+  "menu": {
+    "file": "文件",
+    "edit": "编辑",
+    "view": "查看",
+    "window": "窗口",
+    "help": "帮助",
+    "settings": "设置",
+    "checkForUpdates": "检查更新…",
+    "openAllDevTools": "打开所有开发者工具",
+    "chooseLanguages": "选择语言…",
+    "microphoneSettings": "麦克风设置…",
+    "speech": "语音",
+    "version": "版本 {{version}}"
+  },
+  "tray": {
+    "tooltip": "Amical",
+    "openConsole": "打开 Amical",
+    "copyLastTranscript": "复制上一次转写",
+    "hideWidgetForHour": "隐藏悬浮窗 1 小时",
+    "showWidget": "显示悬浮窗",
+    "about": "关于",
+    "quit": "退出"
+  },
+  "updater": {
+    "updateAvailable": "有可用更新",
+    "requiredUpdate": "需要更新",
+    "appBlocked": "此版本的 Amical 已不再受支持。请立即更新以继续使用。",
+    "finishingRecording": "请先完成当前录音。Amical 会在更新前保存录音。",
+    "requiredUpdateFailed": "更新未能完成，请重试。",
+    "checking": "正在检查…",
+    "downloading": "正在下载…",
+    "restarting": "正在重启…",
+    "tryAgain": "重试",
+    "updateNow": "立即更新",
+    "manualDownload": "手动下载",
+    "manualDownloadFailed": "无法打开下载页面，请重试。",
+    "quit": "退出 Amical",
+    "versionAvailable": "发现新版本 {{version}}。",
+    "versionRequired": "需要更新到 {{version}} 版本。",
+    "restartAndUpdate": "重启并更新",
+    "later": "稍后"
+  },
+  "onboarding": {
+    "app": {
+      "loading": "正在准备…",
+      "unknownScreen": "未知页面"
+    },
+    "navigation": {
+      "back": "返回",
+      "continue": "继续",
+      "done": "完成",
+      "skip": "跳过"
+    },
+    "toast": {
+      "loadStateFailed": "无法加载你的设置进度",
+      "savePreferencesFailed": "无法保存你的偏好设置，请重试。",
+      "completed": "一切就绪！",
+      "completeFailed": "无法完成设置，请重试。",
+      "resetSuccess": "已重置引导流程",
+      "resetFailed": "重置引导流程失败"
+    },
+    "welcome": {
+      "title": "你打算如何使用 Amical？",
+      "subtitle": "请选择所有适用项。",
+      "toast": {
+        "selectAtLeastOne": "请至少选择一项以继续"
+      },
+      "useCases": {
+        "draftingEmails": "写邮件",
+        "sendingMessages": "发消息",
+        "promptingAi": "给 AI 写提示词",
+        "codingWithAi": "用 AI 编程",
+        "writingDocuments": "写文档",
+        "takingNotes": "记笔记",
+        "postsComments": "发帖和评论",
+        "somethingElse": "其他"
+      },
+      "somethingElsePlaceholder": "请具体说说…"
+    },
+    "permissions": {
+      "title": "启用核心功能",
+      "subtitle": "Amical 需要几项权限，才能听你说话并输入文本。",
+      "status": {
+        "granted": "已授权"
+      },
+      "actions": {
+        "request": "请求权限",
+        "requesting": "正在请求…",
+        "openSettings": "打开设置"
+      },
+      "microphone": {
+        "title": "麦克风",
+        "description": "让 Amical 能听到你说的话",
+        "windowsBlocked": "Windows 阻止了 Amical 使用麦克风。请打开设置，允许 Amical 访问麦克风。如果列表中有多个 Amical，请全部打开。"
+      },
+      "accessibility": {
+        "title": "辅助功能",
+        "description": "让 Amical 能把文本粘贴到任意应用中"
+      }
+    },
+    "discovery": {
+      "title": "你是从哪里了解到我们的？",
+      "subtitle": "这能帮助 Amical 触达更多像你一样的人。",
+      "sources": {
+        "searchEngine": "搜索引擎（Google、Bing 等）",
+        "reddit": "Reddit",
+        "xTwitter": "X / Twitter",
+        "socialMedia": "社交媒体（Instagram、LinkedIn 等）",
+        "aiAssistant": "AI 聊天（ChatGPT、Claude 等）",
+        "wordOfMouth": "朋友或同事推荐",
+        "blogArticle": "博客或文章",
+        "github": "GitHub",
+        "other": "其他"
+      },
+      "toast": {
+        "selectSource": "请选择你是从哪里了解到我们的",
+        "otherDetailsRequired": "请填写“其他”的具体内容"
+      },
+      "other": {
+        "placeholder": "请具体说说…",
+        "charCount": "{{count}}/{{max}} 个字符"
+      }
+    },
+    "modelSelection": {
+      "recommended": "推荐",
+      "localUnsupported": "需要 macOS 15 或更高版本",
+      "cards": {
+        "cloud": {
+          "name": "云端",
+          "tag": "完整的 Amical 体验",
+          "bullets": ["转写最准确", "内置 AI 格式化", "无需下载或设置"],
+          "caveat": "需要联网和一个免费账号"
+        },
+        "local": {
+          "name": "本地",
+          "tag": "私密且可离线使用",
+          "bullets": ["完全在你的设备上运行", "无需账号"],
+          "caveats": ["速度和准确度取决于你的硬件", "需一次性下载"],
+          "caveatLead": "AI 格式化需要额外设置"
+        }
+      },
+      "title": "选择 Amical 的运行方式",
+      "subtitle": "大多数人会先选云端。你可以随时在设置中切换。"
+    },
+    "signIn": {
+      "title": "登录 Amical",
+      "subtitle": "使用 Amical Cloud 需要一个账号。",
+      "button": "登录",
+      "fine": "登录页面将在浏览器中打开 · 含免费套餐 · 无需绑定银行卡",
+      "waiting": "正在等待你在浏览器中完成登录…",
+      "verdict": "已登录",
+      "switchAccount": "使用其他账号",
+      "toast": {
+        "loginInBrowser": "请在浏览器中继续",
+        "authenticated": "已登录"
+      },
+      "error": {
+        "loginStartFailed": "无法打开登录页面，请重试。"
+      }
+    },
+    "telemetry": {
+      "title": "帮助改进 Amical",
+      "subtitle": "使用数据和崩溃报告可以帮助我们发现问题，让 Amical 变得更好。",
+      "share": "分享匿名使用数据",
+      "decline": "不分享"
+    },
+    "download": {
+      "title": "正在准备你的模型",
+      "subtitle": "Amical 正在下载语音模型。只需下载一次，之后听写即可完全离线运行。",
+      "modelTag": "快速、准确，在设备上运行",
+      "ready": "模型已就绪",
+      "alreadyInstalled": "已安装",
+      "error": "模型下载失败：{{message}}",
+      "retry": "重试"
+    },
+    "micTest": {
+      "title": "测试你的麦克风",
+      "subtitle": "用正常音量说几句话。",
+      "hint": "接了耳机？音量条显示的是当前所选麦克风的输入音量。",
+      "change": "更换麦克风",
+      "caption": "音量条亮起，说明麦克风工作正常"
+    },
+    "shortcut": {
+      "title": "设置听写快捷键",
+      "subtitle": "按住快捷键，确认它能正常使用。",
+      "changeHotkey": "更改快捷键",
+      "hint": "之后可以在设置中添加更多快捷键。",
+      "noShortcut": "还没有设置快捷键。点击“更改快捷键”来选择一个。",
+      "caption": "按键亮起，说明快捷键工作正常"
+    },
+    "spokenLanguage": {
+      "title": "你说哪些语言？",
+      "subtitle": "为获得最佳准确度，请添加你常用于听写的语言。",
+      "change": "更改语言",
+      "hint": "随时可以用其中任何一种语言听写，无需切换。",
+      "autoDetect": "自动检测",
+      "none": "还没有选择语言"
+    },
+    "dictationTest": {
+      "email": {
+        "title": "口述你的第一条消息",
+        "subtitle": "按住快捷键，自然地说话，说完后松开。",
+        "tip": "就像和同事说话一样。标点交给 Amical。",
+        "cta": "按住 {{keys}} 并说话",
+        "mockHeader": "邮件",
+        "to": "收件人：John Doe",
+        "subject": "主题：简单跟进一下",
+        "ghost": "嗨 John，嗯，就是想跟进一下……你，呃，有空看那份提案了吗？不急，看完告诉我一声就行。"
+      },
+      "notes": {
+        "title": "试试轻声说话",
+        "subtitle": "按住快捷键轻声说话。Amical 依然能听清每个字。",
+        "tip": "非常适合开放式办公室、深夜，或任何需要保持安静的场合。",
+        "cta": "按住 {{keys}} 并轻声说话",
+        "mockHeader": "笔记",
+        "ghost": "嗯，我需要买这些东西……水、牛奶、面包、吐司。",
+        "listTitle": "购物清单"
+      },
+      "simple": {
+        "title": "试试第一次听写",
+        "subtitle": "按住快捷键，自然地说话，说完后松开。",
+        "tip": "之后可以在设置中连接 AI 模型，或切换到 Amical Cloud，来启用 AI 格式化。",
+        "cta": "按住 {{keys}} 并说话",
+        "mockHeader": "笔记",
+        "ghost": "回家路上买水、牛奶、面包和吐司。"
+      }
+    },
+    "draft": {
+      "insertCta": "按 {{keys}} 插入草稿",
+      "intro": {
+        "title": "认识草稿功能",
+        "contrast1Lead": "听写",
+        "contrast1Rest": "输入你说的话。",
+        "contrast2Lead": "草稿",
+        "contrast2Rest": "写出你想表达的意思。",
+        "howTo": "告诉 Amical 你想表达什么，它会结合上下文，用恰当的语气为你写好消息。",
+        "demoPlaceholder": "你说…",
+        "demoInstruction": "给 John 写一封礼貌的跟进邮件，问问提案的事",
+        "demoDraft": "John，你好：\n\n想跟进一下我上周发给你的提案，不知道你有没有时间看一下？\n\n祝好！\nAlex",
+        "replay": "重播"
+      },
+      "shortcut": {
+        "title": "设置草稿快捷键",
+        "subtitle": "按住草稿快捷键，确认它能正常使用。",
+        "hint": "与听写快捷键（{{keys}}）相互独立。之后可以在设置中更改任意一个。",
+        "caption": "按键亮起，说明快捷键工作正常"
+      },
+      "compose": {
+        "title": "起草你的第一封邮件",
+        "subtitle": "按住草稿快捷键，说出你想要的内容，然后松开。",
+        "tip": "试试说：“告诉 Sarah 进度推迟了一周，更新后的计划周五发出。”Amical 会写好邮件，你只需确认。",
+        "cta": "按住 {{keys}} 并说出你想要的内容",
+        "mockHeader": "邮件",
+        "to": "收件人：Sarah Chen",
+        "subject": "主题：项目进度",
+        "ghost": "告诉 Sarah 进度推迟了一周，更新后的计划周五发出。"
+      },
+      "selection": {
+        "title": "改写任何文本",
+        "subtitle": "草稿功能也能处理你选中的文本。选中后按住草稿快捷键，说出要怎么修改。",
+        "tip": "这条回复读起来有点生硬。试试说：“改得友好一些，并为延误道歉。”",
+        "cta": "按住 {{keys}} 并说出要怎么修改",
+        "mockHeader": "邮件",
+        "to": "收件人：Mark Rivera",
+        "subject": "主题：Re: 报告进度",
+        "seedText": "嘿，报告还没写完。我需要更多时间。下周发给你。",
+        "selectHint": "请先选中这段文本"
+      }
+    },
+    "completion": {
+      "title": "一切就绪",
+      "subtitle": "在任何地方按住快捷键即可开始。这些都可以在设置中更改。",
+      "start": "开始使用 Amical",
+      "summary": {
+        "speechModel": "语音模型",
+        "shortcut": "听写快捷键",
+        "microphone": "麦克风",
+        "cloudModel": "Amical Cloud",
+        "localModel": "{{model}}",
+        "shortcutValue": "按住 {{key}}"
+      }
+    },
+    "phases": {
+      "getStarted": "开始",
+      "setUp": "准备",
+      "configure": "配置",
+      "tryIt": "试用",
+      "draft": "草稿",
+      "done": "完成"
+    }
+  },
+  "widget": {
+    "draft": {
+      "label": "草稿",
+      "insert": "插入",
+      "copy": "复制",
+      "copied": "已复制",
+      "dismiss": "关闭",
+      "listening": "正在聆听…",
+      "drafting": "正在起草…"
+    },
+    "hint": {
+      "dictate": "按住 {{keys}} 开始听写"
+    },
+    "controls": {
+      "cancel": "取消",
+      "finish": "完成"
+    },
+    "notifications": {
+      "discordAlt": "Discord",
+      "copyErrorId": "复制错误 ID",
+      "recordingSaved": "你的录音已保存，可以在历史记录中找到。",
+      "dismiss": "关闭通知",
+      "description": {
+        "noAudio": "“{{microphone}}”没有音频输入",
+        "emptyTranscript": "未从“{{microphone}}”检测到语音",
+        "transcriptionFailed": "转写过程中出错",
+        "recordingDurationWarning": "Amical 最长支持 {{maxMinutes}} 分钟的连续听写。如有需要，请开始新的听写。",
+        "recordingAutoStopped": "已达到听写时长上限。如有需要，请开始新的听写。"
+      },
+      "action": {
+        "logIn": "登录",
+        "support": "获取支持",
+        "viewUsage": "查看用量",
+        "viewHistory": "查看历史记录",
+        "settings": "设置",
+        "dictationSettings": "听写设置",
+        "aiModels": "AI 模型",
+        "configureMicrophone": "设置麦克风",
+        "upgradePlan": "升级套餐",
+        "undo": "撤销",
+        "view": "查看",
+        "copy": "复制"
+      },
+      "type": {
+        "noAudio": {
+          "title": "未检测到音频",
+          "description": "请检查你的麦克风设置"
+        },
+        "emptyTranscript": {
+          "title": "未检测到语音",
+          "description": "请尝试大声一点，或离麦克风近一点"
+        },
+        "recordingDurationWarning": {
+          "title": "听写将在 {{minutes}} 分钟后自动停止",
+          "description": "Amical 最长支持 {{maxMinutes}} 分钟的连续听写。如有需要，请开始新的听写。"
+        },
+        "recordingAutoStopped": {
+          "title": "听写已自动停止",
+          "description": "已达到听写时长上限。如有需要，请开始新的听写。"
+        },
+        "vocabularyLearned": {
+          "title": "已将 {{terms}} 添加到你的词汇表"
+        },
+        "pasteMissed": {
+          "title": "无法粘贴",
+          "description": "你的转写内容已保存。请复制后粘贴到文本框中。"
+        },
+        "bluetoothMic": {
+          "title": "正在使用蓝牙麦克风",
+          "description": "蓝牙麦克风可能会降低准确度并增加延迟。内置或有线麦克风效果更好。"
+        }
+      },
+      "errorCode": {
+        "authRequired": {
+          "title": "需要登录",
+          "description": "请登录以使用云端转写"
+        },
+        "rateLimitExceeded": {
+          "title": "请求过于频繁",
+          "description": "你已达到转写限额"
+        },
+        "quotaExceeded": {
+          "title": "套餐额度已用完",
+          "description": "你已用完当前套餐的全部转写字数。升级套餐即可继续听写。"
+        },
+        "internalServerError": {
+          "title": "服务器错误",
+          "description": "请稍后重试"
+        },
+        "idleTimeout": {
+          "title": "转写已停滞",
+          "description": "一段时间内没有收到音频，请重试。"
+        },
+        "unknown": {
+          "title": "转写失败",
+          "description": "出了点问题"
+        },
+        "networkError": {
+          "title": "连接错误",
+          "description": "请检查你的网络连接"
+        },
+        "modelMissing": {
+          "title": "未选择模型",
+          "description": "请选择一个转写模型。"
+        },
+        "retryInProgress": {
+          "title": "正在重试",
+          "description": "请等待重试完成后再开始新的录音。"
+        },
+        "workerInitializationFailed": {
+          "title": "初始化失败",
+          "description": "无法启动转写引擎"
+        },
+        "workerCrashed": {
+          "title": "转写引擎崩溃",
+          "description": "请重试"
+        },
+        "localTranscriptionFailed": {
+          "title": "本地转写失败",
+          "description": "Whisper 音频处理失败"
+        },
+        "localTranscriptionUnsupported": {
+          "title": "本地转写不可用",
+          "description": "设备端模型需要 macOS 15 或更高版本。请切换到 Amical Cloud。"
+        },
+        "draftRequiresLanguageModel": {
+          "title": "草稿功能需要语言模型",
+          "description": "要使用草稿功能，请切换到 Amical Cloud，或在听写设置中选择一个格式化模型。"
+        }
+      }
+    }
+  },
+  "settings": {
+    "nav": {
+      "notes": {
+        "title": "笔记",
+        "description": "管理你的笔记"
+      },
+      "preferences": {
+        "title": "偏好设置",
+        "description": "配置应用的常规偏好设置和行为"
+      },
+      "dictation": {
+        "title": "听写",
+        "description": "配置语音识别和听写设置"
+      },
+      "shortcuts": {
+        "title": "快捷键",
+        "description": "自定义键盘快捷键和热键"
+      },
+      "vocabulary": {
+        "title": "词汇表",
+        "description": "管理自定义词汇和词语识别"
+      },
+      "snippets": {
+        "title": "文本片段",
+        "description": "听写时将简短的触发词展开为较长的文本"
+      },
+      "formatting": {
+        "title": "个性化",
+        "description": "按应用设置听写的个性化规则"
+      },
+      "aiModels": {
+        "title": "AI 模型",
+        "description": "配置 AI 模型和提供商"
+      },
+      "labs": {
+        "title": "实验室",
+        "description": "试用实验性功能"
+      },
+      "history": {
+        "title": "历史记录",
+        "description": "查看和管理听写历史"
+      },
+      "advanced": {
+        "title": "高级",
+        "description": "高级配置选项"
+      },
+      "about": {
+        "title": "关于",
+        "description": "关于 Amical 和版本信息"
+      }
+    },
+    "sidebar": {
+      "docs": "文档",
+      "community": "社区",
+      "discordAlt": "Discord",
+      "logoAlt": "Amical 标志",
+      "brand": "Amical",
+      "backToApp": "返回应用",
+      "account": "账号",
+      "signOut": "退出登录",
+      "signIn": "登录",
+      "accountLoading": "正在加载…",
+      "signInToast": {
+        "opening": "正在打开浏览器以登录…",
+        "failed": "无法开始登录",
+        "success": "登录成功"
+      },
+      "signOutFailed": "退出登录失败",
+      "sessionExpired": {
+        "title": "你的登录已过期",
+        "description": "请使用 <strong>{{account}}</strong> 重新登录以继续。",
+        "existingAccount": "你现有的账号",
+        "signInFailed": "无法登录，请重试。",
+        "signOut": "退出登录",
+        "signingOut": "正在退出登录…",
+        "signIn": "重新登录",
+        "openingBrowser": "正在打开浏览器…"
+      },
+      "logoutDialog": {
+        "loggingOutTitle": "正在退出登录…",
+        "loggingOutDescription": "Amical 即将重启。",
+        "unsyncedTitle": "你有未同步的更改",
+        "unsyncedDescription": "如果不同步就退出登录，这些更改将被永久丢弃，重新登录后也无法恢复。",
+        "syncingTitle": "正在同步未保存的更改…",
+        "syncingDescription": "这最多可能需要 15 秒。同步完成后，Amical 将退出登录并重启。",
+        "cancel": "取消",
+        "discardAndLogOut": "丢弃更改并退出登录"
+      },
+      "mobileApp": {
+        "label": "下载手机应用",
+        "title": "在手机上使用 Amical",
+        "description": "用手机相机扫码，下载 iPhone 或 Android 版 Amical。",
+        "qrAlt": "下载 Amical 手机应用的二维码"
+      },
+      "referral": {
+        "label": "推荐有礼",
+        "loadFailed": "无法打开推荐页面，请重试。"
+      },
+      "inviteTeam": "邀请团队",
+      "usageAndBilling": "用量与账单",
+      "supportChat": "和我们聊聊",
+      "usage": {
+        "label": "云端听写",
+        "wordsLeft_one": "剩余 {{words}} 字",
+        "wordsLeft_other": "剩余 {{words}} 字",
+        "noWordsLeft": "字数已用完",
+        "detail": "已使用 {{used}} / {{limit}} 字，{{date}}重置",
+        "detailRelative": "已使用 {{used}} / {{limit}} 字，{{when}}重置",
+        "upgradeUnlimited": "升级为不限量",
+        "openFailed": "无法在浏览器中打开"
+      },
+      "starNudge": {
+        "title": "你已用 Amical 听写了 {{words}} 字",
+        "body": "Amical 是开源软件。如果你使用 GitHub，点个 Star 可以帮助更多人发现它。",
+        "cta": "在 GitHub 上点 Star"
+      }
+    },
+    "search": {
+      "buttonLabel": "搜索",
+      "buttonPlaceholder": "搜索…",
+      "inputPlaceholder": "搜索设置和笔记…",
+      "noResults": "未找到结果。",
+      "appHeading": "应用",
+      "settingsHeading": "设置",
+      "notesHeading": "笔记"
+    },
+    "preferences": {
+      "title": "偏好设置",
+      "description": "自定义应用的行为和外观",
+      "toast": {
+        "updated": "偏好设置已更新",
+        "updateFailed": "无法更新偏好设置，请重试。"
+      },
+      "launchAtLogin": {
+        "label": "开机自动启动",
+        "description": "登录系统时自动启动应用"
+      },
+      "showWidgetWhileInactive": {
+        "label": "空闲时显示悬浮窗",
+        "description": "未录音时也在屏幕上显示悬浮窗"
+      },
+      "showInDock": {
+        "label": "在程序坞中显示应用",
+        "description": "在 macOS 程序坞中显示应用图标"
+      },
+      "muteSystemAudio": {
+        "label": "录音时将系统音频静音",
+        "description": "录制麦克风音频时关闭系统声音输出"
+      },
+      "muteDictationSounds": {
+        "label": "关闭听写提示音",
+        "description": "停用录音开始和停止时的提示音"
+      },
+      "autoDictateOnNewNote": {
+        "label": "新建笔记时自动听写",
+        "description": "新建笔记时自动开始听写"
+      },
+      "language": {
+        "label": "显示语言",
+        "description": "Amical 界面的语言，不是你的听写语言。",
+        "options": {
+          "system": "跟随系统",
+          "en": "English",
+          "de": "Deutsch",
+          "es": "Español",
+          "ja": "日本語",
+          "ko": "한국어",
+          "zh-CN": "简体中文",
+          "zh-TW": "繁體中文"
+        },
+        "restartDialog": {
+          "title": "需要重启",
+          "description": "重启 Amical 以应用语言更改。你也可以在下次启动时再应用。",
+          "restartNow": "立即重启",
+          "later": "下次启动时应用"
+        },
+        "toast": {
+          "applyNextStart": "语言将在下次启动时生效。",
+          "restarting": "正在重启…"
+        }
+      },
+      "theme": {
+        "label": "主题",
+        "description": "选择你喜欢的配色方案"
+      }
+    },
+    "labs": {
+      "title": "实验室",
+      "description": "抢先试用尚未默认开启的实验性功能。",
+      "toast": {
+        "updated": "实验室设置已更新",
+        "updateFailed": "无法更新实验室设置，请重试。"
+      },
+      "selfCorrection": {
+        "label": "口误修正",
+        "description": "自动处理你说话时的改口和修正，让最终听写结果符合你的本意。",
+        "cloudOnly": "仅限云端",
+        "cloudTooltip": "仅适用于 Amical Cloud 听写。本地听写不受影响。",
+        "ariaLabel": "开启或关闭口误修正"
+      }
+    },
+    "advanced": {
+      "title": "高级",
+      "description": "高级配置选项和实验性功能",
+      "cardTitle": "高级设置",
+      "cardDescription": "高级配置选项",
+      "preserveClipboard": {
+        "label": "保留剪贴板内容",
+        "description": "粘贴转写内容后，恢复剪贴板中原来的内容。"
+      },
+      "debugMode": {
+        "label": "调试模式",
+        "description": "启用详细日志"
+      },
+      "updateChannel": {
+        "label": "更新渠道",
+        "description": "选择从哪个发布渠道接收更新",
+        "options": {
+          "stable": "稳定版",
+          "beta": "Beta 版"
+        },
+        "toast": {
+          "updated": "更新渠道已更改",
+          "updateFailed": "无法更改更新渠道，请重试。"
+        }
+      },
+      "historyRetention": {
+        "label": "历史记录保留期限",
+        "description": "自动删除早于所选期限的听写历史",
+        "options": {
+          "1d": "1 天",
+          "7d": "7 天",
+          "14d": "14 天",
+          "28d": "28 天",
+          "never": "永久保留"
+        }
+      },
+      "telemetry": {
+        "label": "匿名遥测",
+        "description": "分享匿名使用数据，帮助改进 Amical。",
+        "learnMore": "了解更多"
+      },
+      "dataLocation": {
+        "label": "数据位置"
+      },
+      "logLocation": {
+        "label": "日志文件位置",
+        "download": "下载"
+      },
+      "machineId": {
+        "label": "设备 ID",
+        "copy": "复制"
+      },
+      "loadingValue": "正在加载…",
+      "dangerZone": {
+        "title": "危险区域",
+        "description": "此处的操作不可撤销，会删除你的所有数据"
+      },
+      "reset": {
+        "label": "重置应用",
+        "description": "删除所有数据并重新开始",
+        "button": "重置应用",
+        "dialog": {
+          "title": "确定要重置应用吗？",
+          "description": "此操作无法撤销。将永久删除：",
+          "items": {
+            "transcriptions": "你所有的转写记录",
+            "notes": "你所有的笔记",
+            "vocabulary": "你的词汇表",
+            "settings": "所有设置和偏好",
+            "models": "已下载的模型"
+          },
+          "footer": "应用将以全新安装的状态重新启动。",
+          "cancel": "取消",
+          "confirm": "是的，全部删除"
+        }
+      },
+      "toast": {
+        "settingsUpdated": "设置已更新",
+        "settingsUpdateFailed": "无法更新设置，请重试。",
+        "telemetryUpdated": "遥测设置已更新",
+        "telemetryUpdateFailed": "无法更新遥测设置，请重试。",
+        "resetting": "正在重置应用…",
+        "resetSuccess": "应用已重置，正在重启…",
+        "resetFailed": "无法重置应用，请重试。",
+        "logSaved": "日志文件已保存",
+        "logSaveFailed": "无法保存日志文件",
+        "machineIdCopied": "设备 ID 已复制到剪贴板"
+      }
+    },
+    "about": {
+      "title": "关于",
+      "description": "版本信息、资源和支持链接",
+      "update": {
+        "checking": "正在检查更新…",
+        "downloading": "正在下载更新…",
+        "upToDate": "已是最新版本",
+        "ready": "更新已就绪，重启即可安装",
+        "error": "更新出错，请重启后重试",
+        "sidebarCta": "更新已就绪",
+        "checkButton": "检查更新",
+        "restartButton": "重启并安装"
+      },
+      "currentVersion": "当前版本",
+      "resources": {
+        "title": "资源",
+        "description": "获取帮助、报告问题，并及时了解最新变化",
+        "changeLog": {
+          "title": "更新日志",
+          "description": "查看发布说明和更新"
+        },
+        "github": {
+          "title": "在 GitHub 上给 Amical 点个 Star",
+          "description": "源代码和问题跟踪",
+          "alt": "GitHub"
+        },
+        "discord": {
+          "title": "Discord 社区",
+          "description": "加入我们的社区，获取支持并参与讨论",
+          "alt": "Discord"
+        }
+      },
+      "contact": {
+        "title": "联系我们",
+        "description": "联系我们的团队，获取支持或进行咨询",
+        "emailCta": "给我们发邮件"
+      }
+    },
+    "history": {
+      "title": "历史记录",
+      "description": "你最近的听写历史",
+      "item": {
+        "failed": "转写失败",
+        "noWords": "未检测到语音",
+        "dismissed": "已放弃"
+      },
+      "readMore": "查看全文",
+      "actions": {
+        "copy": "复制",
+        "pauseAudio": "暂停音频",
+        "playAudio": "播放音频",
+        "downloadAudio": "下载音频",
+        "delete": "删除",
+        "retry": "重新转写",
+        "retryDisabledRecording": "请先完成当前录音，再重新转写。",
+        "retryDisabledInProgress": "请等待当前的重试完成。",
+        "report": "反馈问题",
+        "reportDisabledTelemetry": "请在高级设置中启用遥测后再反馈问题"
+      },
+      "report": {
+        "title": "反馈转写问题",
+        "description": "描述这次转写出了什么问题。你的反馈能帮助我们改进。",
+        "placeholder": "例如：漏了词、识别成了错误的语言、输出乱码…",
+        "cancel": "取消",
+        "submit": "提交"
+      },
+      "dialog": {
+        "title": "转写详情"
+      },
+      "deleteAll": {
+        "menuItem": "删除所有历史记录",
+        "dialog": {
+          "title": "要删除所有听写历史吗？",
+          "description": "此操作无法撤销。所有听写记录及其关联的音频文件都将被永久删除。",
+          "cancel": "取消",
+          "confirm": "全部删除"
+        }
+      },
+      "toast": {
+        "deleted": "转写记录已删除",
+        "deleteFailed": "无法删除转写记录",
+        "allDeleted": "所有听写历史已删除",
+        "allDeleteFailed": "无法删除听写历史",
+        "downloaded": "音频文件已下载",
+        "downloadFailed": "无法下载音频文件",
+        "loadAudioFailed": "无法加载音频文件",
+        "copied": "已复制到剪贴板",
+        "copiedWithPasteTip": "已复制。按 {{shortcut}} 可在任意应用中粘贴上一次的转写内容。",
+        "retrySuccess": "重新转写成功",
+        "retryFailed": "重新转写失败",
+        "reportSuccess": "已提交，感谢你的反馈！",
+        "reportFailed": "无法提交反馈，请重试。"
+      },
+      "search": {
+        "placeholder": "搜索转写内容…"
+      },
+      "stats": {
+        "wordsDictated": "听写字数"
+      },
+      "empty": {
+        "searchTitle": "未找到转写内容",
+        "searchDescription": "请尝试调整搜索词。",
+        "defaultTitle": "还没有听写历史",
+        "defaultDescription": "你最近的听写历史会显示在这里。"
+      },
+      "group": {
+        "today": "今天",
+        "yesterday": "昨天",
+        "earlier": "更早"
+      }
+    },
+    "dictation": {
+      "title": "听写",
+      "description": "配置听写、语言、麦克风和 AI 模型设置",
+      "language": {
+        "autoDetect": {
+          "label": "自动检测语言",
+          "description": "自动检测说话的语言。关闭后可选择特定语言。"
+        },
+        "languagesLabel": "语言",
+        "languagesPlaceholder": "选择语言…",
+        "noResults": "未找到语言。",
+        "cloudOnlyHint": "仅限云端。本地模型使用基础语言。"
+      },
+      "microphone": {
+        "label": "麦克风",
+        "description": "选择你偏好的麦克风。",
+        "placeholder": "选择麦克风",
+        "systemDefault": "系统默认",
+        "systemDefaultWithName": "系统默认（{{deviceName}}）",
+        "noDevices": "没有可用的麦克风",
+        "noDevicesHelp": "未检测到麦克风。请检查你的音频设备。",
+        "systemDefaultSubtitle": "使用系统默认麦克风",
+        "disconnected": "未连接",
+        "priorityOrder": "优先顺序",
+        "reorder": "调整顺序",
+        "reorderDone": "完成",
+        "reorderHandle": "拖动以调整顺序",
+        "reorderHint": "拖动以设置 Amical 依次尝试的备用顺序。",
+        "dialog": {
+          "title": "设置麦克风",
+          "description": "Amical 会使用已连接的、排序最靠前的麦克风录音。"
+        },
+        "toast": {
+          "changed": "麦克风已切换为 {{deviceName}}",
+          "systemDefault": "正在使用系统默认麦克风",
+          "changeFailed": "无法切换麦克风"
+        }
+      },
+      "formatting": {
+        "label": "格式化",
+        "badge": "Alpha",
+        "description": "为你的转写内容添加标点和结构。",
+        "cloudOptionLabel": "Amical Cloud",
+        "disabledTooltip": "同步一个语言模型，或选择 Amical Cloud 转写，以启用格式化。",
+        "disabledReason": {
+          "cloudAndSignIn": "需要 Amical Cloud 转写并登录",
+          "cloud": "需要 Amical Cloud 转写",
+          "signIn": "需要登录",
+          "notDownloaded": "尚未下载。请在“AI 模型 › 语言”中下载。"
+        },
+        "manageLanguageModels": "管理语言模型",
+        "modelLabel": "格式化模型",
+        "modelDescription": "选择用于格式化转写内容的模型。",
+        "modelPlaceholder": "选择模型…",
+        "localGroup": "在这台电脑上",
+        "requiresCloudSpeech": "需要 Amical Cloud 转写。",
+        "switchSpeechModel": "切换语音模型",
+        "signInCloud": "登录以使用 Amical Cloud 格式化。",
+        "signIn": "登录",
+        "cloudReadyFallback": "正在使用 Amical Cloud 格式化。如果更换语音模型，格式化将改用 {{model}}。",
+        "cloudReadyNoFallback": "正在使用 Amical Cloud 格式化。如果更换语音模型，请另选一个格式化模型。",
+        "noLanguageModels": "无法格式化：没有可用的语言模型。",
+        "noFormattingModel": "无法格式化：请选择一个格式化模型。",
+        "syncLanguageModels": "同步语言模型",
+        "downloadLocalModel": "下载本地模型",
+        "toast": {
+          "saveFailed": "无法保存格式化设置，请重试。",
+          "loginInBrowser": "请在浏览器中完成登录",
+          "loginStartFailed": "无法开始登录"
+        }
+      }
+    },
+    "shortcuts": {
+      "title": "快捷键",
+      "description": "配置听写和免提模式的键盘快捷键",
+      "toast": {
+        "pushToTalkUpdated": "“按住说话”快捷键已更新",
+        "handsFreeUpdated": "免提模式快捷键已更新",
+        "pasteLastTranscriptUpdated": "“粘贴上一次转写”快捷键已更新",
+        "newNoteUpdated": "“新建笔记”快捷键已更新",
+        "draftModeUpdated": "草稿快捷键已更新",
+        "reset": "快捷键已恢复为默认设置"
+      },
+      "pushToTalk": {
+        "label": "按住说话",
+        "description": "按住按键时进行听写"
+      },
+      "handsFree": {
+        "label": "免提模式",
+        "description": "按一次开始听写，再按一次停止"
+      },
+      "pasteLastTranscript": {
+        "label": "粘贴上一次转写",
+        "description": "将最近一次转写内容粘贴到当前应用中"
+      },
+      "newNote": {
+        "label": "新建笔记",
+        "description": "打开笔记窗口并新建笔记"
+      },
+      "draft": {
+        "label": "草稿",
+        "description": "按住并说出指令；检查生成的文本后再插入"
+      },
+      "allowInjectedKeys": {
+        "label": "允许模拟按键",
+        "description": "允许模拟按键触发你的快捷键。",
+        "callout": "默认情况下，Amical 只响应物理按键，以防远程桌面、KVM 切换器或按键映射工具等会模拟按键的工具造成意外干扰。如果这导致你的快捷键无法触发，请打开此选项。",
+        "learnMore": "了解更多"
+      },
+      "validation": {
+        "noKeysDetected": "未检测到按键",
+        "tooManyKeys": "按键过多，请使用不超过 {{max}} 个按键",
+        "invalidKeyCombination": "无效的按键组合",
+        "alreadyAssigned": "该快捷键已被占用",
+        "conflictsWithSystem": "{{shortcut}} 与系统快捷键冲突",
+        "addModifier": "请添加修饰键，例如 {{mod1}}、{{mod2}} 或 {{mod3}}",
+        "duplicateModifierPairs": "不能同时使用左右两个 {{modifier}} 键",
+        "overlapsWithPushToTalk": "这与你的“按住说话”快捷键重叠，可能会导致问题"
+      },
+      "input": {
+        "pressKeys": "请按下按键…",
+        "unassigned": "未设置",
+        "edit": "编辑快捷键",
+        "clear": "清除快捷键",
+        "cancel": "取消编辑",
+        "add": "添加快捷键"
+      },
+      "reset": {
+        "button": "恢复默认设置",
+        "dialog": {
+          "title": "要重置所有快捷键吗？",
+          "description": "这会将你的所有快捷键恢复为默认设置。",
+          "confirm": "重置",
+          "cancel": "取消"
+        }
+      }
+    },
+    "notes": {
+      "create": "新建笔记",
+      "loading": "正在加载笔记…",
+      "defaultTitleWithDate": "笔记 - {{date}}",
+      "untitledTitle": "无标题笔记",
+      "empty": {
+        "title": "还没有笔记",
+        "description": "创建第一条笔记，开始使用吧"
+      },
+      "notFound": "未找到笔记",
+      "backToNotes": "返回笔记",
+      "toast": {
+        "created": "笔记已创建",
+        "createFailed": "创建笔记失败：{{message}}",
+        "emojiUpdated": "表情已更新",
+        "emojiUpdateFailed": "更新表情失败：{{message}}",
+        "deleted": "笔记已删除",
+        "deleteFailed": "删除笔记失败：{{message}}",
+        "saveFailed": "无法保存更改",
+        "upgradedToRichNotes": "你的笔记已升级为支持 Markdown 格式的富文本笔记。",
+        "loadFailed": "无法加载笔记"
+      },
+      "note": {
+        "removeEmoji": "移除表情",
+        "titlePlaceholder": "笔记标题…",
+        "bodyPlaceholder": "开始写笔记…",
+        "edited": "编辑于 {{date}}",
+        "actions": {
+          "openInNotesWindow": "在笔记窗口中打开",
+          "delete": "删除"
+        },
+        "deleteDialog": {
+          "title": "删除笔记",
+          "description": "确定要删除“{{title}}”吗？此操作无法撤销，笔记将被永久删除。",
+          "cancel": "取消",
+          "deleting": "正在删除…",
+          "confirm": "删除笔记"
+        }
+      },
+      "upcomingEvents": {
+        "title": "即将开始的日程",
+        "takeNotes": "记笔记",
+        "empty": "没有即将开始的日程",
+        "connect": {
+          "title": "连接你的日历",
+          "description": "连接日历即可开始使用",
+          "button": "连接日历"
+        }
+      },
+      "recovery": {
+        "loadFailed": "无法加载此笔记。请关闭后重新打开再试。",
+        "blocked": "无法转换此笔记。其原始数据已保留，可用于恢复。",
+        "details": "恢复详情",
+        "deletedNote": "此笔记已被删除，或在此账号中不可用。",
+        "recovered": "此笔记已在另一台设备上被删除。你的更改已作为冲突副本保存在笔记中。",
+        "format": "此格式无法保存为 Markdown。请使用粗体、斜体、删除线或代码格式。撤销含有不支持格式的粘贴内容后即可保存。",
+        "error": "无法保存更改。请保持此窗口打开，然后再次尝试编辑。"
+      },
+      "cloud": {
+        "error": "已保存在此设备上。云同步需要处理：{{reason}}"
+      }
+    },
+    "vocabulary": {
+      "title": "词汇表",
+      "description": "管理用于听写的自定义词汇和替换词。",
+      "addButton": "添加词语",
+      "scope": {
+        "label": "词汇范围",
+        "all": "全部",
+        "user": "个人",
+        "org": "组织",
+        "personalBadge": "个人",
+        "organizationBadge": "组织",
+        "addOrganization": "添加组织词语",
+        "readOnly": "你当前的角色只能查看组织词汇。",
+        "unavailable": "没有可用的组织词汇。"
+      },
+      "loading": "正在加载词汇表…",
+      "empty": "还没有词汇。添加第一个词语开始使用。",
+      "toast": {
+        "added": "已添加到词汇表",
+        "addFailed": "添加词语失败：{{message}}",
+        "updated": "词汇表已更新",
+        "updateFailed": "更新词语失败：{{message}}",
+        "deleted": "已从词汇表中删除",
+        "deleteFailed": "删除词语失败：{{message}}"
+      },
+      "dialog": {
+        "addTitle": "添加到词汇表",
+        "editTitle": "编辑词汇条目",
+        "replacementLabel": "设为替换词",
+        "misspellingPlaceholder": "错误写法",
+        "correctSpellingPlaceholder": "正确写法",
+        "newWordPlaceholder": "添加新词语",
+        "cancel": "取消",
+        "saving": "正在保存…",
+        "addWord": "添加词语",
+        "saveChanges": "保存更改"
+      },
+      "delete": {
+        "title": "删除词汇条目",
+        "description": "确定要删除“{{item}}”吗？此操作无法撤销。",
+        "cancel": "取消",
+        "deleting": "正在删除…",
+        "confirm": "删除"
+      },
+      "learned": {
+        "badge": "已学习",
+        "tooltip": "根据你的修改添加。原先识别为“{{heard}}”。"
+      }
+    },
+    "snippets": {
+      "title": "文本片段",
+      "description": "创建简短的触发词，听写时自动展开为较长的文本。",
+      "addButton": "新建",
+      "scope": {
+        "label": "片段范围",
+        "all": "全部",
+        "user": "个人",
+        "org": "组织",
+        "personalBadge": "个人",
+        "organizationBadge": "组织",
+        "addOrganization": "添加组织片段",
+        "readOnly": "你当前的角色只能查看组织片段。",
+        "unavailable": "没有可用的组织片段。"
+      },
+      "loading": "正在加载片段…",
+      "empty": "还没有片段。添加第一个片段开始使用。",
+      "noResults": "没有与“{{query}}”匹配的片段。",
+      "search": {
+        "placeholder": "搜索片段"
+      },
+      "toast": {
+        "added": "片段已添加",
+        "similarToExisting": "与现有的“{{trigger}}”相似",
+        "addFailed": "添加片段失败：{{message}}",
+        "updated": "片段已更新",
+        "updateFailed": "更新片段失败：{{message}}",
+        "deleted": "片段已删除",
+        "deleteFailed": "删除片段失败：{{message}}",
+        "duplicateTrigger": "“{{trigger}}”已存在"
+      },
+      "dialog": {
+        "addTitle": "添加片段",
+        "editTitle": "编辑片段",
+        "triggerLabel": "触发词",
+        "triggerPlaceholder": "我的会议链接",
+        "contentLabel": "展开内容",
+        "contentPlaceholder": "https://meet.example.com/abc-defg-hij",
+        "cancel": "取消",
+        "saving": "正在保存…",
+        "addSnippet": "添加片段",
+        "saveChanges": "保存更改"
+      },
+      "delete": {
+        "title": "删除片段",
+        "description": "确定要删除片段“{{trigger}}”吗？此操作无法撤销。",
+        "cancel": "取消",
+        "deleting": "正在删除…",
+        "confirm": "删除"
+      }
+    },
+    "aiModels": {
+      "title": "AI 模型",
+      "tabs": {
+        "speech": "语音",
+        "language": "语言",
+        "embedding": "嵌入"
+      },
+      "modelTypes": {
+        "language": "语言",
+        "embedding": "嵌入"
+      },
+      "providers": {
+        "openRouter": "OpenRouter",
+        "ollama": "Ollama",
+        "openAICompatible": "OpenAI 兼容"
+      },
+      "provider": {
+        "status": {
+          "connected": "已连接",
+          "disconnected": "未连接"
+        },
+        "placeholders": {
+          "openRouter": "API 密钥",
+          "ollama": "Ollama 地址（例如 http://localhost:11434）",
+          "openAICompatibleApiKey": "API 密钥",
+          "openAICompatibleBaseURL": "基础 URL（例如 http://localhost:1234/v1）"
+        },
+        "buttons": {
+          "connect": "连接",
+          "validating": "正在验证…",
+          "syncModels": "同步模型",
+          "removeProvider": "移除提供商"
+        },
+        "removeDialog": {
+          "title": "移除提供商连接",
+          "description": "确定要移除你的 {{provider}} 连接吗？这将断开连接，并移除从该提供商同步的所有模型。此操作无法撤销。",
+          "cancel": "取消",
+          "confirm": "移除提供商"
+        },
+        "toast": {
+          "configSaved": "{{provider}} 配置已保存！",
+          "configSaveFailed": "无法保存 {{provider}} 配置，请重试。",
+          "validated": "{{provider}} 连接验证成功！",
+          "validationFailed": "{{provider}} 验证失败：{{message}}",
+          "validationError": "{{provider}} 验证出错：{{message}}",
+          "removed": "已移除 {{provider}} 提供商！",
+          "removeFailed": "无法移除 {{provider}} 提供商，请重试。"
+        },
+        "validationFailed": "验证失败"
+      },
+      "syncedModels": {
+        "title": "已同步的模型",
+        "toast": {
+          "removed": "模型已移除！",
+          "removeFailed": "无法移除模型，请重试。"
+        },
+        "empty": {
+          "title": "还没有同步模型。",
+          "description": "连接提供商并同步模型后，它们会显示在这里。"
+        },
+        "table": {
+          "name": "名称",
+          "provider": "提供商",
+          "size": "大小",
+          "context": "上下文",
+          "actions": "操作",
+          "unknown": "未知",
+          "remove": "移除模型"
+        },
+        "deleteDialog": {
+          "title": "确认删除",
+          "description": "确定要从已同步的模型中移除“{{modelName}}”吗？此操作无法撤销。",
+          "cancel": "取消",
+          "confirm": "移除模型"
+        }
+      },
+      "syncDialog": {
+        "title": "选择 {{provider}} {{modelType}}模型",
+        "description": "选择要从 {{provider}} 同步的{{modelType}}模型。",
+        "fetching": "正在获取{{available}}模型…",
+        "available": "可用的",
+        "fetchFailed": "获取模型失败",
+        "fetchFailedWithMessage": "获取模型失败：{{message}}",
+        "searchPlaceholder": "搜索模型…",
+        "clear": "清除",
+        "size": "大小：{{size}}",
+        "context": "上下文：{{context}}",
+        "cancel": "取消",
+        "syncing": "正在同步…",
+        "syncButton": "同步 {{count}} 个模型",
+        "syncButton_other": "同步 {{count}} 个模型",
+        "toast": {
+          "synced": "模型已成功同步到数据库！",
+          "syncFailed": "无法将模型同步到数据库，请重试。"
+        }
+      },
+      "speech": {
+        "loading": "正在加载模型…",
+        "availableModels": "可用模型",
+        "localUnsupported": "需要 macOS 15 或更高版本",
+        "table": {
+          "model": "模型",
+          "features": "特点",
+          "speed": "速度",
+          "accuracy": "准确度"
+        },
+        "providerIconAlt": "{{provider}} 图标",
+        "cloudFormatting": {
+          "badge": "支持格式化",
+          "tooltip": "选择此模型后可以使用云端格式化。",
+          "signInTitle": "登录以使用云端模型"
+        },
+        "actions": {
+          "downloadTitle": "点击下载",
+          "downloadAria": "下载 {{modelName}}",
+          "cancelDownloadTitle": "点击取消下载",
+          "cancelDownloadAria": "取消下载 {{modelName}}",
+          "deleteTitle": "点击删除模型",
+          "deleteAria": "删除 {{modelName}}"
+        },
+        "deleteDialog": {
+          "title": "删除模型",
+          "description": "确定要删除此模型吗？此操作无法撤销，之后如果还想使用，需要重新下载该模型。",
+          "cancel": "取消",
+          "confirm": "删除"
+        },
+        "loginDialog": {
+          "title": "需要登录",
+          "description": "要使用 Amical Cloud 转写，你需要登录 Amical 账号。这样即可启用安全、高准确度的云端转写。",
+          "browserNotice": "点击“登录”后，将跳转到浏览器完成登录。",
+          "cloudBenefit": "快速、准确的云端转写",
+          "cancel": "取消",
+          "openingBrowser": "正在打开浏览器…",
+          "signIn": "登录"
+        },
+        "toast": {
+          "downloadStartFailed": "无法开始下载",
+          "downloadCancelFailed": "无法取消下载",
+          "deleteFailed": "无法删除模型",
+          "cloudSelected": "已选择 Amical Cloud，并已启用云端格式化。",
+          "selectFailed": "无法选择模型",
+          "loginInBrowser": "请在浏览器中完成登录",
+          "loginStartFailed": "无法开始登录",
+          "downloadFailed": "下载失败：{{message}}",
+          "loginSuccess": "登录成功！"
+        },
+        "loadAtStartup": {
+          "label": "启动时加载语音模型",
+          "description": "在 Amical 启动时加载本地语音模型，以加快转写速度。"
+        }
+      },
+      "language": {
+        "tabs": {
+          "local": "本地",
+          "providers": "提供商"
+        },
+        "formattingModel": {
+          "description": "在此添加模型。在“听写 › 格式化”中选择要使用的模型。",
+          "change": "更改",
+          "none": "无"
+        },
+        "local": {
+          "description": "下载一个模型，在这台电脑上格式化你的听写内容。",
+          "table": {
+            "quality": "质量"
+          },
+          "footnote": "用于格式化。使用时需要约 3 GB 可用内存。",
+          "keepInMemory": {
+            "label": "保留在内存中",
+            "description": "释放模型可腾出内存。开始听写时会重新加载模型。",
+            "options": {
+              "always": "始终保留（启动时加载）",
+              "minutes10": "10 分钟后释放",
+              "minutes30": "30 分钟后释放",
+              "hour1": "1 小时后释放"
+            }
+          }
+        }
+      }
+    }
+  }
+}

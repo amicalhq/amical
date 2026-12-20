@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultLocale,
   getI18nOptions,
+  resolveLocale,
   resources,
   supportedLocales,
 } from "../../src/i18n/shared";
@@ -72,5 +73,22 @@ describe.each(supportedLocales)("%s translations", (locale) => {
         Reflect.get(resources[locale].translation, key),
       );
     }
+  });
+});
+
+describe("resolveLocale", () => {
+  it.each([
+    ["zh", "zh-CN"],
+    ["zh-SG", "zh-CN"],
+    ["zh-Hans", "zh-CN"],
+    ["zh-Hans-HK", "zh-CN"],
+    ["zh-HK", "zh-TW"],
+    ["zh-MO", "zh-TW"],
+    ["zh-Hant", "zh-TW"],
+    ["zh-Hant-CN", "zh-TW"],
+    ["zh-US", "en"],
+    ["zh-Hansfoo", "en"],
+  ])("maps the %s system locale to %s", (locale, expected) => {
+    expect(resolveLocale(locale)).toBe(expected);
   });
 });

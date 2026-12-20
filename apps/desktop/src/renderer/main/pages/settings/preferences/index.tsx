@@ -335,6 +335,9 @@ export default function PreferencesSettingsPage() {
                   <SelectItem value="ko">
                     {t("settings.preferences.language.options.ko")}
                   </SelectItem>
+                  <SelectItem value="zh-CN">
+                    {t("settings.preferences.language.options.zh-CN")}
+                  </SelectItem>
                   <SelectItem value="zh-TW">
                     {t("settings.preferences.language.options.zh-TW")}
                   </SelectItem>
