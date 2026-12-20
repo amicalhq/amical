@@ -1096,10 +1096,6 @@
             "description": "The new summary replaces the text. You cannot get your edits back.",
             "confirm": "Replace"
           },
-          "tooShort": {
-            "title": "Not summarized automatically",
-            "description": "This recording has only a little speech. It gets a summary only when you ask."
-          },
           "noSpeech": {
             "title": "No clear speech in this recording.",
             "description": "There is nothing to summarize."
@@ -1134,7 +1130,6 @@
           "audioMissing": "The audio of this recording is not on this device.",
           "tryAgain": "Try again",
           "noSpeech": "No speech was found in this recording.",
-          "tooShort": "Only a little speech was found in this recording.",
           "audioDeletedOn": "The audio is deleted on {{date}}."
         }
       }

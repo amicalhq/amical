@@ -507,16 +507,6 @@ function SummaryPlaceholder({
       </Placeholder>
     );
   }
-  if (outcome("too_short")) {
-    return (
-      <Placeholder
-        title={t("settings.notes.meeting.summary.tooShort.title")}
-        description={t("settings.notes.meeting.summary.tooShort.description")}
-      >
-        {writeButton}
-      </Placeholder>
-    );
-  }
   if (outcome("no_speech")) {
     return (
       <Placeholder

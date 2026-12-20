@@ -1099,10 +1099,6 @@
             "description": "Die neue Zusammenfassung ersetzt den Text. Deine Änderungen lassen sich nicht wiederherstellen.",
             "confirm": "Ersetzen"
           },
-          "tooShort": {
-            "title": "Nicht automatisch zusammengefasst",
-            "description": "Diese Aufnahme enthält nur wenig Sprache. Sie wird nur auf deinen Wunsch zusammengefasst."
-          },
           "noSpeech": {
             "title": "Keine deutliche Sprache in dieser Aufnahme.",
             "description": "Es gibt nichts zusammenzufassen."
@@ -1137,7 +1133,6 @@
           "audioMissing": "Das Audio dieser Aufnahme ist nicht auf diesem Gerät.",
           "tryAgain": "Erneut versuchen",
           "noSpeech": "In dieser Aufnahme wurde keine Sprache gefunden.",
-          "tooShort": "In dieser Aufnahme wurde nur wenig Sprache gefunden.",
           "audioDeletedOn": "Das Audio wird am {{date}} gelöscht."
         }
       }

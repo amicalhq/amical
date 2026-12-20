@@ -348,7 +348,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       };
     } else {
       const waits = recordings.some(transcriptComes);
-      const inputs = waits ? NO_INPUTS : readableInputs(recordings, true);
+      const inputs = waits ? NO_INPUTS : readableInputs(recordings);
       if (!waits && inputs.transcripts.length === 0) {
         throw new Error("This note has no transcript to summarize");
       }
@@ -465,7 +465,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     }
 
     const choice = this.chooseProducer(noteId);
-    // A run that the user asked for can read a transcript with little speech.
+    // With no speech in any transcript, the open runs still go on or end.
     if (!choice.ok && choice.reason !== "no_transcript") return changed;
     const recordings = this.options.transcripts.forNote(noteId);
     const open = generations.filter(isOpenGeneration);
@@ -475,7 +475,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
         // After a restart of the app, the run goes on where it stopped.
         if (!producer.isRunning(row.id)) producer.run(row.id);
       } else if (!recordings.some(transcriptComes)) {
-        const inputs = readableInputs(recordings, true);
+        const inputs = readableInputs(recordings);
         // The transcript that the run waited for has no text to read.
         if (inputs.transcripts.length === 0) producer.cancel(row.id);
         else if (updateOpenGeneration(row.id, { state: "queued", inputs })) {
@@ -505,7 +505,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       producer: "local",
       trigger: "auto",
       language: getNoteView(viewId)?.language ?? AUTO_LANGUAGE,
-      inputs: readableInputs(recordings, false),
+      inputs: readableInputs(recordings),
       state: "queued",
     });
     this.producers.local.run(id);
@@ -643,7 +643,7 @@ const isAudioOnServer = ({
   processing === "cloud" &&
   (audioState === "sent" || audioState === "uploaded");
 
-/** The transcript is final and has enough speech for an automatic summary. */
+/** The transcript is final and has speech. */
 const hasSpeech = ({ transcript }: NoteRecordingTranscript) =>
   transcript?.state === "final" && transcript.outcome === "ok";
 
@@ -661,23 +661,16 @@ const failure = ({ id, errorCode: code }: NoteGeneration) => ({ id, code });
 const isNotApplied = ({ state, appliedAtMs }: NoteGeneration) =>
   state === "done" && appliedAtMs === null;
 
-/**
- * The transcripts that a run reads now. short: also a transcript with only
- * a little speech, which gets a summary only when the user asks.
- */
+/** The transcripts that a run reads now. */
 function readableInputs(
   recordings: NoteRecordingTranscript[],
-  short: boolean,
 ): NoteGenerationInputs {
   return {
     transcripts: recordings.flatMap((item) => {
       const { recording, transcript } = item;
       if (!transcript || transcript.lastSeq === 0) return [];
       const readable = isLocal(item)
-        ? hasSpeech(item) ||
-          (short &&
-            transcript.state === "final" &&
-            transcript.outcome === "too_short")
+        ? hasSpeech(item)
         : // Of a cloud recording: the final text, else the live text.
           true;
       return readable

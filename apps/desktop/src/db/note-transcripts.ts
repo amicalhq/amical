@@ -15,7 +15,7 @@ export const LIVE_TRANSCRIPT_REV = 0;
 export const LOCAL_TRANSCRIPT_REV = 1;
 
 export type LocalTranscriptState = "waiting_model" | "running" | "failed";
-export type LocalTranscriptOutcome = "ok" | "no_speech" | "too_short";
+export type LocalTranscriptOutcome = "ok" | "no_speech";
 export type LocalTranscriptError = "model_failed" | "audio_missing";
 export type ProcessedMs = NonNullable<NoteTranscript["processedMs"]>;
 export type LocalTranscriptSegment = Pick<
