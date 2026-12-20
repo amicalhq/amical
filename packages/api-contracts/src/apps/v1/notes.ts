@@ -58,7 +58,7 @@ export type NoteGenerationParams = z.output<typeof NoteGenerationParamsSchema>;
 
 /**
  * One AI run without its body. `recordingIds` are its inputs, in recording order: for an
- * automatic run, all audio-complete recordings of the note; for a user run, all recordings
+ * automatic run, all recordings of the note with all audio stored; for a user run, all recordings
  * of the note with the text the server has.
  *
  * - `seq` orders the runs of a note: the latest result is the `ready` run with the highest
@@ -97,7 +97,7 @@ export const NoteGenerationSchema = NoteGenerationHeadSchema.extend({
 export type NoteGeneration = z.output<typeof NoteGenerationSchema>;
 
 /**
- * A recording of the note. `audioComplete` is true when the server has all audio.
+ * A recording of the note. `allAudioStored` is true when the server has stored all its audio.
  * `transcript.status` is `pending` while the text can still change, and `ready` when the
  * text of `transcript.rev` is final. A higher `rev` replaces a lower one. `autoRunSkillIds`
  * are the skills that already have an automatic run for this recording.
@@ -108,7 +108,7 @@ export const NoteRecordingSchema = z
     startedAtUnixMs: z.number(),
     durationMs: z.number().nullable(),
     tracks: z.array(z.string()),
-    audioComplete: z.boolean(),
+    allAudioStored: z.boolean(),
     transcript: z.object({ status: z.string(), rev: z.number() }).strip(),
     autoRunSkillIds: z.array(z.string()),
   })
@@ -189,7 +189,7 @@ export type NoteTranscriptResponse = z.output<typeof NoteTranscriptResponseSchem
  *   for the same run, and starts it again when it stopped on the server. Do the same for a
  *   `running` run that GET /notes/:noteId shows.
  * - With `recordingId`: the automatic run after that recording. Send it once
- *   `GET /notes/:noteId` shows the recording `audioComplete` and the skill is not in its
+ *   `GET /notes/:noteId` shows the recording `allAudioStored` and the skill is not in its
  *   `autoRunSkillIds`: the recording device after Stop and at app start, and any device that
  *   opens the note. `language` = the note's current view language for this skill, else the
  *   device setting. The server waits until the live text of the recording is final (up to
@@ -212,7 +212,7 @@ export type NoteTranscriptResponse = z.output<typeof NoteTranscriptResponseSchem
  * - The server makes up to 3 tries. A `failed` run is final; to try again, ask for a user run
  *   with a new `generationId`. A note with no transcript text still gets a run; it ends
  *   `failed` with `no_transcript`.
- * - Errors: 400 INVALID_REQUEST is a client error (a recording that is not audio-complete or
+ * - Errors: 400 INVALID_REQUEST is a client error (a recording without all audio stored or
  *   not of this note, a skill the server does not have); do not send it again unchanged.
  *   404 NOT_FOUND for a deleted note; 429 RATE_LIMIT_EXCEEDED.
  */

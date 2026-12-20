@@ -16,14 +16,14 @@ import {
 import { decodeGrpcRichErrorDetails } from "../../pipeline/providers/transcription/grpc-error-details";
 import type { AmicalClientInfo } from "../../utils/http-client";
 import {
-  GET_NOTE_AUDIO_STATUS_PATH,
+  GET_RECORDING_STATUS_PATH,
   STREAM_NOTE_PATH,
 } from "./gen/amical/notes/v1/notes";
 import {
   decodeEvent,
   decodeStatusResponse,
   encodeStatusRequest,
-  type NoteAudioStatus,
+  type RecordingStatus,
   type NoteEvent,
 } from "./wire";
 
@@ -90,13 +90,13 @@ export class NoteConnection {
     );
   }
 
-  getNoteAudioStatus(
+  getRecordingStatus(
     recordingId: string,
     token: string,
-  ): Effect.Effect<NoteAudioStatus | null, NoteCallEnded> {
+  ): Effect.Effect<RecordingStatus | null, NoteCallEnded> {
     return Effect.callback((resume) => {
       const call = this.client.makeUnaryRequest(
-        resolveRpcPath(this.endpoint, GET_NOTE_AUDIO_STATUS_PATH),
+        resolveRpcPath(this.endpoint, GET_RECORDING_STATUS_PATH),
         passThrough,
         decodeStatusResponse,
         encodeStatusRequest(recordingId),
