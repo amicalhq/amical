@@ -39,8 +39,6 @@ import type { NoteTranscriptStore } from "./transcript-store";
 const DAY_MS = 24 * 60 * 60 * 1000;
 // The audio stays this long after its transcript is final.
 const AUDIO_KEPT_AFTER_TRANSCRIPT_MS = 7 * DAY_MS;
-// With less time of speech than this, a recording is too short for a summary.
-const TOO_SHORT_SPEECH_MS = 60_000;
 
 export interface NoteTranscriptionServiceOptions {
   engine: NoteSpeechEngine;
@@ -278,18 +276,12 @@ function transcriptResult(recordingId: string): {
   language: string | null;
 } {
   const speech = localTranscriptSpeech(recordingId);
-  const speechMs = speech.reduce((sum, { ms }) => sum + ms, 0);
   // The language with the most audio; the engine does not always give one.
   const [main] = speech
     .filter(({ language }) => language !== null)
     .sort((a, b) => b.ms - a.ms);
   return {
-    outcome:
-      speech.length === 0
-        ? "no_speech"
-        : speechMs < TOO_SHORT_SPEECH_MS
-          ? "too_short"
-          : "ok",
+    outcome: speech.length === 0 ? "no_speech" : "ok",
     language: main?.language ?? null,
   };
 }
