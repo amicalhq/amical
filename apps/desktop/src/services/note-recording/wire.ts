@@ -5,8 +5,8 @@ import {
 } from "../../pipeline/providers/transcription/grpc-dictation-client";
 import {
   AudioEncoding,
-  GetNoteAudioStatusRequest,
-  GetNoteAudioStatusResponse,
+  GetRecordingStatusRequest,
+  GetRecordingStatusResponse,
   StreamNoteEvent,
   StreamNoteRequest,
   Track,
@@ -17,21 +17,21 @@ import { PCM_ALIGNMENT_MS, type NoteTrack } from "./types";
 // What the server sends, in the app's terms. Payloads and tracks that this
 // version does not know are left out.
 
-export interface NoteAudioStatus {
+export interface RecordingStatus {
   packetMs: number;
   windowPackets: number;
   tracks: {
     track: NoteTrack;
-    stored: { firstIndex: number; count: number }[];
+    storedWindows: { firstIndex: number; count: number }[];
     transcribedUntilSeq: number;
   }[];
   endSeq: number | null;
-  audioSecured: boolean;
+  allAudioStored: boolean;
 }
 
 export interface StreamOpened {
   /** Null when the server chose audio that the app cannot send. */
-  status: NoteAudioStatus | null;
+  status: RecordingStatus | null;
   liveCatchupMs: number;
 }
 
@@ -62,9 +62,9 @@ type OnWire<T> = Omit<T, "track"> & { track: number };
 interface WireStatus {
   audio: { encoding: number; packetDurationMs: number } | null;
   windowPackets: number;
-  tracks: OnWire<NoteAudioStatus["tracks"][number]>[];
+  tracks: OnWire<RecordingStatus["tracks"][number]>[];
   endSeq?: number;
-  audioSecured: boolean;
+  allAudioStored: boolean;
 }
 
 interface WireEvent {
@@ -103,7 +103,7 @@ const withTrack = <T extends { track: number }>(
 const withTracks = <T extends { track: number }>(messages: T[]) =>
   messages.flatMap((message) => withTrack(message) ?? []);
 
-const parseStatus = (status: WireStatus | null): NoteAudioStatus | null => {
+const parseStatus = (status: WireStatus | null): RecordingStatus | null => {
   const packetMs = status?.audio?.packetDurationMs ?? 0;
   if (
     !status ||
@@ -119,7 +119,7 @@ const parseStatus = (status: WireStatus | null): NoteAudioStatus | null => {
     windowPackets: status.windowPackets,
     tracks: withTracks(status.tracks),
     endSeq: status.endSeq ?? null,
-    audioSecured: status.audioSecured,
+    allAudioStored: status.allAudioStored,
   };
 };
 
@@ -178,10 +178,10 @@ export const decodeEvent = (data: Buffer): NoteEvent => {
 };
 
 export const encodeStatusRequest = (recordingId: string): Buffer =>
-  encode(GetNoteAudioStatusRequest, { recordingId });
+  encode(GetRecordingStatusRequest, { recordingId });
 
-export const decodeStatusResponse = (data: Buffer): NoteAudioStatus | null =>
+export const decodeStatusResponse = (data: Buffer): RecordingStatus | null =>
   parseStatus(
-    decode<{ status: WireStatus | null }>(GetNoteAudioStatusResponse, data)
+    decode<{ status: WireStatus | null }>(GetRecordingStatusResponse, data)
       .status,
   );

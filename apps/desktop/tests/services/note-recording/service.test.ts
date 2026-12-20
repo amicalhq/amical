@@ -203,7 +203,7 @@ describe("note recording service", () => {
     });
     await halfClosed();
     expectServerHas(recordingId, pcm);
-    // The automatic summary can start; the files stay until audio_secured.
+    // The automatic summary can start; the files stay until all_audio_stored.
     await until(() => row(recordingId)?.audioState === "sent", "sent row");
     expect(sent).toEqual([{ recordingId, noteId }]);
     expect(server.streams[0]!.open.spec).toMatchObject({
@@ -298,7 +298,7 @@ describe("note recording service", () => {
     expect(harness.server.streams).toHaveLength(1);
   });
 
-  it("app restart with an unfinished recording: NoteEnd and backfill", async () => {
+  it("app restart with an unfinished recording: CaptureEnd and backfill", async () => {
     const { server } = harness;
     server.openAnswers.push({ code: grpcStatus.UNAVAILABLE });
     harness.proxy.refuse = true;
@@ -460,11 +460,11 @@ describe("note recording service", () => {
     await expectDeletedWhenSecured(recordingId);
   });
 
-  it("NOTE_ACCESS_DENIED: nothing more until the user changes", async () => {
+  it("RECORDING_ACCESS_DENIED: nothing more until the user changes", async () => {
     const { server } = harness;
     server.openAnswers.push({
       code: grpcStatus.PERMISSION_DENIED,
-      reason: "NOTE_ACCESS_DENIED",
+      reason: "RECORDING_ACCESS_DENIED",
     });
     const service = makeService();
     service.setUser(ALICE);
@@ -482,14 +482,14 @@ describe("note recording service", () => {
     expectServerHas(recordingId, readTracks(recordingId));
   });
 
-  it("NOTE_DELETED while recording: capture ends and the recording is deleted", async () => {
+  it("RECORDING_DELETED while recording: capture ends and the recording is deleted", async () => {
     const { server } = harness;
     const service = makeService();
     service.setUser(ALICE);
     const recordingId = await start(service);
     capture.last.emit(1000);
     await until(() => server.recording(recordingId) !== undefined, "open");
-    server.lastStream.fail(grpcStatus.FAILED_PRECONDITION, "NOTE_DELETED");
+    server.lastStream.fail(grpcStatus.FAILED_PRECONDITION, "RECORDING_DELETED");
     await until(() => !fs.existsSync(dir(recordingId)), "deleted files");
     await until(() => row(recordingId) === undefined, "deleted row");
     expect(capture.last.closed).toBe(true);

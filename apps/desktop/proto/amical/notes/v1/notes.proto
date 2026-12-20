@@ -38,8 +38,8 @@ import "amical/dictation/v1/dictation.proto";
 //   the newest. From then on only it adds segments and moves
 //   transcribed_until_seq. The server ends older streams with OK.
 //
-// DELETE: the app deletes the files of a recording when audio_secured is true, or
-// on NOTE_DELETED. Nothing else deletes them.
+// DELETE: the app deletes the files of a recording when all_audio_stored is true,
+// on RECORDING_DELETED, or on PARENT_NOTE_DELETED. Nothing else deletes them.
 //
 // AUTH: `authorization: Bearer <token>` metadata as in dictation, checked when a
 // call starts. A recording belongs to the user that created it. The app opens
@@ -53,8 +53,8 @@ import "amical/dictation/v1/dictation.proto";
 service NoteService {
   rpc StreamNote(stream StreamNoteRequest) returns (stream StreamNoteEvent);
 
-  // After the last stream of a recording, every 60 s until audio_secured.
-  rpc GetNoteAudioStatus(GetNoteAudioStatusRequest) returns (GetNoteAudioStatusResponse);
+  // After the last stream of a recording, every 60 s until all_audio_stored.
+  rpc GetRecordingStatus(GetRecordingStatusRequest) returns (GetRecordingStatusResponse);
 }
 
 enum Track {
@@ -69,11 +69,11 @@ enum ErrorReason {
   ERROR_REASON_UNSPECIFIED = 0;
   // PERMISSION_DENIED. The recording, or the note of a new recording, belongs to
   // another user. Keep the files; retry when the user changes.
-  ERROR_REASON_NOTE_ACCESS_DENIED = 1;
+  ERROR_REASON_RECORDING_ACCESS_DENIED = 1;
   // FAILED_PRECONDITION. Delete the files; do not open the recording again. The
   // server remembers deleted recording IDs, so that a late stream does not create
   // them again. A note delete deletes the recordings of the note, also an open one.
-  ERROR_REASON_NOTE_DELETED = 2;
+  ERROR_REASON_RECORDING_DELETED = 2;
   // INVALID_ARGUMENT. A client bug. Keep the files, report it, retry hourly.
   ERROR_REASON_INVALID_REQUEST = 3;
   // FAILED_PRECONDITION. The first StreamOpen of a new recording names a note that
@@ -92,7 +92,7 @@ message StreamNoteRequest {
   oneof payload {
     StreamOpen open = 1;
     NoteAudioBatch audio = 2;
-    NoteEnd end = 3;
+    CaptureEnd end = 3;
   }
 }
 
@@ -100,7 +100,7 @@ message StreamNoteRequest {
 message StreamOpen {
   NoteSpec spec = 1;
   // Encodings that the app can send, each with every packet duration in
-  // NoteAudioStatus.audio.
+  // RecordingStatus.audio.
   repeated amical.dictation.v1.AudioEncoding encodings = 2;
   // Window length that the app asks for, for tuning. Used only if the server
   // configuration allows it.
@@ -136,7 +136,7 @@ message NoteSpec {
 //
 // Backfill (backfill = true): stored only. The app sends each window that is not
 // stored and that live audio of this stream does not cover from its first packet,
-// when the window is complete in the file (the short last one: after NoteEnd).
+// when the window is complete in the file (the short last one: after CaptureEnd).
 // Oldest first, one window at a time per track, from its first packet to its
 // last; a batch stays in one window. The next window does not wait for
 // WindowStored. The server drops packets that do not continue a window from its
@@ -154,12 +154,12 @@ message NoteAudioBatch {
 }
 
 // Capture ended. The app first pads the files with silence to the same length, a
-// whole number of packets. It sends NoteEnd after the last live packet; on a
+// whole number of packets. It sends CaptureEnd after the last live packet; on a
 // stream opened later, right after StreamOpened if the status has no end_seq.
 // The first end_seq that the server gets is final; audio at or above it is
 // dropped. The server counts a recording with no audio for 24 h as ended, but still
-// accepts its audio and NoteEnd.
-message NoteEnd {
+// accepts its audio and CaptureEnd.
+message CaptureEnd {
   // Packets per track.
   uint64 end_seq = 1;
 }
@@ -175,14 +175,14 @@ message StreamNoteEvent {
     WindowStored window_stored = 3;
     TranscriptPartial partial = 4;
     TranscriptSegment segment = 5;
-    NoteEnded ended = 6;
+    CaptureEndAck ended = 6;
     GoAway go_away = 7;
   }
 }
 
 // First event on each stream.
 message StreamOpened {
-  NoteAudioStatus status = 1;
+  RecordingStatus status = 1;
   // How far behind capture live audio can start. Not saved; can change between
   // streams.
   uint32 live_catchup_ms = 2;
@@ -245,10 +245,10 @@ message TranscriptSegment {
 }
 
 // end_seq is saved and the last segments were sent, at most 10 s after
-// NoteEnd. The stream stays open for backfill. When NoteEnded came (or the
+// CaptureEnd. The stream stays open for backfill. When CaptureEndAck came (or the
 // status in StreamOpened had end_seq) and every window is stored, the app
 // half-closes, the server ends the stream with OK, and the app opens no more.
-message NoteEnded {}
+message CaptureEndAck {}
 
 // The app opens a new stream. Sent on a deploy, and before a stream reaches
 // the maximum length or size.
@@ -258,15 +258,15 @@ message GoAway {}
 // Status
 // ---------------------------------------------------------------------------
 
-message GetNoteAudioStatusRequest {
+message GetRecordingStatusRequest {
   string recording_id = 1;
 }
 
-message GetNoteAudioStatusResponse {
-  NoteAudioStatus status = 1;
+message GetRecordingStatusResponse {
+  RecordingStatus status = 1;
 }
 
-message NoteAudioStatus {
+message RecordingStatus {
   // Chosen by the server at the first StreamOpen and saved; never changes.
   // PCM: 16, 20, 32, 40, 80 or 120 ms. Opus: 20, 40 or 60 ms.
   amical.dictation.v1.AudioConfig audio = 1;
@@ -274,17 +274,17 @@ message NoteAudioStatus {
   // 120 s of packets.
   uint32 window_packets = 2;
   // One entry for each track of the recording.
-  repeated TrackAudioStatus tracks = 3;
-  // Set after NoteEnd.
+  repeated TrackStatus tracks = 3;
+  // Set after CaptureEnd.
   optional uint64 end_seq = 4;
-  // end_seq is set and all audio up to it is in the final audio file.
-  bool audio_secured = 5;
+  // end_seq is set and the server stores every window of every track up to it.
+  bool all_audio_stored = 5;
 }
 
-message TrackAudioStatus {
+message TrackStatus {
   Track track = 1;
   // Windows that the server has, sorted.
-  repeated WindowRange stored = 2;
+  repeated WindowRange stored_windows = 2;
   // Live text is finished up to here, silence included. Moves with each segment
   // and at least with each stored window. Never goes back.
   uint64 transcribed_until_seq = 3;
