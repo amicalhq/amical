@@ -1089,10 +1089,6 @@
             "description": "新摘要会替换当前文本。你的编辑内容将无法恢复。",
             "confirm": "替换"
           },
-          "tooShort": {
-            "title": "未自动生成摘要",
-            "description": "这段录音只有很少的语音。只有在你要求时才会撰写摘要。"
-          },
           "noSpeech": {
             "title": "这段录音中没有清晰的语音。",
             "description": "没有可以生成摘要的内容。"
@@ -1127,7 +1123,6 @@
           "audioMissing": "这段录音的音频不在此设备上。",
           "tryAgain": "重试",
           "noSpeech": "这段录音中没有找到语音。",
-          "tooShort": "这段录音中只找到很少的语音。",
           "audioDeletedOn": "音频将于 {{date}} 删除。"
         }
       }

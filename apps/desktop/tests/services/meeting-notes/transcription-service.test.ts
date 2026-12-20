@@ -209,7 +209,7 @@ describe("note transcription service", () => {
     expect(transcript()).toMatchObject({
       rev: 1,
       origin: "local",
-      outcome: "too_short",
+      outcome: "ok",
       language: "en",
       engines: ["whisper-base"],
       processedMs: { mic: 329_280, system: 329_280 },

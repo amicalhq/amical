@@ -168,13 +168,10 @@ function LocalTranscriptState({ item }: { item: Recording }) {
         </Button>
       ),
     });
-  } else if (state === "final" && outcome !== "ok") {
+  } else if (state === "final" && outcome === "no_speech") {
     lines.push({
       key: "outcome",
-      text:
-        outcome === "no_speech"
-          ? t("settings.notes.meeting.transcript.noSpeech")
-          : t("settings.notes.meeting.transcript.tooShort"),
+      text: t("settings.notes.meeting.transcript.noSpeech"),
     });
   } else if (state === undefined) {
     lines.push({

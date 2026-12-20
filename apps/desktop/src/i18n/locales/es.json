@@ -1099,10 +1099,6 @@
             "description": "El resumen nuevo reemplaza el texto. No podrás recuperar tus cambios.",
             "confirm": "Reemplazar"
           },
-          "tooShort": {
-            "title": "No se resumió automáticamente",
-            "description": "Esta grabación tiene muy poca voz. Solo se resume si lo pides."
-          },
           "noSpeech": {
             "title": "No hay voz clara en esta grabación.",
             "description": "No hay nada que resumir."
@@ -1137,7 +1133,6 @@
           "audioMissing": "El audio de esta grabación no está en este dispositivo.",
           "tryAgain": "Intentar de nuevo",
           "noSpeech": "No se encontró voz en esta grabación.",
-          "tooShort": "Se encontró muy poca voz en esta grabación.",
           "audioDeletedOn": "El audio se elimina el {{date}}."
         }
       }
