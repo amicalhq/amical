@@ -268,14 +268,14 @@ export class NoteUpload {
             Effect.sync(() => new NoteConnection(this.deps.client())),
             (connection) =>
               Effect.result(
-                connection.getNoteAudioStatus(this.files.recordingId, token),
+                connection.getRecordingStatus(this.files.recordingId, token),
               ),
             (connection) => Effect.sync(() => connection.close()),
           );
           if (answer._tag === "Failure") {
             const result = yield* this.handleError(answer.failure);
             if (result) return result;
-          } else if (answer.success?.audioSecured) {
+          } else if (answer.success?.allAudioStored) {
             return "secured";
           }
         }
@@ -296,11 +296,11 @@ export class NoteUpload {
         message: end.message,
       };
       switch (end.reason) {
-        case "NOTE_DELETED":
+        case "RECORDING_DELETED":
         case "PARENT_NOTE_DELETED":
           logger.noteRecording.info("Note was deleted", details);
           return "deleted";
-        case "NOTE_ACCESS_DENIED":
+        case "RECORDING_ACCESS_DENIED":
           logger.noteRecording.warn("Note recording refused", details);
           return "denied";
         case "INVALID_REQUEST":
@@ -360,7 +360,7 @@ export class NoteUpload {
           if (event.goAway) return { _tag: "GoAway" };
           if (event.opened && !plan) {
             const { status } = event.opened;
-            if (status?.audioSecured) return { _tag: "Secured" };
+            if (status?.allAudioStored) return { _tag: "Secured" };
             if (!status) return { _tag: "Dead", reason: "unusable status" };
             plan = this.openPlan(event.opened.liveCatchupMs, status);
             onOpened();

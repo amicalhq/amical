@@ -9,9 +9,9 @@ import {
 } from "@grpc/grpc-js";
 import { Writer } from "protobufjs";
 import {
-  GET_NOTE_AUDIO_STATUS_PATH,
-  GetNoteAudioStatusRequest,
-  GetNoteAudioStatusResponse,
+  GET_RECORDING_STATUS_PATH,
+  GetRecordingStatusRequest,
+  GetRecordingStatusResponse,
   STREAM_NOTE_PATH,
   StreamNoteEvent,
   StreamNoteRequest,
@@ -110,7 +110,7 @@ export class FakeNoteServer {
   /** Windows (track:index) whose WindowStored is lost, and whose audio too. */
   readonly lostReceipts = new Set<string>();
   readonly lostWindows = new Set<string>();
-  /** Called for each NoteEnd; false = the server loses it. */
+  /** Called for each CaptureEnd; false = the server loses it. */
   onEnd: (stream: FakeStream) => boolean = () => true;
   onHalfClose: (stream: FakeStream) => void = () => undefined;
   onBatch: (stream: FakeStream, batch: AudioBatch) => void = () => undefined;
@@ -150,20 +150,20 @@ export class FakeNoteServer {
               : encode(StreamNoteEvent)(message),
           responseDeserialize: decode(StreamNoteEvent),
         },
-        getNoteAudioStatus: {
-          path: GET_NOTE_AUDIO_STATUS_PATH,
+        getRecordingStatus: {
+          path: GET_RECORDING_STATUS_PATH,
           requestStream: false,
           responseStream: false,
-          requestSerialize: encode(GetNoteAudioStatusRequest),
-          requestDeserialize: decode(GetNoteAudioStatusRequest),
-          responseSerialize: encode(GetNoteAudioStatusResponse),
-          responseDeserialize: decode(GetNoteAudioStatusResponse),
+          requestSerialize: encode(GetRecordingStatusRequest),
+          requestDeserialize: decode(GetRecordingStatusRequest),
+          responseSerialize: encode(GetRecordingStatusResponse),
+          responseDeserialize: decode(GetRecordingStatusResponse),
         },
       },
       {
         streamNote: (call: ServerDuplexStream<unknown, unknown>) =>
           this.onCall(call),
-        getNoteAudioStatus: (
+        getRecordingStatus: (
           call: ServerUnaryCall<{ recordingId: string }, unknown>,
           callback: sendUnaryData<unknown>,
         ) => this.onStatusCall(call, callback),
@@ -232,7 +232,7 @@ export class FakeNoteServer {
       if (stream.finished) return;
       if (message.audio) this.onAudio(stream, message.audio as AudioBatch);
       if (message.end) {
-        this.onNoteEnd(stream, (message.end as { endSeq: number }).endSeq);
+        this.onCaptureEnd(stream, (message.end as { endSeq: number }).endSeq);
       }
     });
     call.on("cancelled", () => {
@@ -372,7 +372,7 @@ export class FakeNoteServer {
   private onLive(stream: StreamState, batch: AudioBatch): void {
     const { windowPackets } = this.options;
     if (stream.ends.length > 0) {
-      this.violations.push("live audio after NoteEnd");
+      this.violations.push("live audio after CaptureEnd");
     }
     let live = stream.live.get(batch.track);
     if (!live) {
@@ -460,16 +460,16 @@ export class FakeNoteServer {
     if (this.progress) this.sendProgress(stream);
   }
 
-  private onNoteEnd(stream: StreamState, endSeq: number): void {
+  private onCaptureEnd(stream: StreamState, endSeq: number): void {
     stream.ends.push(endSeq);
     if (!this.onEnd(stream)) return;
     const recording = this.recording(stream.open.spec.recordingId);
     if (recording.endSeq !== null) {
-      this.violations.push("NoteEnd although the status has end_seq");
+      this.violations.push("CaptureEnd although the status has end_seq");
     }
     for (const [track, live] of stream.live) {
       if (live.next !== endSeq) {
-        this.violations.push(`NoteEnd before live audio of track ${track}`);
+        this.violations.push(`CaptureEnd before live audio of track ${track}`);
       }
     }
     recording.endSeq ??= endSeq;
@@ -554,11 +554,11 @@ export class FakeNoteServer {
       windowPackets: this.options.windowPackets,
       tracks: [...recording.stored].map(([track, windows]) => ({
         track,
-        stored: ranges([...windows.keys()]),
+        storedWindows: ranges([...windows.keys()]),
         transcribedUntilSeq: recording.transcribedUntil.get(track),
       })),
       ...(recording.endSeq === null ? {} : { endSeq: recording.endSeq }),
-      audioSecured: recording.secured,
+      allAudioStored: recording.secured,
     };
   }
 

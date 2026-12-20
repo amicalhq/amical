@@ -1,6 +1,6 @@
 import type { RecordingFiles } from "./recording-files";
 import { PCM_BYTES_PER_MS, type NoteTrack } from "./types";
-import type { NoteAudioStatus, NoteEvent, StreamProgress } from "./wire";
+import type { RecordingStatus, NoteEvent, StreamProgress } from "./wire";
 
 // A batch is at most 1 s and at most 16 KiB; the encoded batch stays below the
 // byte limit too.
@@ -68,7 +68,7 @@ interface BackfillWindow {
 /**
  * What one stream sends next, from StreamOpened until the half-close. It holds
  * positions only; the caller reads the audio from the files, sends it, and then
- * calls sent(). Live audio goes first, then NoteEnd, then backfill.
+ * calls sent(). Live audio goes first, then CaptureEnd, then backfill.
  */
 export class StreamPlan {
   readonly packetMs: number;
@@ -78,7 +78,7 @@ export class StreamPlan {
   private readonly tracks: TrackPlan[];
   private readonly maxBatchPackets: number;
   private readonly serverEndSeq: number | null;
-  /** The server has the end, or NoteEnd was sent on this stream. */
+  /** The server has the end, or CaptureEnd was sent on this stream. */
   private endSent: boolean;
   private endSaved: boolean;
 
@@ -89,7 +89,7 @@ export class StreamPlan {
   private waitingSince: number | null = null;
 
   constructor(
-    status: NoteAudioStatus,
+    status: RecordingStatus,
     liveCatchupMs: number,
     private readonly files: RecordingFiles,
     private readonly timings: StreamPlanTimings,
@@ -124,7 +124,7 @@ export class StreamPlan {
       return {
         track,
         stored: new Set(
-          (server?.stored ?? []).flatMap(({ firstIndex, count }) =>
+          (server?.storedWindows ?? []).flatMap(({ firstIndex, count }) =>
             Array.from({ length: count }, (_, index) => firstIndex + index),
           ),
         ),

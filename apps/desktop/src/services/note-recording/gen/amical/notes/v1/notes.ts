@@ -18,9 +18,9 @@ const descriptor = {
                       responseType: "StreamNoteEvent",
                       responseStream: true,
                     },
-                    GetNoteAudioStatus: {
-                      requestType: "GetNoteAudioStatusRequest",
-                      responseType: "GetNoteAudioStatusResponse",
+                    GetRecordingStatus: {
+                      requestType: "GetRecordingStatusRequest",
+                      responseType: "GetRecordingStatusResponse",
                     },
                   },
                 },
@@ -34,8 +34,8 @@ const descriptor = {
                 ErrorReason: {
                   values: {
                     ERROR_REASON_UNSPECIFIED: 0,
-                    ERROR_REASON_NOTE_ACCESS_DENIED: 1,
-                    ERROR_REASON_NOTE_DELETED: 2,
+                    ERROR_REASON_RECORDING_ACCESS_DENIED: 1,
+                    ERROR_REASON_RECORDING_DELETED: 2,
                     ERROR_REASON_INVALID_REQUEST: 3,
                     ERROR_REASON_PARENT_NOTE_DELETED: 4,
                     ERROR_REASON_NOTE_NOT_FOUND: 5,
@@ -57,7 +57,7 @@ const descriptor = {
                       id: 2,
                     },
                     end: {
-                      type: "NoteEnd",
+                      type: "CaptureEnd",
                       id: 3,
                     },
                   },
@@ -142,7 +142,7 @@ const descriptor = {
                     },
                   },
                 },
-                NoteEnd: {
+                CaptureEnd: {
                   fields: {
                     endSeq: {
                       type: "uint64",
@@ -186,7 +186,7 @@ const descriptor = {
                       id: 5,
                     },
                     ended: {
-                      type: "NoteEnded",
+                      type: "CaptureEndAck",
                       id: 6,
                     },
                     goAway: {
@@ -198,7 +198,7 @@ const descriptor = {
                 StreamOpened: {
                   fields: {
                     status: {
-                      type: "NoteAudioStatus",
+                      type: "RecordingStatus",
                       id: 1,
                     },
                     liveCatchupMs: {
@@ -296,13 +296,13 @@ const descriptor = {
                     },
                   },
                 },
-                NoteEnded: {
+                CaptureEndAck: {
                   fields: {},
                 },
                 GoAway: {
                   fields: {},
                 },
-                GetNoteAudioStatusRequest: {
+                GetRecordingStatusRequest: {
                   fields: {
                     recordingId: {
                       type: "string",
@@ -310,15 +310,15 @@ const descriptor = {
                     },
                   },
                 },
-                GetNoteAudioStatusResponse: {
+                GetRecordingStatusResponse: {
                   fields: {
                     status: {
-                      type: "NoteAudioStatus",
+                      type: "RecordingStatus",
                       id: 1,
                     },
                   },
                 },
-                NoteAudioStatus: {
+                RecordingStatus: {
                   oneofs: {
                     _endSeq: {
                       oneof: ["endSeq"],
@@ -335,7 +335,7 @@ const descriptor = {
                     },
                     tracks: {
                       rule: "repeated",
-                      type: "TrackAudioStatus",
+                      type: "TrackStatus",
                       id: 3,
                     },
                     endSeq: {
@@ -345,19 +345,19 @@ const descriptor = {
                         proto3_optional: true,
                       },
                     },
-                    audioSecured: {
+                    allAudioStored: {
                       type: "bool",
                       id: 5,
                     },
                   },
                 },
-                TrackAudioStatus: {
+                TrackStatus: {
                   fields: {
                     track: {
                       type: "Track",
                       id: 1,
                     },
-                    stored: {
+                    storedWindows: {
                       rule: "repeated",
                       type: "WindowRange",
                       id: 2,
@@ -564,11 +564,11 @@ export const StreamNoteRequest = lookupType(
   "amical.notes.v1.StreamNoteRequest",
 );
 export const StreamNoteEvent = lookupType("amical.notes.v1.StreamNoteEvent");
-export const GetNoteAudioStatusRequest = lookupType(
-  "amical.notes.v1.GetNoteAudioStatusRequest",
+export const GetRecordingStatusRequest = lookupType(
+  "amical.notes.v1.GetRecordingStatusRequest",
 );
-export const GetNoteAudioStatusResponse = lookupType(
-  "amical.notes.v1.GetNoteAudioStatusResponse",
+export const GetRecordingStatusResponse = lookupType(
+  "amical.notes.v1.GetRecordingStatusResponse",
 );
 
 export const AudioEncoding = lookupEnum("amical.dictation.v1.AudioEncoding");
@@ -584,4 +584,4 @@ const methodPath = (method: string): string =>
   NoteService.lookup(method)!.name;
 
 export const STREAM_NOTE_PATH = methodPath("StreamNote");
-export const GET_NOTE_AUDIO_STATUS_PATH = methodPath("GetNoteAudioStatus");
+export const GET_RECORDING_STATUS_PATH = methodPath("GetRecordingStatus");

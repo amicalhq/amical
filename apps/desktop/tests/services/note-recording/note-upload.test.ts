@@ -44,7 +44,7 @@ describe("note upload", () => {
     expect(server.recording(recording.id).endSeq).toBe(
       recording.pcm.get("mic")!.length / PACKET_BYTES,
     );
-    // Nothing deletes the files before audio_secured.
+    // Nothing deletes the files before all_audio_stored.
     await until(() => server.statusCalls.length >= 2, "status calls");
     // The automatic summary can start.
     expect(harness.audioSent).toEqual([recording.id]);
@@ -72,7 +72,7 @@ describe("note upload", () => {
     await harness?.stop();
   });
 
-  it("first open: live audio of both tracks, NoteEnd, half-close, secured", async () => {
+  it("first open: live audio of both tracks, CaptureEnd, half-close, secured", async () => {
     const server = await setup();
     const recording = harness.record();
     recording.startUpload();
@@ -473,7 +473,7 @@ describe("note upload", () => {
     await finish(recording);
   });
 
-  it("sends NoteEnd again when it was lost", async () => {
+  it("sends CaptureEnd again when it was lost", async () => {
     const server = await setup();
     let lost = 0;
     server.onEnd = (stream) => {
@@ -493,7 +493,7 @@ describe("note upload", () => {
     expect(liveBatches(1)).toEqual([]);
   });
 
-  it("drop after NoteEnded: no second NoteEnd, the rest is backfilled", async () => {
+  it("drop after CaptureEndAck: no second CaptureEnd, the rest is backfilled", async () => {
     const server = await setup();
     const recording = harness.record();
     await recording.capture(4 * WINDOW_MS + 300);
@@ -529,7 +529,7 @@ describe("note upload", () => {
     expect(backfillBatches(0)[0]!.firstSeq).toBe(WINDOW_PACKETS);
   });
 
-  it("a recording made offline is sent after NoteEnd, oldest window first", async () => {
+  it("a recording made offline is sent after CaptureEnd, oldest window first", async () => {
     const server = await setup();
     harness.proxy.refuse = true;
     const recording = harness.record();
@@ -633,7 +633,7 @@ describe("note upload", () => {
     expect(server.streams).toHaveLength(1);
   });
 
-  it.each(["NOTE_DELETED", "PARENT_NOTE_DELETED"])(
+  it.each(["RECORDING_DELETED", "PARENT_NOTE_DELETED"])(
     "%s ends the recording",
     async (reason) => {
       const server = await setup();
@@ -648,25 +648,25 @@ describe("note upload", () => {
     },
   );
 
-  it("NOTE_DELETED in a status answer ends the recording", async () => {
+  it("RECORDING_DELETED in a status answer ends the recording", async () => {
     const server = await setup();
     const recording = harness.record();
     await recording.capture(WINDOW_MS);
     recording.endCapture();
     server.statusAnswers.push({
       code: grpcStatus.FAILED_PRECONDITION,
-      reason: "NOTE_DELETED",
+      reason: "RECORDING_DELETED",
     });
     recording.startUpload();
     expect(await recording.result()).toBe("deleted");
   });
 
-  it("NOTE_ACCESS_DENIED stops and keeps the files", async () => {
+  it("RECORDING_ACCESS_DENIED stops and keeps the files", async () => {
     const server = await setup();
     const recording = harness.record();
     server.openAnswers.push({
       code: grpcStatus.PERMISSION_DENIED,
-      reason: "NOTE_ACCESS_DENIED",
+      reason: "RECORDING_ACCESS_DENIED",
     });
     recording.startUpload();
     expect(await recording.result()).toBe("denied");
@@ -695,7 +695,7 @@ describe("note upload", () => {
       "a reason of another domain",
       {
         code: grpcStatus.FAILED_PRECONDITION,
-        reason: "NOTE_DELETED",
+        reason: "RECORDING_DELETED",
         domain: "other.example",
       },
     ],
