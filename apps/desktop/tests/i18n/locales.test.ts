@@ -80,6 +80,7 @@ describe("resolveLocale", () => {
   it.each([
     ["zh", "zh-CN"],
     ["zh-SG", "zh-CN"],
+    ["zh-MY", "zh-CN"],
     ["zh-Hans", "zh-CN"],
     ["zh-Hans-HK", "zh-CN"],
     ["zh-HK", "zh-TW"],

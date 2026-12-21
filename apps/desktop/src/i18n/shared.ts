@@ -65,7 +65,7 @@ export const matchSupportedLocale = (
   }
 
   if (base === "zh") {
-    if (["", "Hans", "CN", "SG"].includes(subtag)) {
+    if (["", "Hans", "CN", "SG", "MY"].includes(subtag)) {
       return "zh-CN";
     }
     if (["Hant", "TW", "HK", "MO"].includes(subtag)) {
