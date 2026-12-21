@@ -3,7 +3,7 @@
 import React from "react";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import {
-  QueryClient,
+  type QueryClient,
   QueryClientProvider,
   onlineManager,
   useMutation,
@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDictationStats } from "../../src/renderer/main/pages/settings/history/use-dictation-stats";
+import { createQueryClient } from "../../src/trpc/query-client";
 
 const mocks = vi.hoisted(() => ({
   subscribe: vi.fn(),
@@ -60,11 +61,7 @@ describe("History dictation stats", () => {
   let queryClient: QueryClient;
 
   beforeEach(() => {
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false, refetchOnWindowFocus: false },
-      },
-    });
+    queryClient = createQueryClient();
     mocks.requestRefresh.mockReset().mockResolvedValue(undefined);
     mocks.readStats
       .mockReset()

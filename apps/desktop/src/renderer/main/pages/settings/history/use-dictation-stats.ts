@@ -8,9 +8,7 @@ export function useDictationStats() {
   const visible = useDocumentVisible();
   const utils = api.useUtils();
   const { mutate: requestRefresh } =
-    api.transcriptions.requestStatsRefresh.useMutation({
-      networkMode: "always",
-    });
+    api.transcriptions.requestStatsRefresh.useMutation();
 
   api.auth.onAuthStateChange.useSubscription(undefined, {
     onData: (state) => {
@@ -23,9 +21,7 @@ export function useDictationStats() {
     onError: () => setAccountId(undefined),
   });
 
-  const stats = api.transcriptions.getLifetimeStats.useQuery(undefined, {
-    networkMode: "always",
-  });
+  const stats = api.transcriptions.getLifetimeStats.useQuery();
 
   api.transcriptions.onStatsChanged.useSubscription(
     { visible },

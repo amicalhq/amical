@@ -3,7 +3,8 @@ import { SessionExpiredDialog } from "@/components/session-expired-dialog";
 import { LogoutProvider } from "@/hooks/useLogout";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "@/trpc/query-client";
 import { api, trpcClient } from "@/trpc/react";
 import { usePostHog } from "@/renderer/lib/posthog";
 import { UpdatePrompt } from "../components/update-prompt/update-prompt";
@@ -13,14 +14,7 @@ import { useDictationSettingsSync } from "@/hooks/useDictationSettingsSync";
 import { useEffect } from "react";
 
 // Create a client
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: false,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+const queryClient = createQueryClient();
 
 export const Route = createRootRoute({
   component: RootComponent,

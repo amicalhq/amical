@@ -75,9 +75,7 @@ function CloudUsageMeter() {
   const utils = api.useUtils();
   const visible = useDocumentVisible();
 
-  const usageQuery = api.usage.get.useQuery(undefined, {
-    networkMode: "always",
-  });
+  const usageQuery = api.usage.get.useQuery();
   api.usage.onChanged.useSubscription(
     { visible },
     {
@@ -87,9 +85,7 @@ function CloudUsageMeter() {
       },
     },
   );
-  const { mutate: refreshIfStale } = api.usage.refreshIfStale.useMutation({
-    networkMode: "always",
-  });
+  const { mutate: refreshIfStale } = api.usage.refreshIfStale.useMutation();
   useEffect(() => {
     const onFocus = () => refreshIfStale();
     if (visible) onFocus();

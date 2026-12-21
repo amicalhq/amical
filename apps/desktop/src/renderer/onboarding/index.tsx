@@ -3,9 +3,10 @@ import { SessionExpiredDialog } from "@/components/session-expired-dialog";
 import { LogoutProvider } from "@/hooks/useLogout";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { App } from "./App";
+import { createQueryClient } from "@/trpc/query-client";
 import { api, trpcClient } from "@/trpc/react";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -18,14 +19,7 @@ import { RendererErrorBoundary } from "@/renderer/lib/renderer-error-boundary";
 import "@/styles/globals.css";
 
 // Create a query client for tRPC
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: false,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+const queryClient = createQueryClient();
 
 // Handle uncaught errors
 window.addEventListener("unhandledrejection", (event) => {

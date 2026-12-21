@@ -27,10 +27,7 @@ export function StarNudge() {
   const { data: config } = api.remoteConfig.get.useQuery();
   const finished = isSurfaceDismissed(STAR_NUDGE_ID, dismissedUntil);
   // Read on each show, not on each dictation: the card waits for a show anyway.
-  const readOnShow = {
-    enabled: documentVisible && !finished,
-    networkMode: "always",
-  } as const;
+  const readOnShow = { enabled: documentVisible && !finished };
   const { data: stats } = api.transcriptions.getLifetimeStats.useQuery(
     undefined,
     readOnShow,
