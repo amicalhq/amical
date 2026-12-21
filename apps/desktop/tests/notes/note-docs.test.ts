@@ -5,6 +5,7 @@ import {
   deleteNote,
   getNoteById,
   getNotes,
+  setNoteTitleIfEmpty,
   updateNote,
 } from "@/db/notes";
 import { loadNoteBody, saveNoteBody } from "@/db/note-body";
@@ -162,6 +163,16 @@ describe("notes as documents", () => {
     expect(markdownOf(open(note.id))).toContain("From the phone");
     expect(server.textOf(note.id)).toBe(markdownOf(open(note.id)));
     expect(queued()).toEqual([]);
+  });
+
+  it("gives a note a title only while it has none", async () => {
+    const note = await syncedNote();
+    await updateNote(note.id, { title: "" });
+    expect(setNoteTitleIfEmpty(note.id, "Weekly")).toBe(true);
+    expect(setNoteTitleIfEmpty(note.id, "Other")).toBe(false);
+    await syncNotes(server);
+    expect((await getNoteById(note.id))?.title).toBe("Weekly");
+    expect(server.notes.get(note.id)?.payload?.title).toBe("Weekly");
   });
 
   it("deletes a note for good on both sides", async () => {

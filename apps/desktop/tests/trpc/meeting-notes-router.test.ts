@@ -38,7 +38,7 @@ describe("meetingNotesRouter", () => {
         cloud: { mode: "cloud", ...producer },
       }),
       viewBodyChanged: () => {},
-      setNoteTitle: async () => {},
+      setNoteTitleIfEmpty: () => {},
     });
     noteId = (await createNote({ title: "Meeting" })).id;
   });

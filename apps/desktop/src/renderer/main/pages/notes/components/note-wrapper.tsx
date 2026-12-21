@@ -227,7 +227,7 @@ export default function NotePage({
           {t("settings.notes.cloud.error", { reason: note.syncError })}
         </p>
       )}
-      <NoteTabs noteId={noteId} noteTitle={noteTitle} state={noteState}>
+      <NoteTabs noteId={noteId} state={noteState}>
         <NoteEditor
           noteId={noteId}
           onSyncStatusChange={handleSyncStatusChange}

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a031ae0a-b72a-4703-be00-49c55f8e49ea",
+  "id": "0de4b7cb-982c-47a7-808a-538fd312c79d",
   "prevId": "b1ddceec-0141-437e-b074-61df25f82472",
   "tables": {
     "activity_materialization_state": {
@@ -548,13 +548,6 @@
         },
         "suggested_title": {
           "name": "suggested_title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "note_title": {
-          "name": "note_title",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

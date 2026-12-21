@@ -9,8 +9,6 @@ type NoteTab = "summary" | "transcript" | "notes";
 
 type NoteTabsProps = {
   noteId: string;
-  /** The title that the note page shows now. */
-  noteTitle: string;
   /** Null until the state of this note is here. */
   state: MeetingNoteState | null;
   /** The editor of the note: the "My notes" tab. */
@@ -22,12 +20,7 @@ type NoteTabsProps = {
  * editor. The editor has the same place in the tree in both cases, so it
  * stays mounted when the first recording starts and when the tab changes.
  */
-export function NoteTabs({
-  noteId,
-  noteTitle,
-  state,
-  children,
-}: NoteTabsProps) {
+export function NoteTabs({ noteId, state, children }: NoteTabsProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<NoteTab>("notes");
   useEffect(() => setTab("notes"), [noteId]);
@@ -66,7 +59,6 @@ export function NoteTabs({
           <TabsContent value="summary" tabIndex={-1}>
             <SummaryTab
               noteId={noteId}
-              noteTitle={noteTitle}
               recordings={recordings}
               summary={state.summary}
             />

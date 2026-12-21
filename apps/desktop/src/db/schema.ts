@@ -646,10 +646,8 @@ export const noteGenerations = sqliteTable(
     >(),
     // Markdown. Kept for the run that the view shows: other text is an edit.
     resultContent: text("result_content"),
+    // The AI title of the note: written while the note has no title.
     suggestedTitle: text("suggested_title"),
-    // The title of the note at request time: a suggested title is offered
-    // only while the note still has it.
-    noteTitle: text("note_title"),
     createdAtMs: integer("created_at_ms").notNull(),
     completedAtMs: integer("completed_at_ms"),
     errorCode: text("error_code"),

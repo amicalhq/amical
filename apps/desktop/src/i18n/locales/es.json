@@ -1093,10 +1093,6 @@
           "languageAuto": "Automático",
           "delete": "Eliminar resumen",
           "write": "Escribir resumen",
-          "title": {
-            "text": "Título sugerido: {{title}}",
-            "use": "Usar este título"
-          },
           "replace": {
             "title": "¿Reemplazar tus cambios?",
             "description": "El resumen nuevo reemplaza el texto. No podrás recuperar tus cambios.",
