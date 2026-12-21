@@ -10,7 +10,12 @@ import {
   saveNoteViewBody,
   summaryViewId,
 } from "../../../src/db/note-views";
-import { createNote, getNoteTitle, updateNote } from "../../../src/db/notes";
+import {
+  createNote,
+  getNoteById,
+  setNoteTitleIfEmpty,
+  updateNote,
+} from "../../../src/db/notes";
 import {
   noteGenerations,
   noteRecordings,
@@ -80,7 +85,7 @@ describe("note generation service", () => {
     database = await createTestDatabase();
     setTestDatabase(database.db);
     store = new NoteTranscriptStore();
-    noteId = (await createNote({ title: "Note - Dec 10" })).id;
+    noteId = (await createNote({ title: "" })).id;
     languageModel = "ready";
     signedIn = false;
     viewId = summaryViewId(noteId);
@@ -99,7 +104,7 @@ describe("note generation service", () => {
         return { local, cloud };
       },
       viewBodyChanged,
-      setNoteTitle: (id, title) => updateNote(id, { title }),
+      setNoteTitleIfEmpty,
     });
   afterEach(async () => {
     store.close();
@@ -258,23 +263,23 @@ describe("note generation service", () => {
     expect(service.stateForNote(noteId)).toMatchObject({
       view: { id: viewId, language: "auto", edited: false },
       generation: null,
-      suggestedTitle: { title: "Design sync", forTitle: "Note - Dec 10" },
       producer: { ok: true, producer: "local" },
     });
+    // The note had no title.
+    expect((await getNoteById(noteId))?.title).toBe("Design sync");
 
     // No second run for the recording.
     await service.reconcile(noteId);
     expect(local.runs).toHaveLength(1);
+  });
 
-    await service.useSuggestedTitle(noteId);
-    expect(getNoteTitle(noteId)).toBe("Design sync");
-    expect(service.stateForNote(noteId).suggestedTitle).toMatchObject({
-      forTitle: "Note - Dec 10",
-    });
-
-    // The title came with the old text, not with one that the server made.
-    database.db.update(noteViews).set({ generationId: "run-of-server" }).run();
-    expect(service.stateForNote(noteId).suggestedTitle).toBeNull();
+  it("keeps a title that the user set", async () => {
+    await updateNote(noteId, { title: "Weekly" });
+    addRecording("rec_a");
+    await service.reconcile(noteId);
+    local.finish(local.runs[0]!, "Summary one\n");
+    expect(service.stateForNote(noteId).view).not.toBeNull();
+    expect((await getNoteById(noteId))?.title).toBe("Weekly");
   });
 
   it("starts no automatic run after Delete summary, also for a new recording", async () => {

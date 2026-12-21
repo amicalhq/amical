@@ -1093,10 +1093,6 @@
           "languageAuto": "自動",
           "delete": "刪除摘要",
           "write": "撰寫摘要",
-          "title": {
-            "text": "建議標題：{{title}}",
-            "use": "使用此標題"
-          },
           "replace": {
             "title": "要取代你的編輯內容嗎？",
             "description": "新的摘要會取代目前的文字。你的編輯內容無法復原。",

@@ -1093,10 +1093,6 @@
           "languageAuto": "자동",
           "delete": "요약 삭제",
           "write": "요약 작성",
-          "title": {
-            "text": "추천 제목: {{title}}",
-            "use": "이 제목 사용"
-          },
           "replace": {
             "title": "편집한 내용을 바꿀까요?",
             "description": "새 요약이 현재 텍스트를 대체합니다. 편집한 내용은 되돌릴 수 없습니다.",

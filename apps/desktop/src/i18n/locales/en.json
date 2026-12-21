@@ -1090,10 +1090,6 @@
           "languageAuto": "Auto",
           "delete": "Delete summary",
           "write": "Write summary",
-          "title": {
-            "text": "Suggested title: {{title}}",
-            "use": "Use this title"
-          },
           "replace": {
             "title": "Replace your edits?",
             "description": "The new summary replaces the text. You cannot get your edits back.",

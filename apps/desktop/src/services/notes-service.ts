@@ -13,6 +13,7 @@ import {
   getNoteById,
   updateNote,
   deleteNote,
+  setNoteTitleIfEmpty,
 } from "../db/notes";
 import { loadNoteBody, saveNoteBody } from "../db/note-body";
 import { loadNoteViewBody, saveNoteViewBody } from "../db/note-views";
@@ -261,6 +262,11 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
       }));
     if (note) this.notifyBodyChange({ noteId: id });
     return note;
+  }
+
+  /** Writes a title only while the note has none. */
+  setTitleIfEmpty(id: string, title: string): void {
+    if (setNoteTitleIfEmpty(id, title)) this.notifyBodyChange({ noteId: id });
   }
 
   async deleteNote(id: string) {

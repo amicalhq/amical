@@ -501,13 +501,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "note_title": {
-          "name": "note_title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "created_at_ms": {
           "name": "created_at_ms",
           "type": "integer",

@@ -56,8 +56,6 @@ const FAILURE_TEXTS = {
 
 type SummaryTabProps = {
   noteId: string;
-  /** The title that the note page shows now. */
-  noteTitle: string;
   recordings: Recording[];
   summary: NoteSummaryState;
 };
@@ -130,7 +128,6 @@ function useFailureText() {
 
 function SummaryView({
   noteId,
-  noteTitle,
   summary,
   view,
   actions,
@@ -141,11 +138,10 @@ function SummaryView({
   const { t } = useTranslation();
   const runTitle = useRunTitle();
   const failureText = useFailureText();
-  const { generation, failed, suggestedTitle } = summary;
+  const { generation, failed } = summary;
   // What waits for "Replace your edits?".
   const [replacing, setReplacing] = useState<(() => void) | null>(null);
   const deleteView = api.meetingNotes.deleteView.useMutation();
-  const applyTitle = api.meetingNotes.useSuggestedTitle.useMutation();
 
   // The run writes over the text, so the text is closed while it goes on.
   const locked = generation?.trigger === "user";
@@ -161,12 +157,6 @@ function SummaryView({
     toast.success(t("settings.notes.meeting.summary.copied"));
   };
   const canRewrite = actions.canWrite && !generation && !view.readOnly;
-  const title =
-    suggestedTitle &&
-    suggestedTitle.forTitle === noteTitle &&
-    suggestedTitle.title !== noteTitle
-      ? suggestedTitle.title
-      : null;
 
   return (
     <div className="pb-8">
@@ -191,20 +181,6 @@ function SummaryView({
               actions={actions}
               onClick={() => replace(actions.retry)}
             />
-          </Banner>
-        )}
-        {title !== null && (
-          <Banner
-            text={t("settings.notes.meeting.summary.title.text", { title })}
-          >
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={applyTitle.isPending}
-              onClick={() => applyTitle.mutate({ noteId })}
-            >
-              {t("settings.notes.meeting.summary.title.use")}
-            </Button>
           </Banner>
         )}
         <div className="flex items-center justify-end gap-1">

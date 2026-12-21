@@ -13,6 +13,9 @@ title to get the automatic one back. The automatic title is not stored, so it
 needs no sync and cannot go out of date. Only a conflict copy stores it, as the
 start of its own title.
 
+The AI title that comes with a summary is stored, but only while `notes.title` is
+`""`. It then takes the place of the automatic title, and syncs as an edit.
+
 A new note is a draft in the memory of `NotesService`. The first text, title or
 icon saves it, with the id that the page already has. So a note that the user
 leaves empty is never in the database, the list, the search or the sync queue.

@@ -89,7 +89,9 @@ export type NoteGenerationHead = z.output<typeof NoteGenerationHeadSchema>;
 /** A run with its body. `body` and `suggestedTitle` are null until `ready`. */
 export const NoteGenerationSchema = NoteGenerationHeadSchema.extend({
   body: NoteViewResponsePayloadSchema.shape.body.nullable(),
-  // A title the user can choose to apply. Clients never apply it on their own.
+  // The AI title of the note. A note has one: every ready run carries the first title that a run of
+  // the note made, or null if none has made one yet. The app sets it as the note title, with a
+  // normal edit, while the note has its default title. It never replaces a title that the user set.
   suggestedTitle: z.string().nullable(),
 }).strip();
 export type NoteGeneration = z.output<typeof NoteGenerationSchema>;
