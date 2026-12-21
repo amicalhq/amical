@@ -1,7 +1,17 @@
+import { EventEmitter } from "node:events";
 import path from "node:path";
 import { app, systemPreferences } from "electron";
 import { Data, Effect, Exit, Fiber, Layer, Scope } from "effect";
 import { createEntityId } from "@amical/types";
+import {
+  allNoteRecordings,
+  insertNoteRecording,
+  setNoteRecordingAudioState,
+  setNoteRecordingCaptureEnded,
+  type RecordingAudioState,
+  type RecordingProcessing,
+} from "../../db/note-recordings";
+import { noteOwnerAccountId } from "../../db/settings-sync/notes";
 import { logger } from "../../main/logger";
 import { addRelease, step, up } from "../../main/runtime/layer-helpers";
 import {
@@ -13,12 +23,15 @@ import {
 } from "../../main/runtime/tags";
 import { DESKTOP_NOTE_RECORDING_FLAG } from "../../types/remote-config";
 import { getAmicalClientInfo, getUserAgent } from "../../utils/http-client";
+import { isAmicalCloudSelectionValue } from "../../utils/model-selection";
 import { isMacOS } from "../../utils/platform";
 import {
   runAuthEffect,
   type AuthService,
   type AuthState,
 } from "../auth-service";
+import { resolveRecordingMode } from "../meeting-notes/recording-mode";
+import NotesService, { type NoteDeleted } from "../notes-service";
 import { loadDictationContext } from "../transcription/load-dictation-context";
 import { openAudioCapture, type OpenCapture } from "./capture-process";
 import {
@@ -33,11 +46,17 @@ import { NoteRecorder, type CaptureStatus } from "./recorder";
 import { noteRecordingView, type NoteRecordingView } from "./recording-view";
 import { RecordingFiles, type NoteSpec } from "./recording-files";
 import { checkSystemAudioPermission } from "./system-audio-permission";
-import { errorMessage, tracksForMode, type CaptureMode } from "./types";
+import {
+  errorMessage,
+  PCM_BYTES_PER_MS,
+  tracksForMode,
+  type CaptureMode,
+} from "./types";
 import { UploadGate } from "./upload-gate";
 
 const RECORDINGS_DIR = "note-recordings";
 const DEV_ENDPOINT = "http://localhost:5003";
+const NOTE_MISSING = "The note does not exist.";
 
 const endpointFromEnvironment = (): string =>
   process.env.NOTES_API_ENDPOINT ||
@@ -52,7 +71,12 @@ export class NoteRecordingFailed extends Data.TaggedError(
 }> {}
 
 export interface NoteRecordingServiceOptions {
-  isEnabled: () => boolean;
+  /** Recording on this device: unpackaged builds, or the flag. */
+  isLocalEnabled: () => boolean;
+  /** Upload to the server: local recording is on and an endpoint is set. */
+  isCloudEnabled: () => boolean;
+  /** The selected speech model is the Amical Cloud model. */
+  cloudSpeechSelected: Effect.Effect<boolean>;
   auth: NoteUploadAuth;
   rootDir: string;
   client: NoteUploadDeps["client"];
@@ -63,6 +87,7 @@ export interface NoteRecordingServiceOptions {
   timings: NoteUploadTimings;
 }
 
+/** The upload of a cloud recording. A local recording has none. */
 interface Entry {
   files: RecordingFiles;
   upload: NoteUpload;
@@ -77,23 +102,40 @@ export interface NoteRecordingStatus {
   recordings: ({ recordingId: string } & NoteUploadStatus)[];
 }
 
+export interface NoteRecordingRef {
+  recordingId: string;
+  noteId: string;
+}
+
+interface NoteRecordingEvents {
+  "recording-started": [NoteRecordingRef];
+  "capture-ended": [NoteRecordingRef & { processing: RecordingProcessing }];
+  /** The user deleted the note; the audio of the recording is deleted. */
+  "recording-removed": [NoteRecordingRef];
+}
+
 /**
- * Records notes and brings them to the server. A recording is uploaded only
- * while the user who made it is signed in, also in a later run of the app.
+ * Records meetings into notes. A cloud recording is uploaded only while the
+ * user who made it is signed in, also in a later run of the app. A local
+ * recording stays on the device.
  */
-export class NoteRecordingService {
+export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
+  /** Uploads of cloud recordings. */
   private readonly entries = new Map<string, Entry>();
   private readonly gate = new UploadGate();
   private readonly scope = Effect.runSync(Scope.make());
-  private readonly listeners = new Set<(recording: boolean) => void>();
   private recorder: NoteRecorder | null = null;
+  /** Ends when the capture end of the current recording is saved. */
+  private captureEnd: Fiber.Fiber<void> | null = null;
   /** The recording that view() shows: the current one, or else the last one. */
-  private viewId: string | null = null;
+  private viewed: NoteRecordingRef | null = null;
   private starting = false;
   private userId: string | null = null;
   private loaded = false;
 
-  constructor(private readonly options: NoteRecordingServiceOptions) {}
+  constructor(private readonly options: NoteRecordingServiceOptions) {
+    super();
+  }
 
   static readonly Live: Layer.Layer<
     NoteRecordingServiceTag,
@@ -108,13 +150,19 @@ export class NoteRecordingService {
       const remoteConfigService = yield* RemoteConfigServiceTag;
       const appScope = yield* AppScopeTag;
 
+      const isLocalEnabled = () =>
+        !app.isPackaged ||
+        remoteConfigService.getConfig().flags[DESKTOP_NOTE_RECORDING_FLAG] ===
+          true;
       const service = new NoteRecordingService({
-        isEnabled: () =>
-          (!app.isPackaged ||
-            remoteConfigService.getConfig().flags[
-              DESKTOP_NOTE_RECORDING_FLAG
-            ] === true) &&
-          endpointFromEnvironment() !== "",
+        isLocalEnabled,
+        isCloudEnabled: () =>
+          isLocalEnabled() && endpointFromEnvironment() !== "",
+        cloudSpeechSelected: Effect.promise(async () =>
+          isAmicalCloudSelectionValue(
+            await settingsService.getDefaultSpeechModel(),
+          ),
+        ),
         auth: makeUploadAuth(authService),
         rootDir: path.join(app.getPath("userData"), RECORDINGS_DIR),
         client: () => ({
@@ -132,17 +180,23 @@ export class NoteRecordingService {
         timings: NOTE_UPLOAD_TIMINGS,
       });
 
+      const notesService = NotesService.getInstance();
       const onAuthenticated = (state: AuthState) =>
         service.setUser(state.userInfo?.sub ?? null);
       const onLoggedOut = () => service.setUser(null);
+      const onNoteDeleted = (event: NoteDeleted) => {
+        Effect.runFork(service.removeNoteRecordings(event));
+      };
       authService.on("authenticated", onAuthenticated);
       authService.on("logged-out", onLoggedOut);
+      notesService.on("note-deleted", onNoteDeleted);
       const stopConfig = remoteConfigService.onChange(() => service.refresh());
       yield* Scope.addFinalizer(
         appScope,
         Effect.sync(() => {
           authService.off("authenticated", onAuthenticated);
           authService.off("logged-out", onLoggedOut);
+          notesService.off("note-deleted", onNoteDeleted);
           stopConfig();
         }),
       );
@@ -156,6 +210,7 @@ export class NoteRecordingService {
         runAuthEffect(authService.getAuthState()).catch(() => null),
       );
       if (state?.isAuthenticated) onAuthenticated(state);
+      else service.refresh();
       logger.main.info("Note recording service initialized");
       up("noteRecordingService");
       return service;
@@ -173,27 +228,28 @@ export class NoteRecordingService {
 
   /** Starts and stops uploads for the user and the feature flag of now. */
   refresh(): void {
-    if (this.options.isEnabled() && !this.loaded) {
+    if (this.options.isLocalEnabled() && !this.loaded) {
       this.loaded = true;
-      for (const files of RecordingFiles.loadAll(this.options.rootDir)) {
-        this.addEntry(files);
-      }
+      this.load();
     }
     for (const entry of this.entries.values()) this.updateUpload(entry);
   }
 
-  start(): Effect.Effect<void, NoteRecordingFailed> {
+  isLocalEnabled(): boolean {
+    return this.options.isLocalEnabled();
+  }
+
+  /** Records into a note that the user sees, in every sign-in state. */
+  start(noteId: string): Effect.Effect<void, NoteRecordingFailed> {
     return Effect.gen({ self: this }, function* () {
-      if (!this.options.isEnabled()) {
+      if (!this.options.isLocalEnabled()) {
         return yield* startFailed("Note recording is not available.");
       }
-      const { userId } = this;
-      if (!userId) return yield* startFailed("Sign in to record a note.");
       if (this.starting || this.recorder) {
         return yield* startFailed("A recording is already running.");
       }
       this.starting = true;
-      yield* this.startRecorder(userId).pipe(
+      yield* this.startRecorder(noteId).pipe(
         Effect.ensuring(
           Effect.sync(() => {
             this.starting = false;
@@ -203,8 +259,18 @@ export class NoteRecordingService {
     });
   }
 
+  /** Ends capture. Resolves when the capture end is saved. */
   stop(): Effect.Effect<void> {
-    return Effect.suspend(() => this.recorder?.stop() ?? Effect.void);
+    return Effect.suspend(() => {
+      const { recorder, captureEnd } = this;
+      if (!recorder) return Effect.void;
+      return recorder
+        .stop()
+        .pipe(
+          Effect.andThen(captureEnd ? Fiber.await(captureEnd) : Effect.void),
+          Effect.asVoid,
+        );
+    });
   }
 
   pause(): void {
@@ -215,18 +281,22 @@ export class NoteRecordingService {
     this.recorder?.resume();
   }
 
-  /** Tells when a recording has started (true) and when its capture ended. */
-  onRecordingChange(listener: (recording: boolean) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+  /** The recording whose capture runs now. */
+  current(): NoteRecordingRef | null {
+    const { viewed, recorder } = this;
+    return viewed && recorder?.recordingId === viewed.recordingId
+      ? viewed
+      : null;
   }
 
   view(): NoteRecordingView | null {
-    const { viewId, recorder } = this;
-    if (!viewId) return null;
+    const { viewed, recorder } = this;
+    if (!viewed) return null;
+    const { recordingId, noteId } = viewed;
     return noteRecordingView(
-      recorder?.recordingId === viewId ? recorder.status() : null,
-      this.entries.get(viewId)?.upload.status() ?? null,
+      noteId,
+      recorder?.recordingId === recordingId ? recorder.status() : null,
+      this.entries.get(recordingId)?.upload.status() ?? null,
     );
   }
 
@@ -241,6 +311,33 @@ export class NoteRecordingService {
     };
   }
 
+  /**
+   * The user deleted a note on this device: its capture stops, its uploads
+   * end, and its audio is deleted at once.
+   */
+  removeNoteRecordings({
+    noteId,
+    recordingIds,
+  }: NoteDeleted): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const capturing = this.recorder?.recordingId;
+      if (capturing && recordingIds.includes(capturing)) yield* this.stop();
+      for (const recordingId of recordingIds) {
+        const entry = this.entries.get(recordingId);
+        if (entry) {
+          this.entries.delete(recordingId);
+          if (entry.fiber) yield* Fiber.interrupt(entry.fiber);
+          yield* Effect.promise(() => entry.files.delete());
+        } else {
+          yield* Effect.promise(() =>
+            RecordingFiles.remove(this.options.rootDir, recordingId),
+          );
+        }
+        this.emit("recording-removed", { recordingId, noteId });
+      }
+    });
+  }
+
   /** Ends capture and uploads; the next run continues the uploads. */
   shutdown(): Effect.Effect<void> {
     return Effect.gen({ self: this }, function* () {
@@ -252,23 +349,41 @@ export class NoteRecordingService {
   }
 
   private startRecorder(
-    userId: string,
+    noteId: string,
   ): Effect.Effect<void, NoteRecordingFailed> {
     return Effect.gen({ self: this }, function* () {
-      const mode = yield* this.options.chooseMode;
+      const notesService = NotesService.getInstance();
+      if (!(yield* Effect.promise(() => notesService.getNote(noteId)))) {
+        return yield* startFailed(NOTE_MISSING);
+      }
+      const captureMode = yield* this.options.chooseMode;
       const hints = yield* this.options.hints;
+      const mode = resolveRecordingMode({
+        signedInUserId: this.userId,
+        cloudSpeechSelected: yield* this.options.cloudSpeechSelected,
+        cloudEnabled: this.options.isCloudEnabled(),
+      });
+      const { processing } = mode;
       const recorder = new NoteRecorder({
-        mode,
+        mode: captureMode,
         openCapture: this.options.openCapture,
-        createFiles: (startedAtUnixMs) =>
-          RecordingFiles.create(this.options.rootDir, userId, {
+        createFiles: (startedAtUnixMs) => {
+          const files = RecordingFiles.create(this.options.rootDir, mode, {
             recordingId: createEntityId("recording"),
-            // Not a note of the notes list yet.
-            noteId: createEntityId("note"),
+            noteId,
             startedAtUnixMs,
-            tracks: tracksForMode(mode),
+            tracks: tracksForMode(captureMode),
             ...hints,
-          }),
+          });
+          // Only now, so that a start that fails leaves no empty note.
+          notesService.saveDraft(noteId);
+          // The note was deleted while capture started.
+          if (!this.insertRow(files, "capturing")) {
+            void files.delete();
+            throw new Error(NOTE_MISSING);
+          }
+          return files;
+        },
       });
       this.recorder = recorder;
       const files = yield* recorder.start().pipe(
@@ -279,19 +394,29 @@ export class NoteRecordingService {
         ),
         Effect.catchTag("CaptureFailed", ({ message }) => startFailed(message)),
       );
-      const entry = this.addEntry(files);
-      this.gate.setRecording(() => entry.upload.liveWaitMs());
-      this.updateUpload(entry);
-      this.viewId = files.recordingId;
-      this.notify(true);
+      const recording = { recordingId: files.recordingId, noteId };
+      this.viewed = recording;
+      if (processing === "cloud") {
+        const entry = this.addEntry(files);
+        this.gate.setRecording(() => entry.upload.liveWaitMs());
+        this.updateUpload(entry);
+      }
+      this.emit("recording-started", recording);
       // Capture can also end on its own: 12 h, a full disk.
-      Effect.runFork(
+      this.captureEnd = Effect.runFork(
         recorder.awaitEnd().pipe(
           Effect.andThen(
             Effect.sync(() => {
               this.recorder = null;
+              this.captureEnd = null;
               this.gate.setRecording(null);
-              this.notify(false);
+              setNoteRecordingCaptureEnded(
+                recording.recordingId,
+                durationMs(files),
+              );
+              // No upload keeps the files of a local recording open.
+              if (processing !== "cloud") files.close();
+              this.emit("capture-ended", { ...recording, processing });
             }),
           ),
         ),
@@ -299,8 +424,54 @@ export class NoteRecordingService {
     });
   }
 
-  private notify(recording: boolean): void {
-    for (const listener of this.listeners) listener(recording);
+  /** Opens what earlier runs left, and makes the index agree with the folders. */
+  private load(): void {
+    const { rootDir } = this.options;
+    const owner = noteOwnerAccountId();
+    const rows = new Map(allNoteRecordings().map((row) => [row.id, row]));
+    for (const files of RecordingFiles.loadAll(rootDir)) {
+      const row = rows.get(files.recordingId);
+      // The app ended during capture; loadAll has ended the capture.
+      if (row?.audioState === "capturing") {
+        setNoteRecordingCaptureEnded(row.id, durationMs(files));
+      }
+      // Without a note, a folder stays only for another owner or for the
+      // upload rule.
+      const noNote = !row && !this.insertRow(files, "on_device");
+      const ownFolder =
+        files.ownerAccountId === null || files.ownerAccountId === owner;
+      if (noNote && files.processing === "local" && ownFolder) {
+        void files.delete();
+        continue;
+      }
+      if (files.processing === "cloud") this.addEntry(files);
+      else files.close();
+    }
+    for (const row of rows.values()) {
+      const onDevice =
+        row.audioState === "capturing" || row.audioState === "on_device";
+      if (onDevice && !RecordingFiles.exists(rootDir, row.id)) {
+        setNoteRecordingAudioState(row.id, "deleted");
+      }
+    }
+  }
+
+  /** The index row of these files; false, and no row, when the note is gone. */
+  private insertRow(
+    files: RecordingFiles,
+    audioState: RecordingAudioState,
+  ): boolean {
+    const { spec } = files;
+    return insertNoteRecording({
+      id: files.recordingId,
+      noteId: spec.noteId,
+      accountId: files.ownerAccountId,
+      processing: files.processing,
+      startedAtMs: spec.startedAtUnixMs,
+      durationMs: durationMs(files),
+      tracks: spec.tracks,
+      audioState,
+    });
   }
 
   private addEntry(files: RecordingFiles): Entry {
@@ -316,9 +487,12 @@ export class NoteRecordingService {
   }
 
   private updateUpload(entry: Entry): void {
+    const { processing, userId } = entry.files;
     const shouldRun =
-      this.options.isEnabled() &&
-      entry.files.userId === this.userId &&
+      this.options.isCloudEnabled() &&
+      processing === "cloud" &&
+      userId !== null &&
+      userId === this.userId &&
       !entry.denied;
     if (shouldRun && !entry.fiber) {
       entry.fiber = Effect.runSync(
@@ -339,13 +513,17 @@ export class NoteRecordingService {
           entry.denied = true;
           entry.fiber = null;
           return;
-        // The only two reasons to delete audio.
+        // The server's two reasons to delete audio.
         case "secured":
         case "deleted": {
           const { recordingId } = entry.files;
           if (recordingId === this.recorder?.recordingId) yield* this.stop();
           this.entries.delete(recordingId);
           yield* Effect.promise(() => entry.files.delete());
+          setNoteRecordingAudioState(
+            recordingId,
+            result === "secured" ? "uploaded" : "deleted",
+          );
         }
       }
     });
@@ -354,6 +532,9 @@ export class NoteRecordingService {
 
 const startFailed = (message: string) =>
   Effect.fail(new NoteRecordingFailed({ message }));
+
+const durationMs = ({ captureEndBytes }: RecordingFiles): number | null =>
+  captureEndBytes === null ? null : captureEndBytes / PCM_BYTES_PER_MS;
 
 function makeUploadAuth(authService: AuthService): NoteUploadAuth {
   return {

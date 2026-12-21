@@ -1,6 +1,8 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
+import { adoptNoteRecordings } from "../note-recordings";
 import {
   notes,
   syncItemState,
@@ -18,11 +20,21 @@ import type {
   SyncDatabase,
 } from "./types";
 
-export function visibleNotesWhere() {
-  const accountId = activeUserIdentity()?.scopeId ?? getUserDataAccountId();
+/** The account that a new note (and its recordings) gets; null = none. */
+export function noteOwnerAccountId(): string | null {
+  return activeUserIdentity()?.scopeId ?? getUserDataAccountId();
+}
+
+/** Rows with no owner, and rows of the account that is signed in. */
+export function visibleOwnerWhere(accountColumn: AnySQLiteColumn) {
+  const accountId = noteOwnerAccountId();
   return accountId
-    ? or(isNull(notes.accountId), eq(notes.accountId, accountId))!
-    : isNull(notes.accountId);
+    ? or(isNull(accountColumn), eq(accountColumn, accountId))!
+    : isNull(accountColumn);
+}
+
+export function visibleNotesWhere() {
+  return visibleOwnerWhere(notes.accountId);
 }
 
 export function findNoteSyncState(database: SyncDatabase, note: Note) {
@@ -175,6 +187,7 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
       .set({ accountId })
       .where(isNull(notes.accountId))
       .run();
+    adoptNoteRecordings(database, accountId);
   },
 
   listUnsynced(database, accountId) {

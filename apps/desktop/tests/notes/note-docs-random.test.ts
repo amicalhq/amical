@@ -215,7 +215,7 @@ class Device {
     this.note(`deletes ${noteId}`);
     // Another edit can win over the delete of a Markdown note.
     const deleted = await this.app.db.deleteNote(noteId);
-    this.world.remove(deleted?.content ?? "");
+    this.world.remove(deleted?.note.content ?? "");
     this.notify({ noteId, deleted: true });
   }
 

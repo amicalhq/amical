@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { SyncIdSchema } from "@amical/api-contracts/apps/v1";
 import { createEntityId } from "@amical/types";
 import { BrowserWindow, ipcMain } from "electron";
@@ -54,13 +55,25 @@ export interface NoteUpdateOptions {
 
 type NoteDraft = NonNullable<Awaited<ReturnType<typeof getNoteById>>>;
 
-class NotesService {
+/** A user deleted a note on this device; the rows of its recordings are gone. */
+export interface NoteDeleted {
+  noteId: string;
+  recordingIds: string[];
+}
+
+interface NotesServiceEvents {
+  "note-deleted": [NoteDeleted];
+}
+
+class NotesService extends EventEmitter<NotesServiceEvents> {
   private static instance: NotesService;
-  // New notes with nothing in them. A note is saved with its first text, title
-  // or icon, so one that the user leaves empty is never in the database.
+  // New notes with nothing in them. A note is saved with its first text, title,
+  // icon or recording, so one that the user leaves empty is never in the
+  // database.
   private drafts = new Map<string, NoteDraft>();
 
   private constructor() {
+    super();
     this.setupIPCHandlers();
   }
 
@@ -127,6 +140,15 @@ class NotesService {
     const note = createNote(changed);
     this.drafts.delete(id);
     return { ...note, remoteVersion: null, isReadOnly: false };
+  }
+
+  /** Saves a draft also while it is empty: a recording needs the note. */
+  saveDraft(id: string): void {
+    const draft = this.drafts.get(id);
+    if (!draft) return;
+    createNote(draft);
+    this.drafts.delete(id);
+    this.notifyBodyChange({ noteId: id });
   }
 
   private notifyBodyChange(change: NoteBodyChange) {
@@ -196,11 +218,19 @@ class NotesService {
   }
 
   async deleteNote(id: string) {
-    const deleted = this.drafts.get(id) ?? (await deleteNote(id));
+    const draft = this.drafts.get(id);
     this.drafts.delete(id);
     dropMarkdownDoc(id);
-    if (deleted) this.notifyBodyChange({ noteId: id, deleted: true });
-    return deleted;
+    const deleted = draft
+      ? { note: draft, recordingIds: [] }
+      : await deleteNote(id);
+    if (!deleted) return null;
+    this.notifyBodyChange({ noteId: id, deleted: true });
+    this.emit("note-deleted", {
+      noteId: id,
+      recordingIds: deleted.recordingIds,
+    });
+    return deleted.note;
   }
 
   // No Yjs writes or compaction: legacy rows are retained migration backups.

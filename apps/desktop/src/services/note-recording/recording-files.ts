@@ -3,6 +3,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { logger } from "../../main/logger";
+import type { RecordingMode } from "../meeting-notes/recording-mode";
 import { PCM_ALIGNMENT_MS, PCM_BYTES_PER_MS, type NoteTrack } from "./types";
 
 const METADATA_FILE = "recording.json";
@@ -10,8 +11,12 @@ const ALIGNMENT_BYTES = PCM_ALIGNMENT_MS * PCM_BYTES_PER_MS;
 
 const MetadataSchema = z.object({
   version: z.literal(1),
-  /** The user who recorded. Only this user's sign-in uploads the recording. */
-  userId: z.string(),
+  /** Only this user's sign-in uploads the recording; null = never uploaded. */
+  userId: z.string().nullable(),
+  /** "local" or "cloud". Absent in older files, which are all "cloud". */
+  processing: z.string().optional(),
+  /** The account that owns the recording. Absent in older files = userId. */
+  ownerAccountId: z.string().nullable().optional(),
   spec: z.object({
     recordingId: z.string(),
     noteId: z.string(),
@@ -55,12 +60,18 @@ export class RecordingFiles {
     );
   }
 
-  static create(root: string, userId: string, spec: NoteSpec): RecordingFiles {
+  static create(
+    root: string,
+    mode: RecordingMode,
+    spec: NoteSpec,
+  ): RecordingFiles {
     const dir = path.join(root, spec.recordingId);
     fs.mkdirSync(dir, { recursive: true });
     const metadata: RecordingMetadata = {
       version: 1,
-      userId,
+      userId: mode.uploadUserId,
+      processing: mode.processing,
+      ownerAccountId: mode.ownerAccountId,
       spec,
       captureEndBytes: null,
       negotiated: null,
@@ -95,12 +106,30 @@ export class RecordingFiles {
     });
   }
 
+  static exists(root: string, recordingId: string): boolean {
+    return fs.existsSync(path.join(root, recordingId));
+  }
+
+  /** Deletes the folder of a recording that is not open. */
+  static remove(root: string, recordingId: string): Promise<void> {
+    return removeDir(path.join(root, recordingId));
+  }
+
   get recordingId(): string {
     return this.metadata.spec.recordingId;
   }
 
-  get userId(): string {
+  get userId(): string | null {
     return this.metadata.userId;
+  }
+
+  get processing(): string {
+    return this.metadata.processing ?? "cloud";
+  }
+
+  get ownerAccountId(): string | null {
+    const { ownerAccountId, userId } = this.metadata;
+    return ownerAccountId === undefined ? userId : ownerAccountId;
   }
 
   get spec(): NoteSpec {
@@ -174,7 +203,7 @@ export class RecordingFiles {
 
   async delete(): Promise<void> {
     this.close();
-    await fs.promises.rm(this.dir, { recursive: true, force: true });
+    await removeDir(this.dir);
   }
 
   private update(change: Partial<RecordingMetadata>): void {
@@ -182,6 +211,9 @@ export class RecordingFiles {
     writeMetadata(this.dir, this.metadata);
   }
 }
+
+const removeDir = (dir: string) =>
+  fs.promises.rm(dir, { recursive: true, force: true });
 
 function writeMetadata(dir: string, metadata: RecordingMetadata): void {
   const file = path.join(dir, METADATA_FILE);
