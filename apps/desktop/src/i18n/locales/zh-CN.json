@@ -976,7 +976,6 @@
     "notes": {
       "create": "新建笔记",
       "loading": "正在加载笔记…",
-      "defaultTitleWithDate": "笔记 - {{date}}",
       "untitledTitle": "无标题笔记",
       "empty": {
         "title": "还没有笔记",

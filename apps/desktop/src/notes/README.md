@@ -5,6 +5,21 @@ is `markdown-v1`. Lexical is the rich-text editor, not the storage contract.
 Local saves use last-write-wins: the last body save processed by SQLite becomes
 the stored body. `updated_at` changes for body, title, or icon edits.
 
+## Titles and empty notes
+
+`notes.title` holds only a title that the user gave. It is `""` until then, and
+the app shows the start of the first line of text instead (`title.ts`). Clear the
+title to get the automatic one back. The automatic title is not stored, so it
+needs no sync and cannot go out of date. Only a conflict copy stores it, as the
+start of its own title.
+
+A new note is a draft in the memory of `NotesService`. The first text, title or
+icon saves it, with the id that the page already has. So a note that the user
+leaves empty is never in the database, the list, the search or the sync queue.
+
+Once saved, a note stays until the user deletes it, also if they remove
+everything from it.
+
 ## Markdown profile v1
 
 CommonMark blocks and inline syntax: paragraphs, headings 1–6, bold, italic,

@@ -120,6 +120,60 @@ describe("normal note service and IPC", () => {
   });
 });
 
+describe("empty notes", () => {
+  const saved = () => database.db.select().from(notes).all();
+  const loadBody = (noteId: string) => {
+    const event = {} as IpcMainEvent;
+    load(event, noteId);
+    return event.returnValue.body;
+  };
+
+  it("does not save a new note that the user leaves empty", async () => {
+    await beginUserSyncSession("alice");
+    const note = await service.createNote({});
+    expect(await service.getNote(note.id)).toMatchObject({ title: "" });
+    // Typed a space, or typed and erased, before anything was saved.
+    expect(ipcSave(note.id, "&#x20;\n")).toMatchObject({ status: "saved" });
+    expect(loadBody(note.id)).toMatchObject({ markdown: "&#x20;\n" });
+    expect(ipcSave(note.id, "")).toMatchObject({ status: "saved" });
+
+    expect(saved()).toEqual([]);
+    expect(await service.listNotes()).toEqual([]);
+    expect(database.db.select().from(syncOutbox).all()).toEqual([]);
+  });
+
+  it.each([
+    ["text", (id: string) => ipcSave(id, "Hello\n"), { content: "Hello\n" }],
+    [
+      "title",
+      (id: string) => service.updateNote(id, { title: "Plan" }),
+      { title: "Plan" },
+    ],
+    [
+      "icon",
+      (id: string) => service.updateNote(id, { icon: "🌻" }),
+      { icon: "🌻" },
+    ],
+  ])("saves a new note with its first %s", async (_name, edit, expected) => {
+    await beginUserSyncSession("alice");
+    const { id } = await service.createNote({});
+    await edit(id);
+    expect(saved()).toMatchObject([{ id, accountId: "alice", ...expected }]);
+    expect(database.db.select().from(syncOutbox).all()).toHaveLength(1);
+  });
+
+  it("finds a note by the title that the list shows", async () => {
+    const { id } = await service.createNote({});
+    ipcSave(id, "Q\\&A for Sun**day**\n\nOther text\n");
+    const titled = await service.createNote({ title: "Work" });
+    ipcSave(titled.id, "Q\\&A for Sunday\n");
+    expect(await service.listNotes({ search: "q&a for sunday" })).toMatchObject(
+      [{ id }],
+    );
+    expect(await service.listNotes({ search: "other" })).toEqual([]);
+  });
+});
+
 describe("open local editors during automatic adoption", () => {
   let provider: NoteSyncProvider | undefined;
   let refresh: (change: NoteBodyChange) => void;

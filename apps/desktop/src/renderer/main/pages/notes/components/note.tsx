@@ -66,6 +66,8 @@ type InvitedUser = {
 export type NotePageUIProps = {
   noteId: string;
   noteTitle: string;
+  // Used while the note has no title of its own.
+  autoTitle: string;
   noteEmoji: string | null;
   isLoading: boolean;
   isSyncing: boolean;
@@ -116,6 +118,7 @@ function formatRelativeTime(date: Date, locale: string): string {
 
 export default function Note({
   noteTitle,
+  autoTitle,
   noteEmoji,
   isLoading,
   isSyncing,
@@ -282,7 +285,9 @@ export default function Note({
               onChange={(e) => onTitleChange(e.target.value)}
               className="!text-4xl font-semibold !border-0 !shadow-none px-4 py-2 focus-visible:!ring-0 focus-visible:!border-0 placeholder:text-muted-foreground flex-1"
               style={{ backgroundColor: "transparent" }}
-              placeholder={t("settings.notes.note.titlePlaceholder")}
+              placeholder={
+                autoTitle || t("settings.notes.note.titlePlaceholder")
+              }
             />
           </div>
 
@@ -532,7 +537,10 @@ export default function Note({
               </AlertDialogTitle>
               <AlertDialogDescription>
                 {t("settings.notes.note.deleteDialog.description", {
-                  title: noteTitle,
+                  title:
+                    noteTitle.trim() ||
+                    autoTitle ||
+                    t("settings.notes.untitledTitle"),
                 })}
               </AlertDialogDescription>
             </AlertDialogHeader>

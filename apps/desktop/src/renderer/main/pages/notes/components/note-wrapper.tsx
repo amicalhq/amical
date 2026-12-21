@@ -7,6 +7,7 @@ import { NoteEditor } from "./note-editor";
 import { FileTextIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
+import { autoNoteTitle } from "@/notes/title";
 import { useNoteTitleSave } from "@/renderer/main/hooks/use-note-title-save";
 
 type NotePageProps = {
@@ -196,6 +197,7 @@ export default function NotePage({
     <Note
       noteId={noteId}
       noteTitle={noteTitle}
+      autoTitle={autoNoteTitle(note?.content)}
       noteEmoji={noteIcon}
       isLoading={isLoading}
       isSyncing={isSyncing}

@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
 import {
   notes,
@@ -94,11 +95,15 @@ export function preserveNoteConflict(
 ) {
   if (fence.scopeType !== "user")
     throw new Error("Notes only support user scope");
+  const title = noteDisplayTitle({
+    title: payload.title,
+    content: payload.body.content,
+  });
   const copy = database
     .insert(notes)
     .values({
       accountId: fence.scopeId,
-      title: `${payload.title} (conflict copy)`,
+      title: `${title} (conflict copy)`,
       icon: payload.icon,
       content: payload.body.content,
       contentFormat: "markdown-v1",

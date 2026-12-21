@@ -986,7 +986,6 @@
     "notes": {
       "create": "메모 만들기",
       "loading": "메모를 불러오는 중...",
-      "defaultTitleWithDate": "메모 - {{date}}",
       "untitledTitle": "제목 없는 메모",
       "empty": {
         "title": "아직 메모가 없습니다",

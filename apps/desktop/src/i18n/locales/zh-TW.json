@@ -986,7 +986,6 @@
     "notes": {
       "create": "建立筆記",
       "loading": "正在載入筆記...",
-      "defaultTitleWithDate": "筆記 - {{date}}",
       "untitledTitle": "未命名筆記",
       "empty": {
         "title": "尚無筆記",

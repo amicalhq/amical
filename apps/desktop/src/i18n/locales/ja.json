@@ -986,7 +986,6 @@
     "notes": {
       "create": "ノートを作成",
       "loading": "ノートを読み込み中...",
-      "defaultTitleWithDate": "ノート - {{date}}",
       "untitledTitle": "無題のノート",
       "empty": {
         "title": "ノートはまだありません",

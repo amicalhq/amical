@@ -1,7 +1,9 @@
 "use client";
 
 import { FileText, Calendar } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn, formatDate } from "@/lib/utils";
+import { noteDisplayTitle } from "@/notes/title";
 import { Note } from "../types";
 
 interface RecentNoteCardProps {
@@ -10,6 +12,8 @@ interface RecentNoteCardProps {
 }
 
 export function NoteCard({ note, onNoteClick }: RecentNoteCardProps) {
+  const { t } = useTranslation();
+
   return (
     <div
       onClick={() => onNoteClick(note.id)}
@@ -38,8 +42,8 @@ export function NoteCard({ note, onNoteClick }: RecentNoteCardProps) {
       {/* Note Content */}
       <div className="flex-1 min-w-0">
         {/* Note Name */}
-        <div className="font-medium text-foreground text-sm leading-tight">
-          {note.title}
+        <div className="font-medium text-foreground text-sm leading-tight truncate">
+          {noteDisplayTitle(note) || t("settings.notes.untitledTitle")}
         </div>
 
         {note.syncError && (

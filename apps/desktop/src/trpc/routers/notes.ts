@@ -1,6 +1,7 @@
 import { SyncIdSchema } from "@amical/api-contracts/apps/v1";
 import { z } from "zod";
 import { createRouter, procedure } from "../trpc";
+import { noteDisplayTitle } from "../../notes/title";
 import NotesService from "../../services/notes-service";
 
 const notesService = NotesService.getInstance();
@@ -19,7 +20,7 @@ const GetNotesSchema = z.object({
 });
 
 const CreateNoteSchema = z.object({
-  title: z.string().min(1),
+  title: z.string().min(1).optional(),
   icon: z.string().nullish(),
 });
 
@@ -34,7 +35,7 @@ const UpdateNoteTitleSchema = z.object({
   expectedRemoteVersion,
   originalTitle: z.string().optional(),
   id: SyncIdSchema,
-  title: z.string().min(1),
+  title: z.string(),
 });
 
 const UpdateNoteIconSchema = z.object({
@@ -143,7 +144,7 @@ export const notesRouter = createRouter({
       });
       return notes.map((note) => ({
         id: note.id,
-        title: note.title,
+        title: noteDisplayTitle(note),
         createdAt: note.createdAt,
         icon: note.icon || "file-text",
       }));

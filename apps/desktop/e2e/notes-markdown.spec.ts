@@ -126,7 +126,7 @@ test("notes widget edits persist as Markdown across close and reopen", async () 
       { id: note.id },
     );
     expect(afterOpen).toEqual(saved);
-    await reopened.getByPlaceholder("Note title...").fill("Renamed note");
+    await reopened.locator("input").fill("Renamed note");
     await expect
       .poll(
         async () =>

@@ -1,3 +1,4 @@
+import { autoNoteTitle } from "@/notes/title";
 import { useNoteTitleSave } from "@/renderer/main/hooks/use-note-title-save";
 import {
   useCallback,
@@ -24,7 +25,7 @@ export function NotesWindowPanel({
   initialNoteId,
   shouldCreateInitialNote = false,
 }: NotesWindowPanelProps): ReactNode {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const utils = api.useUtils();
   const preferencesQuery = api.settings.getPreferences.useQuery();
   const createNoteMutation = api.notes.createNote.useMutation();
@@ -57,15 +58,8 @@ export function NotesWindowPanel({
       return;
     }
 
-    const dateStr = new Date().toLocaleDateString(i18n.language, {
-      day: "numeric",
-      month: "short",
-    });
-
     try {
-      const note = await createNoteMutation.mutateAsync({
-        title: t("settings.notes.defaultTitleWithDate", { date: dateStr }),
-      });
+      const note = await createNoteMutation.mutateAsync({});
 
       setCurrentNoteId(note.id);
       setNoteTitle(note.title);
@@ -90,7 +84,6 @@ export function NotesWindowPanel({
     }
   }, [
     createNoteMutation,
-    i18n.language,
     preferencesQuery.data,
     t,
     utils.settings.getPreferences,
@@ -194,14 +187,17 @@ export function NotesWindowPanel({
     }
   };
 
+  const titlePlaceholder =
+    autoNoteTitle(currentNoteQuery.data?.content) ||
+    t("settings.notes.note.titlePlaceholder");
   const headerTitle =
     currentNoteId === null
       ? createNoteMutation.isPending
         ? t("settings.notes.loading")
-        : t("settings.notes.note.titlePlaceholder")
+        : titlePlaceholder
       : noteTitle.trim().length > 0
         ? noteTitle
-        : t("settings.notes.note.titlePlaceholder");
+        : titlePlaceholder;
   const headerTitleInputWidthCh = Math.max(
     12,
     Math.min(36, headerTitle.length + 1),
@@ -223,7 +219,7 @@ export function NotesWindowPanel({
               value={noteTitle}
               onChange={(event) => handleTitleChange(event.target.value)}
               className="h-8 text-sm font-medium border-0 px-0 bg-transparent dark:bg-transparent rounded-none shadow-none focus-visible:ring-0 focus-visible:border-0"
-              placeholder={t("settings.notes.note.titlePlaceholder")}
+              placeholder={titlePlaceholder}
               style={
                 {
                   WebkitAppRegion: "no-drag",

@@ -1,4 +1,5 @@
 import { SyncIdSchema } from "@amical/api-contracts/apps/v1";
+import { createEntityId } from "@amical/types";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
 import {
@@ -9,7 +10,9 @@ import {
   deleteNote,
 } from "../db/notes";
 import { loadNoteBody, saveNoteBody } from "../db/note-body";
-import type { NoteBodyChange } from "../notes/types";
+import type { Note } from "../db/schema";
+import { isEmptyNote } from "../notes/title";
+import type { NoteBody, NoteBodyChange } from "../notes/types";
 import { logger } from "../main/logger";
 
 const saveSchema = z.object({
@@ -34,7 +37,7 @@ const saveSchema = z.object({
 });
 
 export interface NoteCreateOptions {
-  title: string;
+  title?: string;
   icon?: string | null;
 }
 
@@ -47,8 +50,14 @@ export interface NoteUpdateOptions {
   icon?: string | null;
 }
 
+// The server has no version of a draft.
+type NoteDraft = Note & { remoteVersion: null };
+
 class NotesService {
   private static instance: NotesService;
+  // New notes with nothing in them. A note is saved with its first text, title
+  // or icon, so one that the user leaves empty is never in the database.
+  private drafts = new Map<string, NoteDraft>();
 
   private constructor() {
     this.setupIPCHandlers();
@@ -57,7 +66,7 @@ class NotesService {
   private setupIPCHandlers(): void {
     ipcMain.on("notes:loadBody", (event, noteId: unknown) => {
       try {
-        event.returnValue = { body: loadNoteBody(SyncIdSchema.parse(noteId)) };
+        event.returnValue = { body: this.loadBody(SyncIdSchema.parse(noteId)) };
       } catch (error) {
         logger.main.error("Failed to load note body", error);
         event.returnValue = { error: "Failed to load note" };
@@ -67,12 +76,9 @@ class NotesService {
       try {
         const { noteId, markdown, expectedRemoteVersion, origin } =
           saveSchema.parse(input);
-        const result = saveNoteBody(
-          noteId,
-          markdown,
-          expectedRemoteVersion,
-          origin,
-        );
+        const result = this.changeDraft(noteId, { content: markdown })
+          ? ({ status: "saved", remoteVersion: null } as const)
+          : saveNoteBody(noteId, markdown, expectedRemoteVersion, origin);
         event.returnValue = result;
         if (result.status === "saved") {
           this.notifyBodyChange({ noteId });
@@ -86,6 +92,34 @@ class NotesService {
     ipcMain.handle("notes:saveYjsUpdate", () => {
       throw new Error("Reload this window to edit notes");
     });
+  }
+
+  private loadBody(noteId: string): NoteBody {
+    const draft = this.drafts.get(noteId);
+    if (!draft) return loadNoteBody(noteId);
+    return {
+      status: "ready",
+      noteId,
+      markdown: draft.content ?? "",
+      remoteVersion: null,
+    };
+  }
+
+  /** Changes a draft, and saves it if it is not empty now. Null if no draft. */
+  private changeDraft(
+    id: string,
+    changes: Partial<Pick<Note, "title" | "icon" | "content">>,
+  ): NoteDraft | null {
+    const draft = this.drafts.get(id);
+    if (!draft) return null;
+    const changed = { ...draft, ...changes };
+    if (isEmptyNote(changed)) {
+      this.drafts.set(id, changed);
+      return changed;
+    }
+    const note = createNote(changed);
+    this.drafts.delete(id);
+    return { ...note, remoteVersion: null };
   }
 
   private notifyBodyChange(change: NoteBodyChange) {
@@ -103,19 +137,30 @@ class NotesService {
   }
 
   async createNote(options: NoteCreateOptions) {
-    // Create the note in the database
-    const note = await createNote({
-      title: options.title,
-      icon: options.icon,
-    });
+    const now = new Date();
+    const draft: NoteDraft = {
+      id: createEntityId("note"),
+      accountId: null,
+      syncError: null,
+      title: options.title ?? "",
+      content: "",
+      contentFormat: "markdown-v1",
+      legacyContent: null,
+      migrationError: null,
+      icon: options.icon ?? null,
+      createdAt: now,
+      updatedAt: now,
+      remoteVersion: null,
+    };
+    this.drafts.set(draft.id, draft);
+    const note = this.changeDraft(draft.id, {})!;
 
     this.notifyBodyChange({ noteId: note.id });
     return note;
   }
 
   async getNote(id: string) {
-    const note = await getNoteById(id);
-    return note;
+    return this.drafts.get(id) ?? (await getNoteById(id));
   }
 
   async listNotes(options?: {
@@ -132,19 +177,19 @@ class NotesService {
   async updateNote(id: string, options: NoteUpdateOptions) {
     const { expectedRemoteVersion, originalTitle, originalIcon, ...updates } =
       options;
-    const note = await updateNote(id, updates, expectedRemoteVersion, {
-      title: originalTitle,
-      icon: originalIcon,
-    });
+    const note =
+      this.changeDraft(id, updates) ??
+      (await updateNote(id, updates, expectedRemoteVersion, {
+        title: originalTitle,
+        icon: originalIcon,
+      }));
     if (note) this.notifyBodyChange({ noteId: id });
     return note;
   }
 
   async deleteNote(id: string) {
-    const note = await getNoteById(id);
-    if (!note) return null;
-
-    const deleted = await deleteNote(id);
+    const deleted = this.drafts.get(id) ?? (await deleteNote(id));
+    this.drafts.delete(id);
     if (deleted) this.notifyBodyChange({ noteId: id, deleted: true });
     return deleted;
   }

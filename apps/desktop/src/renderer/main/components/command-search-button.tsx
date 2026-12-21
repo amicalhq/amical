@@ -62,13 +62,14 @@ export function CommandSearchButton() {
       ...settingsResults,
       ...noteResults.map((n) => ({
         ...n,
+        title: n.title || t("settings.notes.untitledTitle"),
         url: `/notes/${n.id}`,
         description: formatDate(new Date(n.createdAt)),
         type: "note" as const,
         icon: n.icon || "file-text",
       })),
     ];
-  }, [settingsResults, noteResults]);
+  }, [settingsResults, noteResults, t]);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {

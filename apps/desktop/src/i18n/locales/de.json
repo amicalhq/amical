@@ -986,7 +986,6 @@
     "notes": {
       "create": "Notiz erstellen",
       "loading": "Notiz wird geladen...",
-      "defaultTitleWithDate": "Notiz – {{date}}",
       "untitledTitle": "Unbenannte Notiz",
       "empty": {
         "title": "Noch keine Notizen",

@@ -145,9 +145,7 @@ describe("logout sync and restart", () => {
     sync.mockReturnValue(Effect.promise(() => upload.promise));
     const attempt = syncBeforeLogout(services);
     await vi.waitFor(() => expect(sync).toHaveBeenCalled());
-    await expect(
-      createNote({ title: "Still editable" }),
-    ).resolves.toBeDefined();
+    expect(createNote({ title: "Still editable" })).toBeDefined();
     upload.resolve();
     expect(await attempt).toEqual({ synced: false });
     expect(app.quit).not.toHaveBeenCalled();

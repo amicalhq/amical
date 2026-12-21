@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
 export function CreateNoteButton() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const utils = api.useUtils();
   const preferencesQuery = api.settings.getPreferences.useQuery();
@@ -16,7 +16,6 @@ export function CreateNoteButton() {
 
   const createNoteMutation = api.notes.createNote.useMutation({
     onSuccess: async (newNote) => {
-      utils.notes.getNotes.invalidate();
       let autoRecord = preferencesQuery.data?.autoDictateOnNewNote;
       if (autoRecord === undefined) {
         try {
@@ -41,14 +40,8 @@ export function CreateNoteButton() {
 
   const onCreateNote = useCallback(() => {
     if (createNoteMutation.isPending) return;
-    const dateStr = new Date().toLocaleDateString(i18n.language, {
-      day: "numeric",
-      month: "short",
-    });
-    createNoteMutation.mutate({
-      title: t("settings.notes.defaultTitleWithDate", { date: dateStr }),
-    });
-  }, [createNoteMutation, i18n.language, t]);
+    createNoteMutation.mutate({});
+  }, [createNoteMutation]);
 
   // Keyboard shortcut: Cmd+N (Mac) / Ctrl+N (Windows/Linux)
   useEffect(() => {

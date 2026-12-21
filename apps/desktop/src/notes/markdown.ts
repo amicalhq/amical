@@ -3,6 +3,7 @@ import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
 import remarkGfm from "remark-gfm";
 import type {
+  Nodes,
   Root,
   RootContent,
   PhrasingContent,
@@ -466,4 +467,29 @@ export function markdownToEditorState(value: string): NoteEditorState {
       contents.length ? contents : [element("paragraph", [])],
     ) as NoteEditorState["root"],
   };
+}
+
+const containerTypes = new Set(["root", "blockquote", "list", "listItem"]);
+function plainText(node: Nodes): string {
+  if (node.type === "break") return "\n";
+  if ("value" in node) return node.value;
+  if (!("children" in node)) return "";
+  return node.children
+    .map(plainText)
+    .join(containerTypes.has(node.type) ? "\n" : "");
+}
+
+/** The first line that has text, without its formatting. */
+export function firstLineOfText(value: string): string {
+  const firstLine = (part: string) =>
+    plainText(markdown.parse(part)).trim().split("\n", 1)[0].trimEnd();
+  // Only the start, and its first block before the rest, so that a list or a
+  // search of many long notes stays fast.
+  const start = value.slice(0, 1000);
+  return firstLine(start.split("\n\n", 1)[0]) || firstLine(start);
+}
+
+/** True if there is no text, for example only spaces or an empty list. */
+export function isBlankMarkdown(value: string): boolean {
+  return !plainText(markdown.parse(value)).trim();
 }

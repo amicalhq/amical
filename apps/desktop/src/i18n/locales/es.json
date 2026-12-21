@@ -986,7 +986,6 @@
     "notes": {
       "create": "Crear nota",
       "loading": "Cargando nota...",
-      "defaultTitleWithDate": "Nota - {{date}}",
       "untitledTitle": "Nota sin título",
       "empty": {
         "title": "Aún no hay notas",

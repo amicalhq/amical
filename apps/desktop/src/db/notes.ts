@@ -1,7 +1,8 @@
-import { eq, desc, asc, like, and } from "drizzle-orm";
+import { eq, desc, asc, and } from "drizzle-orm";
 import { db } from "./index";
 import { notes, type Note, type NewNote } from "./schema";
 
+import { noteDisplayTitle } from "../notes/title";
 import { activeUserIdentity } from "./settings-sync/active-state";
 import { getUserDataAccountId } from "./user-data-account";
 import {
@@ -13,13 +14,14 @@ import {
 } from "./settings-sync/notes";
 
 // Create a new note
-export async function createNote(data: Pick<NewNote, "title" | "icon">) {
+export function createNote(
+  data: Pick<NewNote, "id" | "title" | "icon" | "content">,
+) {
   const now = new Date();
 
   const newNote: NewNote = {
     ...data,
     accountId: activeUserIdentity()?.scopeId ?? getUserDataAccountId(),
-    content: "",
     contentFormat: "markdown-v1",
     createdAt: now,
     updatedAt: now,
@@ -50,28 +52,22 @@ export async function getNotes(
     search,
   } = options;
 
-  // Build query
-  let query = db.select().from(notes);
-
-  // Apply filters
-  const conditions = [visibleNotesWhere()];
-  if (search) {
-    conditions.push(like(notes.title, `%${search}%`));
-  }
-
-  if (conditions.length > 0) {
-    query = query.where(and(...conditions)) as any;
-  }
-
-  // Apply sorting
-  const sortColumn = notes[sortBy];
   const orderFn = sortOrder === "asc" ? asc : desc;
-  query = query.orderBy(orderFn(sortColumn)) as any;
+  const query = db
+    .select()
+    .from(notes)
+    .where(visibleNotesWhere())
+    .orderBy(orderFn(notes[sortBy]));
 
-  // Apply pagination
-  query = query.limit(limit).offset(offset) as any;
+  if (search) {
+    // The title that the app shows can come from the text, so SQL cannot match it.
+    const text = search.toLowerCase();
+    return (await query)
+      .filter((note) => noteDisplayTitle(note).toLowerCase().includes(text))
+      .slice(offset, offset + limit);
+  }
 
-  return await query;
+  return await query.limit(limit).offset(offset);
 }
 
 // Get note by ID
