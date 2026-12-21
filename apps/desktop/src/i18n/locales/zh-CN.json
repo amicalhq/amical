@@ -114,7 +114,7 @@
     },
     "discovery": {
       "title": "你是从哪里了解到我们的？",
-      "subtitle": "这能帮助 Amical 触达更多像你一样的人。",
+      "subtitle": "这能让更多像你一样的人了解 Amical。",
       "sources": {
         "searchEngine": "搜索引擎（Google、Bing 等）",
         "reddit": "Reddit",
@@ -149,7 +149,7 @@
           "name": "本地",
           "tag": "私密且可离线使用",
           "bullets": ["完全在你的设备上运行", "无需账号"],
-          "caveats": ["速度和准确度取决于你的硬件", "需一次性下载"],
+          "caveats": ["速度和准确率取决于你的硬件", "需一次性下载"],
           "caveatLead": "AI 格式化需要额外设置"
         }
       },
@@ -203,8 +203,8 @@
       "caption": "按键亮起，说明快捷键工作正常"
     },
     "spokenLanguage": {
-      "title": "你说哪些语言？",
-      "subtitle": "为获得最佳准确度，请添加你常用于听写的语言。",
+      "title": "你会说哪些语言？",
+      "subtitle": "为获得最佳准确率，请添加你常用于听写的语言。",
       "change": "更改语言",
       "hint": "随时可以用其中任何一种语言听写，无需切换。",
       "autoDetect": "自动检测",
@@ -372,7 +372,7 @@
         },
         "bluetoothMic": {
           "title": "正在使用蓝牙麦克风",
-          "description": "蓝牙麦克风可能会降低准确度并增加延迟。内置或有线麦克风效果更好。"
+          "description": "蓝牙麦克风可能会降低准确率并增加延迟。内置或有线麦克风效果更好。"
         }
       },
       "errorCode": {
@@ -393,12 +393,12 @@
           "description": "请稍后重试"
         },
         "idleTimeout": {
-          "title": "转写已停滞",
+          "title": "转写已中断",
           "description": "一段时间内没有收到音频，请重试。"
         },
         "unknown": {
           "title": "转写失败",
-          "description": "出了点问题"
+          "description": "出错了"
         },
         "networkError": {
           "title": "连接错误",
@@ -1239,7 +1239,7 @@
           "model": "模型",
           "features": "特点",
           "speed": "速度",
-          "accuracy": "准确度"
+          "accuracy": "准确率"
         },
         "providerIconAlt": "{{provider}} 图标",
         "cloudFormatting": {
@@ -1263,7 +1263,7 @@
         },
         "loginDialog": {
           "title": "需要登录",
-          "description": "要使用 Amical Cloud 转写，你需要登录 Amical 账号。这样即可启用安全、高准确度的云端转写。",
+          "description": "要使用 Amical Cloud 转写，你需要登录 Amical 账号。这样即可启用安全、高准确率的云端转写。",
           "browserNotice": "点击“登录”后，将跳转到浏览器完成登录。",
           "cloudBenefit": "快速、准确的云端转写",
           "cancel": "取消",
