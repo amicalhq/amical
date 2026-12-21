@@ -155,6 +155,7 @@ const LOCALE_VARIANTS: Record<string, string> = {
   "de-LI": "de-CH",
   "zh-CN": "zh-Hans",
   "zh-SG": "zh-Hans",
+  "zh-MY": "zh-Hans",
   "zh-Hans": "zh-Hans",
 };
 

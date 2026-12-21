@@ -19,6 +19,7 @@ describe("dictationLanguageForLocale", () => {
   it("maps regional locales to their variant", () => {
     expect(dictationLanguageForLocale("en-AU")).toBe("en-GB");
     expect(dictationLanguageForLocale("zh-Hans-HK")).toBe("zh-Hans");
+    expect(dictationLanguageForLocale("zh-MY")).toBe("zh-Hans");
     expect(dictationLanguageForLocale("zh-HK")).toBe("zh");
   });
 
