@@ -1,5 +1,5 @@
 /**
- * Composition of the app service graph (AMIC-42).
+ * Composition of the app service graph.
  *
  * Converted services own their Live layer (a class-static `Live` colocated
  * with the implementation — see e.g. services/history-cleanup-service.ts);

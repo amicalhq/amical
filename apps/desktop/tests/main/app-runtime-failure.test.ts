@@ -37,7 +37,7 @@ function spyOnMethod(target: object, method: string) {
 }
 
 /**
- * Facade-level boot-failure semantics (AMIC-42 step 4). The graph-level
+ * Facade-level boot-failure semantics. The graph-level
  * contract (no rollback, exactly-once release, close idempotence) is pinned
  * in app-layers.test.ts; these tests pin what app.ts's crash path actually
  * touches: the rethrown error's identity through Cause.squash, the nullable

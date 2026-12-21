@@ -402,7 +402,7 @@ namespace WindowsHelper
         /// key clears on its own next physical press-release (chord-mates
         /// are everyday modifiers, reused within seconds-to-minutes), so the
         /// real exposure is a couple of eaten keystrokes, not persistence.
-        /// Rejected guards (see zeus doc 2026-06-12-windows-resync-gating):
+        /// Rejected guards:
         /// typematic-freshness heartbeat (Windows auto-repeat is last-key-
         /// only — chord modifiers go silent mid-hold, so freshness would
         /// prune held-poisoned keys and re-break the original bug), and
@@ -515,7 +515,7 @@ namespace WindowsHelper
                 // partially-held chord never consumes, so a chord like Shift+Ctrl+D does
                 // not swallow Shift+D or Ctrl+D and those stay typeable. Both chord
                 // classes match identically now; the subset/exact split survives only as
-                // the desktop's RPC grouping. (AMIC-19)
+                // the desktop's RPC grouping.
                 bool IsExactlyHeld(int[] chord) =>
                     chord.Length > 0 && activeKeys.SetEquals(chord);
 

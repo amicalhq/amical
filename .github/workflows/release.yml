@@ -928,7 +928,7 @@ jobs:
         run: |
           BRANCH="${GITHUB_REF#refs/heads/}"
           # The tag is always prefixed "preview-" and never semver / -beta.N
-          # shaped, so the update server (axis apps/core) excludes it from BOTH the
+          # shaped, so the update server excludes it from BOTH the
           # stable and beta channels — preview builds can never reach real users.
           SLUG=$(printf '%s' "${BRANCH#preview/}" | sed -E 's#[^A-Za-z0-9._-]+#-#g')
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"

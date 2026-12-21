@@ -98,7 +98,7 @@ await fixtures.withCustomSettings(testDb, {
 
 ## The service graph (Effect layers)
 
-Since AMIC-42, ServiceManager's services are constructed by an Effect Layer
+ServiceManager's services are constructed by an Effect Layer
 graph (`src/main/runtime/`): `tags.ts` (one `Context.Service` per service),
 `layers.ts` (one layer per service wrapping the existing class), and
 `app-runtime.ts` (builds the graph into an app-owned scope whose finalizers

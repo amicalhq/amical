@@ -338,7 +338,7 @@ class ShortcutManager {
         // partially-held chord never consumes, so a chord like Shift+Ctrl+D does
         // not swallow Shift+D or Ctrl+D and those stay typeable. Both chord
         // classes match identically now; the subset/exact split survives only as
-        // the desktop's RPC grouping. (AMIC-19)
+        // the desktop's RPC grouping.
         func matchesExactly(_ chord: [Int]) -> Bool {
             !chord.isEmpty && Set(chord) == activeKeys
         }

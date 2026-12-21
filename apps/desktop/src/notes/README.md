@@ -114,6 +114,8 @@ an editor detail, not an additional persistent note format.
 ## Cloud sync
 
 Notes use the `note` collection through the existing authenticated sync service.
+The rules for all collections are in
+[`src/db/settings-sync/README.md`](../db/settings-sync/README.md).
 Bootstrap must advertise `note`; older servers continue to sync vocabulary and
 snippets. Organization requests never include notes. Bodies use `markdown-v1`
 and map to the version-1 Markdown payload defined by `NotePayloadSchema` in
@@ -125,10 +127,7 @@ The pending schema migrations run in order: `0011_notes_ids`,
 `0017_notes_auto_adoption` removes the obsolete local-only flag. Note primary keys and Yjs note
 foreign keys are strings (`nt_` plus a complete 24-character CUID2). The note's `id` is also the cloud `syncId`; there
 is no separate sync-ID column or permanent integer-ID mapping. Notes created while signed in belong to that account. Existing
-unowned notes automatically join the signed-in account. Rows from before the
-sign-in (notes, words and snippets) enter the sync queue only after the first
-download, so that an item of the account wins over an old local item with the
-same name. An edit after the sign-in enters the queue at once. Notes stay local while signed out. Uploads require connectivity
+unowned notes automatically join the signed-in account. Notes stay local while signed out. Uploads require connectivity
 and a server that advertises the `note` collection.
 Logout checks persisted data for pending uploads. When changes remain, it
 immediately shows sync progress and attempts to upload them without the 750 ms
@@ -145,38 +144,13 @@ Expired credentials preserve the data and its owner for reauthentication; a
 different account requires explicit logout first. Work created after logout is
 local until the next sign-in.
 
-### Rules of the sync engine
-
-The engine in `src/db/settings-sync` is the same for all collections:
-
-- Limits, scopes, unique names and id forms come from
-  `SYNC_COLLECTION_DEFINITIONS` in the sync contract.
-- `adapters.ts` has one adapter per collection, for its local table: write an
-  item, list rows that were never queued, and optional steps for a lost or a
-  refused change. The collections that this app implements are in
-  `src/constants/sync-collections.ts`.
-- If two items have the same name, the latest upload wins and the server deletes
-  the other item. So a change that gives up a name uploads before the change that
-  takes it, and both sides of a swap are in one push.
-- A waiting change keeps its name when a pull brings another item with that name.
-  The other item has no local row until the change uploads, or loses.
-
-To add a collection: copy its definition, add it to the two files above, and add
-its table and UI. `clearUserData` must also delete the table at logout. The push
-and pull code does not change.
-
-### Notes
-
 Create, body/title/icon edits, and deletion update the note and durable outbox in
 one transaction. Pushes use accepted server versions; wall-clock timestamps do
 not resolve conflicts. The editor marker advances only on remote changes, not on local
 saves or their push acknowledgments. Title autosaves wait for the previous local
 save to finish and carry its updated base into the next draft.
 
-Uploads wait 750 ms after the last saved edit. This is the same for all
-collections. Pending changes from an earlier run upload at the first sync after the start.
-An already-captured head can finish while later edits wait; uncaptured edits
-coalesce into the latest payload. Local body and title saves both use a 250 ms debounce.
+Local body and title saves both use a 250 ms debounce.
 
 Pull application and cursor advancement are atomic.
 Divergent pending edits become separate “(conflict copy)” notes before canonical
@@ -210,13 +184,3 @@ The tests use disposable SQLite databases and real Lexical editor components.
 They cover conversion, malformed and incomplete updates, rollback/restart,
 metadata and backup retention, large notes, editing/reopening, opening without
 saving, debounce/close, last-write-wins across windows, deletion, and note service/IPC behavior.
-
-New note, vocabulary, and snippet IDs use `nt_`, `voc_`, and `snp_` prefixes plus
-the full 24-character CUID2 output. Migration `0012_settings_ids` rekeys existing
-live vocabulary/snippet UUIDs once after clearing their outbox, saved server
-state, and pull cursors, including pending deletions. Normal sync enrolls the remaining rows again. Content, timestamps, and scope are preserved locally;
-the first download may restore the UUID and content of the account. The migration
-journal prevents repeatedly rekeying those returned UUIDs. Notes are unaffected
-by this settings migration. Both ID formats remain valid. Upgrade the cloud ID contract before
-releasing clients that create prefixed IDs. All receiving clients must accept
-both formats.

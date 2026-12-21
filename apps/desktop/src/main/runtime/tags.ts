@@ -1,5 +1,5 @@
 /**
- * Effect Context.Service definitions for the app service graph (AMIC-42).
+ * Effect Context.Service definitions for the app service graph.
  *
  * This module is type-only with respect to the services: every service class
  * import MUST be `import type` so this file has zero runtime dependencies on

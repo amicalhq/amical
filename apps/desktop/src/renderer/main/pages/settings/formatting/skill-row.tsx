@@ -133,7 +133,7 @@ export function SkillRow({
           {/* Mode toggle — user-created skills only. Built-in presets are
               fixed: only their tone is configurable (no Custom, no preset
               swap, no app/site editing). Custom is disabled with a tooltip
-              until AMIC-13 lands. */}
+              until it is supported. */}
           {!skill.isBuiltIn && (
             <FieldRow label="Mode">
               <ToggleGroup

@@ -1,5 +1,5 @@
 /**
- * Shared building blocks for service layers (AMIC-42). Used by the central
+ * Shared building blocks for service layers. Used by the central
  * layers.ts wrappers and by services that own their Live layer directly.
  */
 

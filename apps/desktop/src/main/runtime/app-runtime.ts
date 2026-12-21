@@ -1,5 +1,5 @@
 /**
- * Builds and tears down the app service graph (AMIC-42 step 2).
+ * Builds and tears down the app service graph.
  *
  * Deliberately an explicitly OWNED Scope.Closeable rather than ManagedRuntime:
  * boot failure is the highest-risk surface, and owning the scope makes the

@@ -16,10 +16,10 @@ import { z } from "zod";
 //   - exactChords: toggle/paste/new-note.
 // Each entry is one chord (a list of key codes); a group is a list of chords.
 //
-// TODO(AMIC-19): subsetChords and exactChords are now matched identically by the
+// TODO: subsetChords and exactChords are now matched identically by the
 // native consume gate — collapse them into one `chords` array. That touches this
 // schema, the generated Swift/C# models, both RpcHandlers, and the desktop
-// syncShortcutsToNative; left split for now to keep the AMIC-19 fix surgical.
+// syncShortcutsToNative; left split for now.
 export const SetShortcutsParamsSchema = z.object({
   subsetChords: z.array(z.array(z.number().int())),
   exactChords: z.array(z.array(z.number().int())),
