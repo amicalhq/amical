@@ -25,7 +25,7 @@ export const DictationErrorCodeSchema = z.enum([
 export const DictationErrorCode = DictationErrorCodeSchema.enum;
 export type DictationErrorCodeType = z.output<typeof DictationErrorCodeSchema>;
 
-export const supportedDictationErrorLocales = ['en', 'de', 'es', 'ja', 'zh-TW'] as const;
+export const supportedDictationErrorLocales = ['en', 'de', 'es', 'ja', 'zh-CN', 'zh-TW'] as const;
 export const DictationErrorLocaleSchema = z.enum(supportedDictationErrorLocales);
 export type DictationErrorLocale = z.output<typeof DictationErrorLocaleSchema>;
 
