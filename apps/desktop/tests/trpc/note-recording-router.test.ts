@@ -2,15 +2,23 @@ import { app } from "electron";
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { noteRecordingRouter } from "../../src/trpc/routers/note-recording";
+import type { NoteRecordingFailed } from "../../src/services/note-recording/service";
+import NotesService from "../../src/services/notes-service";
+
+const NOTE_ID = "nt_a00000000000000000000000";
 
 afterEach(() => {
   Reflect.set(app, "isPackaged", false);
 });
 
-const makeCaller = () => {
+const makeCaller = (localEnabled = true) => {
   const service = {
     status: vi.fn(() => ({ recordingId: null, capture: null, recordings: [] })),
-    start: vi.fn(() => Effect.void),
+    isLocalEnabled: vi.fn(() => localEnabled),
+    start: vi.fn(
+      (_noteId: string): Effect.Effect<void, NoteRecordingFailed> =>
+        Effect.void,
+    ),
     view: vi.fn(() => null),
     pause: vi.fn(),
     resume: vi.fn(),
@@ -23,7 +31,7 @@ const makeCaller = () => {
 };
 
 describe("noteRecordingRouter", () => {
-  it("the recording window controls work in a packaged build; the development panel does not", async () => {
+  it("the recording window controls and start work in a packaged build; the development panel does not", async () => {
     Reflect.set(app, "isPackaged", true);
     const { service, caller } = makeCaller();
 
@@ -37,14 +45,36 @@ describe("noteRecordingRouter", () => {
     expect(service.stop).toHaveBeenCalledOnce();
 
     expect(await caller.status()).toBeNull();
-    await expect(caller.start()).rejects.toThrow("not available");
+    expect(await caller.availability()).toEqual({ available: true });
+    expect(await caller.start({ noteId: NOTE_ID })).toEqual({
+      noteId: NOTE_ID,
+    });
+    expect(service.start).toHaveBeenCalledWith(NOTE_ID);
+  });
+
+  it("refuses to start where local recording is off", async () => {
+    const { service, caller } = makeCaller(false);
+    expect(await caller.availability()).toEqual({ available: false });
+    await expect(caller.start({ noteId: NOTE_ID })).rejects.toThrow(
+      "not available",
+    );
     expect(service.start).not.toHaveBeenCalled();
+  });
+
+  it("without a note id, records into a new note", async () => {
+    const { service, caller } = makeCaller();
+    const { noteId } = await caller.start();
+    expect(service.start).toHaveBeenCalledWith(noteId);
+    expect(await NotesService.getInstance().getNote(noteId)).toMatchObject({
+      title: "",
+    });
   });
 
   it("answers without the service (not macOS)", async () => {
     const caller = noteRecordingRouter.createCaller({
       services: { noteRecordingService: null },
     } as never);
+    expect(await caller.availability()).toEqual({ available: false });
     expect(await caller.view()).toBeNull();
     await caller.pause();
     await caller.stop();

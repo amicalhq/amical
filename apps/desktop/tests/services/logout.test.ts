@@ -21,6 +21,7 @@ import { saveNoteBody } from "../../src/db/note-body";
 import { createSnippet } from "../../src/db/snippets";
 import { createVocabularyWord } from "../../src/db/vocabulary";
 import { hasPendingUserData } from "../../src/db/user-data";
+import { listNoteRecordings } from "../../src/db/note-recordings";
 import * as schema from "../../src/db/schema";
 
 const { deleteAudio } = vi.hoisted(() => ({
@@ -283,6 +284,44 @@ describe("logout sync and restart", () => {
     ]);
     expect(sync).not.toHaveBeenCalled();
     expect(app.quit).toHaveBeenCalledOnce();
+  });
+
+  it("stops a note recording first, keeps local recordings hidden, and deletes cloud recordings", async () => {
+    const note = await createNote({ title: "Meeting" });
+    const recording = {
+      noteId: note.id,
+      accountId: "alice",
+      startedAtMs: 1,
+      tracks: ["mic" as const],
+      audioState: "on_device",
+    };
+    testDb.db
+      .insert(schema.noteRecordings)
+      .values([
+        { ...recording, id: "rec_local", processing: "local" },
+        { ...recording, id: "rec_cloud", processing: "cloud" },
+      ])
+      .run();
+    const recordingsAtStop: string[] = [];
+    services.noteRecordingService = {
+      stop: () =>
+        Effect.sync(() => {
+          recordingsAtStop.push(
+            ...listNoteRecordings(note.id).map(({ id }) => id),
+          );
+        }),
+    } as unknown as typeof services.noteRecordingService;
+
+    await logoutAndClearUserData(services);
+
+    expect(recordingsAtStop).toEqual(["rec_cloud", "rec_local"]);
+    expect(
+      testDb.db
+        .select({ id: schema.noteRecordings.id })
+        .from(schema.noteRecordings)
+        .all(),
+    ).toEqual([{ id: "rec_local" }]);
+    expect(listNoteRecordings(note.id)).toEqual([]);
   });
 
   it("allows logout to quit even when editors try to prevent unloading", async () => {

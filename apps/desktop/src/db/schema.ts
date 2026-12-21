@@ -511,6 +511,30 @@ export const notes = sqliteTable("notes", {
     .default(sql`(unixepoch())`),
 });
 
+// One row per meeting recording of a note: the index that the recording
+// folders cannot give. No foreign key to notes: code deletes the rows of a
+// note in the transaction that deletes the note.
+export const noteRecordings = sqliteTable(
+  "note_recordings",
+  {
+    // The rec_ id, also the name of the recording folder.
+    id: text("id").primaryKey().notNull(),
+    noteId: text("note_id").notNull(),
+    // The owner when the recording started; null = nobody was signed in.
+    accountId: text("account_id"),
+    // "local" | "cloud"; open text so that a later value can be stored.
+    processing: text("processing").notNull(),
+    startedAtMs: integer("started_at_ms").notNull(),
+    durationMs: integer("duration_ms"),
+    tracks: text("tracks", { mode: "json" })
+      .$type<("mic" | "system")[]>()
+      .notNull(),
+    // "capturing" | "on_device" | "uploaded" | "deleted"; open text.
+    audioState: text("audio_state").notNull(),
+  },
+  (table) => [index("note_recordings_note_id_idx").on(table.noteId)],
+);
+
 // Yjs updates table for persistence
 export const yjsUpdates = sqliteTable(
   "yjs_updates",
@@ -636,6 +660,8 @@ export type AppSettings = typeof appSettings.$inferSelect;
 export type NewAppSettings = typeof appSettings.$inferInsert;
 export type Note = typeof notes.$inferSelect;
 export type NewNote = typeof notes.$inferInsert;
+export type NoteRecording = typeof noteRecordings.$inferSelect;
+export type NewNoteRecording = typeof noteRecordings.$inferInsert;
 export type YjsUpdate = typeof yjsUpdates.$inferSelect;
 export type NewYjsUpdate = typeof yjsUpdates.$inferInsert;
 export type Skill = typeof skills.$inferSelect;

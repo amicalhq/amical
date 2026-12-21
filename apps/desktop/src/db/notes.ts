@@ -3,9 +3,9 @@ import { db } from "./index";
 import { notes, type Note, type NewNote } from "./schema";
 
 import { noteDisplayTitle } from "../notes/title";
-import { activeUserIdentity } from "./settings-sync/active-state";
-import { getUserDataAccountId } from "./user-data-account";
+import { deleteNoteRecordingsOfNotes } from "./note-recordings";
 import {
+  noteOwnerAccountId,
   visibleNotesWhere,
   recordNoteMutation,
   findNoteSyncState,
@@ -21,7 +21,7 @@ export function createNote(
 
   const newNote: NewNote = {
     ...data,
-    accountId: activeUserIdentity()?.scopeId ?? getUserDataAccountId(),
+    accountId: noteOwnerAccountId(),
     contentFormat: "markdown-v1",
     createdAt: now,
     updatedAt: now,
@@ -139,7 +139,7 @@ export async function updateNote(
   });
 }
 
-// Delete note
+// Delete note; also the rows of its recordings, whose ids are returned
 export async function deleteNote(id: string) {
   // Delete the note (yjs updates and metadata will be cascade deleted)
   return db.transaction((tx) => {
@@ -148,7 +148,8 @@ export async function deleteNote(id: string) {
       .where(and(eq(notes.id, id), visibleNotesWhere()))
       .returning()
       .get();
-    if (note) recordNoteMutation(tx, note, true);
-    return note ?? null;
+    if (!note) return null;
+    recordNoteMutation(tx, note, true);
+    return { note, recordingIds: deleteNoteRecordingsOfNotes(tx, [note.id]) };
   });
 }

@@ -16,6 +16,7 @@ start of its own title.
 A new note is a draft in the memory of `NotesService`. The first text, title or
 icon saves it, with the id that the page already has. So a note that the user
 leaves empty is never in the database, the list, the search or the sync queue.
+A recording also saves it, when the capture starts.
 
 Once saved, a note stays until the user deletes it, also if they remove
 everything from it.

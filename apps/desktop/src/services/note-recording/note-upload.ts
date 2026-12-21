@@ -41,7 +41,7 @@ const STATUS_SEGMENTS = 50;
 
 export interface NoteUploadAuth {
   /** The token of this user, or null when there is none now. */
-  readonly token: (userId: string) => Effect.Effect<string | null>;
+  readonly token: (userId: string | null) => Effect.Effect<string | null>;
   readonly refresh: () => Effect.Effect<void>;
 }
 

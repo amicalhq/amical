@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 
 import {
+  noteRecordings,
   snippets,
   syncClientState,
   syncCollectionState,
@@ -106,6 +107,39 @@ describe("settings sync durable store", () => {
       { collection: "vocabulary", cursor: 4 },
       { collection: "snippet", cursor: 7 },
       { collection: "note", cursor: 0 },
+    ]);
+  });
+
+  it("adopts note recordings without an owner on login", async () => {
+    const recording = {
+      noteId: "nt_note",
+      processing: "local",
+      startedAtMs: 1,
+      tracks: ["mic" as const],
+      audioState: "on_device",
+    };
+    database
+      .insert(noteRecordings)
+      .values([
+        { ...recording, id: "rec_guest", accountId: null },
+        { ...recording, id: "rec_kept", accountId: "user-2" },
+      ])
+      .run();
+
+    await adoptVisibleRows(
+      await beginUserSyncSession("user-1", database),
+      database,
+    );
+
+    expect(
+      database
+        .select({ id: noteRecordings.id, accountId: noteRecordings.accountId })
+        .from(noteRecordings)
+        .orderBy(noteRecordings.id)
+        .all(),
+    ).toEqual([
+      { id: "rec_guest", accountId: "user-1" },
+      { id: "rec_kept", accountId: "user-2" },
     ]);
   });
 
