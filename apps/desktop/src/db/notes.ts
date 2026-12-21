@@ -100,14 +100,29 @@ export async function getNoteById(id: string) {
     : null;
 }
 
-/** The title of a note that this user sees; null = no such note. */
-export function getNoteTitle(id: string): string | null {
-  const note = db
-    .select({ title: notes.title })
-    .from(notes)
-    .where(and(eq(notes.id, id), visibleNotesWhere()))
-    .get();
-  return note?.title ?? null;
+/** Writes a title only while the note has none; true when written. */
+export function setNoteTitleIfEmpty(id: string, title: string): boolean {
+  return db.transaction((tx) => {
+    const note = tx
+      .select()
+      .from(notes)
+      .where(and(eq(notes.id, id), eq(notes.title, ""), visibleNotesWhere()))
+      .get();
+    const doc = findNoteDoc(tx, id);
+    if (!note || isReadOnlyDoc(doc)) return false;
+    if (doc) {
+      editNoteDoc(tx, note, doc, updateNoteDoc(doc.state, null, { title }));
+      return true;
+    }
+    const named = tx
+      .update(notes)
+      .set({ title, updatedAt: new Date() })
+      .where(eq(notes.id, id))
+      .returning()
+      .get()!;
+    recordNoteMutation(tx, named);
+    return true;
+  });
 }
 
 // Update note

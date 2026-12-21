@@ -1090,10 +1090,6 @@
           "languageAuto": "Automatisch",
           "delete": "Zusammenfassung löschen",
           "write": "Zusammenfassung schreiben",
-          "title": {
-            "text": "Vorgeschlagener Titel: {{title}}",
-            "use": "Diesen Titel verwenden"
-          },
           "replace": {
             "title": "Deine Änderungen ersetzen?",
             "description": "Die neue Zusammenfassung ersetzt den Text. Deine Änderungen lassen sich nicht wiederherstellen.",

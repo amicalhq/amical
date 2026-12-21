@@ -78,12 +78,6 @@ export const meetingNotesRouter = createRouter({
       ctx.services.noteGenerationService.deleteView(input.noteId),
     ),
 
-  useSuggestedTitle: procedure
-    .input(noteInput)
-    .mutation(({ ctx, input }) =>
-      ctx.services.noteGenerationService.useSuggestedTitle(input.noteId),
-    ),
-
   // The state of one note: now, then after each change.
   onNoteState: procedure
     .input(noteInput)

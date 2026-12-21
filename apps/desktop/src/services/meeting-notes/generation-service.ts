@@ -21,7 +21,7 @@ import {
   summaryViewId,
   userChangeOf,
 } from "../../db/note-views";
-import { getNoteById, getNoteTitle } from "../../db/notes";
+import { getNoteById } from "../../db/notes";
 import { isReadOnlyDoc } from "../../db/settings-sync/note-docs";
 import type {
   Model,
@@ -81,8 +81,6 @@ export interface NoteSummaryState {
     | null;
   /** The newest run failed, and no other run came after it. */
   failed: { id: string; code: string | null } | null;
-  /** The title that came with the summary, for a note that still has forTitle. */
-  suggestedTitle: { title: string; forTitle: string } | null;
   producer: ProducerChoice;
 }
 
@@ -104,8 +102,8 @@ export interface NoteGenerationServiceOptions {
   ) => Record<GenerationProducer, NoteResultProducer>;
   /** Tells the open editors of a view that its text changed. */
   viewBodyChanged: (viewId: string) => void;
-  /** Writes a title as an edit of the user does. */
-  setNoteTitle: (noteId: string, title: string) => Promise<unknown>;
+  /** Writes a title, as an edit of the user does, while the note has none. */
+  setNoteTitleIfEmpty: (noteId: string, title: string) => void;
 }
 
 interface NoteGenerationEvents {
@@ -166,8 +164,8 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
           cloud: new CloudResultProducer(report),
         }),
         viewBodyChanged: (viewId) => notesService.notifyViewBodyChange(viewId),
-        setNoteTitle: (noteId, title) =>
-          notesService.updateNote(noteId, { title }),
+        setNoteTitleIfEmpty: (noteId, title) =>
+          notesService.setTitleIfEmpty(noteId, title),
       });
 
       const reconcileAll = () => void service.reconcileAll();
@@ -312,7 +310,6 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       language,
       inputs,
       state: waits ? "waiting_transcript" : "queued",
-      noteTitle: note.title,
       replacesRevision,
     });
     if (!waits) this.producers[producer].run(id);
@@ -333,7 +330,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     const failed = getNoteGeneration(generationId);
     if (failed?.state !== "failed") return;
     const { noteId, producer, language } = failed;
-    const { inputs, modelId, partials, noteTitle } = failed;
+    const { inputs, modelId, partials } = failed;
     this.cancelOpenRuns(noteId);
     const id = insertRun(noteId, {
       producer,
@@ -343,7 +340,6 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       inputs,
       modelId,
       partials,
-      noteTitle,
       replacesRevision,
       state: "queued",
     });
@@ -365,15 +361,6 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     if (userChangeOf(summaryViewId(noteId)) !== null) {
       this.cancelOpenRuns(noteId, "auto");
     }
-    this.emit("changed", { noteId });
-  }
-
-  /** "Use this title": writes the title that came with the summary. */
-  async useSuggestedTitle(noteId: string): Promise<void> {
-    const note = await getNoteById(noteId);
-    const suggested = this.stateForNote(noteId).suggestedTitle;
-    if (!note || !suggested || suggested.forTitle !== note.title) return;
-    await this.options.setNoteTitle(noteId, suggested.title);
     this.emit("changed", { noteId });
   }
 
@@ -401,10 +388,6 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
         startedAtMs: open.createdAtMs,
       },
       failed: newest?.state === "failed" ? failure(newest) : null,
-      suggestedTitle:
-        written?.suggestedTitle && written.noteTitle !== null
-          ? { title: written.suggestedTitle, forTitle: written.noteTitle }
-          : null,
       producer: this.chooseProducer(noteId),
     };
   }
@@ -463,7 +446,6 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       language: getNoteView(viewId)?.language ?? AUTO_LANGUAGE,
       inputs: readableInputs(recordings, false),
       state: "queued",
-      noteTitle: getNoteTitle(noteId),
     });
     this.producers.local.run(id);
     return true;
@@ -480,6 +462,9 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
 
   /** True when a row changed. */
   private apply(row: NoteGeneration): boolean {
+    // A title that the user set stays.
+    if (row.suggestedTitle)
+      this.options.setNoteTitleIfEmpty(row.noteId, row.suggestedTitle);
     const outcome = applyGenerationResult(row);
     if (outcome === "written") this.options.viewBodyChanged(row.viewId);
     return outcome !== "waiting";

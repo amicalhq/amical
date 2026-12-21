@@ -14,7 +14,6 @@ CREATE TABLE `note_generations` (
 	`partials` text,
 	`result_content` text,
 	`suggested_title` text,
-	`note_title` text,
 	`created_at_ms` integer NOT NULL,
 	`completed_at_ms` integer,
 	`error_code` text,
