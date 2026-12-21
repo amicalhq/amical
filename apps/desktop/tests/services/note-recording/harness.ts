@@ -14,6 +14,7 @@ import {
   type NoteSpec,
 } from "../../../src/services/note-recording/recording-files";
 import type { NoteTrack } from "../../../src/services/note-recording/types";
+import type { RecordingMode } from "../../../src/services/meeting-notes/recording-mode";
 import { UploadGate } from "../../../src/services/note-recording/upload-gate";
 import { ChaosProxy } from "./chaos-proxy";
 import { FakeNoteServer, type FakeNoteServerOptions } from "./fake-note-server";
@@ -71,6 +72,20 @@ export function testPcm(ms: number, seed: number): Buffer {
   }
   return pcm;
 }
+
+/** A cloud recording that this user uploads. */
+export const cloudMode = (userId = USER): RecordingMode => ({
+  processing: "cloud",
+  ownerAccountId: userId,
+  uploadUserId: userId,
+});
+
+/** A recording that stays on the device. */
+export const localMode = (owner: string | null = USER): RecordingMode => ({
+  processing: "local",
+  ownerAccountId: owner,
+  uploadUserId: null,
+});
 
 export function testSpec(
   tracks: NoteTrack[] = ["mic", "system"],
@@ -137,7 +152,7 @@ export class Harness {
     timings: Partial<NoteUploadTimings> = {},
   ): TestRecording {
     return new TestRecording(
-      RecordingFiles.create(this.rootDir, USER, spec),
+      RecordingFiles.create(this.rootDir, cloudMode(), spec),
       this.deps(timings),
       this,
     );

@@ -5,11 +5,8 @@ import { notes, type Note, type NewNote } from "./schema";
 import { updateNoteDoc } from "@amical/note-doc";
 import { dropMarkdownDoc, markdownDocOf } from "../notes/markdown-docs";
 import { noteDisplayTitle } from "../notes/title";
-import {
-  activeUserIdentity,
-  isActiveCollection,
-} from "./settings-sync/active-state";
-import { getUserDataAccountId } from "./user-data-account";
+import { deleteNoteRecordingsOfNotes } from "./note-recordings";
+import { isActiveCollection } from "./settings-sync/active-state";
 import {
   addNoteDoc,
   editNoteDoc,
@@ -18,6 +15,7 @@ import {
   queueNoteDoc,
 } from "./settings-sync/note-docs";
 import {
+  noteOwnerAccountId,
   visibleNotesWhere,
   recordNoteMutation,
   findNoteSyncState,
@@ -33,7 +31,7 @@ export function createNote(
 
   const newNote: NewNote = {
     ...data,
-    accountId: activeUserIdentity()?.scopeId ?? getUserDataAccountId(),
+    accountId: noteOwnerAccountId(),
     contentFormat: "markdown-v1",
     createdAt: now,
     updatedAt: now,
@@ -164,7 +162,7 @@ export async function updateNote(
   });
 }
 
-// Delete note
+// Delete note; also the rows of its recordings, whose ids are returned
 export async function deleteNote(id: string) {
   // Delete the note (yjs updates and metadata will be cascade deleted)
   return db.transaction((tx) => {
@@ -174,8 +172,9 @@ export async function deleteNote(id: string) {
       .where(and(eq(notes.id, id), visibleNotesWhere()))
       .returning()
       .get();
-    if (note && hasDoc) queueNoteDoc(tx, note, null);
-    else if (note) recordNoteMutation(tx, note, true);
-    return note ?? null;
+    if (!note) return null;
+    if (hasDoc) queueNoteDoc(tx, note, null);
+    else recordNoteMutation(tx, note, true);
+    return { note, recordingIds: deleteNoteRecordingsOfNotes(tx, [note.id]) };
   });
 }

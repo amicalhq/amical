@@ -11,7 +11,7 @@ import {
   type NoteTrack,
 } from "../../../src/services/note-recording/types";
 import { FakeCapture } from "./fake-capture";
-import { sleep, testSpec, until } from "./harness";
+import { cloudMode, sleep, testSpec, until } from "./harness";
 
 describe("note recorder", () => {
   let root: string;
@@ -30,7 +30,7 @@ describe("note recorder", () => {
       mode,
       openCapture: capture.open,
       createFiles: (startedAtUnixMs) =>
-        RecordingFiles.create(root, "user-1", {
+        RecordingFiles.create(root, cloudMode(), {
           ...testSpec(tracksForMode(mode)),
           startedAtUnixMs,
         }),

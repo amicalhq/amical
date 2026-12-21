@@ -2,40 +2,77 @@ import fs from "node:fs";
 import path from "node:path";
 import { status as grpcStatus } from "@grpc/grpc-js";
 import { Effect } from "effect";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
+import { updateSettingsSection } from "../../../src/db/app-settings";
+import { createNote } from "../../../src/db/notes";
+import { noteRecordings, notes } from "../../../src/db/schema";
+import { pauseSyncSession } from "../../../src/db/sync";
+import type { RecordingMode } from "../../../src/services/meeting-notes/recording-mode";
+import NotesService, {
+  type NoteDeleted,
+} from "../../../src/services/notes-service";
+import { RecordingFiles } from "../../../src/services/note-recording/recording-files";
 import {
   NoteRecordingService,
+  type NoteRecordingRef,
   type NoteRecordingServiceOptions,
 } from "../../../src/services/note-recording/service";
 import type { NoteTrack } from "../../../src/services/note-recording/types";
+import { createTestDatabase, type TestDatabase } from "../../helpers/test-db";
+import { setTestDatabase } from "../../setup";
 import { FakeCapture } from "./fake-capture";
-import { Harness, sleep, TEST_TIMINGS, until } from "./harness";
+import {
+  cloudMode,
+  Harness,
+  localMode,
+  sleep,
+  TEST_TIMINGS,
+  testPcm,
+  testSpec,
+  until,
+} from "./harness";
 
 const ALICE = "alice";
 const BOB = "bob";
 
 describe("note recording service", () => {
+  let database: TestDatabase;
   let harness: Harness;
   let capture: FakeCapture;
   let enabled: boolean;
+  let cloudSpeech: boolean;
   const services: NoteRecordingService[] = [];
 
   beforeEach(async () => {
+    pauseSyncSession();
+    database = await createTestDatabase();
+    setTestDatabase(database.db);
     harness = await Harness.start();
     capture = new FakeCapture();
     enabled = true;
+    cloudSpeech = true;
   });
   afterEach(async () => {
     for (const service of services.splice(0)) {
       await Effect.runPromise(service.shutdown());
     }
     await harness.stop();
+    await database.close();
   });
 
   const makeService = (options: Partial<NoteRecordingServiceOptions> = {}) => {
     const { client, timings } = harness.deps();
     const service = new NoteRecordingService({
-      isEnabled: () => enabled,
+      isLocalEnabled: () => enabled,
+      isCloudEnabled: () => enabled,
+      cloudSpeechSelected: Effect.sync(() => cloudSpeech),
       // Each user has an own token, so the server sees who calls.
       auth: {
         token: (userId) => Effect.succeed(`token-${userId}`),
@@ -53,9 +90,26 @@ describe("note recording service", () => {
     return service;
   };
 
-  const start = async (service: NoteRecordingService) => {
+  /** The account that a new note and a new recording get. */
+  const setAccount = (sub: string, isAuthenticated = true) =>
+    updateSettingsSection("auth", {
+      isAuthenticated,
+      idToken: null,
+      accessToken: null,
+      refreshToken: null,
+      expiresAt: null,
+      userInfo: { sub },
+    });
+  const newNote = async () => (await createNote({ title: "Meeting" })).id;
+  const rows = () =>
+    database.db.select().from(noteRecordings).orderBy(noteRecordings.id).all();
+  const row = (recordingId: string) =>
+    rows().find(({ id }) => id === recordingId);
+
+  const start = async (service: NoteRecordingService, noteId?: string) => {
+    noteId ??= await newNote();
     const { length } = capture.sessions;
-    const started = Effect.runPromise(service.start());
+    const started = Effect.runPromise(service.start(noteId));
     await until(() => capture.sessions.length > length, "session");
     capture.last.anchor();
     await started;
@@ -96,11 +150,23 @@ describe("note recording service", () => {
     await until(() => !fs.existsSync(dir(recordingId)), "deleted files");
   };
 
-  it("records, uploads live, and deletes the files when they are secured", async () => {
+  it("records into a note, uploads live, and deletes the files when they are secured", async () => {
+    await setAccount(ALICE);
     const service = makeService();
     service.setUser(ALICE);
-    const recordingId = await start(service);
+    const noteId = await newNote();
+    const recordingId = await start(service, noteId);
     expect(recordingId).toMatch(/^rec_[a-z][a-z0-9]{23}$/);
+    expect(rows()).toMatchObject([
+      {
+        id: recordingId,
+        noteId,
+        accountId: ALICE,
+        processing: "cloud",
+        tracks: ["mic", "system"],
+        audioState: "capturing",
+      },
+    ]);
     for (let step = 0; step < 15; step++) {
       capture.last.emit(200, 0.1 + step / 50);
       await sleep(20);
@@ -113,11 +179,15 @@ describe("note recording service", () => {
       capture: null,
     });
     const pcm = readTracks(recordingId);
+    expect(row(recordingId)).toMatchObject({
+      audioState: "on_device",
+      durationMs: pcm.get("mic")!.length / 32,
+    });
     await halfClosed();
     expectServerHas(recordingId, pcm);
     expect(server.streams[0]!.open.spec).toMatchObject({
       recordingId,
-      noteId: expect.stringMatching(/^nt_[a-z][a-z0-9]{23}$/),
+      noteId,
       language: { languages: { items: [1] } },
       vocabulary: ["word"],
     });
@@ -125,7 +195,57 @@ describe("note recording service", () => {
       true,
     );
     await expectDeletedWhenSecured(recordingId);
+    await until(
+      () => row(recordingId)?.audioState === "uploaded",
+      "uploaded row",
+    );
   });
+
+  it.each([
+    { state: "signed out", signedIn: null, owner: null },
+    { state: "signed in", signedIn: ALICE, owner: ALICE },
+    { state: "credentials expired", signedIn: null, owner: ALICE },
+  ])(
+    "with a local speech model, $state: a local recording that never uploads",
+    async ({ signedIn, owner }) => {
+      if (owner) await setAccount(owner, signedIn !== null);
+      cloudSpeech = false;
+      const service = makeService();
+      service.setUser(signedIn);
+      const noteId = await newNote();
+      const recordingId = await start(service, noteId);
+      capture.last.emit(1000);
+      await stop(service);
+      expect(rows()).toMatchObject([
+        {
+          id: recordingId,
+          noteId,
+          accountId: owner,
+          processing: "local",
+          audioState: "on_device",
+        },
+      ]);
+      expect(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(dir(recordingId), "recording.json"),
+            "utf8",
+          ),
+        ),
+      ).toMatchObject({
+        userId: null,
+        processing: "local",
+        ownerAccountId: owner,
+        spec: { noteId },
+      });
+      expect(service.status().recordings).toEqual([]);
+      service.setUser(ALICE);
+      await sleep(200);
+      expect(harness.server.streams).toEqual([]);
+      expect(harness.server.statusCalls).toEqual([]);
+      expect(fs.existsSync(dir(recordingId))).toBe(true);
+    },
+  );
 
   it("pause and resume: the pause is not in what the server gets", async () => {
     const service = makeService();
@@ -301,6 +421,7 @@ describe("note recording service", () => {
     await until(() => server.recording(recordingId) !== undefined, "open");
     server.lastStream.fail(grpcStatus.FAILED_PRECONDITION, "NOTE_DELETED");
     await until(() => !fs.existsSync(dir(recordingId)), "deleted files");
+    await until(() => row(recordingId)?.audioState === "deleted", "row");
     expect(capture.last.closed).toBe(true);
     expect(service.status().capture).toBeNull();
     await sleep(200);
@@ -354,22 +475,32 @@ describe("note recording service", () => {
     ).toBe(true);
   });
 
-  it("needs a signed-in user, the feature, and one recording at a time", async () => {
+  it("needs the feature, a note, and one recording at a time", async () => {
     const service = makeService();
-    const failure = () => Effect.runPromise(Effect.flip(service.start()));
-    expect((await failure()).message).toBe("Sign in to record a note.");
-    service.setUser(ALICE);
-    await start(service);
-    expect((await failure()).message).toBe("A recording is already running.");
+    const failure = (noteId: string) =>
+      Effect.runPromise(Effect.flip(service.start(noteId)));
+    expect((await failure("nt_missing")).message).toBe(
+      "The note does not exist.",
+    );
+    expect(capture.sessions).toEqual([]);
+    const noteId = await newNote();
+    await start(service, noteId);
+    expect((await failure(noteId)).message).toBe(
+      "A recording is already running.",
+    );
     await stop(service);
     enabled = false;
-    expect((await failure()).message).toBe("Note recording is not available.");
+    expect((await failure(noteId)).message).toBe(
+      "Note recording is not available.",
+    );
   });
 
-  it("a start that fails leaves nothing behind", async () => {
+  it("a start that fails leaves nothing behind, also no new empty note", async () => {
     const service = makeService();
     service.setUser(ALICE);
-    const started = Effect.runPromise(Effect.flip(service.start()));
+    const { id: noteId } = await NotesService.getInstance().createNote({});
+    const savedNotes = () => database.db.select().from(notes).all();
+    const started = Effect.runPromise(Effect.flip(service.start(noteId)));
     await until(() => capture.sessions.length === 1, "session");
     capture.last.crash();
     expect(await started).toMatchObject({
@@ -381,7 +512,13 @@ describe("note recording service", () => {
       capture: null,
       recordings: [],
     });
-    await start(service);
+    expect(rows()).toEqual([]);
+    expect(savedNotes()).toEqual([]);
+
+    // The next start saves the note.
+    await start(service, noteId);
+    expect(rows()).toMatchObject([{ noteId }]);
+    expect(savedNotes()).toMatchObject([{ id: noteId, title: "" }]);
   });
 
   it("does nothing while the feature is off, and continues when it is on", async () => {
@@ -406,12 +543,19 @@ describe("note recording service", () => {
   it("tells listeners about a recording and gives its view", async () => {
     const service = makeService({ chooseMode: Effect.succeed("mic") });
     service.setUser(ALICE);
-    const changes: boolean[] = [];
-    service.onRecordingChange((recording) => changes.push(recording));
+    const changes: unknown[] = [];
+    service.on("recording-started", (recording) =>
+      changes.push(["started", recording]),
+    );
+    service.on("capture-ended", (recording) =>
+      changes.push(["ended", recording]),
+    );
     expect(service.view()).toBeNull();
 
-    const recordingId = await start(service);
-    expect(changes).toEqual([true]);
+    const noteId = await newNote();
+    const recordingId = await start(service, noteId);
+    expect(changes).toEqual([["started", { recordingId, noteId }]]);
+    expect(service.current()).toEqual({ recordingId, noteId });
     capture.last.emit(1000, 0.4);
     await until(() => service.view()?.live === true, "live view");
     harness.server.lastStream.send({
@@ -419,6 +563,7 @@ describe("note recording service", () => {
     });
     await until(() => service.view()?.partials.length === 1, "partial");
     expect(service.view()).toMatchObject({
+      noteId,
       phase: "recording",
       tracks: [{ track: "mic" }],
       partials: [{ track: "mic", text: "hel" }],
@@ -426,9 +571,140 @@ describe("note recording service", () => {
 
     harness.server.recording(recordingId).secured = true;
     await stop(service);
-    await until(() => changes.length === 2, "capture end");
-    expect(changes).toEqual([true, false]);
+    expect(changes).toEqual([
+      ["started", { recordingId, noteId }],
+      ["ended", { recordingId, noteId, processing: "cloud" }],
+    ]);
+    expect(service.current()).toBeNull();
     // The view of the ended recording stays until its audio is sent.
     await until(() => service.view() === null, "no view");
+  });
+
+  it("a user delete of the note stops capture, ends the upload, and removes folders and rows", async () => {
+    await setAccount(ALICE);
+    const { server } = harness;
+    const service = makeService();
+    service.setUser(ALICE);
+    // As the Live layer subscribes.
+    const notes = NotesService.getInstance();
+    const onNoteDeleted = (event: NoteDeleted) => {
+      Effect.runFork(service.removeNoteRecordings(event));
+    };
+    notes.on("note-deleted", onNoteDeleted);
+    onTestFinished(() => {
+      notes.off("note-deleted", onNoteDeleted);
+    });
+    const removed: NoteRecordingRef[] = [];
+    service.on("recording-removed", (recording) => removed.push(recording));
+
+    const noteId = await newNote();
+    cloudSpeech = false;
+    const kept = await start(service, await newNote());
+    await stop(service);
+    const local = await start(service, noteId);
+    capture.last.emit(500);
+    await stop(service);
+    cloudSpeech = true;
+    const cloud = await start(service, noteId);
+    capture.last.emit(1000);
+    await until(() => server.streams.length === 1, "stream");
+
+    await notes.deleteNote(noteId);
+    await until(() => removed.length === 2, "removed recordings");
+    expect(removed).toEqual(
+      expect.arrayContaining([
+        { recordingId: local, noteId },
+        { recordingId: cloud, noteId },
+      ]),
+    );
+    expect(capture.last.closed).toBe(true);
+    expect(service.current()).toBeNull();
+    expect(fs.existsSync(dir(local))).toBe(false);
+    expect(fs.existsSync(dir(cloud))).toBe(false);
+    expect(rows().map(({ id }) => id)).toEqual([kept]);
+    expect(fs.existsSync(dir(kept))).toBe(true);
+    expect(service.status().recordings).toEqual([]);
+    const calls = server.statusCalls.length;
+    await sleep(200);
+    expect(server.streams).toHaveLength(1);
+    expect(server.statusCalls.length).toBe(calls);
+  });
+
+  it("repairs the index at load", async () => {
+    await setAccount(ALICE);
+    const noteId = await newNote();
+    const leave = (
+      recordingId: string,
+      recordingNoteId: string,
+      mode: RecordingMode,
+      endCapture = true,
+    ) => {
+      const files = RecordingFiles.create(harness.rootDir, mode, {
+        ...testSpec(["mic"], recordingId),
+        noteId: recordingNoteId,
+      });
+      files.append("mic", testPcm(1000, 1));
+      if (endCapture) files.endCapture();
+      files.close();
+    };
+    const indexRow = (id: string, audioState: string) => ({
+      id,
+      noteId,
+      accountId: ALICE,
+      processing: "local",
+      startedAtMs: 1,
+      tracks: ["mic" as const],
+      audioState,
+    });
+    // A folder without a row: its note exists, or does not.
+    leave("rec_note", noteId, localMode(ALICE));
+    leave("rec_gone", "nt_gone", localMode(ALICE));
+    leave("rec_other", "nt_gone", localMode(BOB));
+    leave("rec_cloud", "nt_gone", cloudMode(ALICE));
+    // The app ended during capture.
+    leave("rec_crashed", noteId, localMode(ALICE), false);
+    database.db
+      .insert(noteRecordings)
+      .values([
+        indexRow("rec_crashed", "capturing"),
+        indexRow("rec_lost", "on_device"),
+      ])
+      .run();
+
+    const service = makeService();
+    service.setUser(ALICE);
+    const aligned = 1440 * 32;
+    expect(rows()).toMatchObject([
+      { id: "rec_crashed", audioState: "on_device", durationMs: 1440 },
+      { id: "rec_lost", audioState: "deleted" },
+      {
+        id: "rec_note",
+        noteId,
+        accountId: ALICE,
+        processing: "local",
+        startedAtMs: testSpec().startedAtUnixMs,
+        durationMs: 1440,
+        tracks: ["mic"],
+        audioState: "on_device",
+      },
+    ]);
+    await until(() => !fs.existsSync(dir("rec_gone")), "deleted folder");
+    for (const kept of ["rec_note", "rec_other", "rec_cloud", "rec_crashed"]) {
+      expect(fs.existsSync(dir(kept))).toBe(true);
+    }
+    expect(fs.statSync(path.join(dir("rec_crashed"), "mic.pcm")).size).toBe(
+      aligned,
+    );
+    // Only the cloud folder is uploaded, by the upload rule.
+    expect(
+      service.status().recordings.map(({ recordingId }) => recordingId),
+    ).toEqual(["rec_cloud"]);
+    await until(
+      () => harness.server.streams.length > 0,
+      "stream of the cloud folder",
+    );
+    expect(
+      harness.server.streams.map(({ open }) => open.spec.recordingId),
+    ).toEqual(["rec_cloud"]);
   });
 });

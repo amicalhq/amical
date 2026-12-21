@@ -8,6 +8,7 @@ const VIEW_SEGMENTS = 8;
 
 /** What the recording window shows of one recording. */
 export interface NoteRecordingView {
+  noteId: string;
   /** finishing: capture has ended and the rest of the audio is being sent. */
   phase: "recording" | "paused" | "restarting" | "finishing";
   /** Recorded time; pauses do not count. */
@@ -21,6 +22,7 @@ export interface NoteRecordingView {
 
 /** Null when the recording has nothing more to show. */
 export function noteRecordingView(
+  noteId: string,
   capture: CaptureStatus | null,
   upload: NoteUploadStatus | null,
 ): NoteRecordingView | null {
@@ -32,6 +34,7 @@ export function noteRecordingView(
   if (!active && !sending) return null;
   const tracks = active?.tracks ?? [];
   return {
+    noteId,
     phase: !active
       ? "finishing"
       : active.state === "paused" || active.state === "restarting"

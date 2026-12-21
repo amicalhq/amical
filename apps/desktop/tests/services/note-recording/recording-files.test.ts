@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { RecordingFiles } from "../../../src/services/note-recording/recording-files";
-import { testPcm, testSpec } from "./harness";
+import { cloudMode, testPcm, testSpec } from "./harness";
 
 const ALIGNED = 480 * 32;
 
@@ -18,7 +18,7 @@ describe("recording files", () => {
   });
 
   const create = (id = "rec_1") =>
-    RecordingFiles.create(root, "user-1", testSpec(["mic", "system"], id));
+    RecordingFiles.create(root, cloudMode(), testSpec(["mic", "system"], id));
 
   it("writes one file per track without a header and reads any part", async () => {
     const files = create();
@@ -79,6 +79,28 @@ describe("recording files", () => {
       captureEndBytes: 2 * ALIGNED,
       uploaded: true,
     });
+  });
+
+  it("loads an older file without processing and owner as a cloud recording of its user", () => {
+    const files = create();
+    files.close();
+    const file = path.join(files.dir, "recording.json");
+    const { processing, ownerAccountId, ...older } = JSON.parse(
+      fs.readFileSync(file, "utf8"),
+    );
+    expect({ processing, ownerAccountId }).toEqual({
+      processing: "cloud",
+      ownerAccountId: "user-1",
+    });
+    fs.writeFileSync(file, JSON.stringify(older));
+
+    const [loaded] = RecordingFiles.loadAll(root);
+    expect(loaded).toMatchObject({
+      userId: "user-1",
+      processing: "cloud",
+      ownerAccountId: "user-1",
+    });
+    loaded!.close();
   });
 
   it("keeps a folder that it cannot read", () => {

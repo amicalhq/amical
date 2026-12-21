@@ -3,6 +3,7 @@ import type { NoteUploadStatus } from "../../../src/services/note-recording/note
 import type { CaptureStatus } from "../../../src/services/note-recording/recorder";
 import { noteRecordingView } from "../../../src/services/note-recording/recording-view";
 
+const NOTE_ID = "nt_test";
 const capture = (state: CaptureStatus["state"]): CaptureStatus => ({
   state,
   error: null,
@@ -25,7 +26,11 @@ const upload = (state: NoteUploadStatus["state"]): NoteUploadStatus => ({
 
 describe("note recording view", () => {
   it("shows the capture state, the time, and the latest text", () => {
-    const view = noteRecordingView(capture("restarting"), upload("open"))!;
+    const view = noteRecordingView(
+      NOTE_ID,
+      capture("restarting"),
+      upload("open"),
+    )!;
     expect(view).toMatchObject({
       phase: "restarting",
       elapsedMs: 4000,
@@ -44,10 +49,10 @@ describe("note recording view", () => {
   it("is not live while no stream is open; capture still shows", () => {
     for (const state of ["idle", "waiting to open", "opening"] as const) {
       expect(
-        noteRecordingView(capture("recording"), upload(state)),
+        noteRecordingView(NOTE_ID, capture("recording"), upload(state)),
       ).toMatchObject({ phase: "recording", live: false });
     }
-    expect(noteRecordingView(capture("paused"), null)).toMatchObject({
+    expect(noteRecordingView(NOTE_ID, capture("paused"), null)).toMatchObject({
       phase: "paused",
       live: false,
       segments: [],
@@ -55,18 +60,18 @@ describe("note recording view", () => {
   });
 
   it("is finishing after capture until the audio is sent", () => {
-    expect(noteRecordingView(null, upload("open"))).toMatchObject({
+    expect(noteRecordingView(NOTE_ID, null, upload("open"))).toMatchObject({
       phase: "finishing",
       tracks: [],
     });
     expect(
-      noteRecordingView(capture("stopped"), upload("opening"))?.phase,
+      noteRecordingView(NOTE_ID, capture("stopped"), upload("opening"))?.phase,
     ).toBe("finishing");
     expect(
-      noteRecordingView(null, upload("waiting for the final audio")),
+      noteRecordingView(NOTE_ID, null, upload("waiting for the final audio")),
     ).toBeNull();
     // Nothing is sent now, for example after a sign-out.
-    expect(noteRecordingView(null, upload("idle"))).toBeNull();
-    expect(noteRecordingView(null, null)).toBeNull();
+    expect(noteRecordingView(NOTE_ID, null, upload("idle"))).toBeNull();
+    expect(noteRecordingView(NOTE_ID, null, null)).toBeNull();
   });
 });
