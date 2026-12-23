@@ -191,6 +191,7 @@ jobs:
           API_ENDPOINT: ${{ secrets.API_ENDPOINT }}
           AUTH_REDIRECT_URI: ${{ secrets.AUTH_REDIRECT_URI }}
           CORE_API_URL: ${{ secrets.CORE_API_URL }}
+          NOTES_API_ENDPOINT: ${{ secrets.NOTES_API_ENDPOINT }}
         run: |
           echo "Building macOS ${{ matrix.arch }} artifacts"
           pnpm make:${{ matrix.arch }}

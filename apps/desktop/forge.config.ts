@@ -661,13 +661,22 @@ const config: ForgeConfig = {
     appBundleId: "ai.amical.desktop", // Proper bundle ID
     extraResource: [
       `${process.platform === "win32" ? "../../packages/native-helpers/windows-helper/bin" : "../../packages/native-helpers/swift-helper/bin"}`,
+      ...(process.platform === "darwin"
+        ? [
+            "../../packages/native-helpers/audio-capture/bin/audio-capture",
+            // The licenses of the echo cancellation in audio-capture.
+            "../../packages/native-helpers/audio-capture/Vendor/WebRTC/macOS/THIRD_PARTY_LICENSES.md",
+          ]
+        : []),
       "./src/db/migrations",
       "./models",
       "./assets",
     ],
     extendInfo: {
       NSMicrophoneUsageDescription:
-        "This app needs access to your microphone to record audio for transcription.",
+        "Amical uses it to transcribe what you say.",
+      NSAudioCaptureUsageDescription:
+        "Amical uses it to transcribe what others say in your meetings.",
       CFBundleURLTypes: [
         {
           CFBundleURLSchemes: ["amical"],
