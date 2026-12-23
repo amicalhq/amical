@@ -34,7 +34,9 @@ jobs:
         include:
           - os: macos
             arch: arm64
-            runner: macos-latest
+            # GitHub often has no free arm64 Mac and cancels the job after 15
+            # minutes. Pull requests stay on GitHub: they run outside code.
+            runner: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'blacksmith-6vcpu-macos-26' }}
           - os: macos
             arch: x64
             runner: macos-15-intel
