@@ -80,7 +80,7 @@ jobs:
         run: echo "POSTHOG_RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # 24.2 to at least 24.6 (atm of writing this) has issues with symlink deref in nested directories
           node-version: "24.1.0"
@@ -155,7 +155,7 @@ jobs:
 
       - name: Import Developer ID cert
         if: matrix.os == 'macos' && github.event_name != 'pull_request'
-        uses: apple-actions/import-codesign-certs@v3
+        uses: apple-actions/import-codesign-certs@v7
         with:
           p12-file-base64: ${{ secrets.DEVELOPER_CERT_BASE64 }}
           p12-password: ${{ secrets.DEVELOPER_CERT_PASSPHRASE }}
@@ -561,7 +561,7 @@ jobs:
 
       - name: Upload artifacts (macOS)
         if: matrix.os == 'macos'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
           path: |
@@ -570,7 +570,7 @@ jobs:
 
       - name: Upload artifacts (Windows)
         if: matrix.os == 'windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.arch }}
           path: |
@@ -873,7 +873,7 @@ jobs:
           cat release-notes.md
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -886,7 +886,7 @@ jobs:
           find artifacts -type f \( -name "*.dmg" -o -name "*.zip" -o -name "*.exe" -o -name "*.nupkg" -o -name "RELEASES*" \) -exec ls -la {} \;
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
           prerelease: ${{ steps.release_context.outputs.is_prerelease == 'true' }}
@@ -931,7 +931,7 @@ jobs:
           echo "tag=preview-${SLUG}" >> "$GITHUB_OUTPUT"
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -945,7 +945,7 @@ jobs:
             --repo "${{ github.repository }}" --yes --cleanup-tag || true
 
       - name: Create preview release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           prerelease: true
           tag_name: ${{ steps.preview.outputs.tag }}
