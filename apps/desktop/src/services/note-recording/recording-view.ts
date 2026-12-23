@@ -2,13 +2,16 @@ import type { RecordingProcessing } from "../../db/note-recordings";
 import type { NoteUploadStatus } from "./note-upload";
 import type { CaptureStatus } from "./recorder";
 import type { NoteTrack } from "./types";
-import type { TranscriptSegment } from "./wire";
+import type { TranscriptPartial, TranscriptSegment } from "./wire";
 
 // Lines of live text in the recording window.
 const VIEW_SEGMENTS = 8;
+/** How often a window reads the view. */
+export const VIEW_POLL_MS = 200;
 
 /** What the recording window shows of one recording. */
 export interface NoteRecordingView {
+  recordingId: string;
   noteId: string;
   /** A local recording is not sent, so it never has live text. */
   processing: RecordingProcessing;
@@ -22,13 +25,16 @@ export interface NoteRecordingView {
   /** The note cannot reach the server, so the recording stays on the device. */
   noteCannotSync: boolean;
   segments: TranscriptSegment[];
-  partials: { track: NoteTrack; text: string }[];
+  partials: TranscriptPartial[];
 }
 
 /** Null when the recording has nothing more to show. */
 export function noteRecordingView(
-  noteId: string,
-  processing: RecordingProcessing,
+  {
+    recordingId,
+    noteId,
+    processing,
+  }: Pick<NoteRecordingView, "recordingId" | "noteId" | "processing">,
   capture: CaptureStatus | null,
   upload: NoteUploadStatus | null,
 ): NoteRecordingView | null {
@@ -41,6 +47,7 @@ export function noteRecordingView(
   if (!active && !sending) return null;
   const tracks = active?.tracks ?? [];
   return {
+    recordingId,
     noteId,
     processing,
     phase: !active

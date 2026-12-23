@@ -18,6 +18,7 @@ import {
   encodeOpen,
   type NoteEvent,
   type StreamOpened,
+  type TranscriptPartial,
   type TranscriptSegment,
 } from "./wire";
 
@@ -100,7 +101,7 @@ export interface NoteUploadStatus {
   state: NoteUploadState;
   stream: ReturnType<StreamPlan["snapshot"]> | null;
   segments: TranscriptSegment[];
-  partials: { track: NoteTrack; text: string }[];
+  partials: TranscriptPartial[];
 }
 
 const now = () => performance.now();
@@ -111,7 +112,7 @@ export class NoteUpload {
   private plan: StreamPlan | null = null;
   private liveReceivedMs = 0;
   private readonly segments = new Map<number, TranscriptSegment>();
-  private readonly partials = new Map<NoteTrack, string>();
+  private readonly partials = new Map<NoteTrack, TranscriptPartial>();
   private readonly oneRun = Semaphore.makeUnsafe(1);
 
   constructor(
@@ -173,7 +174,7 @@ export class NoteUpload {
       segments: [...this.segments.values()]
         .slice(-STATUS_SEGMENTS)
         .sort((a, b) => a.startMs - b.startMs),
-      partials: [...this.partials].map(([track, text]) => ({ track, text })),
+      partials: [...this.partials.values()],
     };
   }
 
@@ -452,7 +453,7 @@ export class NoteUpload {
     if (event.opened) this.partials.clear();
     if (event.partial) {
       const { track, text } = event.partial;
-      if (text) this.partials.set(track, text);
+      if (text) this.partials.set(track, event.partial);
       else this.partials.delete(track);
     }
     if (event.segment) {

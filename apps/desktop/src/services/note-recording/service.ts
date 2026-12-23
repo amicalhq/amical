@@ -340,10 +340,9 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   view(): NoteRecordingView | null {
     const { viewed, recorder } = this;
     if (!viewed) return null;
-    const { recordingId, noteId, processing } = viewed;
+    const { recordingId } = viewed;
     return noteRecordingView(
-      noteId,
-      processing,
+      viewed,
       recorder?.recordingId === recordingId ? recorder.status() : null,
       this.entries.get(recordingId)?.upload.status() ?? null,
     );

@@ -47,11 +47,17 @@ export interface TranscriptSegment {
   text: string;
 }
 
+export interface TranscriptPartial {
+  track: NoteTrack;
+  startMs: number;
+  text: string;
+}
+
 export interface NoteEvent {
   opened?: StreamOpened;
   progress?: StreamProgress;
   windowStored?: { track: NoteTrack; windowIndex: number };
-  partial?: { track: NoteTrack; text: string };
+  partial?: TranscriptPartial;
   segment?: TranscriptSegment;
   ended?: object;
   goAway?: object;
@@ -74,7 +80,7 @@ interface WireEvent {
     backfillReceivedBytes: number;
   };
   windowStored?: OnWire<NonNullable<NoteEvent["windowStored"]>>;
-  partial?: OnWire<NonNullable<NoteEvent["partial"]>>;
+  partial?: OnWire<TranscriptPartial>;
   segment?: OnWire<TranscriptSegment>;
   ended?: object;
   goAway?: object;

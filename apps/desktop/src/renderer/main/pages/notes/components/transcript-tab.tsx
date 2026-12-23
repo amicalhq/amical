@@ -2,10 +2,13 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { api, trpcClient } from "@/trpc/react";
 import type { NoteTranscriptSegment } from "@/db/schema";
 import { clockMs } from "@/services/meeting-notes/recording-clock";
 import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
+import { VIEW_POLL_MS } from "@/services/note-recording/recording-view";
+import { transcriptLines, type LiveText } from "./transcript-lines";
 
 type Recording = MeetingNoteState["recordings"][number];
 
@@ -34,14 +37,10 @@ function RecordingTranscript({ item }: { item: Recording }) {
     transcript?.rev ?? null,
     transcript?.lastSeq ?? 0,
   );
-  const rows = useMemo(
-    () =>
-      [...segments].sort(
-        (a, b) =>
-          a.startMs - b.startMs ||
-          Number(a.track === "system") - Number(b.track === "system"),
-      ),
-    [segments],
+  const live = useLiveText(recording);
+  const lines = useMemo(
+    () => transcriptLines(segments, live),
+    [segments, live],
   );
   // One track can hold several voices, so it gets no speaker label.
   const labelled = recording.tracks.length > 1;
@@ -58,10 +57,17 @@ function RecordingTranscript({ item }: { item: Recording }) {
   );
   // The pauses are a new array in each state; their content changes rarely.
   const pausesKey = JSON.stringify(recording.pauses);
-  const times = useMemo(
-    () => rows.map(({ startMs }) => clock.format(clockMs(recording, startMs))),
-    [rows, clock, recording.startedAtMs, pausesKey],
-  );
+  // A time shows only where it changes, so rows of one minute stay calm.
+  const times = useMemo(() => {
+    let shown = "";
+    return lines.map(({ startMs, partial }) => {
+      if (partial) return "";
+      const time = clock.format(clockMs(recording, startMs));
+      if (time === shown) return "";
+      shown = time;
+      return time;
+    });
+  }, [lines, clock, recording.startedAtMs, pausesKey]);
   const speakers = {
     mic: t("noteRecording.you"),
     system: t("noteRecording.others"),
@@ -89,7 +95,7 @@ function RecordingTranscript({ item }: { item: Recording }) {
       {local ? (
         <LocalTranscriptState item={item} />
       ) : (
-        rows.length === 0 && (
+        lines.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {capturing && recording.processing === "cloud"
               ? t("settings.notes.meeting.transcript.waitingForText")
@@ -97,19 +103,15 @@ function RecordingTranscript({ item }: { item: Recording }) {
           </p>
         )
       )}
-      {rows.map((segment, index) => {
-        const time = times[index]!;
-        // A time shows only where it changes, so rows of one minute stay calm.
-        const sameTime = index > 0 && times[index - 1] === time;
-        return (
-          <SegmentRow
-            key={segment.seq}
-            time={sameTime ? "" : time}
-            speaker={labelled ? speakers[segment.track] : null}
-            text={segment.text}
-          />
-        );
-      })}
+      {lines.map((line, index) => (
+        <SegmentRow
+          key={line.key}
+          time={times[index]!}
+          speaker={labelled ? speakers[line.track] : null}
+          text={line.text}
+          partial={line.partial}
+        />
+      ))}
     </section>
   );
 }
@@ -207,10 +209,12 @@ const SegmentRow = memo(function SegmentRow({
   time,
   speaker,
   text,
+  partial,
 }: {
   time: string;
   speaker: string | null;
   text: string;
+  partial: boolean;
 }) {
   return (
     <div className="flex gap-3 text-sm leading-relaxed">
@@ -225,10 +229,45 @@ const SegmentRow = memo(function SegmentRow({
           {speaker}
         </span>
       )}
-      <p className="min-w-0 flex-1 select-text break-words">{text}</p>
+      <p
+        className={cn(
+          "min-w-0 flex-1 select-text break-words",
+          partial && "text-muted-foreground",
+        )}
+      >
+        {text}
+      </p>
     </div>
   );
 });
+
+/**
+ * The text of a cloud recording that comes while people speak, until the server
+ * has sent all of it after the capture. The last text stays, because the saved
+ * text can come a moment later.
+ */
+function useLiveText({
+  id,
+  processing,
+  audioState,
+}: Recording["recording"]): LiveText {
+  const { data } = api.noteRecording.view.useQuery(undefined, {
+    enabled: processing === "cloud",
+    refetchInterval: ({ state }) =>
+      audioState === "capturing" || state.data?.recordingId === id
+        ? VIEW_POLL_MS
+        : false,
+    select: (view) =>
+      view?.recordingId === id
+        ? { segments: view.segments, partials: view.partials }
+        : null,
+  });
+  const last = useRef<LiveText>({ segments: [], partials: [] });
+  useEffect(() => {
+    if (data) last.current = data;
+  }, [data]);
+  return data ?? last.current;
+}
 
 /**
  * The segments of one transcript. Each time the transcript grows, reads only
