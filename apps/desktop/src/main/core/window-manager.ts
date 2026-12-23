@@ -4,11 +4,11 @@ import {
   systemPreferences,
   app,
   nativeTheme,
-  shell,
 } from "electron";
 import path from "node:path";
 import { logger } from "../logger";
 import type { SettingsService } from "../../services/settings-service";
+import { openExternalLinksInBrowser } from "./windows/external-links";
 import { NotesWindowController } from "./windows/notes-window-controller";
 import { EventEmitter } from "events";
 import { Effect, Layer } from "effect";
@@ -319,41 +319,10 @@ export class WindowManager extends EventEmitter {
       this.mainWindow.showInactive();
     }
 
-    const shouldOpenExternally = (url: string) => {
-      try {
-        const parsed = new URL(url);
-        // The app's own dev-server origin is NOT external. Vite full reloads
-        // (e.g. on i18n/JSON edits HMR can't hot-patch) navigate the window to
-        // http://localhost:<port>, which would otherwise match the http: rule
-        // below and get pushed to the default browser — stealing focus with a
-        // localhost tab on every reload. Keep same-origin navigations in-window.
-        if (
-          MAIN_WINDOW_VITE_DEV_SERVER_URL &&
-          parsed.origin === new URL(MAIN_WINDOW_VITE_DEV_SERVER_URL).origin
-        ) {
-          return false;
-        }
-        return ["http:", "https:", "mailto:", "tel:"].includes(parsed.protocol);
-      } catch {
-        return false;
-      }
-    };
-
-    // Open external links in the default browser
-    this.mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (shouldOpenExternally(url)) {
-        shell.openExternal(url);
-      }
-      return { action: "deny" };
-    });
-
-    // Intercept navigation to external URLs
-    this.mainWindow.webContents.on("will-navigate", (event, url) => {
-      if (shouldOpenExternally(url)) {
-        event.preventDefault();
-        shell.openExternal(url);
-      }
-    });
+    openExternalLinksInBrowser(
+      this.mainWindow,
+      MAIN_WINDOW_VITE_DEV_SERVER_URL,
+    );
 
     // Load the window URL, appending initial route as hash if provided
     // This avoids race conditions when the renderer isn't ready for IPC events

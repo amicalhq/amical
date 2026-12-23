@@ -11,25 +11,27 @@ import {
 } from "../db/notes";
 import { loadNoteBody, saveNoteBody } from "../db/note-body";
 import type { Note } from "../db/schema";
+import {
+  dropMarkdownDoc,
+  markdownDocOf,
+  mergeMarkdownDoc,
+} from "../notes/markdown-docs";
 import { isEmptyNote } from "../notes/title";
-import type { NoteBody, NoteBodyChange } from "../notes/types";
+import type {
+  NoteBody,
+  NoteBodyChange,
+  NoteDocState,
+  NoteSaveResult,
+} from "../notes/types";
 import { logger } from "../main/logger";
 
 const saveSchema = z.object({
   noteId: SyncIdSchema,
-  markdown: z.string(),
-  expectedRemoteVersion: z
-    .number()
-    .int()
-    .positive()
-    .max(Number.MAX_SAFE_INTEGER)
-    .nullable()
-    .optional(),
+  doc: z.object({ docId: z.uuid(), state: z.instanceof(Uint8Array) }),
   origin: z
     .object({
       accountId: z.string().min(1).nullable(),
       title: z.string(),
-      markdown: z.string(),
       icon: z.string().nullable(),
       createdAtMs: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     })
@@ -74,11 +76,9 @@ class NotesService {
     });
     ipcMain.on("notes:saveBody", (event, input: unknown) => {
       try {
-        const { noteId, markdown, expectedRemoteVersion, origin } =
-          saveSchema.parse(input);
-        const result = this.changeDraft(noteId, { content: markdown })
-          ? ({ status: "saved", remoteVersion: null } as const)
-          : saveNoteBody(noteId, markdown, expectedRemoteVersion, origin);
+        const { noteId, doc, origin } = saveSchema.parse(input);
+        const result =
+          this.saveDraftBody(noteId, doc) ?? saveNoteBody(noteId, doc, origin);
         event.returnValue = result;
         if (result.status === "saved") {
           this.notifyBodyChange({ noteId });
@@ -97,12 +97,20 @@ class NotesService {
   private loadBody(noteId: string): NoteBody {
     const draft = this.drafts.get(noteId);
     if (!draft) return loadNoteBody(noteId);
-    return {
-      status: "ready",
-      noteId,
-      markdown: draft.content ?? "",
-      remoteVersion: null,
-    };
+    const { docId, state } = markdownDocOf(noteId, draft.content ?? "");
+    return { status: "ready", noteId, docId, state };
+  }
+
+  private saveDraftBody(
+    noteId: string,
+    edited: NoteDocState,
+  ): NoteSaveResult | null {
+    const draft = this.drafts.get(noteId);
+    if (!draft) return null;
+    // The first text saves the note, with the merged document.
+    const { content } = mergeMarkdownDoc(noteId, draft.content ?? "", edited);
+    this.changeDraft(noteId, { content });
+    return { status: "saved" };
   }
 
   /** Changes a draft, and saves it if it is not empty now. Null if no draft. */
@@ -190,6 +198,7 @@ class NotesService {
   async deleteNote(id: string) {
     const deleted = this.drafts.get(id) ?? (await deleteNote(id));
     this.drafts.delete(id);
+    dropMarkdownDoc(id);
     if (deleted) this.notifyBodyChange({ noteId: id, deleted: true });
     return deleted;
   }

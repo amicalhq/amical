@@ -524,7 +524,7 @@ export default function Note({
             </div>
           </div>
 
-          {/* Note Body - Lexical Editor */}
+          {/* Note Body */}
           {children}
         </div>
 

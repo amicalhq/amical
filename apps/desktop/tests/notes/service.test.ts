@@ -10,14 +10,21 @@ import {
   adoptVisibleRows,
   applyPullPages,
   applyPushResults,
-  capturePushHeads,
   beginUserSyncSession,
+  capturePushHeads,
   pauseSyncSession,
 } from "@/db/sync";
 import * as Y from "yjs";
 import type { ElectronAPI } from "@/types/electron-api";
-import type { NoteBodyChange } from "@/notes/types";
-import { NoteSyncProvider } from "@/renderer/main/providers/sync-provider";
+import type { NoteBody, NoteBodyChange } from "@/notes/types";
+import { NoteDocProvider } from "@/renderer/main/providers/note-doc-provider";
+import {
+  docOf,
+  markdownOf,
+  readyBody,
+  retype,
+  retypeDoc,
+} from "../helpers/note-docs";
 
 let database: TestDatabase;
 const service = NotesService.getInstance();
@@ -40,24 +47,25 @@ afterEach(async () => {
   pauseSyncSession();
   await database.close();
 });
-const ipcSave: ElectronAPI["notes"]["saveBody"] = (
-  noteId,
-  markdown,
-  expectedRemoteVersion,
-  origin,
-) => {
+const ipcSave: ElectronAPI["notes"]["saveBody"] = (noteId, doc, origin) => {
   const event = {} as IpcMainEvent;
-  save(event, { noteId, markdown, expectedRemoteVersion, origin });
+  save(event, { noteId, doc, origin });
   return event.returnValue;
 };
+const loadBody = (noteId: string): NoteBody => {
+  const event = {} as IpcMainEvent;
+  load(event, noteId);
+  return event.returnValue.body;
+};
+/** Opens the note, replaces its text and saves it. */
+const type = (noteId: string, markdown: string) =>
+  ipcSave(noteId, retype(readyBody(loadBody(noteId)), markdown));
 
 describe("normal note service and IPC", () => {
   it("keeps CRUD, title/icon updates and search attached to the same Markdown body", async () => {
     const note = await service.createNote({ title: "Searchable", icon: "🌻" });
     expect(note.contentFormat).toBe("markdown-v1");
-    expect(ipcSave(note.id, "# body\n")).toMatchObject({
-      status: "saved",
-    });
+    expect(type(note.id, "# body\n")).toEqual({ status: "saved" });
     await service.updateNote(note.id, { title: "Renamed", icon: "📝" });
     expect(await service.getNote(note.id)).toMatchObject({
       id: note.id,
@@ -66,29 +74,31 @@ describe("normal note service and IPC", () => {
       content: "# body\n",
     });
     expect(await service.listNotes({ search: "Renamed" })).toHaveLength(1);
-    const event = { returnValue: undefined };
-    load(event as IpcMainEvent, note.id);
-    expect(event.returnValue).toMatchObject({
-      body: { markdown: "# body\n" },
-    });
+    const opened = loadBody(note.id);
+    expect(markdownOf(opened)).toBe("# body\n");
     await service.deleteNote(note.id);
-    expect(ipcSave(note.id, "delayed")).toMatchObject({ status: "deleted" });
+    const late = retype(readyBody(opened), "delayed");
+    expect(ipcSave(note.id, late)).toMatchObject({ status: "deleted" });
     expect(await service.getNote(note.id)).toBeNull();
   });
   it("rejects malformed IPC without writing or throwing across sendSync", async () => {
     const note = await service.createNote({ title: "safe" });
+    const doc = docOf("bad\n");
+    const opened = readyBody(loadBody(note.id));
     for (const input of [
-      { noteId: note.id, markdown: {} },
-      { noteId: -1, markdown: "bad" },
-      { noteId: "42", markdown: "bad" },
-      { noteId: "not-a-uuid", markdown: "bad" },
-      { noteId: NaN, markdown: "bad" },
+      { noteId: note.id, doc: {} },
+      { noteId: note.id, doc: { ...doc, docId: "42" } },
+      { noteId: note.id, doc: { ...opened, state: new Uint8Array([255]) } },
+      { noteId: -1, doc },
+      { noteId: "42", doc },
+      { noteId: "not-a-uuid", doc },
+      { noteId: NaN, doc },
     ]) {
       const event = { returnValue: undefined };
       save(event as IpcMainEvent, input);
       expect(event.returnValue).toMatchObject({ status: "error" });
     }
-    expect(loadNoteBody(note.id)).toMatchObject({ markdown: "" });
+    expect(markdownOf(loadBody(note.id))).toBe("");
   });
   it("freezes legacy Yjs updates and rejects old renderer writes", async () => {
     const note = database.db
@@ -122,20 +132,15 @@ describe("normal note service and IPC", () => {
 
 describe("empty notes", () => {
   const saved = () => database.db.select().from(notes).all();
-  const loadBody = (noteId: string) => {
-    const event = {} as IpcMainEvent;
-    load(event, noteId);
-    return event.returnValue.body;
-  };
 
   it("does not save a new note that the user leaves empty", async () => {
     await beginUserSyncSession("alice");
     const note = await service.createNote({});
     expect(await service.getNote(note.id)).toMatchObject({ title: "" });
     // Typed a space, or typed and erased, before anything was saved.
-    expect(ipcSave(note.id, "&#x20;\n")).toMatchObject({ status: "saved" });
-    expect(loadBody(note.id)).toMatchObject({ markdown: "&#x20;\n" });
-    expect(ipcSave(note.id, "")).toMatchObject({ status: "saved" });
+    expect(type(note.id, "&#x20;\n")).toMatchObject({ status: "saved" });
+    expect(markdownOf(loadBody(note.id))).toBe("&#x20;\n");
+    expect(type(note.id, "")).toMatchObject({ status: "saved" });
 
     expect(saved()).toEqual([]);
     expect(await service.listNotes()).toEqual([]);
@@ -143,7 +148,7 @@ describe("empty notes", () => {
   });
 
   it.each([
-    ["text", (id: string) => ipcSave(id, "Hello\n"), { content: "Hello\n" }],
+    ["text", (id: string) => type(id, "Hello\n"), { content: "Hello\n" }],
     [
       "title",
       (id: string) => service.updateNote(id, { title: "Plan" }),
@@ -164,9 +169,9 @@ describe("empty notes", () => {
 
   it("finds a note by the title that the list shows", async () => {
     const { id } = await service.createNote({});
-    ipcSave(id, "Q\\&A for Sun**day**\n\nOther text\n");
+    type(id, "Q\\&A for Sun**day**\n\nOther text\n");
     const titled = await service.createNote({ title: "Work" });
-    ipcSave(titled.id, "Q\\&A for Sunday\n");
+    type(titled.id, "Q\\&A for Sunday\n");
     expect(await service.listNotes({ search: "q&a for sunday" })).toMatchObject(
       [{ id }],
     );
@@ -175,7 +180,7 @@ describe("empty notes", () => {
 });
 
 describe("open local editors during automatic adoption", () => {
-  let provider: NoteSyncProvider | undefined;
+  let provider: NoteDocProvider | undefined;
   let refresh: (change: NoteBodyChange) => void;
 
   beforeEach(() => vi.useFakeTimers());
@@ -187,8 +192,8 @@ describe("open local editors during automatic adoption", () => {
 
   async function openLocalNote() {
     const note = await service.createNote({ title: "Local draft" });
-    ipcSave(note.id, "Saved before login");
-    provider = new NoteSyncProvider(note.id, {
+    type(note.id, "Saved before login\n");
+    provider = new NoteDocProvider(readyBody(loadNoteBody(note.id)), {
       loadBody: loadNoteBody,
       saveBody: ipcSave,
       onBodyChange: (handler) => {
@@ -196,7 +201,7 @@ describe("open local editors during automatic adoption", () => {
         return () => {};
       },
     });
-    provider.queue("Typing during login");
+    retypeDoc(provider.doc, "Typing during login\n");
     await adoptVisibleRows(await beginUserSyncSession("alice"));
     return note;
   }
@@ -221,16 +226,16 @@ describe("open local editors during automatic adoption", () => {
 
       expect(await service.getNote(note.id)).toMatchObject({
         accountId: "alice",
-        content: "Typing during login",
+        content: "Typing during login\n",
       });
       expect(database.db.select().from(notes).all()).toMatchObject([
-        { id: note.id, accountId: "alice", content: "Typing during login" },
+        { id: note.id, accountId: "alice", content: "Typing during login\n" },
       ]);
       expect(database.db.select().from(syncOutbox).all()).toMatchObject([
         {
           scopeId: "alice",
           syncId: note.id,
-          desiredPayload: { body: { content: "Typing during login" } },
+          desiredPayload: { body: { content: "Typing during login\n" } },
         },
       ]);
     },
@@ -278,18 +283,18 @@ describe("open local editors during automatic adoption", () => {
 
       const recovered = database.db.select().from(notes).all();
       expect(recovered).toMatchObject([
-        { accountId: "alice", content: "Typing during login" },
+        { accountId: "alice", content: "Typing during login\n" },
       ]);
       expect(recovered[0].id).not.toBe(note.id);
       expect(await service.getNote(recovered[0].id)).toMatchObject({
         accountId: "alice",
-        content: "Typing during login",
+        content: "Typing during login\n",
       });
       expect(database.db.select().from(syncOutbox).all()).toMatchObject([
         {
           scopeId: "alice",
           syncId: recovered[0].id,
-          desiredPayload: { body: { content: "Typing during login" } },
+          desiredPayload: { body: { content: "Typing during login\n" } },
         },
       ]);
     },

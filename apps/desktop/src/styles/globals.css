@@ -318,57 +318,130 @@ html.vibrancy [data-slot="sidebar-inner"] {
   }
 }
 
-/* Lexical Checklist - shadcn-style checkboxes */
-.listitemChecked,
-.listitemUnchecked {
-  position: relative;
-  margin-left: 0.5rem;
-  padding-left: 1.5rem;
-  list-style-type: none;
-  outline: none;
-}
+/* Text of a note */
+.note-editor {
+  @apply min-h-[500px] px-4 py-2 outline-none text-base leading-relaxed;
 
-.listitemChecked {
-  text-decoration: line-through;
-  color: var(--muted-foreground);
-}
+  p {
+    @apply mb-0.5;
+  }
+  h1 {
+    @apply text-3xl font-bold mt-4 mb-2;
+  }
+  h2 {
+    @apply text-2xl font-bold mt-3 mb-1.5;
+  }
+  h3 {
+    @apply text-xl font-bold mt-2 mb-1;
+  }
+  h4 {
+    @apply text-lg font-bold mt-2 mb-1;
+  }
+  h5 {
+    @apply text-base font-bold mt-1 mb-0.5;
+  }
+  h6 {
+    @apply text-sm font-bold mt-1 mb-0.5;
+  }
+  blockquote {
+    @apply border-l-4 border-gray-300 pl-4 italic text-muted-foreground my-1;
+  }
+  ul,
+  ol {
+    @apply pl-8 my-1;
+  }
+  ul {
+    @apply list-disc;
+  }
+  ol {
+    @apply list-decimal;
+  }
+  hr {
+    @apply my-4 border-t border-border;
+  }
+  a {
+    @apply text-muted-foreground underline underline-offset-2 cursor-pointer hover:text-foreground;
+  }
+  code {
+    @apply bg-muted px-1 py-0.5 rounded font-mono text-sm;
+  }
+  pre {
+    @apply bg-muted px-4 py-3 rounded-lg font-mono text-sm my-2 overflow-x-auto whitespace-pre;
+  }
+  pre code {
+    @apply p-0;
+  }
 
-.listitemChecked:before,
-.listitemUnchecked:before {
-  content: "";
-  width: 1rem;
-  height: 1rem;
-  top: 0.15rem;
-  left: 0;
-  cursor: pointer;
-  display: block;
-  background-size: cover;
-  position: absolute;
-  border: 1.5px solid var(--muted-foreground);
-  border-radius: 0.25rem;
-  transition: all 0.15s ease;
-}
+  p.is-editor-empty:first-child::before {
+    @apply float-left h-0 text-muted-foreground pointer-events-none;
+    content: attr(data-placeholder);
+  }
 
-.listitemChecked:before {
-  border-color: var(--primary);
-  background-color: var(--primary);
-}
+  ul[data-type="taskList"] {
+    @apply list-none pl-2;
+  }
+  li[data-checked] {
+    @apply flex gap-2;
+  }
+  li[data-checked] > div {
+    @apply flex-1 min-w-0;
+  }
+  li[data-checked="true"] > div {
+    @apply line-through text-muted-foreground;
+  }
+  /* A finished item does not finish the items below it. */
+  li[data-checked="true"] li[data-checked="false"] > div {
+    @apply text-foreground;
+  }
+  li[data-checked] input {
+    @apply appearance-none block size-4 mt-1 cursor-pointer rounded-sm border-[1.5px] border-muted-foreground transition-all hover:border-primary focus-visible:outline-2 focus-visible:outline-ring;
+  }
+  li[data-checked] input:checked {
+    @apply relative border-primary bg-primary;
+  }
+  li[data-checked] input:checked::after {
+    @apply absolute left-1 top-px h-2 w-1 rotate-45 border-primary-foreground border-r-2 border-b-2;
+    content: "";
+  }
 
-.listitemChecked:after {
-  content: "";
-  cursor: pointer;
-  border-color: var(--primary-foreground);
-  border-style: solid;
-  position: absolute;
-  display: block;
-  top: 0.35rem;
-  width: 0.25rem;
-  left: 0.35rem;
-  height: 0.5rem;
-  transform: rotate(45deg);
-  border-width: 0 2px 2px 0;
-}
-
-.listitemUnchecked:hover:before {
-  border-color: var(--primary);
+  .hljs-comment,
+  .hljs-quote {
+    @apply text-gray-400 italic;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag {
+    @apply text-purple-500;
+  }
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition,
+  .hljs-selector-class {
+    @apply text-green-500;
+  }
+  .hljs-number,
+  .hljs-literal,
+  .hljs-symbol,
+  .hljs-variable,
+  .hljs-template-variable {
+    @apply text-orange-500;
+  }
+  .hljs-title,
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-property {
+    @apply text-blue-500;
+  }
+  .hljs-built_in,
+  .hljs-link {
+    @apply text-cyan-500;
+  }
+  .hljs-type,
+  .hljs-title.class_ {
+    @apply text-yellow-500;
+  }
+  .hljs-tag,
+  .hljs-name,
+  .hljs-deletion {
+    @apply text-red-500;
+  }
 }

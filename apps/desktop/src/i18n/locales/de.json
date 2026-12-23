@@ -1037,7 +1037,6 @@
         "details": "Details zur Wiederherstellung",
         "deletedNote": "Diese Notiz wurde gelöscht oder ist in diesem Konto nicht verfügbar.",
         "recovered": "Diese Notiz wurde auf einem anderen Gerät gelöscht. Deine Änderungen wurden als Konfliktkopie in deinen Notizen gespeichert.",
-        "format": "Diese Formatierung kann nicht als Markdown gespeichert werden. Verwende Fettschrift, Kursivschrift, durchgestrichenen Text oder Code. Mache das Einfügen nicht unterstützter Formatierungen rückgängig, um die Notiz zu speichern.",
         "error": "Änderungen konnten nicht gespeichert werden. Lass dieses Fenster geöffnet und versuche erneut, die Notiz zu bearbeiten."
       },
       "cloud": {

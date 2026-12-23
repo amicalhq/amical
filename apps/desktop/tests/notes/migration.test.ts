@@ -4,6 +4,10 @@ import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
 import { notes, yjsUpdates } from "@/db/schema";
 import { loadNoteBody, migrateLegacyNotes, saveNoteBody } from "@/db/note-body";
+import { docOf, markdownOf, readyBody } from "../helpers/note-docs";
+import { typeNote } from "../helpers/type-note";
+
+const textOfNote = (noteId: string) => markdownOf(loadNoteBody(noteId));
 
 let database: TestDatabase;
 beforeEach(async () => {
@@ -58,11 +62,7 @@ describe("legacy Markdown migration", () => {
     const original = legacy();
     const blobs = database.db.select().from(yjsUpdates).all();
     migrateLegacyNotes();
-    const body = loadNoteBody(original.id);
-    expect(body).toMatchObject({
-      status: "ready",
-      markdown: "new 👋\n",
-    });
+    expect(textOfNote(original.id)).toBe("new 👋\n");
     const migrated = database.db.select().from(notes).get()!;
     expect(migrated).toMatchObject({
       id: original.id,
@@ -80,16 +80,14 @@ describe("legacy Markdown migration", () => {
   it("converts pre-Lexical plain Y.Text only with the old migration marker", () => {
     const plain = legacy("", ["literal **text**\nsecond line"]);
     migrateLegacyNotes(true);
-    expect(loadNoteBody(plain.id)).toMatchObject({
-      status: "ready",
-      markdown: "literal \\*\\*text\\*\\*\n\nsecond line\n",
-    });
+    expect(textOfNote(plain.id)).toBe(
+      "literal \\*\\*text\\*\\*\n\nsecond line\n",
+    );
   });
   it("resumes migration after restart and never overwrites an edited migrated note", async () => {
     const first = legacy(),
       second = legacy();
-    loadNoteBody(first.id);
-    saveNoteBody(first.id, "new edit");
+    typeNote(first.id, "new edit\n");
     const path = database.dbPath;
     await database.close();
     const { createMockDb } = await import("../helpers/test-db");
@@ -103,13 +101,8 @@ describe("legacy Markdown migration", () => {
     };
     setTestDatabase(db);
     migrateLegacyNotes();
-    expect(loadNoteBody(first.id)).toMatchObject({
-      markdown: "new edit",
-    });
-    expect(loadNoteBody(second.id)).toMatchObject({
-      status: "ready",
-      markdown: "new 👋\n",
-    });
+    expect(textOfNote(first.id)).toBe("new edit\n");
+    expect(textOfNote(second.id)).toBe("new 👋\n");
     expect(db.select().from(notes).all()).toHaveLength(2);
   });
   it("rolls the whole note back when the migration cannot commit", () => {
@@ -128,10 +121,7 @@ describe("legacy Markdown migration", () => {
     const source = document("column-only note");
     const note = legacy(source, []);
     migrateLegacyNotes();
-    expect(loadNoteBody(note.id)).toMatchObject({
-      status: "ready",
-      markdown: "column-only note\n",
-    });
+    expect(textOfNote(note.id)).toBe("column-only note\n");
     expect(database.db.select().from(notes).get()).toMatchObject({
       legacyContent: source,
     });
@@ -142,14 +132,8 @@ describe("legacy Markdown migration", () => {
     const withStaleColumn = legacy("stale", [document("")]);
     const missing = legacy("cannot infer this body's format", []);
     migrateLegacyNotes();
-    expect(loadNoteBody(empty.id)).toMatchObject({
-      status: "ready",
-      markdown: "",
-    });
-    expect(loadNoteBody(withStaleColumn.id)).toMatchObject({
-      status: "ready",
-      markdown: "",
-    });
+    expect(textOfNote(empty.id)).toBe("");
+    expect(textOfNote(withStaleColumn.id)).toBe("");
     expect(loadNoteBody(missing.id)).toMatchObject({ status: "blocked" });
   });
   it("isolates malformed, unknown and incomplete content without erasing originals", () => {
@@ -179,7 +163,7 @@ describe("legacy Markdown migration", () => {
     migrateLegacyNotes();
     for (const note of [malformed, unsupported, incomplete, corrupt]) {
       expect(loadNoteBody(note.id)).toMatchObject({ status: "blocked" });
-      expect(() => saveNoteBody(note.id, "overwrite")).toThrow();
+      expect(() => saveNoteBody(note.id, docOf("overwrite"))).toThrow();
     }
     expect(loadNoteBody(valid.id)).toMatchObject({ status: "ready" });
     expect(database.db.select().from(yjsUpdates).all()).toEqual(before);
@@ -205,34 +189,30 @@ describe("legacy Markdown migration", () => {
     migrateLegacyNotes();
     expect(database.db.select().from(notes).get()).toEqual(migrated);
     expect(database.db.select().from(yjsUpdates).all()).toEqual(blobs);
-    expect(saveNoteBody(original.id, "edited\n")).toMatchObject({
+    expect(typeNote(original.id, "edited\n")).toMatchObject({
       status: "saved",
     });
     migrateLegacyNotes();
-    expect(loadNoteBody(original.id)).toMatchObject({
-      markdown: "edited\n",
-    });
+    expect(textOfNote(original.id)).toBe("edited\n");
     expect(database.db.select().from(yjsUpdates).all()).toEqual(blobs);
   });
-  it("keeps the last write, rejects deletion, and opening cannot normalize or retimestamp", () => {
-    const note = legacy("", []);
-    loadNoteBody(note.id);
-    const saved = saveNoteBody(note.id, "**exact**\n\n");
-    expect(saved).toMatchObject({ status: "saved" });
-    expect(saveNoteBody(note.id, "last write\n\n")).toMatchObject({
-      status: "saved",
-    });
-    expect(loadNoteBody(note.id)).toMatchObject({
-      markdown: "last write\n\n",
-    });
+  it("opening does not change a note, and a deleted note stays deleted", () => {
+    const { id } = legacy("", []);
+    // Not in the form in which the editor saves it.
+    const content = "*   one\n\n\n";
+    database.db
+      .update(notes)
+      .set({ content, contentFormat: "markdown-v1" })
+      .run();
+    const before = database.db.select().from(notes).get();
+    const opened = readyBody(loadNoteBody(id));
+    expect(saveNoteBody(id, opened)).toEqual({ status: "saved" });
+    expect(database.db.select().from(notes).get()).toEqual(before);
+    typeNote(id, "last write\n");
     migrateLegacyNotes();
-    expect(loadNoteBody(note.id)).toMatchObject({
-      markdown: "last write\n\n",
-    });
-    database.db.$client.prepare("DELETE FROM notes WHERE id = ?").run(note.id);
-    expect(saveNoteBody(note.id, "revive")).toMatchObject({
-      status: "deleted",
-    });
+    expect(textOfNote(id)).toBe("last write\n");
+    database.db.$client.prepare("DELETE FROM notes WHERE id = ?").run(id);
+    expect(saveNoteBody(id, opened)).toMatchObject({ status: "deleted" });
     expect(database.db.select().from(notes).all()).toEqual([]);
   });
 });

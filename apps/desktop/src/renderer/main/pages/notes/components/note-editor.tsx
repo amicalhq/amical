@@ -1,35 +1,18 @@
-import { useState, useEffect, useMemo, useRef } from "react";
-import { LexicalComposer } from "@lexical/react/LexicalComposer";
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
-import { ContentEditable } from "@lexical/react/LexicalContentEditable";
-import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
-import { ListPlugin } from "@lexical/react/LexicalListPlugin";
-import { CheckListPlugin } from "@lexical/react/LexicalCheckListPlugin";
-import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
-import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
-import { ClickableLinkPlugin } from "@lexical/react/LexicalClickableLinkPlugin";
-import { AutoLinkPlugin } from "@lexical/react/LexicalAutoLinkPlugin";
-import { HeadingNode, QuoteNode } from "@lexical/rich-text";
-import { ListNode, ListItemNode } from "@lexical/list";
-import {
-  CodeNode,
-  CodeHighlightNode,
-  registerCodeHighlighting,
-} from "@lexical/code";
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { LinkNode, AutoLinkNode } from "@lexical/link";
-import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
-import { TRANSFORMERS, HIGHLIGHT } from "@lexical/markdown";
+import { useEffect, useRef, useState } from "react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { GapCursor } from "@tiptap/pm/gapcursor";
+import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { Loader2 } from "lucide-react";
-import type { NoteBody } from "@/notes/types";
-import { MarkdownSyncPlugin } from "@/renderer/main/components/editor/markdown-sync-plugin";
-import { CodeBlockShortcutPlugin } from "@/renderer/main/components/editor/code-block-plugin";
-import { ChecklistShortcutPlugin } from "@/renderer/main/components/editor/checklist-shortcut-plugin";
 import { useTranslation } from "react-i18next";
-
-import { NoteListItemNode } from "@/renderer/main/components/editor/note-list-item-node";
+import type { NoteBody } from "@/notes/types";
+import {
+  NoteEditing,
+  noteEditorExtensions,
+} from "@/renderer/main/components/editor/note-extensions";
+import {
+  NoteDocProvider,
+  type NoteSaveIssue,
+} from "@/renderer/main/providers/note-doc-provider";
 
 interface NoteEditorProps {
   noteId: string;
@@ -37,152 +20,98 @@ interface NoteEditorProps {
   onReady?: () => void;
 }
 
-const theme = {
-  paragraph: "mb-0.5",
-  heading: {
-    h1: "text-3xl font-bold mt-4 mb-2",
-    h2: "text-2xl font-bold mt-3 mb-1.5",
-    h3: "text-xl font-bold mt-2 mb-1",
-    h4: "text-lg font-bold mt-2 mb-1",
-    h5: "text-base font-bold mt-1 mb-0.5",
-    h6: "text-sm font-bold mt-1 mb-0.5",
-  },
-  quote: "border-l-4 border-gray-300 pl-4 italic text-muted-foreground my-1",
-  list: {
-    ul: "list-disc list-inside ml-4 my-1",
-    ol: "list-decimal list-inside ml-4 my-1",
-    listitem: "my-0",
-    checklist: "list-none ml-0 my-1",
-    listitemChecked: "listitemChecked",
-    listitemUnchecked: "listitemUnchecked",
-    nested: {
-      listitem: "list-none",
-    },
-  },
-  code: "bg-muted block px-4 py-3 rounded-lg font-mono text-sm my-2 overflow-x-auto whitespace-pre",
-  codeHighlight: {
-    atrule: "text-purple-500",
-    attr: "text-blue-500",
-    boolean: "text-orange-500",
-    builtin: "text-cyan-500",
-    cdata: "text-gray-500",
-    char: "text-green-500",
-    class: "text-yellow-500",
-    "class-name": "text-yellow-500",
-    comment: "text-gray-400 italic",
-    constant: "text-orange-500",
-    deleted: "text-red-500",
-    doctype: "text-gray-500",
-    entity: "text-orange-500",
-    function: "text-blue-500",
-    important: "text-red-500 font-bold",
-    inserted: "text-green-500",
-    keyword: "text-purple-500",
-    namespace: "text-gray-500",
-    number: "text-orange-500",
-    operator: "text-gray-600",
-    prolog: "text-gray-500",
-    property: "text-blue-500",
-    punctuation: "text-gray-600",
-    regex: "text-orange-500",
-    selector: "text-green-500",
-    string: "text-green-500",
-    symbol: "text-orange-500",
-    tag: "text-red-500",
-    url: "text-cyan-500",
-    variable: "text-orange-500",
-  },
-  link: "text-muted-foreground underline underline-offset-2 cursor-pointer hover:text-foreground",
-  text: {
-    bold: "font-bold",
-    italic: "italic",
-    underline: "underline",
-    strikethrough: "line-through",
-    code: "bg-muted px-1 py-0.5 rounded font-mono text-sm",
-  },
-  hr: "my-4 border-t border-border",
-};
-
-function onError(error: Error): void {
-  console.error("Lexical error:", error);
+/** Without a cursor, the editor drops a paste of dictated text. */
+function focusAtEnd({ view }: Editor) {
+  const { doc, tr } = view.state;
+  const end = Selection.atEnd(doc);
+  // A paste would replace a selected line, for example.
+  const cursor =
+    end instanceof NodeSelection
+      ? new GapCursor(doc.resolve(doc.content.size))
+      : end;
+  view.dispatch(tr.setSelection(cursor));
+  view.focus();
 }
 
-// Plugin to enable code syntax highlighting
-function CodeHighlightPlugin(): null {
-  const [editor] = useLexicalComposerContext();
+/** One document in an editor. Another document needs a new editor. */
+function NoteDocEditor({
+  provider,
+  hasFocus,
+  onReady,
+}: {
+  provider: NoteDocProvider;
+  hasFocus: boolean;
+  onReady?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { isEditable } = provider;
+  const placeholder = t("settings.notes.note.bodyPlaceholder");
+  const editor = useEditor({
+    extensions: noteEditorExtensions(provider.doc, placeholder),
+    editable: isEditable,
+    // Without it, the editor deletes blocks that it does not know.
+    enableContentCheck: true,
+    onContentError: () => provider.reopen(),
+    // Pasted text keeps its characters. Only addresses become links.
+    enablePasteRules: [NoteEditing.name],
+    editorProps: {
+      attributes: { class: "note-editor", "aria-placeholder": placeholder },
+      handleDOMEvents: {
+        compositionstart: () => provider.startComposition(),
+        compositionend: () => provider.endComposition(),
+      },
+    },
+    onCreate: ({ editor }) => {
+      if (hasFocus) focusAtEnd(editor);
+      onReady?.();
+    },
+  });
+
+  useEffect(() => editor.setEditable(isEditable, false), [editor, isEditable]);
+
+  return <EditorContent editor={editor} />;
+}
+
+function OpenNote({
+  provider,
+  onSyncStatusChange,
+  onReady,
+}: { provider: NoteDocProvider } & Omit<NoteEditorProps, "noteId">) {
+  const { t } = useTranslation();
+  const [issue, setIssue] = useState<NoteSaveIssue>(null);
+  const [doc, setDoc] = useState(provider.doc);
+  const container = useRef<HTMLDivElement>(null);
+  const hasFocus = useRef(true);
 
   useEffect(() => {
-    return registerCodeHighlighting(editor);
-  }, [editor]);
+    provider.onStatus = (isPending, nextIssue) => {
+      onSyncStatusChange?.(isPending);
+      setIssue(nextIssue);
+    };
+    provider.onDoc = () => {
+      hasFocus.current = !!container.current?.contains(document.activeElement);
+      setDoc(provider.doc);
+    };
+  }, [provider, onSyncStatusChange]);
 
-  return null;
+  return (
+    <div className="flex flex-col" ref={container}>
+      {issue && (
+        <div role="alert" className="p-4 text-sm">
+          {t(
+            `settings.notes.recovery.${issue === "deleted" ? "deletedNote" : issue}`,
+          )}
+        </div>
+      )}
+      <NoteDocEditor
+        key={doc.guid}
+        provider={provider}
+        hasFocus={hasFocus.current}
+        onReady={onReady}
+      />
+    </div>
+  );
 }
-
-// All nodes needed for markdown support
-const NOTE_SHORTCUTS = TRANSFORMERS.filter(
-  (transformer) => transformer !== HIGHLIGHT,
-);
-
-const EDITOR_NODES = [
-  HeadingNode,
-  QuoteNode,
-  ListNode,
-  NoteListItemNode,
-  {
-    replace: ListItemNode,
-    with: (node: ListItemNode) =>
-      new NoteListItemNode(node.getValue(), node.getChecked()),
-    withKlass: NoteListItemNode,
-  },
-  CodeNode,
-  CodeHighlightNode,
-  LinkNode,
-  AutoLinkNode,
-  HorizontalRuleNode,
-];
-
-// URL and email matchers for AutoLinkPlugin
-// Matches URLs with or without protocol (e.g., google.com, www.google.com, https://google.com)
-const URL_REGEX =
-  /(https?:\/\/)?(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z]{2,6}\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)/;
-
-const EMAIL_REGEX =
-  /(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))/;
-
-const MATCHERS = [
-  // Email matcher should come first to prevent emails from being matched as URLs
-  (text: string) => {
-    const match = EMAIL_REGEX.exec(text);
-    if (match) {
-      const fullMatch = match[0];
-      return {
-        index: match.index,
-        length: fullMatch.length,
-        text: fullMatch,
-        url: `mailto:${fullMatch}`,
-      };
-    }
-    return null;
-  },
-  (text: string) => {
-    const match = URL_REGEX.exec(text);
-    if (match) {
-      const fullMatch = match[0];
-      // Skip if it looks like part of an email (has @ before)
-      const textBefore = text.slice(0, match.index);
-      if (textBefore.includes("@")) {
-        return null;
-      }
-      return {
-        index: match.index,
-        length: fullMatch.length,
-        text: fullMatch,
-        url: fullMatch.startsWith("http") ? fullMatch : `https://${fullMatch}`,
-      };
-    }
-    return null;
-  },
-];
 
 export function NoteEditor({
   noteId,
@@ -190,45 +119,46 @@ export function NoteEditor({
   onReady,
 }: NoteEditorProps): React.ReactNode {
   const { t } = useTranslation();
-  const readyNoteRef = useRef<string | null>(null);
-  const [body, setBody] = useState<NoteBody | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const [opened, setOpened] = useState<{
+    noteId: string;
+    /** Null if the note could not be read. */
+    body: NoteBody | null;
+    provider: NoteDocProvider | null;
+  } | null>(null);
 
   useEffect(() => {
-    readyNoteRef.current = null;
-    setBody(null);
-    setLoadError(false);
+    let body: NoteBody | null = null;
+    let provider: NoteDocProvider | null = null;
     try {
-      setBody(window.electronAPI.notes.loadBody(noteId));
+      body = window.electronAPI.notes.loadBody(noteId);
+      if (body.status === "ready") provider = new NoteDocProvider(body);
     } catch {
-      setLoadError(true);
+      // Shown below.
     }
+    setOpened({ noteId, body, provider });
+
+    const flushBeforeClose = (event: BeforeUnloadEvent) => {
+      if (provider && !provider.flush()) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", flushBeforeClose);
+    return () => {
+      window.removeEventListener("beforeunload", flushBeforeClose);
+      provider?.destroy();
+    };
   }, [noteId]);
 
-  useEffect(() => {
-    if (
-      body?.status === "ready" &&
-      body.noteId === noteId &&
-      readyNoteRef.current !== noteId
-    ) {
-      readyNoteRef.current = noteId;
-      onReady?.();
-    }
-  }, [body, noteId, onReady]);
-
-  const initialConfig = useMemo(
-    () => ({
-      namespace: `note-${noteId}`,
-      theme,
-      onError,
-      nodes: EDITOR_NODES,
-    }),
-    [noteId],
-  );
-
-  if (loadError)
-    return <p role="alert">{t("settings.notes.recovery.loadFailed")}</p>;
-  if (body?.status === "blocked" && body.noteId === noteId)
+  if (opened?.noteId !== noteId) {
+    return (
+      <div className="flex items-center justify-center min-h-[200px]">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  const { body, provider } = opened;
+  if (body?.status === "blocked")
     return (
       <div className="space-y-3 p-4">
         <p role="alert">{t("settings.notes.recovery.blocked")}</p>
@@ -240,46 +170,15 @@ export function NoteEditor({
     );
   if (body?.status === "deleted")
     return <p role="alert">{t("settings.notes.recovery.deletedNote")}</p>;
-  if (!body || body.noteId !== noteId) {
-    return (
-      <div className="flex items-center justify-center min-h-[200px]">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  if (!provider)
+    return <p role="alert">{t("settings.notes.recovery.loadFailed")}</p>;
 
   return (
-    <LexicalComposer key={noteId} initialConfig={initialConfig}>
-      <div className="flex flex-col">
-        <div className="relative">
-          <RichTextPlugin
-            contentEditable={
-              <ContentEditable
-                className="min-h-[500px] px-4 py-2 outline-none text-base leading-relaxed"
-                aria-placeholder={t("settings.notes.note.bodyPlaceholder")}
-                placeholder={
-                  <div className="absolute top-2 left-4 text-muted-foreground pointer-events-none">
-                    {t("settings.notes.note.bodyPlaceholder")}
-                  </div>
-                }
-              />
-            }
-            ErrorBoundary={LexicalErrorBoundary}
-          />
-          <HistoryPlugin />
-          <AutoFocusPlugin />
-          <ListPlugin />
-          <CheckListPlugin />
-          <TabIndentationPlugin />
-          <ClickableLinkPlugin />
-          <AutoLinkPlugin matchers={MATCHERS} />
-          <CodeHighlightPlugin />
-          <CodeBlockShortcutPlugin />
-          <ChecklistShortcutPlugin />
-          <MarkdownShortcutPlugin transformers={NOTE_SHORTCUTS} />
-        </div>
-        <MarkdownSyncPlugin noteId={noteId} onStatus={onSyncStatusChange} />
-      </div>
-    </LexicalComposer>
+    <OpenNote
+      key={noteId}
+      provider={provider}
+      onSyncStatusChange={onSyncStatusChange}
+      onReady={onReady}
+    />
   );
 }

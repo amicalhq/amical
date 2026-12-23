@@ -21,7 +21,9 @@ import {
 } from "@/db/sync";
 import { clearUserData } from "@/db/user-data";
 import { noteSyncPayload } from "@/db/settings-sync/notes";
-import { NoteSyncProvider } from "@/renderer/main/providers/sync-provider";
+import { NoteDocProvider } from "@/renderer/main/providers/note-doc-provider";
+import { markdownOf, readyBody, retype, retypeDoc } from "../helpers/note-docs";
+import { typeNote } from "../helpers/type-note";
 import type { NoteBodyChange } from "@/notes/types";
 import type { NoteSyncPayload } from "@/db/schema";
 
@@ -81,13 +83,13 @@ describe("personal note sync", () => {
       syncId: note.id,
       desiredPayload: { title: "Draft" },
     });
-    saveNoteBody(note.id, "# Exact\r\n\n**body** 👋");
+    typeNote(note.id, "# Exact\n\n**body** 👋\n");
     await updateNote(note.id, { title: "Edited", icon: "📝" });
     const [head] = await capturePushHeads(fence);
     expect(head.headPayload).toMatchObject({
       title: "Edited",
       icon: "📝",
-      body: { format: "markdown", content: "# Exact\r\n\n**body** 👋" },
+      body: { format: "markdown", content: "# Exact\n\n**body** 👋\n" },
     });
     await applyPushResults(
       fence,
@@ -99,7 +101,7 @@ describe("personal note sync", () => {
     expect(await capturePushHeads(fence)).toMatchObject([
       { syncId: note.id, headPayload: null, headExpectedSyncVersion: 1 },
     ]);
-    expect(saveNoteBody(note.id, "late save")).toEqual({ status: "deleted" });
+    expect(typeNote(note.id, "late save")).toEqual({ status: "deleted" });
   });
 
   it("rolls back a saved body when the outbox write fails", async () => {
@@ -109,13 +111,18 @@ describe("personal note sync", () => {
     testDb.db.$client.exec(
       "CREATE TRIGGER fail_note_outbox BEFORE INSERT ON sync_outbox BEGIN SELECT RAISE(ABORT, 'outbox failed'); END;",
     );
-    expect(() => saveNoteBody(note.id, "must roll back")).toThrow();
-    expect(loadNoteBody(note.id)).toMatchObject({ markdown: "" });
+    const opened = readyBody(loadNoteBody(note.id));
+    expect(() =>
+      saveNoteBody(note.id, retype(opened, "must roll back")),
+    ).toThrow();
+    expect(markdownOf(loadNoteBody(note.id))).toBe("");
   });
 
   it("adopts guest notes once and wipes them before another account signs in", async () => {
-    const local = await createNote({ title: "Device note" });
-    saveNoteBody(local.id, "# Device draft\n");
+    const local = await createNote({
+      title: "Device note",
+      content: "# Device draft\n",
+    });
     const before = all()[0];
     const fence = await beginUserSyncSession("alice");
     expect(pending()).toEqual([]);
@@ -136,7 +143,7 @@ describe("personal note sync", () => {
     expect(await getNotes()).toEqual([]);
     expect(await getNoteById(local.id)).toBeNull();
     expect(loadNoteBody(local.id).status).toBe("deleted");
-    expect(saveNoteBody(local.id, "wrong account")).toEqual({
+    expect(typeNote(local.id, "wrong account")).toEqual({
       status: "deleted",
     });
     expect(await updateNote(local.id, { title: "wrong account" })).toBeNull();
@@ -225,10 +232,7 @@ describe("personal note sync", () => {
     expect(noteSyncPayload(all()[0])).toEqual(payload());
     await pull(REMOTE_ID, payload("updated"), 5);
     expect(all()).toHaveLength(1);
-    expect(loadNoteBody(id)).toMatchObject({
-      markdown: "updated",
-      remoteVersion: 5,
-    });
+    expect(markdownOf(loadNoteBody(id))).toBe("updated\n");
     expect(await getPullCursors(fence, ["note", "snippet"])).toEqual([
       { collection: "note", cursor: 5 },
       { collection: "snippet", cursor: 0 },
@@ -243,7 +247,7 @@ describe("personal note sync", () => {
     async (mode) => {
       const fence = await beginUserSyncSession("alice");
       await pull(REMOTE_ID, payload(), 1);
-      saveNoteBody(all()[0].id, "local draft");
+      typeNote(all()[0].id, "local draft\n");
       const heads = await capturePushHeads(fence);
       const canonical = {
         collection: "note" as const,
@@ -266,7 +270,7 @@ describe("personal note sync", () => {
       expect(copies).toHaveLength(1);
       expect(copies[0]).toMatchObject({
         title: "Meeting (conflict copy)",
-        content: "local draft",
+        content: "local draft\n",
         accountId: "alice",
       });
       expect(pending()).toHaveLength(1);
@@ -278,14 +282,14 @@ describe("personal note sync", () => {
     const fence = await beginUserSyncSession("alice");
     const note = await createNote({ title: "Draft" });
     const heads = await capturePushHeads(fence);
-    saveNoteBody(note.id, "newer draft");
+    typeNote(note.id, "newer draft\n");
     await applyPushResults(fence, heads, [
       { status: "ok", syncId: note.id, syncVersion: 1, applied: true },
     ]);
     expect(await capturePushHeads(fence)).toMatchObject([
       {
         headExpectedSyncVersion: 1,
-        headPayload: { body: { content: "newer draft" } },
+        headPayload: { body: { content: "newer draft\n" } },
       },
     ]);
     expect(all()).toHaveLength(1);
@@ -294,27 +298,29 @@ describe("personal note sync", () => {
   it("preserves the remote body if it arrives during a renderer's unsaved debounce", async () => {
     await beginUserSyncSession("alice");
     await pull(REMOTE_ID, payload(), 1);
-    const id = all()[0].id;
-    await pull(REMOTE_ID, payload("arrived while typing"), 2);
-    saveNoteBody(id, "still typing", 1);
+    const opened = readyBody(loadNoteBody(REMOTE_ID));
+    await pull(REMOTE_ID, payload("arrived while typing\n"), 2);
+    const edited = retype(opened, "still typing\n");
+    saveNoteBody(REMOTE_ID, edited, opened.origin);
+    // The next saves of the same editor make no more copies.
+    saveNoteBody(REMOTE_ID, edited, opened.origin);
     expect(
       all()
         .map((note) => note.content)
         .sort(),
-    ).toEqual(["arrived while typing", "still typing"]);
+    ).toEqual(["arrived while typing\n", "still typing\n"]);
     expect(pending()).toHaveLength(2);
   });
 
   it("does not create a conflict copy when its own earlier save is acknowledged while typing", async () => {
     const fence = await beginUserSyncSession("alice");
     const note = await createNote({ title: "Typing" });
-    const body = loadNoteBody(note.id);
-    if (body.status !== "ready") throw new Error("not ready");
+    const body = readyBody(loadNoteBody(note.id));
     const heads = await capturePushHeads(fence);
     await applyPushResults(fence, heads, [
       { status: "ok", syncId: note.id, syncVersion: 1, applied: true },
     ]);
-    saveNoteBody(note.id, "continued typing", body.remoteVersion, body.origin);
+    saveNoteBody(note.id, retype(body, "continued typing\n"), body.origin);
     expect(all()).toHaveLength(1);
   });
 
@@ -324,14 +330,14 @@ describe("personal note sync", () => {
       const fence = await beginUserSyncSession("alice");
       await pull(REMOTE_ID, payload(), 1);
       const original = (await getNoteById(REMOTE_ID))!;
-      saveNoteBody(REMOTE_ID, "Local body edit");
+      typeNote(REMOTE_ID, "Local body edit\n");
       const heads = await capturePushHeads(fence);
       await applyPushResults(fence, heads, [
         { status: "ok", syncId: REMOTE_ID, syncVersion: 2, applied: true },
       ]);
       await updateNote(REMOTE_ID, edit, original.remoteVersion, original);
       expect(all()).toHaveLength(1);
-      expect(all()[0]).toMatchObject({ ...edit, content: "Local body edit" });
+      expect(all()[0]).toMatchObject({ ...edit, content: "Local body edit\n" });
       expect(pending()).toHaveLength(1);
     },
   );
@@ -367,8 +373,7 @@ describe("personal note sync", () => {
   it("does not recover an old draft after a local deletion is acknowledged", async () => {
     const fence = await beginUserSyncSession("alice");
     await pull(REMOTE_ID, payload(), 1);
-    const body = loadNoteBody(REMOTE_ID);
-    if (body.status !== "ready") throw new Error("not ready");
+    const body = readyBody(loadNoteBody(REMOTE_ID));
     await pull(REMOTE_ID, payload("Remote update"), 2);
     await deleteNote(REMOTE_ID);
     const heads = await capturePushHeads(fence);
@@ -376,7 +381,7 @@ describe("personal note sync", () => {
       { status: "ok", syncId: REMOTE_ID, syncVersion: 3, applied: true },
     ]);
     expect(
-      saveNoteBody(REMOTE_ID, "stale draft", body.remoteVersion, body.origin),
+      saveNoteBody(REMOTE_ID, retype(body, "stale draft\n"), body.origin),
     ).toEqual({ status: "deleted" });
     expect(all()).toEqual([]);
   });
@@ -402,18 +407,18 @@ describe("personal note sync", () => {
   it("keeps oversized and invalid notes locally without blocking valid notes, and retries after editing", async () => {
     const fence = await beginUserSyncSession("alice");
     const huge = await createNote({ title: "Large" });
-    saveNoteBody(huge.id, "👋".repeat(40000));
+    typeNote(huge.id, "👋".repeat(40000));
     const valid = await createNote({ title: "Valid" });
     const heads = await capturePushHeads(fence);
     expect(heads.map((head) => head.syncId)).toEqual([valid.id]);
-    expect((await getNoteById(huge.id))?.content).toHaveLength(80000);
+    expect((await getNoteById(huge.id))?.content).toHaveLength(80001);
     expect((await getNoteById(huge.id))?.syncError).toBeTruthy();
     await pull(huge.id, payload("remote"), 1);
-    expect(all().some((note) => note.content === "👋".repeat(40000))).toBe(
-      true,
-    );
+    expect(
+      all().some((note) => note.content === "👋".repeat(40000) + "\n"),
+    ).toBe(true);
     const copy = all().find((note) => note.title.includes("conflict copy"))!;
-    saveNoteBody(copy.id, "smaller draft");
+    typeNote(copy.id, "smaller draft\n");
     expect(
       (await capturePushHeads(fence)).some((head) => head.syncId === copy.id),
     ).toBe(true);
@@ -435,7 +440,7 @@ describe("personal note sync", () => {
     expect(await capturePushHeads(fence)).toEqual([]);
     expect(all()[0].title).toBe("Draft");
     expect(all()[0].syncError).toBeTruthy();
-    saveNoteBody(note.id, "changed");
+    typeNote(note.id, "changed\n");
     expect(
       await capturePushHeads(fence, undefined, ["note"], {
         maxPushBytes: 1000,
@@ -444,24 +449,18 @@ describe("personal note sync", () => {
         },
       }),
     ).toEqual([]);
-    expect(all()[0].content).toBe("changed");
+    expect(all()[0].content).toBe("changed\n");
   });
 
   it("rejects an already-open editor save after logout wipes its note", async () => {
     await beginUserSyncSession("alice");
     const note = await createNote({ title: "Open draft" });
-    const body = loadNoteBody(note.id);
-    if (body.status !== "ready") throw new Error("not ready");
+    const body = readyBody(loadNoteBody(note.id));
     pauseSyncSession();
     clearUserData();
     await beginUserSyncSession("bob");
     expect(
-      saveNoteBody(
-        note.id,
-        "pending at logout",
-        body.remoteVersion,
-        body.origin,
-      ),
+      saveNoteBody(note.id, retype(body, "pending at logout\n"), body.origin),
     ).toEqual({ status: "deleted" });
     expect(await getNotes()).toEqual([]);
     expect(all()).toEqual([]);
@@ -472,20 +471,18 @@ describe("personal note sync", () => {
     await beginUserSyncSession("alice");
     await pull(REMOTE_ID, payload(), 1);
     const note = all()[0];
-    const body = loadNoteBody(note.id);
-    if (body.status !== "ready") throw new Error("not ready");
+    const body = readyBody(loadNoteBody(note.id));
     await pull(REMOTE_ID, null, 2);
     expect(
       saveNoteBody(
         note.id,
-        "typing during delete",
-        body.remoteVersion,
+        retype(body, "typing during delete\n"),
         body.origin,
       ),
     ).toEqual({ status: "saved", recovered: true });
     expect(all()).toHaveLength(1);
     expect(all()[0].id).not.toBe(REMOTE_ID);
-    expect(all()[0].content).toBe("typing during delete");
+    expect(all()[0].content).toBe("typing during delete\n");
   });
 
   it("recovers a pending editor through the real save API when sync deletes its note", async () => {
@@ -493,7 +490,7 @@ describe("personal note sync", () => {
     await pull(REMOTE_ID, payload(), 1);
     const id = all()[0].id;
     let refresh: ((change: NoteBodyChange) => void) | undefined;
-    const provider = new NoteSyncProvider(id, {
+    const provider = new NoteDocProvider(readyBody(loadNoteBody(id)), {
       loadBody: loadNoteBody,
       saveBody: saveNoteBody,
       onBodyChange: (handler) => {
@@ -501,12 +498,12 @@ describe("personal note sync", () => {
         return () => {};
       },
     });
-    provider.queue("unsaved typing");
+    retypeDoc(provider.doc, "unsaved typing\n");
     await pull(REMOTE_ID, null, 2);
     refresh?.({});
     provider.destroy();
     expect(all()).toHaveLength(1);
-    expect(all()[0].content).toBe("unsaved typing");
+    expect(all()[0].content).toBe("unsaved typing\n");
     expect(all()[0].id).not.toBe(REMOTE_ID);
   });
 

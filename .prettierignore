@@ -15,9 +15,10 @@ node_modules/
 # Byte copies of the cloud API contracts
 packages/api-contracts/src/
 
-# Byte copies of the cloud prompts and shared dictation code
+# Byte copies of the cloud prompts and shared dictation and note code
 packages/prompts/src/formatting/
 packages/dictation-common-utils/src/
+packages/note-doc/src/
 
 # Generated files
 *.log

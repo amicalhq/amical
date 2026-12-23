@@ -3,6 +3,7 @@ import superjson from "superjson";
 import path from "node:path";
 import { launchAmical, closeAmical, type AmicalLaunch } from "./helpers/launch";
 import type { Note } from "../src/db/schema";
+import type { NoteDocState } from "../src/notes/types";
 
 let requestId = 1_000_000;
 async function rpc<T>(
@@ -85,6 +86,14 @@ async function openNote(launch: AmicalLaunch, noteId: string): Promise<Page> {
   throw new Error("Notes window not found");
 }
 
+/** Replaces all text with the keyboard. */
+async function retype(page: Page, text: string) {
+  await page.locator('[contenteditable="true"]').click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(text);
+}
+
 test("notes widget edits persist as Markdown across close and reopen", async () => {
   const launch = await launchAmical();
   try {
@@ -98,7 +107,7 @@ test("notes widget edits persist as Markdown across close and reopen", async () 
     const page = await openNote(launch, note.id);
     const editor = page.locator('[contenteditable="true"]');
     await expect(editor).toBeVisible();
-    await editor.fill("Unicode नमस्ते 👋 and literal *stars*");
+    await retype(page, "Unicode नमस्ते 👋 and 2 * 3 * 4");
     await editor.press("ControlOrMeta+a");
     await editor.press("ControlOrMeta+b");
     await expect(editor.locator("strong")).toContainText("Unicode");
@@ -113,12 +122,12 @@ test("notes widget edits persist as Markdown across close and reopen", async () 
     });
     expect(saved.contentFormat).toBe("markdown-v1");
     expect(saved.content).toContain("**Unicode");
-    expect(saved.content).toContain("\\*stars\\*");
+    expect(saved.content).toContain("2 \\* 3 \\* 4");
 
     const reopened = await openNote(launch, note.id);
     await expect(
       reopened.locator('[contenteditable="true"] strong'),
-    ).toContainText("Unicode नमस्ते 👋 and literal *stars*");
+    ).toContainText("Unicode नमस्ते 👋 and 2 * 3 * 4");
     const afterOpen = await rpc<Note>(
       onboarding,
       "notes.getNoteById",
@@ -143,57 +152,55 @@ test("notes widget edits persist as Markdown across close and reopen", async () 
     expect(renamed.content).toBe(saved.content);
     const other = await openNote(launch, note.id);
     await expect(other.locator('[contenteditable="true"]')).toBeVisible();
-    await reopened
-      .locator('[contenteditable="true"]')
-      .fill("Newer window edit");
+    await retype(reopened, "Newer window edit");
     await expect(other.locator('[contenteditable="true"]')).toHaveText(
       "Newer window edit",
     );
-    const lastSave = await other.evaluate(
-      (id) => window.electronAPI.notes.saveBody(id, "last window edit"),
-      note.id,
+    const savedText = async () =>
+      (
+        await rpc<Note>(onboarding, "notes.getNoteById", "query", {
+          id: note.id,
+        })
+      ).content;
+    // Both windows type at the same time, and both edits stay.
+    await Promise.all([
+      reopened.keyboard.press("End"),
+      other.locator('[contenteditable="true"]').press("Home"),
+    ]);
+    await Promise.all([
+      reopened.keyboard.type(" at the end"),
+      other.keyboard.type("At the start: "),
+    ]);
+    const merged = "At the start: Newer window edit at the end";
+    for (const window of [reopened, other])
+      await expect(window.locator('[contenteditable="true"]')).toHaveText(
+        merged,
+      );
+    await expect.poll(savedText).toBe(`${merged}\n`);
+    // Lists with the keyboard.
+    await retype(other, "- before");
+    await other.keyboard.press("Enter");
+    await other.keyboard.press("Tab");
+    await other.keyboard.type("nested");
+    await expect.poll(savedText).toBe("- before\n  - nested\n");
+    await expect(reopened.locator('[contenteditable="true"] li li')).toHaveText(
+      "nested",
     );
-    expect(lastSave.status).toBe("saved");
-    const latest = await rpc<Note>(onboarding, "notes.getNoteById", "query", {
-      id: note.id,
-    });
-    expect(latest.content).toBe("last window edit");
-    await expect(reopened.locator('[contenteditable="true"]')).toHaveText(
-      "last window edit",
-    );
-    // Exercise paragraph preservation using the actual widget and preload.
-    const listMarkdown = "- before\n\n  - nested\n\n  after\n";
-    await other.evaluate(
-      ({ id, markdown }) => window.electronAPI.notes.saveBody(id, markdown),
-      { id: note.id, markdown: listMarkdown },
-    );
-    await expect(reopened.locator('[contenteditable="true"]')).toHaveText(
-      "beforenestedafter",
-    );
-    const paragraph = reopened.locator('[contenteditable="true"] li p').last();
-    await paragraph.click();
-    await reopened.keyboard.press("End");
-    await reopened.keyboard.type(" edited");
-    await expect
-      .poll(
-        async () =>
-          (
-            await rpc<Note>(onboarding, "notes.getNoteById", "query", {
-              id: note.id,
-            })
-          ).content,
-      )
-      .toContain("after edited");
-    await expect(other.locator('[contenteditable="true"]')).toHaveText(
-      "beforenestedafter edited",
-    );
+    await other.evaluate((id) => {
+      const body = window.electronAPI.notes.loadBody(id);
+      Object.assign(window, { openedBody: body });
+    }, note.id);
     await rpc(onboarding, "notes.deleteNote", "mutation", { id: note.id });
     await expect(
       other.getByText("Create your first note to get started", { exact: true }),
     ).toBeVisible();
     await expect(other.locator('[contenteditable="true"]')).toHaveCount(0);
     const lateDelete = await other.evaluate(
-      (id) => window.electronAPI.notes.saveBody(id, "late after delete"),
+      (id) =>
+        window.electronAPI.notes.saveBody(
+          id,
+          (window as unknown as { openedBody: NoteDocState }).openedBody,
+        ),
       note.id,
     );
     expect(lateDelete.status).toBe("deleted");

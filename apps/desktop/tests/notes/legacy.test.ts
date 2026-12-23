@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { convertLegacyNote } from "@/notes/legacy";
-import { markdownToEditorState } from "@/notes/markdown";
+import { textOf } from "../helpers/note-docs";
 
 function document(children: unknown[]) {
   return JSON.stringify({ root: { type: "root", children } });
@@ -21,9 +21,8 @@ describe("legacy formatting policy", () => {
       const source = document([
         paragraph([text("مرحبا *literal* 👋", format | 1)]),
       ]);
-      const result = markdownToEditorState(convertLegacyNote([], source));
-      expect(result.root.children[0].children).toMatchObject([
-        { text: "مرحبا *literal* 👋", format: 1 },
+      expect(textOf(convertLegacyNote([], source))).toEqual([
+        { text: "مرحبا *literal* 👋", marks: ["bold"] },
       ]);
     },
   );

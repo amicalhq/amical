@@ -3,7 +3,13 @@ import { getUserDataAccountId } from "./user-data-account";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "./index";
 import { notes, yjsUpdates, syncItemState } from "./schema";
+import { noteDocToMarkdown } from "@amical/note-doc";
 import { convertLegacyNote } from "../notes/legacy";
+import {
+  dropMarkdownDoc,
+  markdownDocOf,
+  mergeMarkdownDoc,
+} from "../notes/markdown-docs";
 import {
   visibleNotesWhere,
   recordNoteMutation,
@@ -11,7 +17,12 @@ import {
   preserveNoteConflict,
   findNoteSyncState,
 } from "./settings-sync/notes";
-import type { NoteBody, NoteSaveResult, NoteSaveOrigin } from "../notes/types";
+import type {
+  NoteBody,
+  NoteDocState,
+  NoteSaveOrigin,
+  NoteSaveResult,
+} from "../notes/types";
 
 function updatesFor(noteId: string) {
   return db
@@ -82,21 +93,20 @@ export function loadNoteBody(noteId: string): NoteBody {
   const note = db.select().from(notes).where(eq(notes.id, noteId)).get();
   if (!note) return { status: "deleted", noteId };
   if (note.contentFormat === "markdown-v1") {
-    const syncState = findNoteSyncState(db, note);
-    if (note.accountId && !syncState) {
+    if (note.accountId && !findNoteSyncState(db, note)) {
       db.transaction((tx) => recordNoteMutation(tx, note));
     }
+    const { docId, state } = markdownDocOf(noteId, note.content ?? "");
     return {
       status: "ready",
       noteId,
-      markdown: note.content ?? "",
-      remoteVersion: syncState?.remoteVersion ?? null,
+      docId,
+      state,
       origin: {
         accountId: note.accountId,
         title: note.title,
         icon: note.icon,
         createdAtMs: note.createdAt.getTime(),
-        markdown: note.content ?? "",
       },
     };
   }
@@ -109,8 +119,7 @@ export function loadNoteBody(noteId: string): NoteBody {
 
 export function saveNoteBody(
   noteId: string,
-  markdown: string,
-  expectedRemoteVersion?: number | null,
+  edited: NoteDocState,
   origin?: NoteSaveOrigin,
 ): NoteSaveResult {
   return db.transaction((tx) => {
@@ -120,15 +129,14 @@ export function saveNoteBody(
       .where(and(eq(notes.id, noteId), visibleNotesWhere()))
       .get();
     if (!note) {
-      // Only a newer accepted remote tombstone can recover a pending editor
+      // Only an accepted remote tombstone can recover a pending editor
       // draft. Local deletion and ordinary delayed saves never recreate notes.
       const accountId =
         activeUserIdentity()?.scopeId ?? getUserDataAccountId(tx);
       if (
         accountId &&
         origin &&
-        (origin.accountId === null || origin.accountId === accountId) &&
-        expectedRemoteVersion !== undefined
+        (origin.accountId === null || origin.accountId === accountId)
       ) {
         const sidecar = tx
           .select()
@@ -144,8 +152,7 @@ export function saveNoteBody(
           .get();
         if (
           sidecar?.acceptedPayload === null &&
-          sidecar.noteRemoteVersion !== null &&
-          sidecar.noteRemoteVersion > (expectedRemoteVersion ?? 0)
+          sidecar.noteRemoteVersion !== null
         ) {
           preserveNoteConflict(
             tx,
@@ -158,11 +165,15 @@ export function saveNoteBody(
               schemaVersion: 1,
               title: origin.title,
               icon: origin.icon,
-              body: { format: "markdown", content: markdown },
+              body: {
+                format: "markdown",
+                content: noteDocToMarkdown(edited.state),
+              },
               createdAtMs: origin.createdAtMs,
               updatedAtMs: Date.now(),
             },
           );
+          dropMarkdownDoc(noteId);
           return { status: "saved", recovered: true };
         }
       }
@@ -170,37 +181,30 @@ export function saveNoteBody(
     }
     if (note.contentFormat !== "markdown-v1")
       throw new Error("This note needs recovery before editing");
-    const remoteVersion = findNoteSyncState(tx, note)?.remoteVersion ?? null;
-    const saved: NoteSaveResult = {
-      status: "saved",
-      ...(note.accountId ? { remoteVersion } : {}),
-    };
-    if (note.content === markdown) return saved;
-    // A remote edit can arrive while an editor has an unsaved debounce. Keep
-    // that remote version as a copy before the editor saves its own body.
-    if (
-      expectedRemoteVersion !== undefined &&
-      expectedRemoteVersion !== remoteVersion &&
-      (!origin || origin.markdown !== note.content) &&
-      note.accountId
-    ) {
-      preserveNoteConflict(
-        tx,
-        {
-          accountId: note.accountId,
-          scopeId: note.accountId,
-          scopeType: "user",
-        },
-        noteSyncPayload(note),
-      );
+    const content = note.content ?? "";
+    const doc = mergeMarkdownDoc(noteId, content, edited);
+    if (doc.content !== content) {
+      // A remote edit can arrive while an editor has an unsaved debounce. Keep
+      // that remote version as a copy before the editor saves its own body.
+      if (doc.isStale && note.accountId) {
+        preserveNoteConflict(
+          tx,
+          {
+            accountId: note.accountId,
+            scopeId: note.accountId,
+            scopeType: "user",
+          },
+          noteSyncPayload(note),
+        );
+      }
+      const updated = tx
+        .update(notes)
+        .set({ content: doc.content, updatedAt: new Date() })
+        .where(eq(notes.id, noteId))
+        .returning()
+        .get()!;
+      recordNoteMutation(tx, updated);
     }
-    const updated = tx
-      .update(notes)
-      .set({ content: markdown, updatedAt: new Date() })
-      .where(eq(notes.id, noteId))
-      .returning()
-      .get()!;
-    recordNoteMutation(tx, updated);
-    return saved;
+    return { status: "saved" };
   });
 }

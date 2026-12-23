@@ -1,9 +1,6 @@
+import { isSafeNoteUrl } from "@amical/note-doc";
 import * as Y from "yjs";
-import {
-  editorStateToMarkdown,
-  isSafeNoteUrl,
-  type EditorNode,
-} from "./markdown";
+import { editorStateToMarkdown, type EditorNode } from "./markdown";
 import { serializePlainTextToLexicalEditorStateJson } from "../services/notes/lexical-editor-state";
 
 export function reconstructLegacyNote(
@@ -58,8 +55,8 @@ export function convertLegacyNote(
   });
 }
 
-// Migration-only normalization. Retained Yjs/SQL originals keep the styling;
-// the regular editor uses only the Markdown profile after this conversion.
+// Migration-only normalization. Retained Yjs/SQL originals keep the styling. The
+// converter reads only what Markdown can have, so other styles need nothing here.
 function stripLegacyStyling(value: unknown, inCode = false): EditorNode[] {
   if (!value || typeof value !== "object" || !("type" in value))
     throw new Error("Malformed note node");
@@ -70,7 +67,6 @@ function stripLegacyStyling(value: unknown, inCode = false): EditorNode[] {
     node.children = node.children.flatMap((child) =>
       stripLegacyStyling(child, inCode || node.type === "code"),
     );
-    node.format = "";
   } else if (["text", "tab", "code-highlight"].includes(node.type)) {
     if (
       typeof node.text !== "string" ||
@@ -82,13 +78,9 @@ function stripLegacyStyling(value: unknown, inCode = false): EditorNode[] {
       throw new Error("Malformed note text");
     // Retain bold, italic, strikethrough and inline code; all other bits style
     // the same underlying text. Code-block highlighting is derived on reopen.
-    node.format = inCode ? 0 : ((node.format as number | undefined) ?? 0) & 23;
+    node.format = inCode ? 0 : (node.format ?? 0) & 23;
     if (/[\r\n]/.test(node.text)) node.format &= ~16;
   }
-  node.style = "";
-  node.mode = "normal";
-  node.direction = null;
-  node.indent = 0;
   if (
     ["link", "autolink"].includes(node.type) &&
     typeof node.url === "string" &&

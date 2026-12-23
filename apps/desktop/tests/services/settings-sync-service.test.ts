@@ -46,7 +46,7 @@ import {
   updateVocabulary,
 } from "../../src/db/vocabulary";
 import { createNote } from "../../src/db/notes";
-import { saveNoteBody } from "../../src/db/note-body";
+import { typeNote } from "../helpers/type-note";
 import {
   createSnippet,
   deleteSnippet,
@@ -275,7 +275,7 @@ describe("SettingsSyncService", () => {
     await run(service.initialize());
     await vi.waitFor(() => expect(client.pull).toHaveBeenCalledOnce());
     const note = await createNote({ title: "Before logout" });
-    saveNoteBody(note.id, "Last edit");
+    typeNote(note.id, "Last edit");
     const word = await createVocabularyWord({ word: "Personal" });
     const organizationWord = await createOrganizationVocabularyWord({
       word: "Organization",
@@ -346,7 +346,7 @@ describe("SettingsSyncService", () => {
     const note = await createNote({ title: "My draft" });
     client.pull.mockImplementationOnce(() =>
       Effect.sync(() => {
-        saveNoteBody(note.id, "Typed during the download");
+        typeNote(note.id, "Typed during the download");
         return {
           collections: [
             {
@@ -375,7 +375,7 @@ describe("SettingsSyncService", () => {
         collection: "note",
         payload: {
           title: "My draft (conflict copy)",
-          body: { content: "Typed during the download" },
+          body: { content: "Typed during the download\n" },
         },
       },
     ]);
@@ -411,8 +411,10 @@ describe("SettingsSyncService", () => {
     "adopts and uploads signed-out notes on %s",
     async (activation) => {
       const run = useFakeEffectTimers();
-      const local = await createNote({ title: "Signed-out note" });
-      saveNoteBody(local.id, "# Saved before login\n");
+      const local = await createNote({
+        title: "Signed-out note",
+        content: "# Saved before login\n",
+      });
       if (activation === "login") auth.state = null;
       if (activation === "resume") {
         await beginUserSyncSession("user-1");
@@ -459,7 +461,7 @@ describe("SettingsSyncService", () => {
     for (let index = 0; index < 7; index++)
       await createNote({ title: `Note ${index}` });
     const oversized = await createNote({ title: "Local large draft" });
-    saveNoteBody(oversized.id, "x".repeat(140000));
+    typeNote(oversized.id, "x".repeat(140000));
     const client = new InMemorySyncClient(["vocabulary", "snippet", "note"]);
     client.bootstrap.mockImplementation(() =>
       Effect.succeed({
@@ -872,7 +874,7 @@ describe("SettingsSyncService", () => {
       word: "Pending",
     });
     const local = await createNote({ title: "Written while offline" });
-    saveNoteBody(local.id, "Pending offline note");
+    typeNote(local.id, "Pending offline note");
     const unavailableClient = {
       bootstrap: vi.fn(() =>
         Effect.fail(
@@ -897,7 +899,7 @@ describe("SettingsSyncService", () => {
     expect(testDb.db.select().from(notes).get()).toMatchObject({
       id: local.id,
       accountId: "user-1",
-      content: "Pending offline note",
+      content: "Pending offline note\n",
     });
 
     await Effect.runPromise(service.shutdown());
@@ -929,7 +931,7 @@ describe("SettingsSyncService", () => {
         expectedSyncVersion: null,
         payload: {
           title: "Written while offline",
-          body: { content: "Pending offline note" },
+          body: { content: "Pending offline note\n" },
         },
       },
     ]);
@@ -2469,14 +2471,14 @@ describe("SettingsSyncService", () => {
 
     const note = await createNote({ title: "Draft" });
     await vi.advanceTimersByTimeAsync(500);
-    saveNoteBody(note.id, "Last edit");
+    typeNote(note.id, "Last edit");
     await vi.advanceTimersByTimeAsync(749);
     expect(client.push).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1);
     await vi.waitFor(() => expect(client.push).toHaveBeenCalledOnce());
     expect(client.push.mock.calls[0][0]).toMatchObject([
-      { syncId: note.id, payload: { body: { content: "Last edit" } } },
+      { syncId: note.id, payload: { body: { content: "Last edit\n" } } },
     ]);
   });
 
@@ -2489,7 +2491,7 @@ describe("SettingsSyncService", () => {
     client.push.mockImplementation((mutations) =>
       push(mutations).pipe(
         Effect.tap(() =>
-          Effect.sync(() => saveNoteBody(note.id, `Save ${++saves}`)),
+          Effect.sync(() => typeNote(note.id, `Save ${++saves}`)),
         ),
       ),
     );

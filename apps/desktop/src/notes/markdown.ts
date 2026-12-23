@@ -2,17 +2,18 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
 import remarkGfm from "remark-gfm";
+import { isSafeNoteUrl } from "@amical/note-doc";
 import type {
   Nodes,
   Root,
-  RootContent,
   PhrasingContent,
   BlockContent,
   ListItem,
 } from "mdast";
 
-// The persistence profile is documented in README.md. This adapter never uses
-// HTML import/export; raw HTML is displayed as text and links use an allowlist.
+// Converts the editor format of old app versions (Lexical) to Markdown, for
+// legacy.ts, and finds the first line of a note. The editor of today uses
+// @amical/note-doc.
 const markdown = unified()
   .use(remarkParse)
   .use(remarkGfm, { singleTilde: false })
@@ -36,35 +37,20 @@ const markdown = unified()
     },
   });
 
-export function isSafeNoteUrl(url: string): boolean {
-  return (
-    /^(https?:\/\/|mailto:)/i.test(url) &&
-    // eslint-disable-next-line no-control-regex -- Reject control characters in active links.
-    !/[\u0000-\u0020\u007f]/.test(url)
-  );
-}
-
 export interface EditorNode {
   type: string;
   version: number;
   children?: EditorNode[];
   text?: string;
-  format?: number | string;
-  style?: string;
-  mode?: string;
-  detail?: number;
-  indent?: number;
-  direction?: string | null;
+  /** The styles of a text, one bit for each. */
+  format?: number;
   tag?: string;
   listType?: string;
   start?: number;
-  value?: number;
   checked?: boolean;
   language?: string;
   url?: string;
   title?: string | null;
-  rel?: string | null;
-  target?: string | null;
   isUnlinked?: boolean;
 }
 export interface NoteEditorState {
@@ -83,20 +69,6 @@ function check(node: EditorNode) {
     throw new Error("Malformed note node");
   if (node.version !== undefined && node.version !== 1)
     unsupported("node version");
-  if (node.children && typeof node.format === "number" && node.format !== 0)
-    unsupported("block alignment");
-  if (node.style) unsupported("custom text style");
-  if (
-    typeof node.format === "string" &&
-    node.format !== "" &&
-    node.format !== "left"
-  )
-    unsupported("block alignment");
-  if (node.direction && node.direction !== "ltr")
-    unsupported("explicit text direction");
-  if (node.indent && !["list", "listitem", "note-listitem"].includes(node.type))
-    unsupported("block indentation");
-  if (node.mode && node.mode !== "normal") unsupported("text mode");
 }
 function inline(nodes: EditorNode[]): PhrasingContent[] {
   const merged: EditorNode[] = [];
@@ -135,14 +107,6 @@ function inline(nodes: EditorNode[]): PhrasingContent[] {
     if (node.type !== "text" && node.type !== "tab") unsupported(node.type);
     if (typeof node.text !== "string") throw new Error("Malformed note text");
     const format = node.format ?? 0;
-    if (
-      typeof format !== "number" ||
-      !Number.isInteger(format) ||
-      format < 0 ||
-      format > 23 ||
-      (format & ~23) !== 0
-    )
-      unsupported(`text format ${format}`);
     if (format & 16) {
       if (/[\r\n]/.test(node.text)) unsupported("multiline inline code");
     }
@@ -165,8 +129,6 @@ function codeText(node: EditorNode): string {
         typeof child.text !== "string"
       )
         unsupported("code child");
-      if (child.style || (child.format && child.format !== 0))
-        unsupported("formatted code block");
       return child.text;
     })
     .join("");
@@ -207,8 +169,7 @@ function blocks(nodes: EditorNode[]): BlockContent[] {
         const items: ListItem[] = [];
         for (const item of children(node)) {
           check(item);
-          if (!["listitem", "note-listitem"].includes(item.type))
-            unsupported("list child");
+          if (item.type !== "listitem") unsupported("list child");
           const contents = children(item);
           // Lexical represents nested lists using a sibling wrapper list item.
           if (
@@ -320,47 +281,30 @@ function semanticTree(value: unknown): unknown {
   return result;
 }
 
-const element = (
-  type: string,
-  childNodes: EditorNode[],
-  extra: Partial<EditorNode> = {},
-): EditorNode => ({
-  type,
-  version: 1,
-  children: childNodes,
-  format: "",
-  indent: 0,
-  direction: null,
-  ...extra,
-});
-const textNode = (text: string, format = 0): EditorNode => ({
-  type: "text",
-  version: 1,
-  text,
-  format,
-  style: "",
-  mode: "normal",
-  detail: 0,
-});
-const linebreak = (): EditorNode => ({ type: "linebreak", version: 1 });
-function textLines(value: string, format = 0): EditorNode[] {
+/** What a line of text is, so that two Markdown trees can be compared. */
+type InlineNode =
+  | { type: "text"; text: string; format: number }
+  | { type: "linebreak" }
+  | { type: "link"; url: string; title: string | null; children: InlineNode[] };
+
+function textLines(value: string, format: number): InlineNode[] {
   return value
     .split("\n")
-    .flatMap((line, index) => [
-      ...(index ? [linebreak()] : []),
-      ...(line ? [textNode(line, format)] : []),
+    .flatMap((text, index): InlineNode[] => [
+      ...(index ? [{ type: "linebreak" as const }] : []),
+      ...(text ? [{ type: "text" as const, text, format }] : []),
     ]);
 }
-function readInline(nodes: PhrasingContent[], format = 0): EditorNode[] {
-  const result = nodes.flatMap((node): EditorNode[] => {
+function readInline(nodes: PhrasingContent[], format = 0): InlineNode[] {
+  const result = nodes.flatMap((node): InlineNode[] => {
     switch (node.type) {
       case "text":
       case "html":
         return textLines(node.value, format);
       case "inlineCode":
-        return [textNode(node.value, format | 16)];
+        return [{ type: "text", text: node.value, format: format | 16 }];
       case "break":
-        return [linebreak()];
+        return [{ type: "linebreak" }];
       case "strong":
         return readInline(node.children, format | 1);
       case "emphasis":
@@ -370,103 +314,30 @@ function readInline(nodes: PhrasingContent[], format = 0): EditorNode[] {
       case "link":
         return isSafeNoteUrl(node.url)
           ? [
-              element("link", readInline(node.children, format), {
+              {
+                type: "link",
                 url: node.url,
                 title: node.title ?? null,
-                rel: "noopener noreferrer",
-                target: null,
-              }),
+                children: readInline(node.children, format),
+              },
             ]
           : readInline(node.children, format);
       default:
         return unsupported(`Markdown ${node.type}`);
     }
   });
-  // Lexical merges adjacent equally formatted text nodes too.
-  return result.reduce<EditorNode[]>((merged, node) => {
+  // Adjacent text with the same format is one text.
+  return result.reduce<InlineNode[]>((merged, node) => {
     const prev = merged.at(-1);
     if (
       prev?.type === "text" &&
       node.type === "text" &&
       prev.format === node.format
     )
-      prev.text += node.text!;
+      prev.text += node.text;
     else merged.push(node);
     return merged;
   }, []);
-}
-function readBlocks(nodes: RootContent[]): EditorNode[] {
-  return nodes.map((node): EditorNode => {
-    switch (node.type) {
-      case "paragraph":
-        return element("paragraph", readInline(node.children));
-      case "heading":
-        return element("heading", readInline(node.children), {
-          tag: `h${node.depth}`,
-        });
-      case "blockquote":
-        return element("quote", readBlocks(node.children));
-      case "thematicBreak":
-        return { type: "horizontalrule", version: 1 };
-      case "code":
-        return element("code", textLines(node.value), {
-          language: node.lang ?? undefined,
-        });
-      case "html":
-        return element("paragraph", textLines(node.value));
-      case "list": {
-        const listType = node.ordered
-          ? "number"
-          : node.children.some((item) => item.checked != null)
-            ? "check"
-            : "bullet";
-        const items = node.children.flatMap((item, index) => {
-          const value = (node.start ?? 1) + index;
-          const contents: EditorNode[] = [];
-          const nested: EditorNode[] = [];
-          // Use Lexical's wrapper convention for trailing nested lists only.
-          // Moving a list past a following paragraph changes the reading order.
-          const trailingLists =
-            item.children.findLastIndex((block) => block.type !== "list") + 1;
-          for (const [index, block] of item.children.entries()) {
-            if (index >= trailingLists)
-              nested.push(
-                element("note-listitem", readBlocks([block]), { value }),
-              );
-            else if (block.type === "paragraph" && contents.length === 0)
-              contents.push(...readInline(block.children));
-            else contents.push(...readBlocks([block]));
-          }
-          return [
-            element("note-listitem", contents, {
-              value,
-              ...(listType === "check"
-                ? { checked: item.checked ?? false }
-                : {}),
-            }),
-            ...nested,
-          ];
-        });
-        return element("list", items, {
-          listType,
-          tag: node.ordered ? "ol" : "ul",
-          start: node.start ?? 1,
-        });
-      }
-      default:
-        return unsupported(`Markdown ${node.type}`);
-    }
-  });
-}
-export function markdownToEditorState(value: string): NoteEditorState {
-  const root = markdown.parse(value) as Root;
-  const contents = readBlocks(root.children);
-  return {
-    root: element(
-      "root",
-      contents.length ? contents : [element("paragraph", [])],
-    ) as NoteEditorState["root"],
-  };
 }
 
 const containerTypes = new Set(["root", "blockquote", "list", "listItem"]);

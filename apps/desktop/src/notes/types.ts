@@ -4,17 +4,20 @@ export interface NoteSaveOrigin {
   title: string;
   icon: string | null;
   createdAtMs: number;
-  markdown: string;
+}
+
+/** The document of an editor. The state is the full Yjs state. */
+export interface NoteDocState {
+  docId: string;
+  state: Uint8Array;
 }
 
 export type NoteBody =
-  | {
+  | ({
       status: "ready";
       noteId: string;
-      markdown: string;
-      remoteVersion?: number | null;
       origin?: NoteSaveOrigin;
-    }
+    } & NoteDocState)
   | {
       status: "blocked";
       noteId: string;
@@ -23,7 +26,7 @@ export type NoteBody =
   | { status: "deleted"; noteId: string };
 
 export type NoteSaveResult =
-  | { status: "saved"; recovered?: boolean; remoteVersion?: number | null }
+  | { status: "saved"; recovered?: boolean }
   | { status: "deleted" }
   | { status: "error"; message: string };
 

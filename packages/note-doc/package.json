@@ -1,0 +1,26 @@
+{
+  "name": "@amical/note-doc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-code": "3.35.2",
+    "@tiptap/extension-list": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "@tiptap/y-tiptap": "3.3.2",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "remark-stringify": "11.0.0",
+    "unified": "11.0.5",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@types/mdast": "4.0.4"
+  }
+}

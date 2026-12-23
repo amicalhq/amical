@@ -17,7 +17,7 @@ import {
 } from "../../src/db/app-settings";
 import { beginUserSyncSession, pauseSyncSession } from "../../src/db/sync";
 import { createNote } from "../../src/db/notes";
-import { saveNoteBody } from "../../src/db/note-body";
+import { typeNote } from "../helpers/type-note";
 import { createSnippet } from "../../src/db/snippets";
 import { createVocabularyWord } from "../../src/db/vocabulary";
 import { hasPendingUserData } from "../../src/db/user-data";
@@ -201,7 +201,7 @@ describe("logout sync and restart", () => {
     await createVocabularyWord({ word: "Amical" });
     await createSnippet({ trigger: "sig", content: "Regards" });
     const note = await createNote({ title: "Notes" });
-    saveNoteBody(note.id, "saved text");
+    typeNote(note.id, "saved text\n");
     testDb.db
       .insert(schema.yjsUpdates)
       .values({ noteId: note.id, updateData: Buffer.from("backup") })

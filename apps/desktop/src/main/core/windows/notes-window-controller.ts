@@ -1,6 +1,7 @@
 import { BrowserWindow, screen } from "electron";
 import { logger } from "../../logger";
 import type { SettingsService } from "../../../services/settings-service";
+import { openExternalLinksInBrowser } from "./external-links";
 
 type NotesWindowLayout = {
   xRatio: number;
@@ -387,6 +388,11 @@ export class NotesWindowController {
         contextIsolation: true,
       },
     });
+
+    openExternalLinksInBrowser(
+      this.notesWindow,
+      this.options.mainWindowViteDevServerUrl,
+    );
 
     const bootstrapHash = new URLSearchParams({
       noteId: bootstrapNoteId ?? "",

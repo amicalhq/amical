@@ -13,6 +13,7 @@ import * as Y from "yjs";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { legacyVocabularyColumns } from "../helpers/legacy-vocabulary";
 import { setTestDatabase } from "../setup";
+import { markdownOf } from "../helpers/note-docs";
 import { loadNoteBody } from "@/db/note-body";
 import {
   notes,
@@ -160,10 +161,7 @@ it("upgrades integer IDs before Markdown and sync, retaining Yjs data and its fo
   expect(testDb.db.$client.prepare("PRAGMA foreign_key_check").all()).toEqual(
     [],
   );
-  expect(loadNoteBody(note.id)).toMatchObject({
-    status: "ready",
-    markdown: "Preserved body\n",
-  });
+  expect(markdownOf(loadNoteBody(note.id))).toBe("Preserved body\n");
   expect(testDb.db.select().from(yjsUpdates).get()).toEqual(recovery);
   const converted = testDb.db.select().from(notes).all();
   migrateDatabase(testDb.db, { migrationsFolder: migrations });

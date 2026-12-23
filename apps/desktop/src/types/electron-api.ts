@@ -1,6 +1,11 @@
-import type { NoteSaveOrigin } from "../notes/types";
 import type { AudioCaptureInfo } from "./audio-capture";
-import type { NoteBody, NoteSaveResult, NoteBodyChange } from "../notes/types";
+import type {
+  NoteBody,
+  NoteBodyChange,
+  NoteDocState,
+  NoteSaveOrigin,
+  NoteSaveResult,
+} from "../notes/types";
 
 declare global {
   interface Window {
@@ -50,13 +55,12 @@ export interface ElectronAPI {
   // External link handling
   openExternal: (url: string) => Promise<void>;
 
-  // Local Markdown note persistence
+  // Local note persistence
   notes: {
     loadBody: (noteId: string) => NoteBody;
     saveBody: (
       noteId: string,
-      markdown: string,
-      expectedRemoteVersion?: number | null,
+      doc: NoteDocState,
       origin?: NoteSaveOrigin,
     ) => NoteSaveResult;
     onBodyChange: (callback: (change: NoteBodyChange) => void) => () => void;

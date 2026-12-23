@@ -1037,7 +1037,6 @@
         "details": "Detalles de recuperación",
         "deletedNote": "Esta nota se eliminó o no está disponible en esta cuenta.",
         "recovered": "Esta nota se eliminó en otro dispositivo. Tus cambios se guardaron como una copia en conflicto en tus notas.",
-        "format": "Este formato no se puede guardar como Markdown. Usa negrita, cursiva, tachado o código. Si pegaste texto con un formato no compatible, deshaz esa acción para poder guardar.",
         "error": "No se pudieron guardar los cambios. Mantén esta ventana abierta e intenta editar de nuevo."
       },
       "cloud": {

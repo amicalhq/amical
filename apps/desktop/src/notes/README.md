@@ -1,9 +1,15 @@
 # Desktop note bodies
 
-`notes.content` is the authoritative UTF-8 Markdown body when `content_format`
-is `markdown-v1`. Lexical is the rich-text editor, not the storage contract.
-Local saves use last-write-wins: the last body save processed by SQLite becomes
-the stored body. `updated_at` changes for body, title, or icon edits.
+`notes.content` always has the text of a note as UTF-8 Markdown when
+`content_format` is `markdown-v1`. The list, the search and older versions of the
+app read it. `updated_at` changes for body, title, or icon edits.
+
+The editor (TipTap) works on a Yjs document, so that edits from two windows merge.
+The main process makes this document from the Markdown and has it only in memory
+(`markdown-docs.ts`). A save writes Markdown.
+
+`packages/note-doc` converts between Markdown and documents. The cloud service
+uses the same code, so both make the same text from the same document.
 
 ## Titles and empty notes
 
@@ -34,7 +40,7 @@ URLs are rejected. Pasted unsafe links become plain text.
 Soft line breaks are rendered as editor line breaks; edits serialize them as
 CommonMark hard breaks. Blank editor paragraphs are Markdown block separators,
 not distinct empty blocks. Repeated blank separators may render as one gap.
-Opening a note never serializes it, so original Markdown spelling, whitespace,
+Opening a note does not change it, so original Markdown spelling, whitespace,
 line endings and timestamps stay unchanged until an actual edit. Inline/code
 contents and literal Markdown punctuation are escaped by the serializer. Code
 fences expand when needed to contain backticks. There is no local body-size cap.
@@ -47,9 +53,9 @@ The original styling remains in the retained migration backup. All converted
 notes use the same editable Markdown path; there is no legacy rendering mode.
 Unknown content-bearing nodes, malformed data, and structures that fail the
 semantic round-trip check still require recovery rather than discarding content.
-New unsupported format commands are intercepted; unsupported pasted formatting
-must be undone before saving. Unreadable legacy data shows a conversion error;
-its originals stay in the database. Conversion does not preserve every Lexical style.
+The editor drops unsupported formatting of pasted text. Unreadable legacy data
+shows a conversion error; its originals stay in the database. Conversion does not
+preserve every Lexical style.
 
 ## Migration and recovery
 
@@ -84,32 +90,26 @@ recovery from the retained database rows; the UI cannot invent their content.
 TODO: Once legacy migration recovery is no longer needed, add a cleanup migration
 to remove retained backups and obsolete schema fields/tables, then remove the legacy conversion code.
 
-## Editor and save ordering
+## Editor and saves
 
-The same `NoteEditor` is used by the main notes page and the notes widget.
-The local provider reads Markdown. The Lexical plugin imports
-with an update tag and ignores that tag and selection-only updates, avoiding
-save echoes and normalization on open. There are no new Yjs updates or scheduled
-compactions. The obsolete Yjs save IPC rejects old renderers.
+The main notes page and the notes widget use the same `NoteEditor`. A
+`NoteDocProvider` connects its document to the main process:
 
-Edits debounce for 250 ms. SQLite saves use synchronous Electron IPC after the
-debounce and on unmount/beforeunload, so a successful return means the transaction
-has committed before close can continue. This briefly blocks the renderer during
-the write. Abrupt process termination can lose edits still in the debounce
-interval, as with other unsaved input; normal close flushes it.
+- It sends the full document 250 ms after the last edit, and when the editor
+  closes. The IPC is synchronous, so the text is in SQLite before a window closes.
+  A crash can lose what was typed after the last pause of 250 ms.
+- The main process merges what it gets into the document that it has. Then it
+  tells all windows, and they merge the result into their editors.
+- While a person types a composed character, for example in Japanese, the editor
+  waits with merges.
 
-The main process serializes local writes. A later save replaces the whole body,
-even if it came from another window that opened an older version. No save inserts
-a missing note, so delayed writes cannot resurrect deleted notes. Body-change
-events refresh idle windows without saving. A window with a pending edit finishes
-its own save. A separate remote-change marker preserves an incoming remote snapshot as a conflict copy if
-an already-open editor then saves a divergent body or title. Local save order
-still determines the stored body. Deleted notes stop saving and allow normal close.
-A database write error keeps the pending edit available for a retry.
+Each document has an id. Two documents with different ids are never merged,
+because the same text would be there two times. When a note gets another document,
+for example after a download, an editor that still has the old one saves its last
+edits as Markdown. If the text is different, one of them becomes a conflict copy.
 
-Markdown list items retain paragraph boundaries and block order in the editor.
-A small ListItemNode subclass prevents Lexical from merging paragraphs; it is
-an editor detail, not an additional persistent note format.
+No save makes a deleted note again. An editor with unsaved text after a delete
+from another device keeps the text in a new note.
 
 ## Cloud sync
 
@@ -146,8 +146,8 @@ local until the next sign-in.
 
 Create, body/title/icon edits, and deletion update the note and durable outbox in
 one transaction. Pushes use accepted server versions; wall-clock timestamps do
-not resolve conflicts. The editor marker advances only on remote changes, not on local
-saves or their push acknowledgments. Title autosaves wait for the previous local
+not resolve conflicts. The remote version that title and icon saves carry advances
+only on remote changes, not on local saves or their push acknowledgments. Title autosaves wait for the previous local
 save to finish and carry its updated base into the next draft.
 
 Local body and title saves both use a 250 ms debounce.
@@ -180,7 +180,4 @@ pnpm --filter @amical/desktop type:check
 SKIP_CODESIGNING=true SKIP_NOTARIZATION=true AMICAL_E2E_PACKAGE=1 pnpm --filter @amical/desktop package
 ```
 
-The tests use disposable SQLite databases and real Lexical editor components.
-They cover conversion, malformed and incomplete updates, rollback/restart,
-metadata and backup retention, large notes, editing/reopening, opening without
-saving, debounce/close, last-write-wins across windows, deletion, and note service/IPC behavior.
+The tests use disposable SQLite databases and the real editor.
