@@ -36,6 +36,16 @@ can have the same title.
 - A waiting change keeps its name when a pull brings another item with that name.
   The other item has no local row until the change uploads, or loses.
 
+## Documents
+
+The items of `note_v2` are Yjs documents. An adapter with `docIdOf` tells the engine
+so. The comment of `SentDocSchema` in the sync contract has the rules for the app.
+
+- The local row has the state that the server accepted, with later edits. So
+  `accepted_payload` stays null.
+- A download does not replace a document with a waiting edit. The app also keeps the
+  old accepted version then, so that it does not skip that content later.
+
 ## Ids
 
 New note, vocabulary, and snippet IDs use `nt_`, `voc_`, and `snp_` prefixes plus
@@ -56,4 +66,5 @@ must accept both formats.
    `src/constants/sync-collections.ts`.
 3. Add its table and UI. `clearUserData` must also delete the table at logout.
 
-The push and pull code does not change.
+The push and pull code does not change. A collection can replace an older one, as
+`note_v2` does with `note`: its adapter names the old one in `replaces`.

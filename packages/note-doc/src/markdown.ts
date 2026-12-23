@@ -39,17 +39,6 @@ const markdown = unified()
     strong: '*',
     fences: true,
     listItemIndent: 'one',
-    handlers: {
-      // `~~` next to a space is no strikethrough. The serializer handles this only for `*`.
-      text(node, parent, state, info) {
-        const output = state.safe(node.value, info);
-        return parent?.type === 'delete'
-          ? output.replace(/^[ \t]+|[ \t]+$/g, spaces =>
-              [...spaces].map(char => `&#${char.charCodeAt(0)};`).join('')
-            )
-          : output;
-      },
-    },
   });
 
 /** The links that a note can have. Others stay plain text. */
@@ -169,7 +158,8 @@ export function markdownToNote(value: string): NoteNode {
 // ---------------------------------------------------------------------------
 
 // The note payload refuses null characters and half surrogate pairs.
-const storable = (text: string) => text.replaceAll('\0', '').replace(/[\uD800-\uDFFF]/gu, '\uFFFD');
+export const storable = (text: string) =>
+  text.replaceAll('\0', '').replace(/[\uD800-\uDFFF]/gu, '\uFFFD');
 
 const sameMark = (a: NoteMark, b: NoteMark) =>
   a.type === b.type && JSON.stringify(a.attrs) === JSON.stringify(b.attrs);

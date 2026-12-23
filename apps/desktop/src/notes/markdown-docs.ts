@@ -47,6 +47,16 @@ export function mergeMarkdownDoc(
   return { content: merged.content, isStale };
 }
 
+/** Whether an editor has the document that this app made from this Markdown. */
+export function isMarkdownDoc(
+  noteId: string,
+  content: string | null,
+  docId: string,
+): boolean {
+  const known = docs.get(noteId);
+  return known?.docId === docId && known.content === content;
+}
+
 export function dropMarkdownDoc(noteId: string): void {
   docs.delete(noteId);
 }

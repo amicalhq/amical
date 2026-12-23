@@ -1,10 +1,11 @@
-import type { SyncScopeType } from "../schema";
+import type { SyncCollection, SyncScopeType } from "../schema";
 import type { AdvertisedSyncScope, SyncContext } from "./types";
 
 type ActiveScopeAccess = { canWrite: boolean; role: string | null };
 
 let localMutationHandler: (() => void) | null = null;
 let activeUserAccountId: string | null = null;
+let activeCollections: readonly SyncCollection[] = [];
 const activeSyncScopes = new Map<string, ActiveScopeAccess>();
 
 export const activeScopeKey = (
@@ -50,6 +51,16 @@ export function replaceActiveScopes(
   return true;
 }
 
+/** The collections that the server listed at the last sync. */
+export function setActiveCollections(
+  collections: readonly SyncCollection[],
+): void {
+  activeCollections = collections;
+}
+
+export const isActiveCollection = (collection: SyncCollection): boolean =>
+  activeCollections.includes(collection);
+
 export function isActiveAccount(accountId: string): boolean {
   return activeUserAccountId === accountId;
 }
@@ -63,6 +74,7 @@ export function contextIsActive(context: SyncContext): boolean {
 
 export function pauseActiveSyncSession(): void {
   activeUserAccountId = null;
+  activeCollections = [];
   activeSyncScopes.clear();
 }
 

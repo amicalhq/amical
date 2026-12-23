@@ -2,9 +2,21 @@ import { eq, desc, asc, and } from "drizzle-orm";
 import { db } from "./index";
 import { notes, type Note, type NewNote } from "./schema";
 
+import { updateNoteDoc } from "@amical/note-doc";
+import { dropMarkdownDoc, markdownDocOf } from "../notes/markdown-docs";
 import { noteDisplayTitle } from "../notes/title";
-import { activeUserIdentity } from "./settings-sync/active-state";
+import {
+  activeUserIdentity,
+  isActiveCollection,
+} from "./settings-sync/active-state";
 import { getUserDataAccountId } from "./user-data-account";
+import {
+  addNoteDoc,
+  editNoteDoc,
+  findNoteDoc,
+  isReadOnlyDoc,
+  queueNoteDoc,
+} from "./settings-sync/note-docs";
 import {
   visibleNotesWhere,
   recordNoteMutation,
@@ -29,7 +41,11 @@ export function createNote(
 
   return db.transaction((tx) => {
     const note = tx.insert(notes).values(newNote).returning().get();
-    recordNoteMutation(tx, note);
+    if (note.accountId && isActiveCollection("note_v2")) {
+      // An open editor has the same document.
+      addNoteDoc(tx, note, markdownDocOf(note.id, note.content ?? ""));
+      dropMarkdownDoc(note.id);
+    } else recordNoteMutation(tx, note);
     return note;
   });
 }
@@ -81,6 +97,7 @@ export async function getNoteById(id: string) {
     ? {
         ...result,
         remoteVersion: findNoteSyncState(db, result)?.remoteVersion ?? null,
+        isReadOnly: isReadOnlyDoc(findNoteDoc(db, id)),
       }
     : null;
 }
@@ -104,6 +121,14 @@ export async function updateNote(
       .where(and(eq(notes.id, id), visibleNotesWhere()))
       .get();
     if (!existing) return null;
+    const doc = findNoteDoc(tx, id);
+    if (doc) {
+      if (isReadOnlyDoc(doc)) throw new Error("This app cannot edit the note");
+      const { title, icon } = data;
+      const edited = updateNoteDoc(doc.state, null, { title, icon });
+      const note = editNoteDoc(tx, existing, doc, edited);
+      return { ...note, remoteVersion: null };
+    }
     const remoteVersion =
       findNoteSyncState(tx, existing)?.remoteVersion ?? null;
     // Only a remote change to an edited field can conflict with an editor draft.
@@ -143,12 +168,14 @@ export async function updateNote(
 export async function deleteNote(id: string) {
   // Delete the note (yjs updates and metadata will be cascade deleted)
   return db.transaction((tx) => {
+    const hasDoc = !!findNoteDoc(tx, id);
     const note = tx
       .delete(notes)
       .where(and(eq(notes.id, id), visibleNotesWhere()))
       .returning()
       .get();
-    if (note) recordNoteMutation(tx, note, true);
+    if (note && hasDoc) queueNoteDoc(tx, note, null);
+    else if (note) recordNoteMutation(tx, note, true);
     return note ?? null;
   });
 }

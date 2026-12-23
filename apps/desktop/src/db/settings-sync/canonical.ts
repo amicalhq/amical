@@ -1,5 +1,6 @@
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
+import { SETTINGS_SYNC_COLLECTIONS } from "../../constants/sync-collections";
 import { syncKeyOf } from "../../types/settings-sync";
 import {
   syncItemState,
@@ -51,6 +52,27 @@ export function findPendingHead(
   return pending?.headPresent && pending.headSequence === head.headSequence
     ? pending
     : undefined;
+}
+
+/**
+ * Whether the item syncs in the other one of two collections with the same items
+ * (see `replaces`), so that a download must leave it alone. A change that waits in
+ * the old collection goes to the server first.
+ */
+export function syncsElsewhere(
+  database: SyncDatabase,
+  fence: SyncContext,
+  { collection, syncId }: SyncItemRef,
+): boolean {
+  const older = SYNC_ADAPTERS[collection].replaces;
+  if (older)
+    return !!findPending(database, { ...fence, collection: older, syncId });
+  const newer = SETTINGS_SYNC_COLLECTIONS.find(
+    (name) => SYNC_ADAPTERS[name].replaces === collection,
+  );
+  return (
+    !!newer && !!findSidecar(database, { ...fence, collection: newer, syncId })
+  );
 }
 
 /** What the next upload of a waiting change sends. A captured head stays the same. */
@@ -196,6 +218,14 @@ function setAcceptedState(
   acceptedPayload: ReceivedPayload<SyncCollection> | null,
 ): void {
   const { scopeType, scopeId, collection, syncId } = identity;
+  const older = SYNC_ADAPTERS[collection].replaces;
+  // From now on, the item does not sync in the older collection.
+  if (older)
+    database
+      .delete(syncItemState)
+      .where(itemWhere({ ...identity, collection: older }))
+      .run();
+
   const accepted = { acceptedSyncVersion, acceptedPayload };
   database
     .insert(syncItemState)
@@ -222,11 +252,16 @@ export function acceptHead(
   const { collection, syncId, headPayload } = pending;
   const accepted = findSidecar(database, pending)?.acceptedSyncVersion ?? null;
   if (accepted !== null && accepted > syncVersion) return;
-  setAcceptedState(database, pending, syncVersion, headPayload);
+  // The local row of a document has the head already, with later edits.
+  const isDocument = !!SYNC_ADAPTERS[collection].docIdOf;
+  const payload = isDocument
+    ? null
+    : (headPayload as ReceivedPayload<SyncCollection> | null);
+  setAcceptedState(database, pending, syncVersion, payload);
 
   if (!hasNewerEdit(pending)) {
     deletePending(database, pending);
-    writeLocal(database, fence, collection, syncId, headPayload);
+    if (!isDocument) writeLocal(database, fence, collection, syncId, payload);
     return;
   }
 
@@ -285,6 +320,33 @@ export function blockPending(
 }
 
 /**
+ * Applies a document as the server has it. Returns true if this device took it.
+ * A waiting edit of the same document stays: the reply to its upload has what
+ * this device does not have. An edit of another document is dropped.
+ */
+export function applyDocument(
+  database: SyncDatabase,
+  fence: SyncContext,
+  { collection, syncId, syncVersion, payload }: CanonicalSyncItem,
+): boolean {
+  const identity = { ...fence, collection, syncId };
+  const { docIdOf, write } = SYNC_ADAPTERS[collection];
+  const pending = findPending(database, identity);
+  // A delete always wins, here and on the server.
+  const waits =
+    pending &&
+    payload &&
+    (!pending.desiredPayload ||
+      docIdOf!(pending.desiredPayload) === docIdOf!(payload));
+  if (waits) return false;
+
+  setAcceptedState(database, identity, syncVersion, null);
+  deletePending(database, identity);
+  write(database, fence, syncId, payload);
+  return true;
+}
+
+/**
  * Applies an item as the server has it. Returns true if the item is now
  * different on this device. `rejected` means that the server refused the waiting
  * change because of this item.
@@ -298,11 +360,16 @@ export function applyCanonicalItem(
   const { collection, syncId, syncVersion, payload } = item;
   const identity = { ...fence, collection, syncId };
   const sidecar = findSidecar(database, identity);
-  const pending = findPending(database, identity);
   const acceptedVersion = sidecar?.acceptedSyncVersion ?? null;
 
   if (acceptedVersion !== null && syncVersion < acceptedVersion) return false;
 
+  if (SYNC_ADAPTERS[collection].docIdOf) {
+    if (syncVersion === acceptedVersion && !rejected) return false;
+    return applyDocument(database, fence, item);
+  }
+
+  const pending = findPending(database, identity);
   // The waiting change is already based on this version.
   if (pending && syncVersion === acceptedVersion && !rejected) {
     setAcceptedState(database, identity, syncVersion, payload);

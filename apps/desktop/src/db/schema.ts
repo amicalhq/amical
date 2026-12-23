@@ -1,8 +1,4 @@
 import { createEntityId } from "@amical/types";
-import type {
-  SyncCanonicalItem,
-  SyncPayload,
-} from "@amical/api-contracts/apps/v1";
 import { sql } from "drizzle-orm";
 import {
   sqliteTable,
@@ -19,6 +15,7 @@ import type { RemoteConfig } from "@/types/remote-config";
 import type { HistoryRetentionPeriod } from "../constants/history-retention";
 import type { LocalLanguageModelUnloadMinutes } from "../constants/models";
 import type { DictationActivity } from "../types/activity";
+import type { ReceivedPayload, SentPayload } from "./settings-sync/types";
 import {
   SETTINGS_SYNC_COLLECTIONS,
   type SyncCollection,
@@ -142,7 +139,9 @@ export const snippets = sqliteTable(
   ],
 );
 
-export type { SyncCollection, SyncPayload };
+export type { SyncCollection };
+// The contract can have more collections than this app.
+export type SyncPayload = SentPayload<SyncCollection>;
 export type {
   NotePayload as NoteSyncPayload,
   SnippetPayload as SnippetSyncPayload,
@@ -201,9 +200,10 @@ export const syncItemState = sqliteTable(
     // Last remote change; local push acknowledgments do not advance it. Only
     // the note editor reads it.
     noteRemoteVersion: integer("note_remote_version"),
+    // Always null for a collection with documents: the local row is enough there.
     acceptedPayload: text("accepted_payload", {
       mode: "json",
-    }).$type<SyncCanonicalItem["payload"]>(),
+    }).$type<ReceivedPayload<SyncCollection>>(),
   },
   (table) => [
     primaryKey({
@@ -511,6 +511,21 @@ export const notes = sqliteTable("notes", {
     .default(sql`(unixepoch())`),
 });
 
+/**
+ * The Yjs document of a note that syncs as a document. Its title, icon and text
+ * are also in `notes`, for the lists and the search.
+ */
+export const noteDocs = sqliteTable("note_doc", {
+  noteId: text("note_id")
+    .primaryKey()
+    .references(() => notes.id, { onDelete: "cascade" }),
+  docId: text("doc_id").notNull(),
+  /** The set of blocks that the document uses. */
+  format: integer("format").notNull(),
+  /** The full Yjs state. Last: SQLite reads it to get a column after it. */
+  state: blob("state", { mode: "buffer" }).notNull(),
+});
+
 // Yjs updates table for persistence
 export const yjsUpdates = sqliteTable(
   "yjs_updates",
@@ -636,6 +651,7 @@ export type AppSettings = typeof appSettings.$inferSelect;
 export type NewAppSettings = typeof appSettings.$inferInsert;
 export type Note = typeof notes.$inferSelect;
 export type NewNote = typeof notes.$inferInsert;
+export type NoteDoc = typeof noteDocs.$inferSelect;
 export type YjsUpdate = typeof yjsUpdates.$inferSelect;
 export type NewYjsUpdate = typeof yjsUpdates.$inferInsert;
 export type Skill = typeof skills.$inferSelect;

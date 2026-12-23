@@ -3,10 +3,11 @@ import { getUserDataAccountId } from "./user-data-account";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "./index";
 import { notes, yjsUpdates, syncItemState } from "./schema";
-import { noteDocToMarkdown } from "@amical/note-doc";
+import { noteDocToMarkdown, updateNoteDoc } from "@amical/note-doc";
 import { convertLegacyNote } from "../notes/legacy";
 import {
   dropMarkdownDoc,
+  isMarkdownDoc,
   markdownDocOf,
   mergeMarkdownDoc,
 } from "../notes/markdown-docs";
@@ -17,6 +18,11 @@ import {
   preserveNoteConflict,
   findNoteSyncState,
 } from "./settings-sync/notes";
+import {
+  editNoteDoc,
+  findNoteDoc,
+  isReadOnlyDoc,
+} from "./settings-sync/note-docs";
 import type {
   NoteBody,
   NoteDocState,
@@ -93,15 +99,19 @@ export function loadNoteBody(noteId: string): NoteBody {
   const note = db.select().from(notes).where(eq(notes.id, noteId)).get();
   if (!note) return { status: "deleted", noteId };
   if (note.contentFormat === "markdown-v1") {
-    if (note.accountId && !findNoteSyncState(db, note)) {
+    const doc = findNoteDoc(db, noteId);
+    if (!doc && note.accountId && !findNoteSyncState(db, note)) {
       db.transaction((tx) => recordNoteMutation(tx, note));
     }
-    const { docId, state } = markdownDocOf(noteId, note.content ?? "");
+    const isReadOnly = isReadOnlyDoc(doc);
+    const { docId, state } =
+      doc && !isReadOnly ? doc : markdownDocOf(noteId, note.content ?? "");
     return {
       status: "ready",
       noteId,
       docId,
-      state,
+      state: new Uint8Array(state),
+      isReadOnly,
       origin: {
         accountId: note.accountId,
         title: note.title,
@@ -181,6 +191,21 @@ export function saveNoteBody(
     }
     if (note.contentFormat !== "markdown-v1")
       throw new Error("This note needs recovery before editing");
+    const noteDoc = findNoteDoc(tx, noteId);
+    if (noteDoc) {
+      if (isReadOnlyDoc(noteDoc)) return { status: "saved" };
+      if (edited.docId === noteDoc.docId) {
+        editNoteDoc(tx, note, noteDoc, edited.state);
+      } else if (isMarkdownDoc(noteId, note.content, edited.docId)) {
+        // The note got its document while the editor had an unsaved edit.
+        const markdown = noteDocToMarkdown(edited.state);
+        const state = updateNoteDoc(noteDoc.state, markdown, {});
+        editNoteDoc(tx, note, noteDoc, state);
+      }
+      // Another document or text replaced the one of the editor, so its edit is
+      // dropped.
+      return { status: "saved" };
+    }
     const content = note.content ?? "";
     const doc = mergeMarkdownDoc(noteId, content, edited);
     if (doc.content !== content) {

@@ -684,7 +684,7 @@ describe("SettingsSyncService", () => {
     service = null;
 
     expect(await testDb.db.select().from(syncClientState)).toHaveLength(1);
-    expect(await testDb.db.select().from(syncCollectionState)).toHaveLength(3);
+    expect(await testDb.db.select().from(syncCollectionState)).toHaveLength(4);
   });
 
   it("can initialize the same service again after clean shutdown", async () => {
@@ -2077,7 +2077,7 @@ describe("SettingsSyncService", () => {
     await auth.expireForTest();
     expect(pullState.interrupted).toBe(true);
     expect(await testDb.db.select().from(syncClientState)).toHaveLength(1);
-    expect(await testDb.db.select().from(syncCollectionState)).toHaveLength(3);
+    expect(await testDb.db.select().from(syncCollectionState)).toHaveLength(4);
     expect(await testDb.db.select().from(syncItemState)).toEqual([]);
     expect(await testDb.db.select().from(syncOutbox)).toEqual([]);
     expect(await testDb.db.select().from(vocabulary)).toEqual([
@@ -2173,7 +2173,7 @@ describe("SettingsSyncService", () => {
       expect.objectContaining({ word: "Personal", scopeType: "user" }),
       expect.objectContaining({ word: "Organization", scopeType: "org" }),
     ]);
-    expect(await testDb.db.select().from(syncCollectionState)).toHaveLength(5);
+    expect(await testDb.db.select().from(syncCollectionState)).toHaveLength(6);
     expect(await testDb.db.select().from(syncScopeState)).toHaveLength(2);
   });
 
@@ -2209,7 +2209,7 @@ describe("SettingsSyncService", () => {
     await auth.expireForTest();
     expect(bootstrapState.interrupted).toBe(true);
     expect(await testDb.db.select().from(syncClientState)).toHaveLength(1);
-    expect(await testDb.db.select().from(syncCollectionState)).toHaveLength(3);
+    expect(await testDb.db.select().from(syncCollectionState)).toHaveLength(4);
     expect(await testDb.db.select().from(syncItemState)).toHaveLength(1);
     expect(await testDb.db.select().from(syncOutbox)).toHaveLength(1);
     expect(await testDb.db.select().from(vocabulary)).toEqual([

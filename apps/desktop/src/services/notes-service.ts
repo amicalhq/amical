@@ -52,8 +52,7 @@ export interface NoteUpdateOptions {
   icon?: string | null;
 }
 
-// The server has no version of a draft.
-type NoteDraft = Note & { remoteVersion: null };
+type NoteDraft = NonNullable<Awaited<ReturnType<typeof getNoteById>>>;
 
 class NotesService {
   private static instance: NotesService;
@@ -127,7 +126,7 @@ class NotesService {
     }
     const note = createNote(changed);
     this.drafts.delete(id);
-    return { ...note, remoteVersion: null };
+    return { ...note, remoteVersion: null, isReadOnly: false };
   }
 
   private notifyBodyChange(change: NoteBodyChange) {
@@ -159,6 +158,7 @@ class NotesService {
       createdAt: now,
       updatedAt: now,
       remoteVersion: null,
+      isReadOnly: false,
     };
     this.drafts.set(draft.id, draft);
     const note = this.changeDraft(draft.id, {})!;

@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, Option } from "effect";
+import { Cause, Effect, Option } from "effect";
 
 import {
   adoptVisibleRows,
@@ -11,6 +11,7 @@ import {
   hasUnsyncedRows,
   reconcileSyncScopes,
   removeOrganizationSyncScope,
+  setActiveCollections,
   toPushMutation,
   type CapturedSyncHead,
   type SyncContext,
@@ -58,6 +59,7 @@ export class SettingsSyncRunner {
         reconcileSyncScopes(context.accountId, capabilities.scopes),
       );
       if (!reconciled) return { rebootstrap: false };
+      setActiveCollections(capabilities.collections);
       if (reconciled.organizationChanged || reconciled.capabilityChanged) {
         this.notifyRenderers();
       }
@@ -167,44 +169,26 @@ export class SettingsSyncRunner {
     capabilities: SyncBootstrap,
   ): Effect.Effect<void, SettingsSyncAttemptError> {
     return Effect.gen({ self: this }, function* () {
-      const changed: SyncItemRef[] = [];
-      const pullPage = (): Effect.Effect<void, SettingsSyncAttemptError> =>
-        this.db(() => getPullCursors(context, capabilities.collections)).pipe(
-          Effect.flatMap((cursors) => {
-            if (cursors === null) return Effect.void;
-            return this.client
-              .pull(
-                context.scopeType,
-                context.scopeId,
-                cursors,
-                capabilities.pullLimit,
-                capabilities.itemLimits,
-              )
-              .pipe(
-                Effect.flatMap((page) =>
-                  this.db(() => applyPullPages(context, page.collections)).pipe(
-                    Effect.flatMap((pageChanges) => {
-                      if (!pageChanges) return Effect.void;
-                      changed.push(...pageChanges);
-                      const hasMore = page.collections.some(
-                        (collection) => collection.hasMore,
-                      );
-                      return hasMore ? pullPage() : Effect.void;
-                    }),
-                  ),
-                ),
-              );
-          }),
+      while (true) {
+        const cursors = yield* this.db(() =>
+          getPullCursors(context, capabilities.collections),
         );
-
-      yield* pullPage().pipe(
-        Effect.onExit((exit) =>
-          Effect.sync(() => {
-            if (changed.length > 0 && !Exit.hasInterrupts(exit))
-              this.notifyRenderers(changed);
-          }),
-        ),
-      );
+        if (cursors === null) return;
+        const { collections } = yield* this.client.pull(
+          context.scopeType,
+          context.scopeId,
+          cursors,
+          capabilities.pullLimit,
+          capabilities.itemLimits,
+        );
+        const changed = yield* this.db(() =>
+          applyPullPages(context, collections),
+        );
+        if (!changed) return;
+        // Before the next page: an open editor can have old text.
+        if (changed.length > 0) this.notifyRenderers(changed);
+        if (!collections.some(({ hasMore }) => hasMore)) return;
+      }
     });
   }
 

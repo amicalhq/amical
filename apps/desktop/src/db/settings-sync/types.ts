@@ -12,9 +12,11 @@ export type CanonicalSyncItem = Extract<
   SyncCanonicalItem,
   { collection: SyncCollection }
 >;
+type PushOk = Extract<SyncPushResult, { status: "ok" }>;
 type PushConflict = Extract<SyncPushResult, { status: "conflict" }>;
 export type PushSyncResult =
-  | Exclude<SyncPushResult, PushConflict>
+  | Exclude<SyncPushResult, PushOk | PushConflict>
+  | (Omit<PushOk, "canonical"> & { canonical?: CanonicalSyncItem })
   | (Omit<PushConflict, "canonical" | "conflictingItem"> & {
       canonical: CanonicalSyncItem | null;
     });
@@ -105,6 +107,20 @@ export interface SyncCollectionAdapter<
     database: SyncDatabase,
     accountId: string,
   ): { syncId: string; payload: SentPayload<Collection> }[];
+
+  /**
+   * Needed for a collection of Yjs documents. Returns the id of the document. The
+   * server merges the edits of one document, and never two documents.
+   */
+  docIdOf?(
+    payload: SentPayload<Collection> | ReceivedPayload<Collection>,
+  ): string;
+
+  /**
+   * An older collection with the same items. An item syncs there until the app has
+   * it in this one, and never goes back.
+   */
+  replaces?: SyncCollection;
 
   /** Gives rows from before the sign-in to this account. */
   claimRows?(database: SyncDatabase, accountId: string): void;

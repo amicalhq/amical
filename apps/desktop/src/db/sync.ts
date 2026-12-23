@@ -1,4 +1,7 @@
-export { registerLocalSyncMutationHandler } from "./settings-sync/active-state";
+export {
+  registerLocalSyncMutationHandler,
+  setActiveCollections,
+} from "./settings-sync/active-state";
 export {
   snippetSyncPayload,
   vocabularySyncPayload,

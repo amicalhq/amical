@@ -11,7 +11,12 @@ import { activeUserIdentity } from "./active-state";
 import { getUserDataAccountId } from "../user-data-account";
 import { enqueueLocalMutation } from "./mutations";
 import { itemWhere } from "./query";
-import type { SyncCollectionAdapter, SyncContext, SyncDatabase } from "./types";
+import type {
+  ReceivedPayload,
+  SyncCollectionAdapter,
+  SyncContext,
+  SyncDatabase,
+} from "./types";
 
 export function visibleNotesWhere() {
   const accountId = activeUserIdentity()?.scopeId ?? getUserDataAccountId();
@@ -126,34 +131,43 @@ const REJECTION_MESSAGES = {
 const isNote = (accountId: string, syncId: string) =>
   and(eq(notes.accountId, accountId), eq(notes.id, syncId));
 
+/** Saves a note as the server has it. Null deletes the note. */
+export function writeNote(
+  database: SyncDatabase,
+  accountId: string,
+  id: string,
+  payload: ReceivedPayload<"note" | "note_v2"> | null,
+): void {
+  const where = isNote(accountId, id);
+  if (payload === null) {
+    database.delete(notes).where(where).run();
+    return;
+  }
+  const values = {
+    title: payload.title,
+    icon: payload.icon,
+    content: payload.body.content,
+    contentFormat: "markdown-v1",
+    createdAt: new Date(payload.createdAtMs),
+    updatedAt: new Date(payload.updatedAtMs),
+    syncError: null,
+  };
+  const updated = database
+    .update(notes)
+    .set(values)
+    .where(where)
+    .returning({ id: notes.id })
+    .get();
+  if (!updated)
+    database
+      .insert(notes)
+      .values({ ...values, accountId, id })
+      .run();
+}
+
 export const noteAdapter: SyncCollectionAdapter<"note"> = {
-  write(database, fence, syncId, payload) {
-    const where = isNote(fence.scopeId, syncId);
-    if (payload === null) {
-      database.delete(notes).where(where).run();
-      return;
-    }
-    const values = {
-      title: payload.title,
-      icon: payload.icon,
-      content: payload.body.content,
-      contentFormat: "markdown-v1",
-      createdAt: new Date(payload.createdAtMs),
-      updatedAt: new Date(payload.updatedAtMs),
-      syncError: null,
-    };
-    const updated = database
-      .update(notes)
-      .set(values)
-      .where(where)
-      .returning({ id: notes.id })
-      .get();
-    if (!updated)
-      database
-        .insert(notes)
-        .values({ ...values, accountId: fence.scopeId, id: syncId })
-        .run();
-  },
+  write: (database, fence, syncId, payload) =>
+    writeNote(database, fence.scopeId, syncId, payload),
 
   claimRows(database, accountId) {
     database
@@ -177,7 +191,7 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
             and(
               eq(syncItemState.scopeType, "user"),
               eq(syncItemState.scopeId, accountId),
-              eq(syncItemState.collection, "note"),
+              inArray(syncItemState.collection, ["note", "note_v2"]),
             ),
           ),
       );

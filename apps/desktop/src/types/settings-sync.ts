@@ -65,7 +65,7 @@ export interface LargeItemLimits {
 
 /**
  * Limits of a collection with large items, or undefined for the others. The
- * server can advertise lower ones.
+ * numbers of the server count: it can raise or lower them.
  */
 export function largeItemLimits(
   collection: SyncCollection,
@@ -73,21 +73,12 @@ export function largeItemLimits(
 ): LargeItemLimits | undefined {
   const { maxItemBytes } = SYNC_COLLECTION_DEFINITIONS[collection];
   if (maxItemBytes === undefined) return undefined;
-  const limits = syncCollectionLimits(collection);
-  return {
-    maxPayloadBytes: Math.min(
-      maxItemBytes,
-      advertised?.maxPayloadBytes ?? maxItemBytes,
-    ),
-    maxPushBatch: Math.min(
-      limits.maxPushBatch,
-      advertised?.maxPushBatch ?? limits.maxPushBatch,
-    ),
-    maxPullLimit: Math.min(
-      limits.maxPullLimit,
-      advertised?.maxPullLimit ?? limits.maxPullLimit,
-    ),
-  };
+  return (
+    advertised ?? {
+      maxPayloadBytes: maxItemBytes,
+      ...syncCollectionLimits(collection),
+    }
+  );
 }
 
 // The contract's request schemas fix the current server limits. The server

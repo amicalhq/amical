@@ -1037,6 +1037,7 @@
         "details": "Detalles de recuperación",
         "deletedNote": "Esta nota se eliminó o no está disponible en esta cuenta.",
         "recovered": "Esta nota se eliminó en otro dispositivo. Tus cambios se guardaron como una copia en conflicto en tus notas.",
+        "readOnly": "Una versión más reciente de Amical cambió esta nota. Actualiza la app para editarla.",
         "error": "No se pudieron guardar los cambios. Mantén esta ventana abierta e intenta editar de nuevo."
       },
       "cloud": {

@@ -159,6 +159,16 @@ describe("note editor", () => {
     await waitFor(() => expect(markdown()).toBe("from sync again\n"));
   });
 
+  it("shows a note with unknown blocks, but nobody can edit it", async () => {
+    store("From a newer app\n");
+    body.isReadOnly = true;
+    const view = render(createElement(NoteEditor, { noteId }));
+    const alert = await view.findByRole("alert");
+    expect(alert.textContent).toBe("settings.notes.recovery.readOnly");
+    expect(view.container.querySelector('[contenteditable="true"]')).toBeNull();
+    expect(view.container.textContent).toContain("From a newer app");
+  });
+
   it("merges an edit of another window without a save", async () => {
     store("one\n");
     const { element, editor } = await openEditor();

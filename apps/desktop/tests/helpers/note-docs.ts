@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { createNoteDoc, noteDocToMarkdown } from "@amical/note-doc";
+import {
+  createNoteDoc,
+  noteDocToMarkdown,
+  updateNoteDoc,
+} from "@amical/note-doc";
 import * as Y from "yjs";
 import type { NoteBody, NoteDocState } from "@/notes/types";
 
@@ -8,30 +12,16 @@ export const docOf = (markdown: string): NoteDocState => ({
   state: createNoteDoc(markdown),
 });
 
-/** Replaces all text of an open document, as a user does in an editor. */
+/** Replaces the text of an open document. */
 export function retypeDoc(doc: Y.Doc, markdown: string): void {
-  const typed = new Y.Doc();
-  Y.applyUpdate(typed, createNoteDoc(markdown));
-  const blocks = typed.getXmlFragment("default").toArray();
-  doc.transact(() => {
-    const content = doc.getXmlFragment("default");
-    content.delete(0, content.length);
-    content.insert(
-      0,
-      blocks.map((block) => block.clone() as Y.XmlElement),
-    );
-  });
+  const state = Y.encodeStateAsUpdate(doc);
+  Y.applyUpdate(doc, updateNoteDoc(state, markdown, {}));
 }
 
-export function retype(
+export const retype = (
   { docId, state }: NoteDocState,
   markdown: string,
-): NoteDocState {
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, state);
-  retypeDoc(doc, markdown);
-  return { docId, state: Y.encodeStateAsUpdate(doc) };
-}
+): NoteDocState => ({ docId, state: updateNoteDoc(state, markdown, {}) });
 
 export function paragraphOf(text: string): Y.XmlElement {
   const paragraph = new Y.XmlElement("paragraph");

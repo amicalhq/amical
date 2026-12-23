@@ -94,12 +94,13 @@ function OpenNote({
     };
   }, [provider, onSyncStatusChange]);
 
+  const message = issue ?? (provider.isReadOnly ? "readOnly" : null);
   return (
     <div className="flex flex-col" ref={container}>
-      {issue && (
+      {message && (
         <div role="alert" className="p-4 text-sm">
           {t(
-            `settings.notes.recovery.${issue === "deleted" ? "deletedNote" : issue}`,
+            `settings.notes.recovery.${message === "deleted" ? "deletedNote" : message}`,
           )}
         </div>
       )}

@@ -107,7 +107,7 @@ describe("SettingsSyncClient", () => {
           },
         ],
         capabilities: {
-          collections: ["vocabulary", "snippet", "note", "future"],
+          collections: ["vocabulary", "snippet", "note", "note_v2", "future"],
           maxPushBatch: 100,
           maxPushBytes: 524288,
           defaultPullLimit: 200,
@@ -120,12 +120,29 @@ describe("SettingsSyncClient", () => {
             maxPushBatch: 2,
             maxPullLimit: 10,
           },
+          // The server can raise a limit after this version of the app.
+          note_v2: {
+            format: 1,
+            maxPayloadBytes: 1048576,
+            maxPushBatch: 4,
+            maxPullLimit: 40,
+          },
         },
       }),
     });
     const capabilities = await runClient(client.bootstrap("user-1"));
-    expect(capabilities.collections).toEqual(["vocabulary", "snippet", "note"]);
-    expect(capabilities.itemLimits?.note).toEqual({
+    expect(capabilities.collections).toEqual([
+      "vocabulary",
+      "snippet",
+      "note",
+      "note_v2",
+    ]);
+    expect(capabilities.itemLimits?.note_v2).toMatchObject({
+      maxPayloadBytes: 1048576,
+      maxPushBatch: 4,
+      maxPullLimit: 40,
+    });
+    expect(capabilities.itemLimits?.note).toMatchObject({
       maxPayloadBytes: 65536,
       maxPushBatch: 2,
       maxPullLimit: 10,

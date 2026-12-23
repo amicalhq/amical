@@ -71,6 +71,7 @@ export type NotePageUIProps = {
   noteEmoji: string | null;
   isLoading: boolean;
   isSyncing: boolean;
+  isReadOnly?: boolean;
   lastEditDate: Date;
   onTitleChange: (value: string) => void;
   onDelete: () => void;
@@ -122,6 +123,7 @@ export default function Note({
   noteEmoji,
   isLoading,
   isSyncing,
+  isReadOnly,
   lastEditDate,
   onTitleChange,
   onDelete,
@@ -245,6 +247,7 @@ export default function Note({
                   variant="ghost"
                   size="sm"
                   className="h-12 w-12 p-0 hover:bg-muted/50"
+                  disabled={isReadOnly}
                 >
                   {noteEmoji ? (
                     <span className="text-2xl">{noteEmoji}</span>
@@ -283,6 +286,7 @@ export default function Note({
             <Input
               value={noteTitle}
               onChange={(e) => onTitleChange(e.target.value)}
+              readOnly={isReadOnly}
               className="!text-4xl font-semibold !border-0 !shadow-none px-4 py-2 focus-visible:!ring-0 focus-visible:!border-0 placeholder:text-muted-foreground flex-1"
               style={{ backgroundColor: "transparent" }}
               placeholder={

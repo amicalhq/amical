@@ -258,6 +258,14 @@ export class SettingsSyncClient {
                 "Push response result identity does not match request",
               );
             }
+            if (result.status === "error") return result;
+
+            const canonical = result.canonical
+              ? parseCanonicalItem(result.canonical, mutation.collection)
+              : null;
+            if (canonical && canonical.syncId !== result.syncId) {
+              throw new Error("Canonical identity does not match result");
+            }
             if (result.status === "ok") {
               if (
                 mutation.expectedSyncVersion !== null &&
@@ -269,17 +277,7 @@ export class SettingsSyncClient {
                   "Push success returned an invalid sync version",
                 );
               }
-              return result;
-            }
-            if (result.status === "error") return result;
-
-            const canonical = result.canonical
-              ? parseCanonicalItem(result.canonical, mutation.collection)
-              : null;
-            if (canonical && canonical.syncId !== result.syncId) {
-              throw new Error(
-                "Conflict canonical identity does not match result",
-              );
+              return { ...result, canonical: canonical ?? undefined };
             }
             if (
               result.reason === "version_conflict" &&

@@ -1,12 +1,18 @@
 # Desktop note bodies
 
 `notes.content` always has the text of a note as UTF-8 Markdown when
-`content_format` is `markdown-v1`. The list, the search and older versions of the
-app read it. `updated_at` changes for body, title, or icon edits.
+`content_format` is `markdown-v1`. The list and the search read it. `updated_at`
+changes for body, title, or icon edits.
 
 The editor (TipTap) works on a Yjs document, so that edits from two windows merge.
-The main process makes this document from the Markdown and has it only in memory
-(`markdown-docs.ts`). A save writes Markdown.
+There are two kinds of notes:
+
+- A note that syncs as a document has it in the table `note_doc`. The document
+  also has the title and the icon. `notes` has a copy of the text, the title and
+  the icon, and each edit writes both.
+- Any other note is only Markdown: one without an account, or one that the server
+  did not make a document of yet. The main process makes a document from the
+  Markdown and has it only in memory (`markdown-docs.ts`). A save writes Markdown.
 
 `packages/note-doc` converts between Markdown and documents. The cloud service
 uses the same code, so both make the same text from the same document.
@@ -105,17 +111,47 @@ The main notes page and the notes widget use the same `NoteEditor`. A
 
 Each document has an id. Two documents with different ids are never merged,
 because the same text would be there two times. When a note gets another document,
-for example after a download, an editor that still has the old one saves its last
-edits as Markdown. If the text is different, one of them becomes a conflict copy.
+an editor that still has the old one saves its last edits and opens the new one:
 
-No save makes a deleted note again. An editor with unsaved text after a delete
-from another device keeps the text in a new note.
+- The note was Markdown and got its document: the edits go into the document as
+  Markdown. If the document has other text than the note had, they are dropped.
+- The note is still Markdown, and a download changed it: if the text is different,
+  the text of the download becomes a conflict copy.
+- The server replaced the document of the note: the edits are dropped.
+
+No save makes a deleted note again. For a Markdown note, an editor with unsaved
+text after a delete from another device keeps the text in a new note.
 
 ## Cloud sync
 
-Notes use the `note` collection through the existing authenticated sync service.
-The rules for all collections are in
+Notes use two collections of the existing authenticated sync service. The rules
+for all collections, and for all documents, are in
 [`src/db/settings-sync/README.md`](../db/settings-sync/README.md).
+
+### Documents (`note_v2`)
+
+The app sends the full document of a note, and the server merges it with the edits
+of other devices. So there are no conflict copies.
+
+- When the server lists `note_v2`, a new note of an account is a document from the
+  start. The server makes the document of a note that it has as Markdown, and a
+  download brings it. The app never makes a document from an old note, because two
+  devices would make two different ones.
+- This goes one way, for each note. A note with a document never syncs as `note`
+  again, also if the server does not list `note_v2` any more. Its changes wait then.
+- While the server lists `note_v2`, the app does not download `note`: a `note_v2`
+  item also has the Markdown.
+- A Markdown note with a waiting edit does not take a document. The edit goes to
+  the server first, as `note`. The next change of the note brings the document.
+- A delete always wins, also over an edit that another device did not send yet.
+- If the document has a `format` that is newer than this version of the app, the
+  note shows its Markdown and is read-only.
+
+### Markdown (`note`)
+
+This is for notes without a document. The ids, accounts, logout and save delays
+below are the same for all notes.
+
 Bootstrap must advertise `note`; older servers continue to sync vocabulary and
 snippets. Organization requests never include notes. Bodies use `markdown-v1`
 and map to the version-1 Markdown payload defined by `NotePayloadSchema` in

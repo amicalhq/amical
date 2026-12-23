@@ -1,6 +1,7 @@
 import type { SYNC_COLLECTION_DEFINITIONS } from "@amical/api-contracts/apps/v1";
 import type { SyncCollection } from "../schema";
 import { snippetAdapter, vocabularyAdapter } from "./vocabulary-and-snippets";
+import { noteDocAdapter } from "./note-docs";
 import { noteAdapter } from "./notes";
 import type { SyncCollectionAdapter } from "./types";
 
@@ -15,6 +16,7 @@ const adapters: { [Collection in SyncCollection]: AdapterOf<Collection> } = {
   vocabulary: vocabularyAdapter,
   snippet: snippetAdapter,
   note: noteAdapter,
+  note_v2: noteDocAdapter,
 };
 
 // The engine gives each adapter only payloads of its own collection.

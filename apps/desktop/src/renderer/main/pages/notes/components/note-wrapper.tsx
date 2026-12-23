@@ -201,6 +201,7 @@ export default function NotePage({
       noteEmoji={noteIcon}
       isLoading={isLoading}
       isSyncing={isSyncing}
+      isReadOnly={note?.isReadOnly}
       lastEditDate={lastEditDate}
       onTitleChange={handleTitleChange}
       onDelete={handleDelete}

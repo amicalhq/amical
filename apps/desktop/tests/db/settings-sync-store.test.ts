@@ -105,7 +105,7 @@ describe("settings sync durable store", () => {
     expect(await getPullCursors(fence, undefined, database)).toEqual([
       { collection: "vocabulary", cursor: 4 },
       { collection: "snippet", cursor: 7 },
-      { collection: "note", cursor: 0 },
+      { collection: "note_v2", cursor: 0 },
     ]);
   });
 

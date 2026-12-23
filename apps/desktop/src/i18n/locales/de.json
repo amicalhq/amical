@@ -1037,6 +1037,7 @@
         "details": "Details zur Wiederherstellung",
         "deletedNote": "Diese Notiz wurde gelöscht oder ist in diesem Konto nicht verfügbar.",
         "recovered": "Diese Notiz wurde auf einem anderen Gerät gelöscht. Deine Änderungen wurden als Konfliktkopie in deinen Notizen gespeichert.",
+        "readOnly": "Eine neuere Version von Amical hat diese Notiz geändert. Aktualisiere die App, um sie zu bearbeiten.",
         "error": "Änderungen konnten nicht gespeichert werden. Lass dieses Fenster geöffnet und versuche erneut, die Notiz zu bearbeiten."
       },
       "cloud": {

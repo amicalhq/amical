@@ -25,7 +25,10 @@ export function orderByKey(
   ready: readonly SyncOutbox[],
 ): { pending: SyncOutbox; withPrevious: boolean }[] {
   const owners = new Map<string, Set<SyncOutbox>>();
-  const keyOf = (pending: SyncOutbox, payload: WaitingChange["accepted"]) => {
+  const keyOf = (
+    pending: SyncOutbox,
+    payload: WaitingChange["accepted"] | SyncOutbox["headPayload"],
+  ) => {
     const key = syncKeyOf(pending.collection, payload);
     return key === null ? null : `${pending.collection}:${key}`;
   };

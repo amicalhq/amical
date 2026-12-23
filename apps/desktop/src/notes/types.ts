@@ -16,6 +16,8 @@ export type NoteBody =
   | ({
       status: "ready";
       noteId: string;
+      /** The note has blocks that this app version does not know. */
+      isReadOnly?: boolean;
       origin?: NoteSaveOrigin;
     } & NoteDocState)
   | {

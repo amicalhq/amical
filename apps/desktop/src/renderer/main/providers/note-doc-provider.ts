@@ -108,8 +108,12 @@ export class NoteDocProvider {
     this.finishComposition();
   }
 
+  get isReadOnly() {
+    return !!this.body.isReadOnly;
+  }
+
   get isEditable() {
-    return !this.isGone;
+    return !this.isReadOnly && !this.isGone;
   }
 
   private get isGone() {

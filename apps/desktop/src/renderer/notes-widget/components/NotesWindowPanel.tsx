@@ -218,6 +218,7 @@ export function NotesWindowPanel({
             <Input
               value={noteTitle}
               onChange={(event) => handleTitleChange(event.target.value)}
+              readOnly={currentNoteQuery.data?.isReadOnly}
               className="h-8 text-sm font-medium border-0 px-0 bg-transparent dark:bg-transparent rounded-none shadow-none focus-visible:ring-0 focus-visible:border-0"
               placeholder={titlePlaceholder}
               style={

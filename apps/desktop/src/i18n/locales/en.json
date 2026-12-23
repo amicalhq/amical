@@ -1034,6 +1034,7 @@
         "details": "Recovery details",
         "deletedNote": "This note was deleted or is not available in this account.",
         "recovered": "This note was deleted on another device. Your changes were saved as a conflict copy in your notes.",
+        "readOnly": "A newer version of Amical changed this note. Update the app to edit it.",
         "error": "Changes could not be saved. Keep this window open and try editing again."
       },
       "cloud": {

@@ -30,6 +30,7 @@ import {
   acceptHead,
   applyCanonicalAbsence,
   applyCanonicalItem,
+  applyDocument,
   blockPending,
   findPendingHead,
   hasNewerEdit,
@@ -296,6 +297,9 @@ export async function applyPushResults(
 
       if (result.status === "ok") {
         acceptHead(tx, fence, pending, result.syncVersion);
+        // The server merged the edit into a document that has more.
+        if (result.canonical && applyDocument(tx, fence, result.canonical))
+          changed.push(head);
         continue;
       }
       if (result.status === "error") {
