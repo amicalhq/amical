@@ -17,6 +17,7 @@ import {
   vocabulary,
 } from "./schema";
 import { deleteCloudNoteRecordings } from "./note-recordings";
+import { deleteAllNoteViews } from "./note-view-rows";
 import { hasUnsyncedRows } from "./settings-sync/outbox";
 import { getUserDataAccountId } from "./user-data-account";
 
@@ -75,6 +76,7 @@ export function clearUserData() {
     tx.delete(snippets).run();
     tx.delete(notes).run();
     deleteCloudNoteRecordings(tx);
+    deleteAllNoteViews(tx);
     tx.delete(syncOutbox).run();
     tx.delete(syncItemState).run();
     tx.delete(syncCollectionState).run();

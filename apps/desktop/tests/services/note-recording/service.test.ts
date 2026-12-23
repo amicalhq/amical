@@ -472,7 +472,7 @@ describe("note recording service", () => {
     expectServerHas(recordingId, readTracks(recordingId));
   });
 
-  it("NOTE_DELETED while recording: capture ends and the files are deleted", async () => {
+  it("NOTE_DELETED while recording: capture ends and the recording is deleted", async () => {
     const { server } = harness;
     const service = makeService();
     service.setUser(ALICE);
@@ -481,7 +481,7 @@ describe("note recording service", () => {
     await until(() => server.recording(recordingId) !== undefined, "open");
     server.lastStream.fail(grpcStatus.FAILED_PRECONDITION, "NOTE_DELETED");
     await until(() => !fs.existsSync(dir(recordingId)), "deleted files");
-    await until(() => row(recordingId)?.audioState === "deleted", "row");
+    await until(() => row(recordingId) === undefined, "deleted row");
     expect(capture.last.closed).toBe(true);
     expect(service.status().capture).toBeNull();
     await sleep(200);

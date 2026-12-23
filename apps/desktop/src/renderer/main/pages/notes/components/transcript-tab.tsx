@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { api, trpcClient } from "@/trpc/react";
 import type { NoteTranscriptSegment } from "@/db/schema";
+import { clockMs } from "@/services/meeting-notes/recording-clock";
 import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
 
 type Recording = MeetingNoteState["recordings"][number];
@@ -111,18 +112,6 @@ function RecordingTranscript({ item }: { item: Recording }) {
       })}
     </section>
   );
-}
-
-/** The time of day of a place on the recording timeline. */
-function clockMs(
-  { startedAtMs, pauses }: Recording["recording"],
-  positionMs: number,
-): number {
-  // A pause is not on the timeline, so what comes after it was later.
-  const pausedMs = pauses
-    .filter(({ atMs }) => atMs <= positionMs)
-    .reduce((sum, pause) => sum + pause.pausedMs, 0);
-  return startedAtMs + positionMs + pausedMs;
 }
 
 /** Where the transcript of a local recording is, when that needs a line. */

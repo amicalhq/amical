@@ -45,7 +45,7 @@ const base64 = (state: Uint8Array) => Buffer.from(state).toString("base64");
 
 /** The notes of one account in the cloud, by the rules of the sync contract. */
 export class DocServer {
-  /** Whether the server lists `note_v2`. */
+  /** Whether the server lists `note_v2` and `note_view`. It never has a view. */
   hasDocs = true;
   maxPayloadBytes = SYNC_COLLECTION_DEFINITIONS.note_v2.maxItemBytes!;
   readonly notes = new Map<string, StoredNote>();
@@ -213,8 +213,7 @@ export class DocServer {
       capabilities: {
         collections: [
           "note",
-          "note_view",
-          ...(this.hasDocs ? ["note_v2"] : []),
+          ...(this.hasDocs ? ["note_v2", "note_view"] : []),
         ],
         ...SYNC_LIMITS,
         oneScopePerPush: true,
@@ -233,7 +232,7 @@ export class DocServer {
 
   private pull({ searchParams }: URL) {
     const requests = JSON.parse(searchParams.get("collections")!) as {
-      collection: "note" | "note_v2";
+      collection: "note" | "note_v2" | "note_view";
       cursor: number;
       limit: number;
     }[];
@@ -241,6 +240,8 @@ export class DocServer {
       scopeType: searchParams.get("scopeType"),
       scopeId: searchParams.get("scopeId"),
       collections: requests.map(({ collection, cursor, limit }) => {
+        if (collection === "note_view")
+          return { collection, items: [], cursor, hasMore: false };
         const newer = [...this.notes]
           .filter(([, { syncVersion }]) => syncVersion > cursor)
           .sort(([, a], [, b]) => a.syncVersion - b.syncVersion);

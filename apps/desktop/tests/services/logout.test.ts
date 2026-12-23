@@ -3,6 +3,7 @@ import { app, BrowserWindow } from "electron";
 import { EventEmitter } from "node:events";
 import { Effect } from "effect";
 import { sql } from "drizzle-orm";
+import { viewTextColumns } from "../helpers/note-docs";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
 import { AuthService } from "../../src/services/auth-service";
@@ -351,6 +352,43 @@ describe("logout sync and restart", () => {
         .from(schema.noteTranscriptSegments)
         .all(),
     ).toEqual([{ text: "kept" }]);
+  });
+
+  it("warns before a summary that only this device has is deleted, and deletes it with its runs", async () => {
+    expect(getLogoutStatus()).toEqual({ hasPendingChanges: false });
+    testDb.db
+      .insert(schema.noteViews)
+      .values({
+        id: "nt_meeting.summary",
+        accountId: "alice",
+        noteId: "nt_meeting",
+        language: "auto",
+        ...viewTextColumns("Summary\n"),
+        createdAt: 1,
+        revision: 1,
+      })
+      .run();
+    testDb.db
+      .insert(schema.noteGenerations)
+      .values({
+        id: "gen_1",
+        noteId: "nt_meeting",
+        viewId: "nt_meeting.summary",
+        accountId: "alice",
+        producer: "local",
+        trigger: "auto",
+        language: "auto",
+        inputs: { transcripts: [] },
+        state: "done",
+        createdAtMs: 1,
+      })
+      .run();
+    expect(getLogoutStatus()).toEqual({ hasPendingChanges: true });
+
+    await logoutAndClearUserData(services);
+
+    expect(testDb.db.select().from(schema.noteViews).all()).toEqual([]);
+    expect(testDb.db.select().from(schema.noteGenerations).all()).toEqual([]);
   });
 
   it("allows logout to quit even when editors try to prevent unloading", async () => {

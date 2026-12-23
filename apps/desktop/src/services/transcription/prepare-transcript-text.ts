@@ -78,7 +78,7 @@ type LanguageModelDependencies = Pick<
  * default language model. When the default is Amical Cloud, this is the last
  * other default, as switching back from Amical Cloud does.
  */
-async function resolveLanguageModel(
+export async function resolveLanguageModel(
   dependencies: LanguageModelDependencies,
   formatterConfig: FormatterConfig | null,
   override?: string,
@@ -101,7 +101,10 @@ async function resolveLanguageModel(
   };
 }
 
-function localLlamaModelFor(model: Model | undefined): LocalLlamaModel | null {
+/** The file and chat format of a downloaded local model; null = not here. */
+export function localLlamaModelFor(
+  model: Model | undefined,
+): LocalLlamaModel | null {
   if (model?.providerType !== PROVIDER_TYPES.localLlama) {
     return null;
   }

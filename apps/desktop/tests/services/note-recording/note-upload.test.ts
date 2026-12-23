@@ -655,12 +655,15 @@ describe("note upload", () => {
     expect(await recording.result()).toBe("deleted");
   });
 
-  it("NOTE_ACCESS_DENIED stops and keeps the files", async () => {
+  it.each([
+    ["NOTE_ACCESS_DENIED", grpcStatus.PERMISSION_DENIED],
+    ["PARENT_NOTE_DELETED", grpcStatus.FAILED_PRECONDITION],
+  ])("%s stops and keeps the files", async (reason, code) => {
     const server = await setup();
     const recording = harness.record();
     server.openAnswers.push({
-      code: grpcStatus.PERMISSION_DENIED,
-      reason: "NOTE_ACCESS_DENIED",
+      code,
+      reason,
     });
     recording.startUpload();
     expect(await recording.result()).toBe("denied");

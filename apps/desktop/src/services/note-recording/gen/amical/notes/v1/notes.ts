@@ -37,6 +37,7 @@ const descriptor = {
                     ERROR_REASON_NOTE_ACCESS_DENIED: 1,
                     ERROR_REASON_NOTE_DELETED: 2,
                     ERROR_REASON_INVALID_REQUEST: 3,
+                    ERROR_REASON_PARENT_NOTE_DELETED: 4,
                   },
                 },
                 StreamNoteRequest: {

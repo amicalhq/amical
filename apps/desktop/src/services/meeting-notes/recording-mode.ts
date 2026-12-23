@@ -1,5 +1,5 @@
 import type { RecordingProcessing } from "../../db/note-recordings";
-import { noteOwnerAccountId } from "../../db/settings-sync/notes";
+import { noteOwnerAccountId } from "../../db/user-data-account";
 
 export interface RecordingMode {
   processing: RecordingProcessing;

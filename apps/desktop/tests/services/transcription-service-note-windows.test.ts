@@ -85,4 +85,29 @@ describe("TranscriptionService: windows of a meeting recording", () => {
     expect(await decoded).toEqual({ text: " hello", modelId: "model" });
     expect(whisper.transcribeWindow).toHaveBeenCalledWith(audio, context);
   });
+
+  it("starts a model call of a summary only when the dictation has ended", async () => {
+    service.beginStreamingSession("dictation");
+    const result = {
+      text: "summary",
+      stopReason: "stop" as const,
+      inputTokens: 10,
+      outputTokens: 2,
+    };
+    const client = {
+      modelId: "model",
+      local: true,
+      context: "small" as const,
+      countTokens: vi.fn(async () => 10),
+      generate: vi.fn(async () => result),
+    };
+    const request = { system: "rules", user: "text", maxOutputTokens: 100 };
+    const generated = service.generateForNote(client, request);
+    await settled();
+    expect(client.generate).not.toHaveBeenCalled();
+
+    await service.cancelStreamingSession("dictation");
+    expect(await generated).toBe(result);
+    expect(client.generate).toHaveBeenCalledWith(request);
+  });
 });

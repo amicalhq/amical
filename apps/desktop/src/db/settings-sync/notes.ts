@@ -1,41 +1,25 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { noteDisplayTitle } from "../../notes/title";
 import { syncPayloadError } from "../../types/settings-sync";
-import { adoptNoteRecordings } from "../note-recordings";
+import {
+  adoptNoteRecordings,
+  deleteServerRecordingsOfNote,
+} from "../note-recordings";
+import { deleteViewsOfNote } from "../note-view-rows";
 import {
   notes,
   syncItemState,
   type Note,
   type NoteSyncPayload,
 } from "../schema";
-import { activeUserIdentity } from "./active-state";
-import { getUserDataAccountId } from "../user-data-account";
-import { enqueueLocalMutation } from "./mutations";
-import { itemWhere } from "./query";
+import { enqueueLocalMutation, forgetItems } from "./mutations";
+import { acceptedSyncVersion, itemWhere } from "./query";
 import type {
   ReceivedPayload,
   SyncCollectionAdapter,
   SyncContext,
   SyncDatabase,
 } from "./types";
-
-/** The account that a new note (and its recordings) gets; null = none. */
-export function noteOwnerAccountId(): string | null {
-  return activeUserIdentity()?.scopeId ?? getUserDataAccountId();
-}
-
-/** Rows with no owner, and rows of the account that is signed in. */
-export function visibleOwnerWhere(accountColumn: AnySQLiteColumn) {
-  const accountId = noteOwnerAccountId();
-  return accountId
-    ? or(isNull(accountColumn), eq(accountColumn, accountId))!
-    : isNull(accountColumn);
-}
-
-export function visibleNotesWhere() {
-  return visibleOwnerWhere(notes.accountId);
-}
 
 export function findNoteSyncState(database: SyncDatabase, note: Note) {
   if (!note.accountId) return null;
@@ -53,6 +37,36 @@ export function findNoteSyncState(database: SyncDatabase, note: Note) {
       )
       .get() ?? null
   );
+}
+
+/**
+ * Whether the server has the note, or had it and deleted it. A note syncs as
+ * Markdown or as a document, never as both.
+ */
+export const isNoteKnownToServer = (
+  database: SyncDatabase,
+  accountId: string,
+  noteId: string,
+): boolean =>
+  (["note", "note_v2"] as const).some(
+    (collection) =>
+      acceptedSyncVersion(database, {
+        scopeType: "user",
+        scopeId: accountId,
+        collection,
+        syncId: noteId,
+      }) !== null,
+  );
+
+/** The views go with their note, and the server does not report it. */
+export function deleteNoteViews(
+  database: SyncDatabase,
+  { id, accountId }: Pick<Note, "id" | "accountId">,
+): void {
+  const viewIds = deleteViewsOfNote(database, id);
+  if (!accountId) return;
+  const scope = { scopeType: "user" as const, scopeId: accountId };
+  forgetItems(database, scope, "note_view", viewIds);
 }
 
 export function noteSyncPayload(note: Note): NoteSyncPayload {
@@ -153,6 +167,8 @@ export function writeNote(
   const where = isNote(accountId, id);
   if (payload === null) {
     database.delete(notes).where(where).run();
+    deleteNoteViews(database, { id, accountId });
+    deleteServerRecordingsOfNote(database, id);
     return;
   }
   const values = {

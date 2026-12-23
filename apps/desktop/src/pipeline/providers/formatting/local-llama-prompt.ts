@@ -9,12 +9,14 @@ export const LOCAL_LLAMA_PREFILL = "<output>";
 
 /**
  * Build the raw prompt in the model's chat format. The addon parses special
- * tokens, and the tokenizer adds <bos>.
+ * tokens, and the tokenizer adds <bos>. prefill: how the model turn starts;
+ * "" for a call that wants plain text and no tags.
  */
 export function buildLocalLlamaPrompt(
   format: LocalChatFormat,
   systemPrompt: string,
   userPrompt: string,
+  prefill: string = LOCAL_LLAMA_PREFILL,
 ): string {
   switch (format) {
     // Gemma 4 E2B template with thinking off (no <|think|> in the system
@@ -24,7 +26,7 @@ export function buildLocalLlamaPrompt(
       return (
         `<|turn>system\n${systemPrompt.trim()}<turn|>\n` +
         `<|turn>user\n${userPrompt.trim()}<turn|>\n` +
-        `<|turn>model\n${LOCAL_LLAMA_PREFILL}`
+        `<|turn>model\n${prefill}`
       );
   }
 }

@@ -71,10 +71,14 @@ enum ErrorReason {
   ERROR_REASON_NOTE_ACCESS_DENIED = 1;
   // FAILED_PRECONDITION. Delete the files; do not open the recording again. The
   // server remembers deleted recording IDs, so that a late stream does not create
-  // them again.
+  // them again. A note delete deletes the recordings of the note, also an open one.
   ERROR_REASON_NOTE_DELETED = 2;
   // INVALID_ARGUMENT. A client bug. Keep the files, report it, retry hourly.
   ERROR_REASON_INVALID_REQUEST = 3;
+  // FAILED_PRECONDITION. The first StreamOpen of a new recording names a note that
+  // is deleted. Keep the files and ask the user: Keep (restore the note, then open
+  // the recording again) or Discard (delete the files).
+  ERROR_REASON_PARENT_NOTE_DELETED = 4;
 }
 
 // ---------------------------------------------------------------------------

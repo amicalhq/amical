@@ -1,5 +1,6 @@
 export * from "./common.js";
 export * from "./dictation-activity.js";
+export * from "./notes.js";
 export * from "./referrals.js";
 export * from "./remote-config.js";
 export * from "./sequenzy.js";

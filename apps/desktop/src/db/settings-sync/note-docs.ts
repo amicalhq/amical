@@ -19,7 +19,7 @@ export const findNoteDoc = (
   database.select().from(noteDocs).where(eq(noteDocs.noteId, noteId)).get();
 
 /** The document has blocks that this app version does not know. */
-export const isReadOnlyDoc = (doc: NoteDoc | undefined) =>
+export const isReadOnlyDoc = (doc: Pick<NoteDoc, "format"> | undefined) =>
   !!doc && doc.format > NOTE_DOC_FORMAT;
 
 function writeNoteDoc(database: SyncDatabase, doc: NoteDoc): void {
@@ -30,6 +30,17 @@ function writeNoteDoc(database: SyncDatabase, doc: NoteDoc): void {
     .onConflictDoUpdate({ target: noteDocs.noteId, set: values })
     .run();
 }
+
+/** A document as sync sends it. */
+export const docPayload = ({
+  docId,
+  format,
+  state,
+}: Omit<NoteDoc, "noteId">) => ({
+  docId,
+  format,
+  state: state.toString("base64"),
+});
 
 /** Puts the document of a note in the upload queue. Null deletes the note. */
 export function queueNoteDoc(
@@ -42,14 +53,7 @@ export function queueNoteDoc(
     { scopeType: "user", scopeId: accountId! },
     "note_v2",
     id,
-    doc && {
-      doc: {
-        docId: doc.docId,
-        format: doc.format,
-        state: doc.state.toString("base64"),
-      },
-      createdAtMs: createdAt.getTime(),
-    },
+    doc && { doc: docPayload(doc), createdAtMs: createdAt.getTime() },
   );
 }
 
