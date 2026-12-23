@@ -8,6 +8,7 @@ import {
   type SyncCollection,
   type SyncItemState,
   type SyncOutbox,
+  type SyncPayload,
 } from "../schema";
 import { SYNC_ADAPTERS } from "./adapters";
 import { itemWhere, outboxWhere, payloadsEqual } from "./query";
@@ -322,22 +323,27 @@ export function blockPending(
 /**
  * Applies a document as the server has it. Returns true if this device took it.
  * A waiting edit of the same document stays: the reply to its upload has what
- * this device does not have. An edit of another document is dropped.
+ * this device does not have. An edit of another document is dropped. `sent` is
+ * what this device sent before the waiting change, if `item` is the reply to it.
  */
 export function applyDocument(
   database: SyncDatabase,
   fence: SyncContext,
   { collection, syncId, syncVersion, payload }: CanonicalSyncItem,
+  sent: SyncPayload | null = null,
 ): boolean {
   const identity = { ...fence, collection, syncId };
   const { docIdOf, write } = SYNC_ADAPTERS[collection];
   const pending = findPending(database, identity);
-  // A delete always wins, here and on the server.
+  // A delete always wins, here and on the server. A new document of this device
+  // replaces the one that it sent before.
   const waits =
     pending &&
     payload &&
     (!pending.desiredPayload ||
-      docIdOf!(pending.desiredPayload) === docIdOf!(payload));
+      [pending.desiredPayload, sent].some(
+        (own) => own && docIdOf!(own) === docIdOf!(payload),
+      ));
   if (waits) return false;
 
   setAcceptedState(database, identity, syncVersion, null);

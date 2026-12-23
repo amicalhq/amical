@@ -184,7 +184,7 @@ function ControlButton({
 // Speech peaks are far below 1, so the waveform follows the square root.
 const meterLevel = (level: number) => Math.min(1, Math.sqrt(level));
 
-function formatElapsed(ms: number): string {
+export function formatElapsed(ms: number): string {
   const seconds = Math.floor(ms / 1000);
   const pad = (value: number) => String(value).padStart(2, "0");
   const hours = Math.floor(seconds / 3600);

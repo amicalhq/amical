@@ -298,7 +298,8 @@ export async function applyPushResults(
       if (result.status === "ok") {
         acceptHead(tx, fence, pending, result.syncVersion);
         // The server merged the edit into a document that has more.
-        if (result.canonical && applyDocument(tx, fence, result.canonical))
+        const { canonical } = result;
+        if (canonical && applyDocument(tx, fence, canonical, head.headPayload))
           changed.push(head);
         continue;
       }

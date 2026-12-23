@@ -36,7 +36,7 @@ export class NoteDocProvider {
 
   constructor(
     body: ReadyNoteBody,
-    private readonly api: ElectronAPI["notes"] = window.electronAPI.notes,
+    private readonly api: ElectronAPI["notes"],
   ) {
     this.noteId = body.noteId;
     this.open(body);

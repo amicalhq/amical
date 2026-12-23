@@ -1,5 +1,8 @@
 import { EventEmitter } from "node:events";
-import { SyncIdSchema } from "@amical/api-contracts/apps/v1";
+import {
+  parseNoteViewSyncId,
+  SyncIdSchema,
+} from "@amical/api-contracts/apps/v1";
 import { createEntityId } from "@amical/types";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
@@ -11,6 +14,7 @@ import {
   deleteNote,
 } from "../db/notes";
 import { loadNoteBody, saveNoteBody } from "../db/note-body";
+import { loadNoteViewBody, saveNoteViewBody } from "../db/note-views";
 import type { Note } from "../db/schema";
 import {
   dropMarkdownDoc,
@@ -63,6 +67,8 @@ export interface NoteDeleted {
 
 interface NotesServiceEvents {
   "note-deleted": [NoteDeleted];
+  /** The editor saved the text of a view of the note. */
+  "note-view-saved": [{ noteId: string }];
 }
 
 class NotesService extends EventEmitter<NotesServiceEvents> {
@@ -98,6 +104,35 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
       } catch (error) {
         logger.main.error("Failed to save note body", error);
         event.returnValue = { status: "error", message: "Failed to save note" };
+      }
+    });
+    // A view has the same messages as a note: noteId is the id of the view.
+    ipcMain.on("noteViews:loadBody", (event, viewId: unknown) => {
+      try {
+        event.returnValue = {
+          body: loadNoteViewBody(SyncIdSchema.parse(viewId)),
+        };
+      } catch (error) {
+        logger.main.error("Failed to load note view body", error);
+        event.returnValue = { error: "Failed to load summary" };
+      }
+    });
+    ipcMain.on("noteViews:saveBody", (event, input: unknown) => {
+      try {
+        const { noteId: viewId, doc } = saveSchema.parse(input);
+        const result = saveNoteViewBody(viewId, doc);
+        event.returnValue = result;
+        if (result.status === "saved") {
+          this.notifyViewBodyChange(viewId);
+          const { noteId } = parseNoteViewSyncId(viewId);
+          this.emit("note-view-saved", { noteId });
+        }
+      } catch (error) {
+        logger.main.error("Failed to save note view body", error);
+        event.returnValue = {
+          status: "error",
+          message: "Failed to save summary",
+        };
       }
     });
     // An old renderer must not append to the frozen recovery data.
@@ -152,9 +187,18 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
   }
 
   private notifyBodyChange(change: NoteBodyChange) {
+    this.send("notes:bodyChanged", change);
+  }
+
+  /** The text of a view changed, or the view is gone: its editors load again. */
+  notifyViewBodyChange(viewId: string) {
+    this.send("noteViews:bodyChanged", { noteId: viewId });
+  }
+
+  private send(channel: string, change: NoteBodyChange) {
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.isDestroyed() && !window.webContents.isDestroyed())
-        window.webContents.send("notes:bodyChanged", change);
+        window.webContents.send(channel, change);
     }
   }
 

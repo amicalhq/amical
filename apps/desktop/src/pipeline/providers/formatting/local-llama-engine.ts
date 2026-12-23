@@ -74,6 +74,35 @@ export class LocalLlamaEngine {
     };
   }
 
+  /**
+   * One plain call: the text that the model writes for the prompt, with no
+   * tags and no fallback. A prompt above the context size throws, and the
+   * worker stops, so the caller counts the tokens first.
+   */
+  generate(
+    model: LocalLlamaModel,
+    request: { system: string; user: string; maxTokens: number },
+  ): Promise<GenerateResult> {
+    return this.withModel(model, (worker) =>
+      worker.exec<GenerateResult>("generate", [
+        buildLocalLlamaPrompt(
+          model.chatFormat,
+          request.system,
+          request.user,
+          "",
+        ),
+        request.maxTokens,
+      ]),
+    );
+  }
+
+  /** The number of tokens of a text for this model. */
+  countTokens(model: LocalLlamaModel, text: string): Promise<number> {
+    return this.withModel(model, (worker) =>
+      worker.exec<number>("countTokens", [text]),
+    );
+  }
+
   /** Unload after this many idle minutes; 0 = keep the model loaded. */
   setIdleUnloadMinutes(minutes: number): void {
     this.idleUnloadMs = minutes > 0 ? minutes * MINUTE_MS : null;

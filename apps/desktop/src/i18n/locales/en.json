@@ -1064,7 +1064,64 @@
         },
         "summary": {
           "emptyTitle": "No summary yet",
-          "emptyDescription": "Summaries are not available yet."
+          "emptyDescription": "Summaries are not available yet.",
+          "recording": {
+            "title": "Recording…",
+            "description": "The summary is written after the recording."
+          },
+          "progress": {
+            "step": "Step {{step}} of {{steps}}",
+            "leave": "You can leave this page. The summary shows here when it is ready.",
+            "steps": {
+              "transcript": "Making the transcript",
+              "summary": "Writing the summary"
+            },
+            "writing": "Writing the summary…",
+            "writingPart": "Writing the summary… Part {{part}} of {{parts}}",
+            "waitingTranscript": "The summary is written when the transcript is ready."
+          },
+          "cancel": "Cancel",
+          "locked": "You can edit the summary when it is done.",
+          "copy": "Copy",
+          "copied": "Summary copied",
+          "menu": "Summary actions",
+          "regenerate": "Regenerate",
+          "language": "Language",
+          "languageAuto": "Auto",
+          "delete": "Delete summary",
+          "write": "Write summary",
+          "title": {
+            "text": "Suggested title: {{title}}",
+            "use": "Use this title"
+          },
+          "replace": {
+            "title": "Replace your edits?",
+            "description": "The new summary replaces the text. You cannot get your edits back.",
+            "confirm": "Replace"
+          },
+          "tooShort": {
+            "title": "Not summarized automatically",
+            "description": "This recording has only a little speech. It gets a summary only when you ask."
+          },
+          "noSpeech": {
+            "title": "No clear speech in this recording.",
+            "description": "There is nothing to summarize."
+          },
+          "failed": {
+            "default": "The summary could not be written.",
+            "contextOverflow": "The summary could not be written. A part of the text is too long for the language model.",
+            "modelFailed": "The summary could not be written. The language model stopped with an error.",
+            "providerFailed": "The summary could not be written. The provider of the language model gave an error.",
+            "noLanguageModel": "The summary could not be written. No language model is set."
+          },
+          "waitingSpeechModel": "No speech model is set. The transcript and the summary are made when you set one.",
+          "noLanguageModel": {
+            "title": "No language model is set.",
+            "description": "The transcript is ready. The summary is written when you set a language model.",
+            "settings": "Language model settings"
+          },
+          "localUnsupported": "A summary needs a language model. On-device models require macOS 15 or later.",
+          "actionFailed": "That did not work: {{message}}"
         },
         "transcript": {
           "recording": "Recording",

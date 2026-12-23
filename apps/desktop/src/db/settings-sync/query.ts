@@ -8,7 +8,7 @@ import {
   type SyncCollection,
   type SyncScopeType,
 } from "../schema";
-import type { SyncContext } from "./types";
+import type { SyncContext, SyncDatabase, SyncItemIdentity } from "./types";
 
 export const collectionWhere = (
   context: Pick<SyncContext, "scopeType" | "scopeId">,
@@ -45,6 +45,17 @@ export const outboxWhere = (identity: {
     eq(syncOutbox.collection, identity.collection),
     eq(syncOutbox.syncId, identity.syncId),
   );
+
+/** The version of the item that this device took from the server, or gave it. */
+export const acceptedSyncVersion = (
+  database: SyncDatabase,
+  identity: SyncItemIdentity,
+): number | null =>
+  database
+    .select({ version: syncItemState.acceptedSyncVersion })
+    .from(syncItemState)
+    .where(itemWhere(identity))
+    .get()?.version ?? null;
 
 /** Rows of all organizations except one. */
 export const otherOrganizationsWhere = (

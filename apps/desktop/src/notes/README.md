@@ -125,8 +125,8 @@ text after a delete from another device keeps the text in a new note.
 
 ## Cloud sync
 
-Notes use two collections of the existing authenticated sync service. The rules
-for all collections, and for all documents, are in
+Notes and their summaries use collections of the authenticated sync service. The
+rules for all collections, and for all documents, are in
 [`src/db/settings-sync/README.md`](../db/settings-sync/README.md).
 
 ### Documents (`note_v2`)
@@ -206,6 +206,21 @@ at most 20 items. Sync updates refresh the main notes page and widget.
 Local timestamps retain the existing SQLite second precision and are explicitly
 converted to milliseconds in the wire payload. Network retries use the frozen
 outbox payload, including its timestamps.
+
+### Summaries of notes (`note_view`)
+
+The collection `note_view` has the AI views of a note, the summary in v1. A view
+is a row of `note_views`, and its id is `<note id>.<skill id>`. Its text is always
+a document, also without an account. The server saves a summary that it made. The
+device saves one that it made, an edit and a delete.
+
+- An edit merges, as in a note. There are no conflict copies.
+- A new text is a new document, which replaces the old one. An edit of the old
+  document that comes later is dropped.
+- An automatic result never replaces a text that the user changed or deleted.
+- A delete always wins, also over an edit that another device did not send yet.
+  After it, only the user can ask for a new summary.
+- A view goes with its note, also with an edit that was not uploaded.
 
 ## Verification
 

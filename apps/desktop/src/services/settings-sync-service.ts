@@ -1,6 +1,8 @@
+import { EventEmitter } from "node:events";
 import { BrowserWindow } from "electron";
 import { Context, Effect, Layer, Scope } from "effect";
 
+import type { SyncItemRef } from "../db/sync";
 import { logger } from "../main/logger";
 import { down, orDiePreservingCause, up } from "../main/runtime/layer-helpers";
 import {
@@ -17,20 +19,34 @@ import type {
   SettingsSyncLifecycleError,
 } from "./settings-sync-errors";
 
-export class SettingsSyncService {
-  private constructor(private readonly supervisor: SettingsSyncSupervisor) {}
+interface SettingsSyncEvents {
+  /** A sync changed these items on this device. */
+  "items-changed": [readonly SyncItemRef[]];
+}
+
+export class SettingsSyncService extends EventEmitter<SettingsSyncEvents> {
+  private constructor(private readonly supervisor: SettingsSyncSupervisor) {
+    super();
+  }
 
   private static make(
     authService: AuthService,
     client?: SyncClient,
     context: Context.Context<never> = Context.empty(),
   ): Effect.Effect<SettingsSyncService> {
-    return SettingsSyncSupervisor.make(
-      authService,
-      client ?? new SettingsSyncClient(authService),
-      notifyRenderers,
-      context,
-    ).pipe(Effect.map((supervisor) => new SettingsSyncService(supervisor)));
+    return Effect.gen(function* () {
+      const supervisor = yield* SettingsSyncSupervisor.make(
+        authService,
+        client ?? new SettingsSyncClient(authService),
+        (changed) => {
+          notifyRenderers();
+          if (changed) service.emit("items-changed", changed);
+        },
+        context,
+      );
+      const service = new SettingsSyncService(supervisor);
+      return service;
+    });
   }
 
   /**
@@ -112,6 +128,7 @@ function notifyRenderers(): void {
       }
       window.webContents.send("settings-sync-updated");
       window.webContents.send("notes:bodyChanged", {});
+      window.webContents.send("noteViews:bodyChanged", {});
     } catch (error) {
       logger.main.warn("Failed to notify renderer of settings sync update", {
         error,

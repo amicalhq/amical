@@ -6,6 +6,7 @@ export const SETTINGS_SYNC_COLLECTIONS = [
   "snippet",
   "note",
   "note_v2",
+  "note_view",
 ] as const;
 
 export type SyncCollection = (typeof SETTINGS_SYNC_COLLECTIONS)[number];

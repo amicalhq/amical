@@ -5,6 +5,7 @@ import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { NoteBody } from "@/notes/types";
+import type { ElectronAPI } from "@/types/electron-api";
 import {
   NoteEditing,
   noteEditorExtensions,
@@ -15,7 +16,14 @@ import {
 } from "@/renderer/main/providers/note-doc-provider";
 
 interface NoteEditorProps {
+  /** The id of the text in `api`. */
   noteId: string;
+  /** Where the text is. The default is the notes. */
+  api?: ElectronAPI["notes"];
+  /** The text shows, and cannot be changed. */
+  readOnly?: boolean;
+  /** The cursor goes into the text when it opens. The default is true. */
+  autoFocus?: boolean;
   onSyncStatusChange?: (isSyncing: boolean) => void;
   onReady?: () => void;
 }
@@ -36,15 +44,17 @@ function focusAtEnd({ view }: Editor) {
 /** One document in an editor. Another document needs a new editor. */
 function NoteDocEditor({
   provider,
+  readOnly,
   hasFocus,
   onReady,
 }: {
   provider: NoteDocProvider;
+  readOnly?: boolean;
   hasFocus: boolean;
   onReady?: () => void;
 }) {
   const { t } = useTranslation();
-  const { isEditable } = provider;
+  const isEditable = provider.isEditable && !readOnly;
   const placeholder = t("settings.notes.note.bodyPlaceholder");
   const editor = useEditor({
     extensions: noteEditorExtensions(provider.doc, placeholder),
@@ -74,14 +84,16 @@ function NoteDocEditor({
 
 function OpenNote({
   provider,
+  readOnly,
+  autoFocus = true,
   onSyncStatusChange,
   onReady,
-}: { provider: NoteDocProvider } & Omit<NoteEditorProps, "noteId">) {
+}: { provider: NoteDocProvider } & Omit<NoteEditorProps, "noteId" | "api">) {
   const { t } = useTranslation();
   const [issue, setIssue] = useState<NoteSaveIssue>(null);
   const [doc, setDoc] = useState(provider.doc);
   const container = useRef<HTMLDivElement>(null);
-  const hasFocus = useRef(true);
+  const hasFocus = useRef(autoFocus);
 
   useEffect(() => {
     provider.onStatus = (isPending, nextIssue) => {
@@ -107,6 +119,7 @@ function OpenNote({
       <NoteDocEditor
         key={doc.guid}
         provider={provider}
+        readOnly={readOnly}
         hasFocus={hasFocus.current}
         onReady={onReady}
       />
@@ -116,6 +129,9 @@ function OpenNote({
 
 export function NoteEditor({
   noteId,
+  api = window.electronAPI.notes,
+  readOnly,
+  autoFocus,
   onSyncStatusChange,
   onReady,
 }: NoteEditorProps): React.ReactNode {
@@ -131,8 +147,8 @@ export function NoteEditor({
     let body: NoteBody | null = null;
     let provider: NoteDocProvider | null = null;
     try {
-      body = window.electronAPI.notes.loadBody(noteId);
-      if (body.status === "ready") provider = new NoteDocProvider(body);
+      body = api.loadBody(noteId);
+      if (body.status === "ready") provider = new NoteDocProvider(body, api);
     } catch {
       // Shown below.
     }
@@ -149,7 +165,7 @@ export function NoteEditor({
       window.removeEventListener("beforeunload", flushBeforeClose);
       provider?.destroy();
     };
-  }, [noteId]);
+  }, [noteId, api]);
 
   if (opened?.noteId !== noteId) {
     return (
@@ -178,6 +194,8 @@ export function NoteEditor({
     <OpenNote
       key={noteId}
       provider={provider}
+      readOnly={readOnly}
+      autoFocus={autoFocus}
       onSyncStatusChange={onSyncStatusChange}
       onReady={onReady}
     />

@@ -104,24 +104,31 @@ const api: ElectronAPI = {
 
   // Synchronous writes are used only after a debounce or during close. When
   // the call returns SQLite has committed; no asynchronous IPC is left behind.
-  notes: {
+  notes: bodyApi("notes"),
+  noteViews: bodyApi("noteViews"),
+};
+
+// The body of a note, and the body of a view of a note, have one shape.
+function bodyApi(channel: "notes" | "noteViews"): ElectronAPI["notes"] {
+  return {
     loadBody: (noteId: string) => {
-      const result = ipcRenderer.sendSync("notes:loadBody", noteId);
+      const result = ipcRenderer.sendSync(`${channel}:loadBody`, noteId);
       if (result.error) throw new Error(result.error);
       return result.body;
     },
     saveBody: (noteId: string, doc: NoteDocState, origin?: NoteSaveOrigin) =>
-      ipcRenderer.sendSync("notes:saveBody", { noteId, doc, origin }),
+      ipcRenderer.sendSync(`${channel}:saveBody`, { noteId, doc, origin }),
     onBodyChange: (callback) => {
       const listener = (
         _event: Electron.IpcRendererEvent,
         change: Parameters<typeof callback>[0],
       ) => callback(change);
-      ipcRenderer.on("notes:bodyChanged", listener);
-      return () => ipcRenderer.removeListener("notes:bodyChanged", listener);
+      ipcRenderer.on(`${channel}:bodyChanged`, listener);
+      return () =>
+        ipcRenderer.removeListener(`${channel}:bodyChanged`, listener);
     },
-  },
-};
+  };
+}
 
 contextBridge.exposeInMainWorld("electronAPI", api);
 window.addEventListener("online", () => ipcRenderer.send("settings-sync-wake"));

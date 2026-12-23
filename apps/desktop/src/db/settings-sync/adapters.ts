@@ -3,6 +3,7 @@ import type { SyncCollection } from "../schema";
 import { snippetAdapter, vocabularyAdapter } from "./vocabulary-and-snippets";
 import { noteDocAdapter } from "./note-docs";
 import { noteAdapter } from "./notes";
+import { noteViewAdapter } from "./note-views";
 import type { SyncCollectionAdapter } from "./types";
 
 type AdapterOf<Collection extends SyncCollection> =
@@ -17,6 +18,7 @@ const adapters: { [Collection in SyncCollection]: AdapterOf<Collection> } = {
   snippet: snippetAdapter,
   note: noteAdapter,
   note_v2: noteDocAdapter,
+  note_view: noteViewAdapter,
 };
 
 // The engine gives each adapter only payloads of its own collection.

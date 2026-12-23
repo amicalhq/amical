@@ -5,7 +5,7 @@ import { notes, type Note, type NewNote } from "./schema";
 import { updateNoteDoc } from "@amical/note-doc";
 import { dropMarkdownDoc, markdownDocOf } from "../notes/markdown-docs";
 import { noteDisplayTitle } from "../notes/title";
-import { deleteNoteRecordingsOfNotes } from "./note-recordings";
+import { deleteRecordingsOfNote } from "./note-recordings";
 import { isActiveCollection } from "./settings-sync/active-state";
 import {
   addNoteDoc,
@@ -15,13 +15,13 @@ import {
   queueNoteDoc,
 } from "./settings-sync/note-docs";
 import {
-  noteOwnerAccountId,
-  visibleNotesWhere,
+  deleteNoteViews,
   recordNoteMutation,
   findNoteSyncState,
   noteSyncPayload,
   preserveNoteConflict,
 } from "./settings-sync/notes";
+import { noteOwnerAccountId, visibleNotesWhere } from "./user-data-account";
 
 // Create a new note
 export function createNote(
@@ -100,6 +100,16 @@ export async function getNoteById(id: string) {
     : null;
 }
 
+/** The title of a note that this user sees; null = no such note. */
+export function getNoteTitle(id: string): string | null {
+  const note = db
+    .select({ title: notes.title })
+    .from(notes)
+    .where(and(eq(notes.id, id), visibleNotesWhere()))
+    .get();
+  return note?.title ?? null;
+}
+
 // Update note
 export async function updateNote(
   id: string,
@@ -175,6 +185,7 @@ export async function deleteNote(id: string) {
     if (!note) return null;
     if (hasDoc) queueNoteDoc(tx, note, null);
     else recordNoteMutation(tx, note, true);
-    return { note, recordingIds: deleteNoteRecordingsOfNotes(tx, [note.id]) };
+    deleteNoteViews(tx, note);
+    return { note, recordingIds: deleteRecordingsOfNote(tx, note.id) };
   });
 }

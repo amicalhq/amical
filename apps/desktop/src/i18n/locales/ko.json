@@ -1067,7 +1067,64 @@
         },
         "summary": {
           "emptyTitle": "아직 요약이 없습니다",
-          "emptyDescription": "요약은 아직 사용할 수 없습니다."
+          "emptyDescription": "요약은 아직 사용할 수 없습니다.",
+          "recording": {
+            "title": "녹음 중…",
+            "description": "요약은 녹음이 끝난 뒤에 작성됩니다."
+          },
+          "progress": {
+            "step": "{{steps}}단계 중 {{step}}단계",
+            "leave": "이 페이지를 떠나도 됩니다. 요약이 준비되면 여기에 표시됩니다.",
+            "steps": {
+              "transcript": "스크립트 만들기",
+              "summary": "요약 작성"
+            },
+            "writing": "요약을 작성하는 중…",
+            "writingPart": "요약을 작성하는 중… {{parts}}개 중 {{part}}번째 부분",
+            "waitingTranscript": "스크립트가 준비되면 요약이 작성됩니다."
+          },
+          "cancel": "취소",
+          "locked": "완료되면 요약을 편집할 수 있습니다.",
+          "copy": "복사",
+          "copied": "요약을 복사했습니다",
+          "menu": "요약 작업",
+          "regenerate": "다시 생성",
+          "language": "언어",
+          "languageAuto": "자동",
+          "delete": "요약 삭제",
+          "write": "요약 작성",
+          "title": {
+            "text": "추천 제목: {{title}}",
+            "use": "이 제목 사용"
+          },
+          "replace": {
+            "title": "편집한 내용을 바꿀까요?",
+            "description": "새 요약이 현재 텍스트를 대체합니다. 편집한 내용은 되돌릴 수 없습니다.",
+            "confirm": "바꾸기"
+          },
+          "tooShort": {
+            "title": "자동으로 요약되지 않았습니다",
+            "description": "이 녹음에는 음성이 거의 없습니다. 요청할 때만 요약됩니다."
+          },
+          "noSpeech": {
+            "title": "이 녹음에는 또렷한 음성이 없습니다.",
+            "description": "요약할 내용이 없습니다."
+          },
+          "failed": {
+            "default": "요약을 작성하지 못했습니다.",
+            "contextOverflow": "요약을 작성하지 못했습니다. 텍스트의 일부가 언어 모델에 너무 깁니다.",
+            "modelFailed": "요약을 작성하지 못했습니다. 언어 모델이 오류로 중단되었습니다.",
+            "providerFailed": "요약을 작성하지 못했습니다. 언어 모델 제공업체에서 오류가 발생했습니다.",
+            "noLanguageModel": "요약을 작성하지 못했습니다. 설정된 언어 모델이 없습니다."
+          },
+          "waitingSpeechModel": "설정된 음성 모델이 없습니다. 음성 모델을 설정하면 스크립트와 요약이 만들어집니다.",
+          "noLanguageModel": {
+            "title": "설정된 언어 모델이 없습니다.",
+            "description": "스크립트가 준비되었습니다. 언어 모델을 설정하면 요약이 작성됩니다.",
+            "settings": "언어 모델 설정"
+          },
+          "localUnsupported": "요약에는 언어 모델이 필요합니다. 온디바이스 모델은 macOS 15 이상이 필요합니다.",
+          "actionFailed": "작업하지 못했습니다: {{message}}"
         },
         "transcript": {
           "recording": "녹음 중",

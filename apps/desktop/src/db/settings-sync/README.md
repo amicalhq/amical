@@ -38,11 +38,13 @@ can have the same title.
 
 ## Documents
 
-The items of `note_v2` are Yjs documents. An adapter with `docIdOf` tells the engine
+The items of `note_v2` and `note_view` are Yjs documents. An adapter with `docIdOf` tells the engine
 so. The comment of `SentDocSchema` in the sync contract has the rules for the app.
 
 - The local row has the state that the server accepted, with later edits. So
   `accepted_payload` stays null.
+- A new text of a view is a new document. The reply to an edit of the old document
+  does not replace it.
 - A download does not replace a document with a waiting edit. The app also keeps the
   old accepted version then, so that it does not skip that content later.
 

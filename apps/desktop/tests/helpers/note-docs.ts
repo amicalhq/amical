@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  NOTE_DOC_FORMAT,
   createNoteDoc,
   noteDocToMarkdown,
   updateNoteDoc,
@@ -10,6 +11,14 @@ import type { NoteBody, NoteDocState } from "@/notes/types";
 export const docOf = (markdown: string): NoteDocState => ({
   docId: randomUUID(),
   state: createNoteDoc(markdown),
+});
+
+/** The columns of a view row that have its text. */
+export const viewTextColumns = (content: string) => ({
+  content,
+  docId: randomUUID(),
+  format: NOTE_DOC_FORMAT,
+  state: Buffer.from(createNoteDoc(content)),
 });
 
 /** Replaces the text of an open document. */
