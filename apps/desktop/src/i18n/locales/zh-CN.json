@@ -1068,7 +1068,6 @@
               "summary": "撰写摘要"
             },
             "writing": "正在撰写摘要…",
-            "writingPart": "正在撰写摘要… 第 {{part}} 部分，共 {{parts}} 部分",
             "waitingTranscript": "转写完成后会撰写摘要。"
           },
           "cancel": "取消",
@@ -1092,7 +1091,7 @@
           },
           "failed": {
             "default": "无法撰写摘要。",
-            "contextOverflow": "无法撰写摘要。部分文本对语言模型来说过长。",
+            "contextOverflow": "无法撰写摘要。会议内容对此语言模型来说过长。请选择上下文窗口更大的模型。",
             "modelFailed": "无法撰写摘要。语言模型因出错而停止。",
             "providerFailed": "无法撰写摘要。语言模型的提供商返回了错误。",
             "noLanguageModel": "无法撰写摘要。尚未设置语言模型。",

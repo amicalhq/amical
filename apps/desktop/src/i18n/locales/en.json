@@ -1075,7 +1075,6 @@
               "summary": "Writing the summary"
             },
             "writing": "Writing the summary…",
-            "writingPart": "Writing the summary… Part {{part}} of {{parts}}",
             "waitingTranscript": "The summary is written when the transcript is ready."
           },
           "cancel": "Cancel",
@@ -1099,7 +1098,7 @@
           },
           "failed": {
             "default": "The summary could not be written.",
-            "contextOverflow": "The summary could not be written. A part of the text is too long for the language model.",
+            "contextOverflow": "The summary could not be written. The meeting is too long for this language model. Choose a model with a larger context window.",
             "modelFailed": "The summary could not be written. The language model stopped with an error.",
             "providerFailed": "The summary could not be written. The provider of the language model gave an error.",
             "noLanguageModel": "The summary could not be written. No language model is set.",

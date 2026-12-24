@@ -532,20 +532,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "progress": {
-          "name": "progress",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "partials": {
-          "name": "partials",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "result_content": {
           "name": "result_content",
           "type": "text",

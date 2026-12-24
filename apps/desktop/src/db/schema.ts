@@ -601,19 +601,6 @@ export interface NoteGenerationInputs {
   transcripts: { recordingId: string; rev: number }[];
 }
 
-/** The part of a transcript, or of the work, that a partial text is for. */
-export type NoteGenerationPartialRange =
-  | { recordingId: string; rev: number; fromSeq: number; toSeq: number }
-  // The digest of the notes that the user typed.
-  | "notes"
-  // The partials of the transcript, from index to index in their order.
-  | { reduceOf: [number, number] };
-
-export interface NoteGenerationPartial {
-  range: NoteGenerationPartialRange;
-  text: string;
-}
-
 // One row per AI run: the job state and the result. No foreign key: code
 // deletes the rows with the note.
 export const noteGenerations = sqliteTable(
@@ -641,15 +628,6 @@ export const noteGenerations = sqliteTable(
     // Open: "queued" | "waiting_transcript" | "running". Final: "done" |
     // "failed" | "cancelled" | "superseded". Open text.
     state: text("state").notNull(),
-    // The unit of work that runs, of how many.
-    progress: text("progress", { mode: "json" }).$type<{
-      part: number;
-      parts: number;
-    }>(),
-    // Local run above the size of one model call: the texts of the parts.
-    partials: text("partials", { mode: "json" }).$type<
-      NoteGenerationPartial[]
-    >(),
     // Markdown. Kept for the run that the view shows: other text is an edit.
     resultContent: text("result_content"),
     // The AI title of the note: written while the note has no title.

@@ -113,12 +113,10 @@ interface SummaryActions {
 /** The text of the step that a run is at. */
 function useRunTitle() {
   const { t } = useTranslation();
-  return ({ state, progress }: Generation) =>
+  return ({ state }: Generation) =>
     state === "waiting_transcript"
       ? t("settings.notes.meeting.summary.progress.waitingTranscript")
-      : progress && progress.parts > 1
-        ? t("settings.notes.meeting.summary.progress.writingPart", progress)
-        : t("settings.notes.meeting.summary.progress.writing");
+      : t("settings.notes.meeting.summary.progress.writing");
 }
 
 function useFailureText() {

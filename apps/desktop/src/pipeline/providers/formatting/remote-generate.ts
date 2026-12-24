@@ -13,8 +13,8 @@ import type { RemoteFormattingProviderType } from "./remote-formatting-provider-
 
 const TIMEOUT_MS = 120_000;
 const TEMPERATURE = 0.1;
-/** The context that an Ollama call asks for, so that a long prompt is not cut. */
-export const OLLAMA_CONTEXT_TOKENS = 8192;
+/** The context that an Ollama call asks for. Many computers get 4096 without it. */
+const OLLAMA_CONTEXT_TOKENS = 32_768;
 
 export type RemoteGenerate = (
   request: GenerateRequest,
@@ -27,15 +27,17 @@ const withTimeout = (signal: AbortSignal | undefined) =>
   ]);
 
 function sdkGenerate(model: LanguageModel): RemoteGenerate {
-  return async ({ system, user, maxOutputTokens, signal }) => {
+  return async ({ system, user, signal }) => {
     const { text, finishReason, usage } = await generateText({
       model,
       instructions: system,
       prompt: user,
       temperature: TEMPERATURE,
-      maxOutputTokens,
       abortSignal: withTimeout(signal),
     });
+    if (finishReason === "content-filter" || finishReason === "error") {
+      throw new Error(`The model did not finish: ${finishReason}`);
+    }
     return {
       text,
       stopReason: finishReason === "length" ? "length" : "stop",
@@ -47,7 +49,7 @@ function sdkGenerate(model: LanguageModel): RemoteGenerate {
 
 function ollamaGenerate(url: string, model: string): RemoteGenerate {
   const endpoint = `${normalizeOllamaUrl(url)}/api/chat`;
-  return async ({ system, user, maxOutputTokens, signal }) => {
+  return async ({ system, user, signal }) => {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -57,9 +59,11 @@ function ollamaGenerate(url: string, model: string): RemoteGenerate {
       body: JSON.stringify({
         model,
         stream: false,
+        // An error in place of a cut when the text is longer than the context.
+        truncate: false,
+        shift: false,
         options: {
           temperature: TEMPERATURE,
-          num_predict: maxOutputTokens,
           num_ctx: OLLAMA_CONTEXT_TOKENS,
         },
         messages: [
@@ -69,7 +73,11 @@ function ollamaGenerate(url: string, model: string): RemoteGenerate {
       }),
       signal: withTimeout(signal),
     });
-    if (!response.ok) throw new Error(`Ollama API error: ${response.status}`);
+    if (!response.ok) {
+      throw new Error(
+        `Ollama API error: ${response.status} ${await response.text()}`,
+      );
+    }
     const data = await response.json();
     return {
       text: data.message?.content ?? "",
@@ -95,7 +103,14 @@ export async function createRemoteGenerate(
       const config = await settingsService.getOpenRouterConfig();
       if (!config?.apiKey) return null;
       return sdkGenerate(
-        createOpenRouter({ apiKey: config.apiKey, headers })(modelId),
+        createOpenRouter({
+          apiKey: config.apiKey,
+          headers,
+          // For a small model it is on by default, and cuts a long prompt.
+          extraBody: {
+            plugins: [{ id: "context-compression", enabled: false }],
+          },
+        })(modelId),
       );
     }
     case PROVIDER_TYPES.openAICompatible: {

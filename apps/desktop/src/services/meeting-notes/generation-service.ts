@@ -78,8 +78,6 @@ export interface NoteSummaryState {
   /** The run of the view that is open. */
   generation:
     | (Pick<NoteGeneration, "id" | "trigger" | "state"> & {
-        /** The model call that runs, of how many; null = none yet. */
-        progress: NoteGeneration["progress"];
         startedAtMs: number;
       })
     | null;
@@ -374,26 +372,23 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
   }
 
   /**
-   * "Try again" on a failed run: a new run that keeps what the old one wrote.
+   * "Try again" on a failed run: a new run with the same transcripts.
    * replacesRevision: as in a GenerationRequest.
    */
   async retry(generationId: string, replacesRevision?: number) {
     const failed = getNoteGeneration(generationId);
     if (failed?.state !== "failed") return;
     const { noteId, producer, language } = failed;
-    // The server keeps no part of a failed run: this is a new request.
+    // The server reads the newest transcripts: this is a new request.
     if (producer === "cloud") {
       return this.requestGeneration({ noteId, language, replacesRevision });
     }
-    const { inputs, modelId, partials } = failed;
     const id = insertRun(noteId, {
       producer,
       // Also after an automatic run: the user asks for it now.
       trigger: "user",
       language,
-      inputs,
-      modelId,
-      partials,
+      inputs: failed.inputs,
       replacesRevision,
       state: "queued",
     });
@@ -444,7 +439,6 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
         id: open.id,
         trigger: open.trigger,
         state: open.state,
-        progress: open.progress,
         startedAtMs: open.createdAtMs,
       },
       failed: newest?.state === "failed" ? failure(newest) : null,
@@ -472,7 +466,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     for (const row of open) {
       const producer = this.producerOf(row);
       if (row.state !== "waiting_transcript") {
-        // After a restart of the app, the run goes on where it stopped.
+        // After a restart of the app, the run starts again.
         if (!producer.isRunning(row.id)) producer.run(row.id);
       } else if (!recordings.some(transcriptComes)) {
         const inputs = readableInputs(recordings);

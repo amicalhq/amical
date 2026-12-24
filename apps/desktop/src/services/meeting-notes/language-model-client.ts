@@ -2,14 +2,13 @@
 export interface GenerateRequest {
   system: string;
   user: string;
-  maxOutputTokens: number;
   /** Ends a call to a provider. A local call runs to its end. */
   signal?: AbortSignal;
 }
 
 export interface GenerateResult {
   text: string;
-  /** "length" = the output limit cut the text. */
+  /** "length" = the text is cut: the model had no more room. */
   stopReason: "stop" | "length";
   /** As the model counted them; null = not reported. */
   inputTokens: number | null;
@@ -25,13 +24,7 @@ export interface LanguageModelClient {
   readonly modelId: string;
   /** The model runs on this device, not at a provider. */
   readonly local: boolean;
-  /**
-   * Which input limits hold. "small" = a context of 8192 tokens (the local
-   * model, and a provider whose context this app sets to that size).
-   */
-  readonly context: "small" | "large";
-  /** The tokens of a text: counted by the model, or an estimate. */
-  countTokens(text: string): Promise<number>;
+  /** Throws when the prompt does not fit the context; it is never cut. */
   generate(request: GenerateRequest): Promise<GenerateResult>;
 }
 
@@ -41,5 +34,16 @@ export type NoteLanguageModel =
   | { status: "no_language_model" }
   | { status: "local_models_unsupported" };
 
-/** For a model with no tokenizer in the app: no text has fewer characters per token. */
-export const estimateTokens = (text: string) => Math.ceil(text.length / 3);
+/** The text and the summary do not fit the context of the model. */
+export class ContextOverflowError extends Error {}
+
+/** Only for the message to the user: engines and providers have no common code. */
+export function isContextOverflow(error: unknown): boolean {
+  if (error instanceof ContextOverflowError) return true;
+  const { message, responseBody } = error as Partial<
+    Record<"message" | "responseBody", string>
+  >;
+  return /context[ _](length|size|window)|prompt is too long/i.test(
+    `${message} ${responseBody}`,
+  );
+}

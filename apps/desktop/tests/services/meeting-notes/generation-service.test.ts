@@ -620,15 +620,11 @@ describe("note generation service", () => {
     });
   });
 
-  it("goes on with an open run after a restart, and tries a failed run again with what it wrote", async () => {
+  it("goes on with an open run after a restart, and tries a failed run again", async () => {
     addRecording("rec_a");
     await service.reconcile(noteId);
     const [first] = local.runs;
-    const partials = [{ range: "notes" as const, text: "digest" }];
-    database.db
-      .update(noteGenerations)
-      .set({ state: "running", partials, modelId: "model-a" })
-      .run();
+    database.db.update(noteGenerations).set({ state: "running" }).run();
     // A new run of the app: no run of the row goes on.
     local.runs.length = 0;
     await service.reconcile(noteId);
@@ -649,8 +645,6 @@ describe("note generation service", () => {
       state: "queued",
       // The editor is closed while a run goes on that the user asked for.
       trigger: "user",
-      partials,
-      modelId: "model-a",
       inputs: { transcripts: [{ recordingId: "rec_a", rev: 1 }] },
     });
     expect(local.runs).toEqual([first, retried!.id]);

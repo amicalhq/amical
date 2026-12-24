@@ -6,13 +6,13 @@ import type { GenerationProducer } from "../../db/note-generations";
  */
 export interface NoteResultProducer {
   readonly mode: GenerationProducer;
-  /** Starts or continues the run of this row. Same id twice = one run. */
+  /** Starts the run of this row. Same id twice = one run. */
   run(generationId: string): void;
-  /** Stops the run at the next unit border. The row becomes "cancelled". */
+  /** Stops the run and drops its result. The row becomes "cancelled". */
   cancel(generationId: string): void;
   /** The run of this row goes on in this run of the app. */
   isRunning(generationId: string): boolean;
-  /** The app ends. An open run continues in the next run of the app. */
+  /** The app ends. An open run starts again in the next run of the app. */
   close(): void;
 }
 

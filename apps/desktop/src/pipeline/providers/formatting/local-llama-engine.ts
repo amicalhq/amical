@@ -82,12 +82,11 @@ export class LocalLlamaEngine {
 
   /**
    * One plain call: the text that the model writes for the prompt, with no
-   * tags and no fallback. A prompt above the context size throws, and the
-   * worker stops, so the caller counts the tokens first.
+   * tags and no fallback. A prompt above the context size throws.
    */
   generate(
     model: LocalLlamaModel,
-    request: { system: string; user: string; maxTokens: number },
+    request: { system: string; user: string },
   ): Promise<GenerateResult> {
     return this.withModel(model, (worker) =>
       worker.exec<GenerateResult>("generate", [
@@ -97,15 +96,9 @@ export class LocalLlamaEngine {
           request.user,
           "",
         ),
-        request.maxTokens,
+        // The addon reads 32 bits, and stops at the end of the context.
+        2 ** 31 - 1,
       ]),
-    );
-  }
-
-  /** The number of tokens of a text for this model. */
-  countTokens(model: LocalLlamaModel, text: string): Promise<number> {
-    return this.withModel(model, (worker) =>
-      worker.exec<number>("countTokens", [text]),
     );
   }
 

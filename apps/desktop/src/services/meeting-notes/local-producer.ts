@@ -9,13 +9,10 @@ import { getNoteById } from "../../db/notes";
 import type { NoteGeneration } from "../../db/schema";
 import { logger } from "../../main/logger";
 import type { TranscriptionService } from "../transcription-service";
+import { isContextOverflow } from "./language-model-client";
 import type { NoteResultProducer, ReportGeneration } from "./result-producer";
-import {
-  summarize,
-  type SummarizeResult,
-  type SummaryLine,
-} from "./summarizer";
 import { clockMs, type RecordingClock } from "./recording-clock";
+import { summarize } from "./summarizer";
 import type { NoteTranscriptStore } from "./transcript-store";
 
 const SEGMENT_PAGE = 500;
@@ -29,25 +26,19 @@ export interface LocalResultProducerOptions {
   report: ReportGeneration;
 }
 
-interface Run {
-  /** Set to end the run at the next unit border. */
-  stopped: boolean;
-  /** Ends a call to a provider at once. */
-  abort: AbortController;
-}
-
 /** Writes the summary with the language model that is set on this device. */
 export class LocalResultProducer implements NoteResultProducer {
   readonly mode = "local";
-  private readonly runs = new Map<string, Run>();
+  /** Ends a call to a provider at once; the result of a local call is dropped. */
+  private readonly runs = new Map<string, AbortController>();
 
   constructor(private readonly options: LocalResultProducerOptions) {}
 
   run(generationId: string): void {
     if (this.runs.has(generationId)) return;
-    const run: Run = { stopped: false, abort: new AbortController() };
-    this.runs.set(generationId, run);
-    void this.execute(generationId, run)
+    const abort = new AbortController();
+    this.runs.set(generationId, abort);
+    void this.execute(generationId, abort.signal)
       .catch((error) => {
         logger.noteRecording.error("Note summary run failed", {
           generationId,
@@ -62,7 +53,7 @@ export class LocalResultProducer implements NoteResultProducer {
   }
 
   cancel(generationId: string): void {
-    this.stop(this.runs.get(generationId));
+    this.runs.get(generationId)?.abort();
     if (endGeneration(generationId, "cancelled")) {
       this.options.report(generationId);
     }
@@ -73,16 +64,13 @@ export class LocalResultProducer implements NoteResultProducer {
   }
 
   close(): void {
-    for (const run of this.runs.values()) this.stop(run);
+    for (const abort of this.runs.values()) abort.abort();
   }
 
-  private stop(run: Run | undefined): void {
-    if (!run) return;
-    run.stopped = true;
-    run.abort.abort();
-  }
-
-  private async execute(generationId: string, run: Run): Promise<void> {
+  private async execute(
+    generationId: string,
+    signal: AbortSignal,
+  ): Promise<void> {
     const { languageModel, report } = this.options;
     const row = getNoteGeneration(generationId);
     if (!row || !isOpenGeneration(row)) return;
@@ -92,72 +80,63 @@ export class LocalResultProducer implements NoteResultProducer {
       return;
     }
     const { client } = model;
-    // A write that changes no row: the run ended, or its row is gone.
-    const write = (patch: Parameters<typeof updateOpenGeneration>[1]) => {
-      if (!updateOpenGeneration(generationId, patch)) run.stopped = true;
-    };
-    write({ state: "running", modelId: client.modelId });
-    if (run.stopped) return;
+    // No row changed: the run ended, or its row is gone.
+    if (
+      !updateOpenGeneration(generationId, {
+        state: "running",
+        modelId: client.modelId,
+      })
+    ) {
+      return;
+    }
     report(generationId);
 
     const startedAt = Date.now();
-    let calls = 0;
-    const result = await summarize({
-      client: {
-        ...client,
-        generate: (request) => languageModel.generateForNote(client, request),
-      },
-      lines: this.lines(row),
-      // What the user typed in the note.
-      notes: (await getNoteById(row.noteId))?.content ?? "",
-      language: row.language,
-      partials: row.partials ?? [],
-      sameModel: row.modelId === client.modelId,
-      shouldStop: () => run.stopped,
-      signal: run.abort.signal,
-      onPartials: (partials) => write({ partials }),
-      onProgress: (part, parts) => {
-        write({ progress: { part, parts } });
-        report(generationId);
-      },
-      onCall: (call) => {
-        calls += 1;
-        logger.noteRecording.info("Note summary model call", {
-          generationId,
-          ...call,
-        });
-      },
-    }).catch((error): SummarizeResult => {
-      // A call that the stop ended is not a failure of the run.
-      if (run.stopped) return { status: "stopped" };
-      logger.noteRecording.error("Note summary model call failed", {
-        generationId,
-        modelId: client.modelId,
-        error,
-      });
-      return {
-        status: "failed",
-        code: client.local ? "model_failed" : "provider_failed",
-      };
-    });
-    if (result.status === "stopped") return;
-    if (result.status === "failed") {
-      this.fail(generationId, result.code);
-    } else {
-      endGeneration(generationId, "done", {
-        resultContent: result.content,
-        suggestedTitle: result.suggestedTitle,
-      });
-    }
-    logger.noteRecording.info("Note summary run finished", {
+    const log = {
       generationId,
       noteId: row.noteId,
       trigger: row.trigger,
       modelId: client.modelId,
-      result: result.status === "done" ? "done" : result.code,
-      calls,
-      ms: Date.now() - startedAt,
-    });
+    };
+    try {
+      const { content, suggestedTitle, call } = await summarize(
+        {
+          generate: (request) => languageModel.generateForNote(client, request),
+        },
+        {
+          transcript: this.transcript(row),
+          // What the user typed in the note.
+          notes: (await getNoteById(row.noteId))?.content ?? "",
+          language: row.language,
+          signal,
+        },
+      );
+      if (signal.aborted) return;
+      endGeneration(generationId, "done", {
+        resultContent: content,
+        suggestedTitle,
+      });
+      logger.noteRecording.info("Note summary written", {
+        ...log,
+        ...call,
+        ms: Date.now() - startedAt,
+      });
+    } catch (error) {
+      // A call that the stop ended is not a failure of the run.
+      if (signal.aborted) return;
+      logger.noteRecording.error("Note summary model call failed", {
+        ...log,
+        error,
+      });
+      this.fail(
+        generationId,
+        isContextOverflow(error)
+          ? "context_overflow"
+          : client.local
+            ? "model_failed"
+            : "provider_failed",
+      );
+    }
   }
 
   private fail(generationId: string, errorCode: GenerationErrorCode): void {
@@ -165,35 +144,32 @@ export class LocalResultProducer implements NoteResultProducer {
   }
 
   /** The text of the transcripts that the run reads, recording by recording. */
-  private lines({ noteId, inputs }: NoteGeneration): SummaryLine[] {
+  private transcript({ noteId, inputs }: NoteGeneration): string {
     const { transcripts } = this.options;
     const recordings = transcripts.forNote(noteId);
-    return inputs.transcripts.flatMap(({ recordingId, rev }) => {
+    const lines = inputs.transcripts.flatMap(({ recordingId, rev }) => {
       const recording = recordings.find(
         (item) => item.recording.id === recordingId,
-      )?.recording;
-      if (!recording) return [];
+      )!.recording;
       // One track can hold several voices, so its lines have no speaker.
       const labelled = recording.tracks.length > 1;
-      const lines: SummaryLine[] = [];
+      const lines: string[] = [];
       for (let afterSeq = 0; ; ) {
         const page = transcripts.segments(recordingId, rev, {
           afterSeq,
           limit: SEGMENT_PAGE,
         });
-        for (const { seq, track, startMs, text } of page) {
+        for (const { track, startMs, text } of page) {
           const speaker = track === "mic" ? "You" : "Others";
-          lines.push({
-            recordingId,
-            rev,
-            seq,
-            text: `[${clock(recording, startMs)}] ${labelled ? `${speaker}: ` : ""}${text.trim()}`,
-          });
+          lines.push(
+            `[${clock(recording, startMs)}] ${labelled ? `${speaker}: ` : ""}${text.trim()}`,
+          );
         }
         if (page.length < SEGMENT_PAGE) return lines;
         afterSeq = page.at(-1)!.seq;
       }
     });
+    return lines.join("\n");
   }
 }
 

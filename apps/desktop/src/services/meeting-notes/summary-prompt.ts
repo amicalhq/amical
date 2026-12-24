@@ -1,10 +1,5 @@
 // The prompts of a meeting summary that this device writes.
 
-export interface SummaryPrompt {
-  system: string;
-  user: string;
-}
-
 /** The language value of a summary in the main language of the meeting. */
 export const AUTO_LANGUAGE = "auto";
 
@@ -21,9 +16,9 @@ function languageRule(language: string): string {
   return `Write the title, the headings and the summary in ${name ?? language} (${language}).`;
 }
 
-function summaryRules(source: string, language: string): string {
+function summaryRules(language: string): string {
   return [
-    `You write the summary of a meeting from ${source} and from the notes that the user typed in the meeting.`,
+    "You write the summary of a meeting from its transcript and from the notes that the user typed in the meeting.",
     "",
     "Rules:",
     `- The first line is "${TITLE_PREFIX} " and a title of 3 to 6 words for the meeting. Then an empty line, then the summary.`,
@@ -39,72 +34,18 @@ function summaryRules(source: string, language: string): string {
 
 const tagged = (tag: string, text: string) => `<${tag}>\n${text}\n</${tag}>`;
 
-const notesBlock = (notes: string) => (notes ? [tagged("notes", notes)] : []);
-
-const partBlocks = (parts: string[]) =>
-  parts.map((part, index) => tagged(`part_${index + 1}`, part));
-
-/** The summary from the whole transcript, in one call. */
-export function singlePrompt(input: {
+export function summaryPrompt(input: {
   transcript: string;
   notes: string;
   language: string;
-}): SummaryPrompt {
+}): { system: string; user: string } {
+  const notes = input.notes.trim();
   return {
-    system: summaryRules("its transcript", input.language),
+    system: summaryRules(input.language),
     user: [
-      ...notesBlock(input.notes),
+      ...(notes ? [tagged("notes", notes)] : []),
       tagged("transcript", input.transcript),
     ].join("\n\n"),
-  };
-}
-
-/** The notes of one part of a long transcript. */
-export function partPrompt(transcript: string): SummaryPrompt {
-  return {
-    system: [
-      "You get one part of the transcript of a meeting. Write notes of this part as short bullet points: the topics, the facts, the decisions and the next steps with who does them.",
-      "Keep each name, number and date. Use only what the transcript says. Write in the language of the transcript. Write the bullet points only, with no introduction.",
-      SPEAKERS,
-    ].join("\n"),
-    user: tagged("transcript", transcript),
-  };
-}
-
-/** Shorter notes from the notes of parts that follow each other. */
-export function mergePrompt(parts: string[]): SummaryPrompt {
-  return {
-    system: [
-      "You get notes of parts of one meeting, in the order of the meeting. Write them again as one shorter list of bullet points.",
-      "Keep each decision and each next step with who does it, and each name, number and date. Use the language of the notes. Write the bullet points only, with no introduction.",
-    ].join("\n"),
-    user: partBlocks(parts).join("\n\n"),
-  };
-}
-
-/** The summary from the notes of the parts of a long transcript. */
-export function reducePrompt(input: {
-  parts: string[];
-  notes: string;
-  language: string;
-}): SummaryPrompt {
-  return {
-    system: summaryRules(
-      "notes of the parts of its transcript, in the order of the meeting,",
-      input.language,
-    ),
-    user: [...notesBlock(input.notes), ...partBlocks(input.parts)].join("\n\n"),
-  };
-}
-
-/** A shorter form of long notes that the user typed. */
-export function notesDigestPrompt(notes: string): SummaryPrompt {
-  return {
-    system: [
-      "You get notes that a person typed in a meeting. Write them again in a shorter form, as bullet points.",
-      "Keep each fact, name, number, date, decision and task. Use the language of the notes. Write the bullet points only, with no introduction.",
-    ].join("\n"),
-    user: tagged("notes", notes),
   };
 }
 

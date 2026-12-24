@@ -64,7 +64,6 @@ import { PROVIDER_TYPES } from "../constants/provider-types";
 import { createRemoteGenerate } from "../pipeline/providers/formatting/remote-generate";
 import type { RemoteFormattingProviderType } from "../pipeline/providers/formatting/remote-formatting-provider-registry";
 import {
-  estimateTokens,
   type GenerateRequest,
   type GenerateResult,
   type LanguageModelClient,
@@ -1394,14 +1393,8 @@ export class TranscriptionService {
         client: {
           modelId,
           local: true,
-          context: "small",
-          countTokens: (text) => this.localLlama.countTokens(localModel, text),
-          generate: async ({ system, user, maxOutputTokens }) => {
-            const result = await this.localLlama.generate(localModel, {
-              system,
-              user,
-              maxTokens: maxOutputTokens,
-            });
+          generate: async (request) => {
+            const result = await this.localLlama.generate(localModel, request);
             return {
               text: result.text,
               stopReason: result.stopReason === "length" ? "length" : "stop",
@@ -1424,9 +1417,6 @@ export class TranscriptionService {
       client: {
         modelId,
         local: false,
-        // An Ollama call asks for a context of the size of the local model.
-        context: providerType === PROVIDER_TYPES.ollama ? "small" : "large",
-        countTokens: async (text) => estimateTokens(text),
         generate,
       },
     };

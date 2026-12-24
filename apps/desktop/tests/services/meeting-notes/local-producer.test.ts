@@ -56,8 +56,6 @@ describe("local result producer", () => {
       client: {
         modelId: "model-a",
         local: true,
-        context: "small",
-        countTokens: async (text) => text.length,
         generate: (request) =>
           new Promise<GenerateResult>((resolve) => {
             calls.push({
@@ -143,7 +141,6 @@ describe("local result producer", () => {
     expect(getNoteGeneration(id)).toMatchObject({
       state: "running",
       modelId: "model-a",
-      progress: { part: 1, parts: 1 },
     });
     const { user } = calls[0]!.request;
     expect(user).toContain(`[${clock(0)}] You: Hello.`);
@@ -157,7 +154,6 @@ describe("local result producer", () => {
       state: "done",
       resultContent: "They said hello.",
       suggestedTitle: "Greetings",
-      progress: null,
       appliedAtMs: null,
     });
     expect(listNoteRecordings(noteId)[0]!.summarizedAtMs).not.toBeNull();
@@ -191,25 +187,39 @@ describe("local result producer", () => {
       }),
     );
 
-    model = {
-      status: "ready",
-      client: {
-        modelId: "provider-model",
-        local: false,
-        context: "large",
-        countTokens: async () => 1,
-        generate: async () => {
-          throw new Error("503");
-        },
-      },
-    };
-    const providerError = addRun();
-    producer.run(providerError);
-    await vi.waitFor(() =>
-      expect(getNoteGeneration(providerError)).toMatchObject({
-        state: "failed",
-        errorCode: "provider_failed",
+    // As the local engine, OpenAI, OpenRouter and Ollama say it.
+    const tooLong = [
+      new Error("Prompt has 9000 tokens; context size is 8192"),
+      new Error("Your input exceeds the context window of this model."),
+      Object.assign(new Error("Provider returned error"), {
+        responseBody: "This endpoint's maximum context length is 8192 tokens.",
       }),
-    );
+      new Error(
+        'Ollama API error: 400 {"error":"the input length exceeds the context length"}',
+      ),
+    ];
+    for (const [error, errorCode] of [
+      [new Error("503"), "provider_failed"] as const,
+      ...tooLong.map((error) => [error, "context_overflow"] as const),
+    ]) {
+      model = {
+        status: "ready",
+        client: {
+          modelId: "provider-model",
+          local: false,
+          generate: async () => {
+            throw error;
+          },
+        },
+      };
+      const id = addRun();
+      producer.run(id);
+      await vi.waitFor(() =>
+        expect(getNoteGeneration(id)).toMatchObject({
+          state: "failed",
+          errorCode,
+        }),
+      );
+    }
   });
 });

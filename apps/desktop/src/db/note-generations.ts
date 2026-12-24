@@ -143,12 +143,7 @@ export function insertNoteGeneration(
 /** A write of a run that goes on. False, and no write, when the run ended. */
 export function updateOpenGeneration(
   id: string,
-  patch: Partial<
-    Pick<
-      NoteGeneration,
-      "state" | "progress" | "partials" | "inputs" | "modelId"
-    >
-  >,
+  patch: Partial<Pick<NoteGeneration, "state" | "inputs" | "modelId">>,
 ): boolean {
   const changed = db
     .update(noteGenerations)
@@ -186,8 +181,7 @@ export function endGeneration(
       .set({
         state,
         ...result,
-        progress: null,
-        ...(state === "done" ? { partials: null, completedAtMs: nowMs } : {}),
+        ...(state === "done" ? { completedAtMs: nowMs } : {}),
       })
       .where(openWhere(id))
       .returning({ inputs: noteGenerations.inputs })

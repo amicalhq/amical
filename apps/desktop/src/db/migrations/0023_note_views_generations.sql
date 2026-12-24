@@ -11,8 +11,6 @@ CREATE TABLE `note_generations` (
 	`inputs` text NOT NULL,
 	`model_id` text,
 	`state` text NOT NULL,
-	`progress` text,
-	`partials` text,
 	`result_content` text,
 	`suggested_title` text,
 	`created_at_ms` integer NOT NULL,
