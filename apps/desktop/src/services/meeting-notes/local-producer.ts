@@ -160,6 +160,6 @@ export class LocalResultProducer implements NoteResultProducer {
       )!.recording;
       return readTranscriptLines(transcripts, recording, rev);
     });
-    return lines.map(({ text }) => text).join("\n");
+    return lines.join("\n");
   }
 }

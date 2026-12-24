@@ -76,15 +76,10 @@ async function readNote(
   const spoken: AskNote["transcripts"] = [];
   for (const { recording, transcript } of transcripts.forNote(noteId)) {
     if (!transcript || transcript.lastSeq === 0) continue;
-    // A local transcript has some minutes of one track, then of the other.
-    const lines = readTranscriptLines(
-      transcripts,
-      recording,
-      transcript.rev,
-    ).sort((a, b) => a.startMs - b.startMs);
+    const lines = readTranscriptLines(transcripts, recording, transcript.rev);
     spoken.push({
       startedAt: new Date(recording.startedAtMs).toISOString(),
-      text: lines.map(({ text }) => text).join("\n"),
+      text: lines.join("\n"),
     });
   }
   return {

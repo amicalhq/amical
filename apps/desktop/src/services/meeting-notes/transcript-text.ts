@@ -6,30 +6,34 @@ import type {
 
 const SEGMENT_PAGE = 500;
 
-/** A transcript as a language model reads it: each line with time and speaker. */
+/**
+ * A transcript as a language model reads it: each line with time and speaker,
+ * in the order of time. The store of a local transcript has some minutes of
+ * one track, then the same minutes of the other.
+ */
 export function readTranscriptLines(
   transcripts: Pick<NoteTranscriptStore, "segments">,
   recording: NoteRecordingTranscript["recording"],
   rev: number,
-): { startMs: number; text: string }[] {
+): string[] {
   // One track can hold several voices, so its lines have no speaker.
   const labelled = recording.tracks.length > 1;
-  const lines: ReturnType<typeof readTranscriptLines> = [];
+  const segments: ReturnType<NoteTranscriptStore["segments"]> = [];
   for (let afterSeq = 0; ; ) {
     const page = transcripts.segments(recording.id, rev, {
       afterSeq,
       limit: SEGMENT_PAGE,
     });
-    for (const { track, startMs, text } of page) {
-      const speaker = track === "mic" ? "You" : "Others";
-      lines.push({
-        startMs,
-        text: `[${clock(recording, startMs)}] ${labelled ? `${speaker}: ` : ""}${text.trim()}`,
-      });
-    }
-    if (page.length < SEGMENT_PAGE) return lines;
+    segments.push(...page);
+    if (page.length < SEGMENT_PAGE) break;
     afterSeq = page.at(-1)!.seq;
   }
+  return segments
+    .sort((a, b) => a.startMs - b.startMs)
+    .map(({ track, startMs, text }) => {
+      const speaker = track === "mic" ? "You" : "Others";
+      return `[${clock(recording, startMs)}] ${labelled ? `${speaker}: ` : ""}${text.trim()}`;
+    });
 }
 
 /** The time of day of a place on the recording timeline, as "10:14". */

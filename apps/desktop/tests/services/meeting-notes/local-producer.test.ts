@@ -111,7 +111,8 @@ describe("local result producer", () => {
       .insert(noteTranscriptSegments)
       .values([
         { ...segment, seq: 1, track: "mic", startMs: 0, text: " Hello." },
-        { ...segment, seq: 2, track: "system", startMs: 90_000, text: "Hi." },
+        { ...segment, seq: 2, track: "mic", startMs: 100_000, text: "Bye." },
+        { ...segment, seq: 3, track: "system", startMs: 90_000, text: "Hi." },
       ])
       .run();
   });
@@ -143,8 +144,14 @@ describe("local result producer", () => {
       modelId: "model-a",
     });
     const { user } = calls[0]!.request;
-    expect(user).toContain(`[${clock(0)}] You: Hello.`);
-    expect(user).toContain(`[${clock(3_690_000)}] Others: Hi.`);
+    // In the order of time, not in the order of the store.
+    expect(user).toContain(
+      [
+        `[${clock(0)}] You: Hello.`,
+        `[${clock(3_690_000)}] Others: Hi.`,
+        `[${clock(3_700_000)}] You: Bye.`,
+      ].join("\n"),
+    );
     expect(user).toContain("Ask about step 3.");
 
     calls[0]!.end("TITLE: Greetings\n\nThey said hello.");
