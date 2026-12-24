@@ -8,6 +8,8 @@ import {
   useSettingsHeaderActions,
 } from "../../components/settings-header-actions-context";
 import { RemoteConfigSurfaces } from "../../components/remote-config-surfaces";
+import { AskProvider } from "../../components/ask/ask-context";
+import { AskDock, useAskDockPadding } from "../../components/ask/ask-dock";
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
@@ -16,7 +18,9 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
   return (
     <SettingsHeaderProvider>
-      <AppLayoutContent />
+      <AskProvider>
+        <AppLayoutContent />
+      </AskProvider>
     </SettingsHeaderProvider>
   );
 }
@@ -27,6 +31,9 @@ function AppLayoutContent() {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const { actions: headerActions } = useSettingsHeaderActions();
+  const askDockPadding = useAskDockPadding();
+  // The full page of a chat has its own scroll area and a fixed field.
+  const isChatPage = /^\/chats\/./.test(location.pathname);
 
   // Reset scroll state on page change
   useEffect(() => {
@@ -50,6 +57,10 @@ function AppLayoutContent() {
   const getPageTitle = (pathname: string): string => {
     if (pathname.startsWith("/notes")) {
       return "Notes";
+    }
+
+    if (pathname.startsWith("/chats")) {
+      return "Chats";
     }
 
     if (pathname.startsWith("/history")) {
@@ -87,28 +98,38 @@ function AppLayoutContent() {
             actions={headerActions ?? undefined}
           />
           <div className="flex flex-1 flex-col min-h-0">
-            <div className="@container/settings flex flex-1 flex-col min-h-0 overflow-hidden">
-              <div ref={scrollRef} className="flex-1 overflow-y-auto">
+            <div className="@container/settings relative flex flex-1 flex-col min-h-0 overflow-hidden">
+              {isChatPage ? (
+                <Outlet />
+              ) : (
                 <div
-                  className="mx-auto w-full flex flex-col gap-4 md:gap-6 relative"
-                  style={{
-                    maxWidth: "var(--content-max-width)",
-                    paddingInline: "var(--content-padding)",
-                    // Bottom breathing room so the last element of any page
-                    // doesn't butt against the scroll edge (top is handled by
-                    // the SiteHeader above this scroll area).
-                    paddingBottom: "var(--content-padding)",
-                  }}
+                  ref={scrollRef}
+                  data-page-scroll
+                  className="flex-1 overflow-y-auto"
                 >
                   <div
-                    ref={sentinelRef}
-                    className="absolute top-0 h-[60px] w-px"
-                  />
-                  <RemoteConfigSurfaces>
-                    <Outlet />
-                  </RemoteConfigSurfaces>
+                    className="mx-auto w-full flex flex-col gap-4 md:gap-6 relative"
+                    style={{
+                      maxWidth: "var(--content-max-width)",
+                      paddingInline: "var(--content-padding)",
+                      // Bottom breathing room so the last element of any page
+                      // doesn't butt against the scroll edge (top is handled by
+                      // the SiteHeader above this scroll area). In a note, the
+                      // end of the text must scroll free of the Ask box.
+                      paddingBottom: askDockPadding ?? "var(--content-padding)",
+                    }}
+                  >
+                    <div
+                      ref={sentinelRef}
+                      className="absolute top-0 h-[60px] w-px"
+                    />
+                    <RemoteConfigSurfaces>
+                      <Outlet />
+                    </RemoteConfigSurfaces>
+                  </div>
                 </div>
-              </div>
+              )}
+              <AskDock />
             </div>
           </div>
         </SidebarInset>

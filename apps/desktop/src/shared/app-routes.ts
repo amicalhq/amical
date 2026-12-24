@@ -6,6 +6,7 @@ import type { FileRoutesByFullPath } from "@/renderer/main/routeTree.gen";
 // the same list. A page the router no longer has fails to compile.
 export const APP_PAGE_ROUTES = {
   notes: "/notes",
+  chats: "/chats",
   history: "/history",
   preferences: "/settings/preferences",
   dictation: "/settings/dictation",

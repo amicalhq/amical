@@ -454,6 +454,10 @@
         "title": "笔记",
         "description": "管理你的笔记"
       },
+      "chats": {
+        "title": "聊天",
+        "description": "就你的笔记提问"
+      },
       "preferences": {
         "title": "偏好设置",
         "description": "配置应用的常规偏好设置和行为"
@@ -1158,6 +1162,94 @@
           "audioDeletedOn": "音频将于 {{date}} 删除。",
           "gap": "由于你处于离线状态，约 {{duration}} 的内容未转写。",
           "offline": "由于你处于离线状态，这段录音未转写"
+        }
+      }
+    },
+    "ask": {
+      "closedField": "随便问…",
+      "label": "提问",
+      "newChat": "新聊天",
+      "history": "聊天记录",
+      "historyEmpty": "还没有聊天。",
+      "historyNoResults": "没有匹配的聊天。",
+      "makeBigger": "放大",
+      "makeSmaller": "缩小",
+      "openFullPage": "以整页打开",
+      "close": "关闭",
+      "field": {
+        "placeholder": "随便问，输入 @ 标记笔记",
+        "send": "发送",
+        "stop": "停止",
+        "removeNote": "移除 {{title}}",
+        "tagHint": "标记一篇笔记，将其添加为上下文。"
+      },
+      "thread": {
+        "label": "聊天",
+        "empty": "就你的笔记随便提问。",
+        "notReady": "提问需要语言模型。请选择一个模型。",
+        "thinking": "思考中…",
+        "searching": "正在搜索 {{name}}…",
+        "stopped": "已停止"
+      },
+      "starters": {
+        "noteSummary": "总结这篇笔记",
+        "noteActions": "这篇笔记里有哪些待办事项？",
+        "recentNotes": "我最近记录了什么？",
+        "openActions": "我有哪些未完成的待办事项？"
+      },
+      "message": {
+        "copy": "复制回答",
+        "copied": "已复制回答",
+        "regenerate": "重新生成",
+        "openNote": "打开笔记",
+        "sources_one": "{{count}} 个来源",
+        "sources_other": "{{count}} 个来源",
+        "tryAgain": "重试",
+        "plans": "查看方案"
+      },
+      "errors": {
+        "network": "没有响应。请检查网络连接后重试。",
+        "limit": "已达到套餐或提供商的限额。请稍后重试。",
+        "QUOTA_EXCEEDED": "你已达到今天的提问上限。",
+        "not_allowed": "请求被拒绝。请检查你的账户或 API 密钥。",
+        "no_model": "没有可用的语言模型。请在“AI 模型”中选择一个。",
+        "no_tools": "此模型无法搜索你的笔记。请在 AI 模型中选择其他语言模型。",
+        "too_long": "内容对所选模型来说过长。请开始新聊天、减少提问涉及的笔记，或选择能处理更多文字的模型。",
+        "cut_short": "模型的可用空间已用完，回答被截断。请开始新聊天，或选择能处理更多文字的模型。",
+        "no_answer": "模型这次没有给出回答。",
+        "failed": "无法回答这个问题。"
+      },
+      "linkDialog": {
+        "title": "打开此链接？",
+        "cancel": "取消",
+        "open": "打开"
+      },
+      "chats": {
+        "search": "搜索聊天",
+        "allNotes": "所有笔记",
+        "actions": "{{title}} 的操作",
+        "rename": "重命名",
+        "delete": "删除",
+        "titleLabel": "聊天标题",
+        "groups": {
+          "today": "今天",
+          "yesterday": "昨天",
+          "previous7Days": "过去 7 天",
+          "older": "更早"
+        },
+        "empty": {
+          "title": "还没有聊天",
+          "description": "提一个问题。你的聊天会保存在这里。"
+        },
+        "noResults": {
+          "title": "没有匹配的聊天",
+          "description": "搜索范围为聊天标题和笔记标题。"
+        },
+        "deleteDialog": {
+          "title": "删除聊天",
+          "description": "确定要删除“{{title}}”吗？此操作无法撤销。",
+          "cancel": "取消",
+          "confirm": "删除聊天"
         }
       }
     },

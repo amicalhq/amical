@@ -11,6 +11,7 @@ import {
   IconAdjustments,
   IconFlask,
   IconNotes,
+  IconMessages,
   type Icon,
 } from "@tabler/icons-react";
 import { APP_PAGE_ROUTES, type AppPageRoute } from "@/shared/app-routes";
@@ -32,6 +33,13 @@ export const APP_NAV_ITEMS: SettingsNavItem[] = [
     type: "app",
   },
   {
+    titleKey: "settings.nav.chats.title",
+    url: APP_PAGE_ROUTES.chats,
+    descriptionKey: "settings.nav.chats.description",
+    icon: IconMessages,
+    type: "app",
+  },
+  {
     titleKey: "settings.nav.history.title",
     url: APP_PAGE_ROUTES.history,
     descriptionKey: "settings.nav.history.description",
@@ -39,6 +47,12 @@ export const APP_NAV_ITEMS: SettingsNavItem[] = [
     type: "app",
   },
 ];
+
+/** The pages of the app. Chats shows only when Ask is on. */
+export const appNavItems = (askEnabled: boolean) =>
+  APP_NAV_ITEMS.filter(
+    (item) => askEnabled || item.url !== APP_PAGE_ROUTES.chats,
+  );
 
 export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   {

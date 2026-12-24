@@ -38,7 +38,8 @@ import { RemoteConfigSidebarSlot } from "./remote-config-surfaces";
 import { SettingsNavigationControls } from "./settings-navigation-controls";
 import { StarNudge } from "./star-nudge";
 import { UsageMeter } from "./usage-meter";
-import { APP_NAV_ITEMS, SETTINGS_NAV_ITEMS } from "../lib/settings-navigation";
+import { appNavItems, SETTINGS_NAV_ITEMS } from "../lib/settings-navigation";
+import { useAskStatus } from "./ask/ask-context";
 
 const dragRegion = { WebkitAppRegion: "drag" } as React.CSSProperties;
 const noDragRegion = { WebkitAppRegion: "no-drag" } as React.CSSProperties;
@@ -57,7 +58,8 @@ export function SettingsSidebar({
     ? parseSidebarCtaPayload(sidebarCtaFlag.payload)
     : null;
 
-  const appNavItems = APP_NAV_ITEMS.map(({ titleKey, url, icon }) => ({
+  const { enabled: askEnabled } = useAskStatus();
+  const appItems = appNavItems(askEnabled).map(({ titleKey, url, icon }) => ({
     title: t(titleKey),
     url,
     icon: typeof icon === "string" ? undefined : icon,
@@ -76,7 +78,7 @@ export function SettingsSidebar({
   );
   const navMain = isSettingsSidebar
     ? settingsNavItems
-    : [...appNavItems, settingsEntryItem];
+    : [...appItems, settingsEntryItem];
 
   const helpLinks: NavSecondaryItem[] = [
     {

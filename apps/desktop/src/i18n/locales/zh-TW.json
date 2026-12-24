@@ -454,6 +454,10 @@
         "title": "筆記",
         "description": "您的筆記管理"
       },
+      "chats": {
+        "title": "聊天",
+        "description": "針對你的筆記提問"
+      },
       "preferences": {
         "title": "偏好設定",
         "description": "應用程式的一般偏好設定和行為"
@@ -1158,6 +1162,94 @@
           "audioDeletedOn": "音訊將於 {{date}} 刪除。",
           "gap": "由於你處於離線狀態，約 {{duration}} 的內容沒有逐字稿。",
           "offline": "由於你處於離線狀態，這段錄音沒有逐字稿"
+        }
+      }
+    },
+    "ask": {
+      "closedField": "隨意提問…",
+      "label": "提問",
+      "newChat": "新聊天",
+      "history": "聊天記錄",
+      "historyEmpty": "還沒有聊天。",
+      "historyNoResults": "沒有符合的聊天。",
+      "makeBigger": "放大",
+      "makeSmaller": "縮小",
+      "openFullPage": "以整頁開啟",
+      "close": "關閉",
+      "field": {
+        "placeholder": "隨意提問，輸入 @ 標記筆記",
+        "send": "傳送",
+        "stop": "停止",
+        "removeNote": "移除 {{title}}",
+        "tagHint": "標記一則筆記，將其加入為脈絡。"
+      },
+      "thread": {
+        "label": "聊天",
+        "empty": "針對你的筆記隨意提問。",
+        "notReady": "提問需要語言模型。請選擇一個模型。",
+        "thinking": "思考中…",
+        "searching": "正在搜尋 {{name}}…",
+        "stopped": "已停止"
+      },
+      "starters": {
+        "noteSummary": "摘要這則筆記",
+        "noteActions": "這則筆記有哪些待辦事項？",
+        "recentNotes": "我最近記錄了什麼？",
+        "openActions": "我有哪些未完成的待辦事項？"
+      },
+      "message": {
+        "copy": "複製回答",
+        "copied": "已複製回答",
+        "regenerate": "重新產生",
+        "openNote": "開啟筆記",
+        "sources_one": "{{count}} 個來源",
+        "sources_other": "{{count}} 個來源",
+        "tryAgain": "重試",
+        "plans": "查看方案"
+      },
+      "errors": {
+        "network": "沒有回應。請檢查網路連線後再試一次。",
+        "limit": "已達到方案或供應商的上限。請稍後再試。",
+        "QUOTA_EXCEEDED": "你已達到今天的提問上限。",
+        "not_allowed": "請求遭到拒絕。請檢查你的帳戶或 API 金鑰。",
+        "no_model": "沒有可用的語言模型。請在「AI 模型」中選擇一個。",
+        "no_tools": "此模型無法搜尋你的筆記。請在 AI 模型中選擇其他語言模型。",
+        "too_long": "內容對所選模型來說太長。請開始新聊天、減少提問涉及的筆記，或選擇能處理更多文字的模型。",
+        "cut_short": "模型的可用空間已用完，回答被截斷。請開始新聊天，或選擇能處理更多文字的模型。",
+        "no_answer": "模型這次沒有給出回答。",
+        "failed": "無法回答這個問題。"
+      },
+      "linkDialog": {
+        "title": "開啟此連結？",
+        "cancel": "取消",
+        "open": "開啟"
+      },
+      "chats": {
+        "search": "搜尋聊天",
+        "allNotes": "所有筆記",
+        "actions": "{{title}} 的操作",
+        "rename": "重新命名",
+        "delete": "刪除",
+        "titleLabel": "聊天標題",
+        "groups": {
+          "today": "今天",
+          "yesterday": "昨天",
+          "previous7Days": "過去 7 天",
+          "older": "更早"
+        },
+        "empty": {
+          "title": "還沒有聊天",
+          "description": "提出一個問題。你的聊天會儲存在這裡。"
+        },
+        "noResults": {
+          "title": "沒有符合的聊天",
+          "description": "搜尋範圍為聊天標題和筆記標題。"
+        },
+        "deleteDialog": {
+          "title": "刪除聊天",
+          "description": "確定要刪除「{{title}}」嗎？此動作無法復原。",
+          "cancel": "取消",
+          "confirm": "刪除聊天"
         }
       }
     },

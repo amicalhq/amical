@@ -461,6 +461,10 @@
         "title": "ノート",
         "description": "ノートを管理"
       },
+      "chats": {
+        "title": "チャット",
+        "description": "ノートについて質問する"
+      },
       "preferences": {
         "title": "環境設定",
         "description": "アプリケーション全般の設定と動作を構成"
@@ -1165,6 +1169,94 @@
           "audioDeletedOn": "音声は{{date}}に削除されます。",
           "gap": "オフラインだったため、約{{duration}}の音声は文字起こしされていません。",
           "offline": "オフラインだったため、この録音は文字起こしされていません"
+        }
+      }
+    },
+    "ask": {
+      "closedField": "何でも質問…",
+      "label": "質問",
+      "newChat": "新しいチャット",
+      "history": "チャット履歴",
+      "historyEmpty": "チャットはまだありません。",
+      "historyNoResults": "一致するチャットはありません。",
+      "makeBigger": "大きくする",
+      "makeSmaller": "小さくする",
+      "openFullPage": "フルページで開く",
+      "close": "閉じる",
+      "field": {
+        "placeholder": "何でも質問、@ でノートをタグ付け",
+        "send": "送信",
+        "stop": "停止",
+        "removeNote": "{{title}} を削除",
+        "tagHint": "ノートをタグ付けしてコンテキストに追加します。"
+      },
+      "thread": {
+        "label": "チャット",
+        "empty": "ノートについて何でも質問できます。",
+        "notReady": "質問するには言語モデルが必要です。モデルを選択してください。",
+        "thinking": "考え中…",
+        "searching": "{{name}}を検索しています…",
+        "stopped": "停止しました"
+      },
+      "starters": {
+        "noteSummary": "このノートを要約して",
+        "noteActions": "このノートのアクションアイテムは？",
+        "recentNotes": "最近記録したことは？",
+        "openActions": "未完了のアクションアイテムは？"
+      },
+      "message": {
+        "copy": "回答をコピー",
+        "copied": "回答をコピーしました",
+        "regenerate": "再生成",
+        "openNote": "ノートを開く",
+        "sources_one": "{{count}} 件のソース",
+        "sources_other": "{{count}} 件のソース",
+        "tryAgain": "再試行",
+        "plans": "プランを見る"
+      },
+      "errors": {
+        "network": "応答がありません。接続を確認して、もう一度お試しください。",
+        "limit": "プランまたはプロバイダーの上限に達しました。後でもう一度お試しください。",
+        "QUOTA_EXCEEDED": "本日の質問の上限に達しました。",
+        "not_allowed": "リクエストが拒否されました。アカウントまたは API キーを確認してください。",
+        "no_model": "利用できる言語モデルがありません。AI モデルで選択してください。",
+        "no_tools": "このモデルはノートを検索できません。AI モデルで別の言語モデルを選択してください。",
+        "too_long": "選択中のモデルにはテキストが長すぎます。新しいチャットを始めるか、質問の対象にするノートを減らすか、より長いテキストを扱えるモデルを選択してください。",
+        "cut_short": "モデルが扱えるテキスト量の上限に達したため、回答が途中で切れました。新しいチャットを始めるか、より長いテキストを扱えるモデルを選択してください。",
+        "no_answer": "今回はモデルから回答がありませんでした。",
+        "failed": "質問に回答できませんでした。"
+      },
+      "linkDialog": {
+        "title": "このリンクを開きますか？",
+        "cancel": "キャンセル",
+        "open": "開く"
+      },
+      "chats": {
+        "search": "チャットを検索",
+        "allNotes": "すべてのノート",
+        "actions": "{{title}} の操作",
+        "rename": "名前を変更",
+        "delete": "削除",
+        "titleLabel": "チャットのタイトル",
+        "groups": {
+          "today": "今日",
+          "yesterday": "昨日",
+          "previous7Days": "過去 7 日間",
+          "older": "それ以前"
+        },
+        "empty": {
+          "title": "チャットはまだありません",
+          "description": "質問してみましょう。チャットはここに保存されます。"
+        },
+        "noResults": {
+          "title": "一致するチャットはありません",
+          "description": "検索はチャットのタイトルとノートのタイトルを対象にします。"
+        },
+        "deleteDialog": {
+          "title": "チャットを削除",
+          "description": "「{{title}}」を削除してもよろしいですか？この操作は元に戻せません。",
+          "cancel": "キャンセル",
+          "confirm": "チャットを削除"
         }
       }
     },

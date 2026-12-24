@@ -1,0 +1,144 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Link } from "@tanstack/react-router";
+import { MessageCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { APP_PAGE_ROUTES } from "@/shared/app-routes";
+import { useAsk, useAskChat, useAskStatus } from "./ask-context";
+import { AskField } from "./ask-field";
+import { AskMessage } from "./ask-message";
+
+/** The current chat and its field. The panel and the full page show the same. */
+export function AskChat({ variant }: { variant: "dock" | "page" }) {
+  const { t } = useTranslation();
+  const { ready } = useAskStatus();
+  const ask = useAsk();
+  const chat = useAskChat();
+  const { chatId, note, busy } = ask;
+  const messages = chat?.messages ?? [];
+  const page = variant === "page";
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // The thread follows its end only while the user is at the end.
+  const atEnd = useRef(true);
+  const toEnd = () => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
+  // Another chat, or one more message, shows from its end.
+  useLayoutEffect(() => {
+    atEnd.current = true;
+    toEnd();
+  }, [chatId, chat?.id, messages.length]);
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) toEnd();
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
+  const starters = note
+    ? (["noteSummary", "noteActions"] as const)
+    : (["recentNotes", "openActions"] as const);
+
+  const suggestions = busy ? [] : (messages.at(-1)?.suggestions ?? []);
+  const questions = (texts: string[]) => (
+    <div className="flex flex-wrap gap-1.5">
+      {texts.map((text) => (
+        <button
+          key={text}
+          type="button"
+          onClick={() => {
+            void ask.send(text);
+            ask.field.current?.focus();
+          }}
+          className="inline-flex min-h-[26px] items-center gap-1.5 rounded-lg border px-[9px] py-0.5 text-left text-[12.5px] hover:bg-muted"
+        >
+          <MessageCircle className="size-3 shrink-0 text-muted-foreground" />
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+
+  const notReady = (
+    <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
+      <span>{t("settings.ask.thread.notReady")}</span>
+      <Button asChild variant="outline" size="sm" className="h-7">
+        <Link to={APP_PAGE_ROUTES.aiModels} search={{ tab: "language" }}>
+          {t("settings.nav.aiModels.title")}
+        </Link>
+      </Button>
+    </div>
+  );
+
+  return (
+    <>
+      <div
+        ref={scrollRef}
+        role="log"
+        aria-label={t("settings.ask.thread.label")}
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        }}
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto",
+          page
+            ? "px-6 pt-5 pb-3 text-[14.5px] leading-[1.6]"
+            : "p-3.5 text-[13.5px] leading-[1.55]",
+        )}
+      >
+        <div
+          ref={contentRef}
+          className={cn(
+            "flex min-h-full flex-col gap-3",
+            page && "mx-auto w-full max-w-[720px]",
+          )}
+        >
+          {/* A chat that is still loading shows nothing, not the start. */}
+          {chatId === null && (
+            <div className="mt-auto grid gap-2 pb-0.5">
+              <b className="text-[13.5px]">{t("settings.ask.thread.empty")}</b>
+              {ready
+                ? questions(
+                    starters.map((name) => t(`settings.ask.starters.${name}`)),
+                  )
+                : notReady}
+            </div>
+          )}
+          {messages.map((message, index) => (
+            <AskMessage
+              key={message.id}
+              message={message}
+              isLast={index === messages.length - 1}
+              busy={busy}
+              onRegenerate={ask.regenerate}
+              onOpenNote={ask.openNote}
+            />
+          ))}
+          {ready && suggestions.length > 0 && questions(suggestions)}
+          {chatId !== null && !ready && notReady}
+        </div>
+      </div>
+      <AskField
+        ref={ask.field}
+        variant={variant}
+        busy={busy}
+        canSend={ready}
+        note={note}
+        openNoteId={ask.openNoteId}
+        draft={ask.draft}
+        onSend={ask.send}
+        onStop={ask.stop}
+        onRemoveNote={ask.removeNote}
+        onRestoreNote={ask.restoreNote}
+      />
+    </>
+  );
+}

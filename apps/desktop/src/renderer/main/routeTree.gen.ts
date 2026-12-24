@@ -13,8 +13,10 @@ import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppNotesRouteImport } from './routes/_app/notes'
 import { Route as AppHistoryRouteImport } from './routes/_app/history'
+import { Route as AppChatsRouteImport } from './routes/_app/chats'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppNotesIndexRouteImport } from './routes/_app/notes.index'
+import { Route as AppChatsIndexRouteImport } from './routes/_app/chats.index'
 import { Route as AppSettingsVocabularyRouteImport } from './routes/_app/settings/vocabulary'
 import { Route as AppSettingsSnippetsRouteImport } from './routes/_app/settings/snippets'
 import { Route as AppSettingsShortcutsRouteImport } from './routes/_app/settings/shortcuts'
@@ -26,6 +28,8 @@ import { Route as AppSettingsAiModelsRouteImport } from './routes/_app/settings/
 import { Route as AppSettingsAdvancedRouteImport } from './routes/_app/settings/advanced'
 import { Route as AppSettingsAboutRouteImport } from './routes/_app/settings/about'
 import { Route as AppNotesNoteIdRouteImport } from './routes/_app/notes.$noteId'
+import { Route as AppChatsNewRouteImport } from './routes/_app/chats.new'
+import { Route as AppChatsChatIdRouteImport } from './routes/_app/chats.$chatId'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -46,6 +50,11 @@ const AppHistoryRoute = AppHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppChatsRoute = AppChatsRouteImport.update({
+  id: '/chats',
+  path: '/chats',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
@@ -55,6 +64,11 @@ const AppNotesIndexRoute = AppNotesIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppNotesRoute,
+} as any)
+const AppChatsIndexRoute = AppChatsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppChatsRoute,
 } as any)
 const AppSettingsVocabularyRoute = AppSettingsVocabularyRouteImport.update({
   id: '/settings/vocabulary',
@@ -111,11 +125,24 @@ const AppNotesNoteIdRoute = AppNotesNoteIdRouteImport.update({
   path: '/$noteId',
   getParentRoute: () => AppNotesRoute,
 } as any)
+const AppChatsNewRoute = AppChatsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppChatsRoute,
+} as any)
+const AppChatsChatIdRoute = AppChatsChatIdRouteImport.update({
+  id: '/$chatId',
+  path: '/$chatId',
+  getParentRoute: () => AppChatsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/chats': typeof AppChatsRouteWithChildren
   '/history': typeof AppHistoryRoute
   '/notes': typeof AppNotesRouteWithChildren
+  '/chats/$chatId': typeof AppChatsChatIdRoute
+  '/chats/new': typeof AppChatsNewRoute
   '/notes/$noteId': typeof AppNotesNoteIdRoute
   '/settings/about': typeof AppSettingsAboutRoute
   '/settings/advanced': typeof AppSettingsAdvancedRoute
@@ -127,12 +154,15 @@ export interface FileRoutesByFullPath {
   '/settings/shortcuts': typeof AppSettingsShortcutsRoute
   '/settings/snippets': typeof AppSettingsSnippetsRoute
   '/settings/vocabulary': typeof AppSettingsVocabularyRoute
+  '/chats/': typeof AppChatsIndexRoute
   '/notes/': typeof AppNotesIndexRoute
   '/settings': typeof AppSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/history': typeof AppHistoryRoute
+  '/chats/$chatId': typeof AppChatsChatIdRoute
+  '/chats/new': typeof AppChatsNewRoute
   '/notes/$noteId': typeof AppNotesNoteIdRoute
   '/settings/about': typeof AppSettingsAboutRoute
   '/settings/advanced': typeof AppSettingsAdvancedRoute
@@ -144,6 +174,7 @@ export interface FileRoutesByTo {
   '/settings/shortcuts': typeof AppSettingsShortcutsRoute
   '/settings/snippets': typeof AppSettingsSnippetsRoute
   '/settings/vocabulary': typeof AppSettingsVocabularyRoute
+  '/chats': typeof AppChatsIndexRoute
   '/notes': typeof AppNotesIndexRoute
   '/settings': typeof AppSettingsIndexRoute
 }
@@ -151,8 +182,11 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteRouteWithChildren
+  '/_app/chats': typeof AppChatsRouteWithChildren
   '/_app/history': typeof AppHistoryRoute
   '/_app/notes': typeof AppNotesRouteWithChildren
+  '/_app/chats/$chatId': typeof AppChatsChatIdRoute
+  '/_app/chats/new': typeof AppChatsNewRoute
   '/_app/notes/$noteId': typeof AppNotesNoteIdRoute
   '/_app/settings/about': typeof AppSettingsAboutRoute
   '/_app/settings/advanced': typeof AppSettingsAdvancedRoute
@@ -164,6 +198,7 @@ export interface FileRoutesById {
   '/_app/settings/shortcuts': typeof AppSettingsShortcutsRoute
   '/_app/settings/snippets': typeof AppSettingsSnippetsRoute
   '/_app/settings/vocabulary': typeof AppSettingsVocabularyRoute
+  '/_app/chats/': typeof AppChatsIndexRoute
   '/_app/notes/': typeof AppNotesIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
 }
@@ -171,8 +206,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/chats'
     | '/history'
     | '/notes'
+    | '/chats/$chatId'
+    | '/chats/new'
     | '/notes/$noteId'
     | '/settings/about'
     | '/settings/advanced'
@@ -184,12 +222,15 @@ export interface FileRouteTypes {
     | '/settings/shortcuts'
     | '/settings/snippets'
     | '/settings/vocabulary'
+    | '/chats/'
     | '/notes/'
     | '/settings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/history'
+    | '/chats/$chatId'
+    | '/chats/new'
     | '/notes/$noteId'
     | '/settings/about'
     | '/settings/advanced'
@@ -201,14 +242,18 @@ export interface FileRouteTypes {
     | '/settings/shortcuts'
     | '/settings/snippets'
     | '/settings/vocabulary'
+    | '/chats'
     | '/notes'
     | '/settings'
   id:
     | '__root__'
     | '/'
     | '/_app'
+    | '/_app/chats'
     | '/_app/history'
     | '/_app/notes'
+    | '/_app/chats/$chatId'
+    | '/_app/chats/new'
     | '/_app/notes/$noteId'
     | '/_app/settings/about'
     | '/_app/settings/advanced'
@@ -220,6 +265,7 @@ export interface FileRouteTypes {
     | '/_app/settings/shortcuts'
     | '/_app/settings/snippets'
     | '/_app/settings/vocabulary'
+    | '/_app/chats/'
     | '/_app/notes/'
     | '/_app/settings/'
   fileRoutesById: FileRoutesById
@@ -259,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppHistoryRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/chats': {
+      id: '/_app/chats'
+      path: '/chats'
+      fullPath: '/chats'
+      preLoaderRoute: typeof AppChatsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/settings'
@@ -272,6 +325,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/notes/'
       preLoaderRoute: typeof AppNotesIndexRouteImport
       parentRoute: typeof AppNotesRoute
+    }
+    '/_app/chats/': {
+      id: '/_app/chats/'
+      path: '/'
+      fullPath: '/chats/'
+      preLoaderRoute: typeof AppChatsIndexRouteImport
+      parentRoute: typeof AppChatsRoute
     }
     '/_app/settings/vocabulary': {
       id: '/_app/settings/vocabulary'
@@ -350,8 +410,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppNotesNoteIdRouteImport
       parentRoute: typeof AppNotesRoute
     }
+    '/_app/chats/new': {
+      id: '/_app/chats/new'
+      path: '/new'
+      fullPath: '/chats/new'
+      preLoaderRoute: typeof AppChatsNewRouteImport
+      parentRoute: typeof AppChatsRoute
+    }
+    '/_app/chats/$chatId': {
+      id: '/_app/chats/$chatId'
+      path: '/$chatId'
+      fullPath: '/chats/$chatId'
+      preLoaderRoute: typeof AppChatsChatIdRouteImport
+      parentRoute: typeof AppChatsRoute
+    }
   }
 }
+
+interface AppChatsRouteChildren {
+  AppChatsChatIdRoute: typeof AppChatsChatIdRoute
+  AppChatsNewRoute: typeof AppChatsNewRoute
+  AppChatsIndexRoute: typeof AppChatsIndexRoute
+}
+
+const AppChatsRouteChildren: AppChatsRouteChildren = {
+  AppChatsChatIdRoute: AppChatsChatIdRoute,
+  AppChatsNewRoute: AppChatsNewRoute,
+  AppChatsIndexRoute: AppChatsIndexRoute,
+}
+
+const AppChatsRouteWithChildren = AppChatsRoute._addFileChildren(
+  AppChatsRouteChildren,
+)
 
 interface AppNotesRouteChildren {
   AppNotesNoteIdRoute: typeof AppNotesNoteIdRoute
@@ -368,6 +458,7 @@ const AppNotesRouteWithChildren = AppNotesRoute._addFileChildren(
 )
 
 interface AppRouteRouteChildren {
+  AppChatsRoute: typeof AppChatsRouteWithChildren
   AppHistoryRoute: typeof AppHistoryRoute
   AppNotesRoute: typeof AppNotesRouteWithChildren
   AppSettingsAboutRoute: typeof AppSettingsAboutRoute
@@ -384,6 +475,7 @@ interface AppRouteRouteChildren {
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppChatsRoute: AppChatsRouteWithChildren,
   AppHistoryRoute: AppHistoryRoute,
   AppNotesRoute: AppNotesRouteWithChildren,
   AppSettingsAboutRoute: AppSettingsAboutRoute,

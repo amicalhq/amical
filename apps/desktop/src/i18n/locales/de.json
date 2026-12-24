@@ -461,6 +461,10 @@
         "title": "Notizen",
         "description": "Verwalte deine Notizen"
       },
+      "chats": {
+        "title": "Chats",
+        "description": "Stelle Fragen zu deinen Notizen"
+      },
       "preferences": {
         "title": "Einstellungen",
         "description": "Allgemeine App-Einstellungen und Verhalten konfigurieren"
@@ -1165,6 +1169,94 @@
           "audioDeletedOn": "Das Audio wird am {{date}} gelöscht.",
           "gap": "Etwa {{duration}} wurden nicht transkribiert, weil du offline warst.",
           "offline": "Du warst offline, daher wurde diese Aufnahme nicht transkribiert"
+        }
+      }
+    },
+    "ask": {
+      "closedField": "Frag etwas…",
+      "label": "Fragen",
+      "newChat": "Neuer Chat",
+      "history": "Chatverlauf",
+      "historyEmpty": "Noch keine Chats.",
+      "historyNoResults": "Keine passenden Chats.",
+      "makeBigger": "Vergrößern",
+      "makeSmaller": "Verkleinern",
+      "openFullPage": "Als ganze Seite öffnen",
+      "close": "Schließen",
+      "field": {
+        "placeholder": "Frag etwas, @ für Notizen",
+        "send": "Senden",
+        "stop": "Stoppen",
+        "removeNote": "{{title}} entfernen",
+        "tagHint": "Markiere eine Notiz, um sie als Kontext hinzuzufügen."
+      },
+      "thread": {
+        "label": "Chat",
+        "empty": "Frag etwas zu deinen Notizen.",
+        "notReady": "„Fragen“ braucht ein Sprachmodell. Wähle eins aus, um Fragen zu stellen.",
+        "thinking": "Denkt nach…",
+        "searching": "{{name}} wird durchsucht…",
+        "stopped": "Gestoppt"
+      },
+      "starters": {
+        "noteSummary": "Fasse diese Notiz zusammen",
+        "noteActions": "Welche Aufgaben stehen hier an?",
+        "recentNotes": "Was habe ich zuletzt notiert?",
+        "openActions": "Welche Aufgaben sind bei mir offen?"
+      },
+      "message": {
+        "copy": "Antwort kopieren",
+        "copied": "Antwort kopiert",
+        "regenerate": "Neu generieren",
+        "openNote": "Notiz öffnen",
+        "sources_one": "{{count}} Quelle",
+        "sources_other": "{{count}} Quellen",
+        "tryAgain": "Erneut versuchen",
+        "plans": "Tarife ansehen"
+      },
+      "errors": {
+        "network": "Es kam keine Antwort. Prüfe deine Verbindung und versuche es erneut.",
+        "limit": "Das Limit deines Tarifs oder Anbieters ist erreicht. Versuche es später erneut.",
+        "QUOTA_EXCEEDED": "Du hast das heutige Limit für Fragen erreicht.",
+        "not_allowed": "Die Anfrage wurde abgelehnt. Prüfe dein Konto oder deinen API-Schlüssel.",
+        "no_model": "Kein Sprachmodell verfügbar. Wähle eins unter KI-Modelle aus.",
+        "no_tools": "Dieses Modell kann deine Notizen nicht durchsuchen. Wähle unter KI-Modelle ein anderes Sprachmodell.",
+        "too_long": "Das ist zu lang für das ausgewählte Modell. Starte einen neuen Chat, stelle deine Frage zu weniger Notizen oder wähle ein Modell, das mehr Text verarbeiten kann.",
+        "cut_short": "Die Antwort wurde abgeschnitten, weil das Modell keinen Platz mehr hatte. Starte einen neuen Chat oder wähle ein Modell, das mehr Text verarbeiten kann.",
+        "no_answer": "Das Modell hat diesmal keine Antwort gegeben.",
+        "failed": "Die Frage konnte nicht beantwortet werden."
+      },
+      "linkDialog": {
+        "title": "Diesen Link öffnen?",
+        "cancel": "Abbrechen",
+        "open": "Öffnen"
+      },
+      "chats": {
+        "search": "Chats durchsuchen",
+        "allNotes": "Alle Notizen",
+        "actions": "Aktionen für {{title}}",
+        "rename": "Umbenennen",
+        "delete": "Löschen",
+        "titleLabel": "Chattitel",
+        "groups": {
+          "today": "Heute",
+          "yesterday": "Gestern",
+          "previous7Days": "Letzte 7 Tage",
+          "older": "Älter"
+        },
+        "empty": {
+          "title": "Noch keine Chats",
+          "description": "Stelle eine Frage. Deine Chats werden hier gespeichert."
+        },
+        "noResults": {
+          "title": "Keine passenden Chats",
+          "description": "Die Suche liest Chattitel und Notiztitel."
+        },
+        "deleteDialog": {
+          "title": "Chat löschen",
+          "description": "Möchtest du „{{title}}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+          "cancel": "Abbrechen",
+          "confirm": "Chat löschen"
         }
       }
     },

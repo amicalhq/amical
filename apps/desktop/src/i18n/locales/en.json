@@ -461,6 +461,10 @@
         "title": "Notes",
         "description": "Manage your notes"
       },
+      "chats": {
+        "title": "Chats",
+        "description": "Ask questions about your notes"
+      },
       "preferences": {
         "title": "Preferences",
         "description": "Configure general application preferences and behavior"
@@ -1165,6 +1169,94 @@
           "audioDeletedOn": "The audio will be deleted on {{date}}.",
           "gap": "About {{duration}} weren't transcribed because you were offline.",
           "offline": "You were offline, so this recording wasn't transcribed"
+        }
+      }
+    },
+    "ask": {
+      "closedField": "Ask anything…",
+      "label": "Ask",
+      "newChat": "New chat",
+      "history": "Chat history",
+      "historyEmpty": "No chats yet.",
+      "historyNoResults": "No matching chats.",
+      "makeBigger": "Make bigger",
+      "makeSmaller": "Make smaller",
+      "openFullPage": "Open full page",
+      "close": "Close",
+      "field": {
+        "placeholder": "Ask anything, @ to tag notes",
+        "send": "Send",
+        "stop": "Stop",
+        "removeNote": "Remove {{title}}",
+        "tagHint": "Tag a note to add it as context."
+      },
+      "thread": {
+        "label": "Chat",
+        "empty": "Ask anything about your notes.",
+        "notReady": "Ask needs a language model. Choose one to ask questions.",
+        "thinking": "Thinking…",
+        "searching": "Searching {{name}}…",
+        "stopped": "Stopped"
+      },
+      "starters": {
+        "noteSummary": "Summarize this note",
+        "noteActions": "What are the action items here?",
+        "recentNotes": "What did I capture recently?",
+        "openActions": "What are my open action items?"
+      },
+      "message": {
+        "copy": "Copy response",
+        "copied": "Response copied",
+        "regenerate": "Regenerate",
+        "openNote": "Open note",
+        "sources_one": "{{count}} source",
+        "sources_other": "{{count}} sources",
+        "tryAgain": "Try again",
+        "plans": "See plans"
+      },
+      "errors": {
+        "network": "No answer came. Check your connection and try again.",
+        "limit": "The limit of your plan or provider is reached. Try again later.",
+        "QUOTA_EXCEEDED": "You reached the limit of Ask for today.",
+        "not_allowed": "The request was refused. Check your account or API key.",
+        "no_model": "No language model is available. Choose one in AI Models.",
+        "no_tools": "This model cannot search your notes. Choose a different language model in AI Models.",
+        "too_long": "This is too long for the selected model. Start a new chat, ask about fewer notes, or choose a model that can handle more text.",
+        "cut_short": "The answer was cut short because the model ran out of space. Start a new chat, or choose a model that can handle more text.",
+        "no_answer": "The model gave no answer this time.",
+        "failed": "Ask could not answer."
+      },
+      "linkDialog": {
+        "title": "Open this link?",
+        "cancel": "Cancel",
+        "open": "Open"
+      },
+      "chats": {
+        "search": "Search chats",
+        "allNotes": "All notes",
+        "actions": "Actions for {{title}}",
+        "rename": "Rename",
+        "delete": "Delete",
+        "titleLabel": "Chat title",
+        "groups": {
+          "today": "Today",
+          "yesterday": "Yesterday",
+          "previous7Days": "Previous 7 days",
+          "older": "Older"
+        },
+        "empty": {
+          "title": "No chats yet",
+          "description": "Ask a question. Your chats are saved here."
+        },
+        "noResults": {
+          "title": "No matching chats",
+          "description": "Search reads chat titles and note titles."
+        },
+        "deleteDialog": {
+          "title": "Delete chat",
+          "description": "Are you sure you want to delete \"{{title}}\"? This action cannot be undone.",
+          "cancel": "Cancel",
+          "confirm": "Delete chat"
         }
       }
     },

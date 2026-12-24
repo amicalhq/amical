@@ -464,6 +464,10 @@
         "title": "메모",
         "description": "메모 관리"
       },
+      "chats": {
+        "title": "채팅",
+        "description": "노트에 대해 질문하기"
+      },
       "preferences": {
         "title": "환경설정",
         "description": "앱의 기본 설정과 동작 방식 변경"
@@ -1168,6 +1172,94 @@
           "audioDeletedOn": "오디오는 {{date}}에 삭제됩니다.",
           "gap": "오프라인 상태여서 약 {{duration}} 분량은 스크립트로 만들지 못했습니다.",
           "offline": "오프라인 상태여서 이 녹음의 스크립트를 만들지 못했습니다"
+        }
+      }
+    },
+    "ask": {
+      "closedField": "무엇이든 질문하세요…",
+      "label": "질문",
+      "newChat": "새 채팅",
+      "history": "채팅 기록",
+      "historyEmpty": "아직 채팅이 없습니다.",
+      "historyNoResults": "일치하는 채팅이 없습니다.",
+      "makeBigger": "크게 보기",
+      "makeSmaller": "작게 보기",
+      "openFullPage": "전체 페이지로 열기",
+      "close": "닫기",
+      "field": {
+        "placeholder": "무엇이든 질문하세요, @로 노트 태그",
+        "send": "보내기",
+        "stop": "중지",
+        "removeNote": "{{title}} 제거",
+        "tagHint": "노트를 태그하여 컨텍스트로 추가하세요."
+      },
+      "thread": {
+        "label": "채팅",
+        "empty": "노트에 대해 무엇이든 질문하세요.",
+        "notReady": "질문하려면 언어 모델이 필요합니다. 모델을 선택하세요.",
+        "thinking": "생각 중…",
+        "searching": "{{name}} 검색 중…",
+        "stopped": "중지됨"
+      },
+      "starters": {
+        "noteSummary": "이 노트를 요약해 줘",
+        "noteActions": "이 노트의 할 일은 무엇인가요?",
+        "recentNotes": "최근에 기록한 내용은 무엇인가요?",
+        "openActions": "아직 남은 할 일은 무엇인가요?"
+      },
+      "message": {
+        "copy": "답변 복사",
+        "copied": "답변이 복사됨",
+        "regenerate": "다시 생성",
+        "openNote": "노트 열기",
+        "sources_one": "출처 {{count}}개",
+        "sources_other": "출처 {{count}}개",
+        "tryAgain": "다시 시도",
+        "plans": "요금제 보기"
+      },
+      "errors": {
+        "network": "응답이 없습니다. 연결을 확인하고 다시 시도하세요.",
+        "limit": "요금제 또는 제공업체의 한도에 도달했습니다. 나중에 다시 시도하세요.",
+        "QUOTA_EXCEEDED": "오늘의 질문 한도에 도달했습니다.",
+        "not_allowed": "요청이 거부되었습니다. 계정 또는 API 키를 확인하세요.",
+        "no_model": "사용할 수 있는 언어 모델이 없습니다. AI 모델에서 선택하세요.",
+        "no_tools": "이 모델은 노트를 검색할 수 없습니다. AI 모델에서 다른 언어 모델을 선택하세요.",
+        "too_long": "선택한 모델이 처리하기에는 내용이 너무 깁니다. 새 채팅을 시작하거나, 질문할 노트 수를 줄이거나, 더 긴 텍스트를 처리할 수 있는 모델을 선택하세요.",
+        "cut_short": "모델이 처리할 수 있는 텍스트 양을 초과하여 답변이 중간에 끊겼습니다. 새 채팅을 시작하거나 더 긴 텍스트를 처리할 수 있는 모델을 선택하세요.",
+        "no_answer": "이번에는 모델이 답변하지 않았습니다.",
+        "failed": "질문에 답변하지 못했습니다."
+      },
+      "linkDialog": {
+        "title": "이 링크를 여시겠습니까?",
+        "cancel": "취소",
+        "open": "열기"
+      },
+      "chats": {
+        "search": "채팅 검색",
+        "allNotes": "모든 노트",
+        "actions": "{{title}} 작업",
+        "rename": "이름 변경",
+        "delete": "삭제",
+        "titleLabel": "채팅 제목",
+        "groups": {
+          "today": "오늘",
+          "yesterday": "어제",
+          "previous7Days": "지난 7일",
+          "older": "이전"
+        },
+        "empty": {
+          "title": "아직 채팅이 없습니다",
+          "description": "질문해 보세요. 채팅은 여기에 저장됩니다."
+        },
+        "noResults": {
+          "title": "일치하는 채팅이 없습니다",
+          "description": "검색은 채팅 제목과 노트 제목을 대상으로 합니다."
+        },
+        "deleteDialog": {
+          "title": "채팅 삭제",
+          "description": "\"{{title}}\"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+          "cancel": "취소",
+          "confirm": "채팅 삭제"
         }
       }
     },

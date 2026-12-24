@@ -16,7 +16,8 @@ import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { api } from "@/trpc/react";
 import { FileTextIcon } from "lucide-react";
 import { formatDate } from "@/lib/utils";
-import { APP_NAV_ITEMS, SETTINGS_NAV_ITEMS } from "../lib/settings-navigation";
+import { appNavItems, SETTINGS_NAV_ITEMS } from "../lib/settings-navigation";
+import { useAskStatus } from "./ask/ask-context";
 
 // Detect platform for keyboard shortcuts
 const isMac = window.electronAPI.platform === "darwin";
@@ -26,15 +27,16 @@ export function CommandSearchButton() {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const navigate = useNavigate();
+  const { enabled: askEnabled } = useAskStatus();
 
   const localizedSettings = React.useMemo(
     () =>
-      [...APP_NAV_ITEMS, ...SETTINGS_NAV_ITEMS].map((page) => ({
+      [...appNavItems(askEnabled), ...SETTINGS_NAV_ITEMS].map((page) => ({
         ...page,
         title: t(page.titleKey),
         description: t(page.descriptionKey),
       })),
-    [t, i18n.language],
+    [t, i18n.language, askEnabled],
   );
 
   // Client-side filtering for app and settings routes

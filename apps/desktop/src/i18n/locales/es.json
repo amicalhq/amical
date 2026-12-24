@@ -464,6 +464,10 @@
         "title": "Notas",
         "description": "Administra tus notas"
       },
+      "chats": {
+        "title": "Chats",
+        "description": "Haz preguntas sobre tus notas"
+      },
       "preferences": {
         "title": "Preferencias",
         "description": "Configura las preferencias generales y el comportamiento de la aplicación"
@@ -1168,6 +1172,94 @@
           "audioDeletedOn": "El audio se eliminará el {{date}}.",
           "gap": "No se transcribieron unos {{duration}} porque no tenías conexión.",
           "offline": "No tenías conexión, así que esta grabación no se transcribió"
+        }
+      }
+    },
+    "ask": {
+      "closedField": "Pregunta lo que quieras…",
+      "label": "Preguntar",
+      "newChat": "Nuevo chat",
+      "history": "Historial de chats",
+      "historyEmpty": "Aún no hay chats.",
+      "historyNoResults": "No hay chats que coincidan.",
+      "makeBigger": "Agrandar",
+      "makeSmaller": "Reducir",
+      "openFullPage": "Abrir en página completa",
+      "close": "Cerrar",
+      "field": {
+        "placeholder": "Pregunta lo que quieras, @ para etiquetar notas",
+        "send": "Enviar",
+        "stop": "Detener",
+        "removeNote": "Quitar {{title}}",
+        "tagHint": "Etiqueta una nota para añadirla como contexto."
+      },
+      "thread": {
+        "label": "Chat",
+        "empty": "Pregunta lo que quieras sobre tus notas.",
+        "notReady": "Necesitas un modelo de lenguaje para hacer preguntas. Elige uno.",
+        "thinking": "Pensando…",
+        "searching": "Buscando en {{name}}…",
+        "stopped": "Detenido"
+      },
+      "starters": {
+        "noteSummary": "Resume esta nota",
+        "noteActions": "¿Cuáles son las tareas de esta nota?",
+        "recentNotes": "¿Qué he anotado últimamente?",
+        "openActions": "¿Qué tareas tengo pendientes?"
+      },
+      "message": {
+        "copy": "Copiar respuesta",
+        "copied": "Respuesta copiada",
+        "regenerate": "Regenerar",
+        "openNote": "Abrir nota",
+        "sources_one": "{{count}} fuente",
+        "sources_other": "{{count}} fuentes",
+        "tryAgain": "Reintentar",
+        "plans": "Ver planes"
+      },
+      "errors": {
+        "network": "No hubo respuesta. Comprueba tu conexión e inténtalo de nuevo.",
+        "limit": "Se alcanzó el límite de tu plan o proveedor. Inténtalo más tarde.",
+        "QUOTA_EXCEEDED": "Has alcanzado el límite de preguntas de hoy.",
+        "not_allowed": "La solicitud fue rechazada. Revisa tu cuenta o tu clave de API.",
+        "no_model": "No hay ningún modelo de lenguaje disponible. Elige uno en Modelos de IA.",
+        "no_tools": "Este modelo no puede buscar en tus notas. Elige otro modelo de lenguaje en Modelos de IA.",
+        "too_long": "Esto es demasiado largo para el modelo seleccionado. Inicia un nuevo chat, pregunta sobre menos notas o elige un modelo que admita más texto.",
+        "cut_short": "La respuesta se cortó porque el modelo se quedó sin espacio. Inicia un nuevo chat o elige un modelo que admita más texto.",
+        "no_answer": "El modelo no dio una respuesta esta vez.",
+        "failed": "No se pudo responder la pregunta."
+      },
+      "linkDialog": {
+        "title": "¿Abrir este enlace?",
+        "cancel": "Cancelar",
+        "open": "Abrir"
+      },
+      "chats": {
+        "search": "Buscar chats",
+        "allNotes": "Todas las notas",
+        "actions": "Acciones para {{title}}",
+        "rename": "Renombrar",
+        "delete": "Eliminar",
+        "titleLabel": "Título del chat",
+        "groups": {
+          "today": "Hoy",
+          "yesterday": "Ayer",
+          "previous7Days": "Últimos 7 días",
+          "older": "Anteriores"
+        },
+        "empty": {
+          "title": "Aún no hay chats",
+          "description": "Haz una pregunta. Tus chats se guardan aquí."
+        },
+        "noResults": {
+          "title": "No hay chats que coincidan",
+          "description": "La búsqueda lee los títulos de los chats y de las notas."
+        },
+        "deleteDialog": {
+          "title": "Eliminar chat",
+          "description": "¿Seguro que quieres eliminar \"{{title}}\"? Esta acción no se puede deshacer.",
+          "cancel": "Cancelar",
+          "confirm": "Eliminar chat"
         }
       }
     },
