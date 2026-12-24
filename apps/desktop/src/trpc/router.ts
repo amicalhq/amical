@@ -18,6 +18,7 @@ import { usageRouter } from "./routers/usage";
 import { referralsRouter } from "./routers/referrals";
 import { noteRecordingRouter } from "./routers/note-recording";
 import { meetingNotesRouter } from "./routers/meeting-notes";
+import { askRouter } from "./routers/ask";
 import { createRouter, procedure } from "./trpc";
 
 export const router = createRouter({
@@ -101,6 +102,9 @@ export const router = createRouter({
 
   // Meeting notes: what a note with recordings shows
   meetingNotes: meetingNotesRouter,
+
+  // Ask: chats about the notes of the user
+  ask: askRouter,
 });
 
 export type AppRouter = typeof router;

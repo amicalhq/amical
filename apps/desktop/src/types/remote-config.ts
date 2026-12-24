@@ -45,5 +45,8 @@ export const DESKTOP_WIDGET_FEED_FLAG = "desktop-widget-notifications";
 // Note recording. Unpackaged builds have it without the flag.
 export const DESKTOP_NOTE_RECORDING_FLAG = "desktop-note-recording";
 
+// Questions about notes. Unpackaged builds have it without the flag.
+export const DESKTOP_ASK_FLAG = "desktop-ask-notes";
+
 // Reshow window when a surface omits `reshowAfterDays`.
 export const DEFAULT_RESHOW_AFTER_DAYS = 30;

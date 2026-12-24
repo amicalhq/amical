@@ -4,6 +4,7 @@ import {
   activityMaterializationState,
   activityOutbox,
   appSettings,
+  askChats,
   dailyStatsBackup,
   dictationStats,
   notes,
@@ -77,6 +78,7 @@ export function clearUserData() {
     tx.delete(notes).run();
     deleteCloudNoteRecordings(tx);
     deleteAllNoteViews(tx);
+    tx.delete(askChats).run();
     tx.delete(syncOutbox).run();
     tx.delete(syncItemState).run();
     tx.delete(syncCollectionState).run();

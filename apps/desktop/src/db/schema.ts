@@ -16,6 +16,7 @@ import type { RemoteConfig } from "@/types/remote-config";
 import type { HistoryRetentionPeriod } from "../constants/history-retention";
 import type { LocalLanguageModelUnloadMinutes } from "../constants/models";
 import type { DictationActivity } from "../types/activity";
+import type { AskError, StoredAskSource } from "../types/ask";
 import type { ModelOverrides } from "../types/model-overrides";
 import type { ReceivedPayload, SentPayload } from "./settings-sync/types";
 import {
@@ -706,6 +707,48 @@ export const noteTranscriptSegments = sqliteTable(
   ],
 );
 
+// One row per chat of Ask, for all notes of the user. A new chat gets its row
+// with the first question.
+export const askChats = sqliteTable("ask_chats", {
+  id: text("id").primaryKey().notNull(),
+  // The owner at the first question; null = nobody was signed in.
+  accountId: text("account_id"),
+  title: text("title").notNull(),
+  createdAtMs: integer("created_at_ms").notNull(),
+  lastQuestionAtMs: integer("last_question_at_ms").notNull(),
+});
+
+export const askMessages = sqliteTable(
+  "ask_messages",
+  {
+    id: text("id").primaryKey().notNull(),
+    chatId: text("chat_id")
+      .notNull()
+      .references(() => askChats.id, { onDelete: "cascade" }),
+    role: text("role").$type<"user" | "assistant">().notNull(),
+    text: text("text").notNull(),
+    // Of a question: the notes that it was asked with. The title is for a note
+    // that is deleted later.
+    notes: text("notes", { mode: "json" })
+      .$type<{ id: string; title: string }[]>()
+      .notNull(),
+    // Of an answer: the notes and web pages that it is from.
+    sources: text("sources", { mode: "json" }).$type<StoredAskSource[]>(),
+    // Of an answer: questions that the user can ask next.
+    suggestions: text("suggestions", { mode: "json" }).$type<string[]>(),
+    // A question is always "done".
+    state: text("state")
+      .$type<"writing" | "done" | "stopped" | "failed">()
+      .notNull(),
+    error: text("error", { mode: "json" }).$type<AskError>(),
+    // The same for a question and its answer.
+    createdAtMs: integer("created_at_ms").notNull(),
+  },
+  (table) => [
+    index("ask_messages_chat_idx").on(table.chatId, table.createdAtMs),
+  ],
+);
+
 // Yjs updates table for persistence
 export const yjsUpdates = sqliteTable(
   "yjs_updates",
@@ -837,6 +880,7 @@ export type NewNoteRecording = typeof noteRecordings.$inferInsert;
 export type NoteView = typeof noteViews.$inferSelect;
 export type NoteGeneration = typeof noteGenerations.$inferSelect;
 export type NewNoteGeneration = typeof noteGenerations.$inferInsert;
+export type AskMessageRow = typeof askMessages.$inferSelect;
 export type NoteTranscript = typeof noteTranscripts.$inferSelect;
 export type NoteTranscriptSegment = typeof noteTranscriptSegments.$inferSelect;
 export type YjsUpdate = typeof yjsUpdates.$inferSelect;

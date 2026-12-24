@@ -19,6 +19,7 @@ process.env.AUTH_TOKEN_ENDPOINT ??= "https://auth.test/token";
 process.env.AUTH_REDIRECT_URI ??= "amical://oauth/callback";
 process.env.API_ENDPOINT ??= "https://api.test";
 process.env.NOTES_API_ENDPOINT ??= "https://notes.test";
+process.env.ASK_API_ENDPOINT ??= "https://ask.test";
 process.env.CORE_API_URL ??= "https://core.test";
 process.env.POSTHOG_HOST ??= "https://posthog.test";
 process.env.POSTHOG_API_KEY ??= "test-posthog-key";
