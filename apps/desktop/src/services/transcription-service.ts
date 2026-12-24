@@ -7,6 +7,9 @@ import {
   WhisperProvider,
   type TranscribeWindowContext,
 } from "../pipeline/providers/transcription/whisper-provider";
+import type { LanguageModel } from "ai";
+import type { Model } from "../db/schema";
+import { localLlamaChatModel } from "../pipeline/providers/formatting/local-llama-chat-model";
 import { LocalLlamaEngine } from "../pipeline/providers/formatting/local-llama-engine";
 import { AmicalCloudProvider } from "../pipeline/providers/transcription/amical-cloud-provider";
 import { ModelService } from "../services/model-service";
@@ -348,6 +351,7 @@ export class TranscriptionService {
       (defects) => this.reportDefects(sessionId, defects),
     );
     this.activeLiveSession = liveSession;
+    this.localLlama.busyChanged();
     this.chunkStats.set(sessionId, {
       modelId: null,
       provider: null,
@@ -1302,6 +1306,7 @@ export class TranscriptionService {
     }
 
     this.historyRetryInProgress = true;
+    this.localLlama.busyChanged();
     try {
       return await retranscribeHistoryItem(transcriptionId, {
         settingsService: this.settingsService,
@@ -1369,6 +1374,12 @@ export class TranscriptionService {
   ): Promise<TranscriptionOutput & { modelId: string }> {
     await this.dictationAndRetryEnded();
     return this.whisperEngine.transcribeWindow(audio, context);
+  }
+
+  /** A local model that can use tools; null = its file is not here. */
+  localChatModel(model: Model): LanguageModel | null {
+    const localModel = localLlamaModelFor(model);
+    return localModel && localLlamaChatModel(this.localLlama, localModel);
   }
 
   /**
@@ -1478,6 +1489,7 @@ export class TranscriptionService {
     const waiters = this.noteWindowWaiters;
     this.noteWindowWaiters = [];
     for (const wake of waiters) wake();
+    this.localLlama.busyChanged();
   }
 
   /**

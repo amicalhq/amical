@@ -27,6 +27,20 @@ export interface GenerateOptions {
   maxTokens?: number;
 }
 
+export interface ChatOptions {
+  /** As for generate(). */
+  prompt: string;
+  maxTokens: number;
+  /** The size of the context; used when the first chat makes it. */
+  contextTokens: number;
+}
+
+/**
+ * What a step of a chat gave: the bytes of a token, which can be a part of a
+ * character; null while the prompt is read; or why the chat ended.
+ */
+export type ChatStep = Uint8Array | null | "eog" | "length";
+
 export interface GenerateResult {
   text: string;
   promptTokens: number;
@@ -48,6 +62,25 @@ export class Llama {
   /** One greedy completion from an empty context. */
   generate(options: GenerateOptions): GenerateResult {
     return binding.generate(this.ctx, options);
+  }
+
+  /**
+   * Starts a chat, in place of the one before. It has its own context, so
+   * generate() can run between its steps. The start that the prompt shares
+   * with the chat before it is not read again.
+   */
+  startChat({ prompt, maxTokens, contextTokens }: ChatOptions): void {
+    binding.chatStart(this.ctx, prompt, maxTokens, contextTokens);
+  }
+
+  /** Frees the context of the chat; the next chat makes it again. */
+  freeChat(): void {
+    binding.chatFree(this.ctx);
+  }
+
+  /** Does a short piece of the work of the chat. */
+  stepChat(): ChatStep {
+    return binding.chatStep(this.ctx);
   }
 
   /** Number of tokens in text, without special tokens. */

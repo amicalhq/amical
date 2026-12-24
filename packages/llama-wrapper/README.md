@@ -44,6 +44,11 @@ chat templates: the caller sends a prompt already in the model's chat format.
 - `llama.generate({ prompt, maxTokens? })` runs one greedy completion from an
   empty context and returns the text, token counts and timings. Calls are
   synchronous. The whole prompt is decoded on each call (no prefix cache yet).
+- `llama.startChat({ prompt, maxTokens, contextTokens })`, then
+  `llama.stepChat()` until it returns `"eog"` or `"length"`: a completion in
+  short steps, with a context of its own, so `generate` can run between the
+  steps. A prompt that starts like the one before it reads only the new part.
+  `llama.freeChat()` frees that context.
 - `llama.countTokens(text)` counts the tokens of a text (no special tokens).
 - `llama.free()`
 

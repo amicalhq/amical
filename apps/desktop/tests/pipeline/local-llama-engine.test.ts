@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const workerMocks = vi.hoisted(() => ({
   construct: vi.fn(),
-  exec: vi.fn<(method: string, args: unknown[]) => Promise<unknown>>(),
+  exec: vi.fn<
+    (
+      method: string,
+      args: unknown[],
+      onPiece?: (piece: string) => void,
+    ) => Promise<unknown>
+  >(),
   terminate: vi.fn<() => Promise<void>>(),
 }));
 
@@ -12,8 +18,10 @@ vi.mock("../../src/pipeline/utils/simple-fork-wrapper", () => ({
       workerMocks.construct(workerFileName);
     }
 
-    exec(method: string, args: unknown[]) {
-      return workerMocks.exec(method, args);
+    exec(method: string, args: unknown[], onPiece?: (piece: string) => void) {
+      return onPiece
+        ? workerMocks.exec(method, args, onPiece)
+        : workerMocks.exec(method, args);
     }
 
     terminate() {
@@ -157,6 +165,97 @@ describe("LocalLlamaEngine", () => {
     busy = false;
     await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
     expect(workerMocks.terminate).toHaveBeenCalledOnce();
+  });
+
+  describe("chat", () => {
+    let endChat: (reason: string) => void;
+    let failChat: (error: Error) => void;
+    const onPiece = vi.fn();
+    const chat = (signal?: AbortSignal) =>
+      engine.chat(model, { prompt: "P", maxTokens: 9, signal, onPiece });
+    const started = () =>
+      vi.waitFor(() =>
+        expect(workerMocks.exec).toHaveBeenCalledWith(
+          "chat",
+          [{ prompt: "P", maxTokens: 9, contextTokens: 32_768 }],
+          onPiece,
+        ),
+      );
+    beforeEach(() => {
+      const exec = workerMocks.exec.getMockImplementation()!;
+      workerMocks.exec.mockImplementation((method, args, onPiece) => {
+        if (method === "chat")
+          return new Promise((resolve, reject) => {
+            endChat = resolve;
+            failChat = reject;
+          });
+        if (method === "stopChat") endChat("stopped");
+        return exec(method, args, onPiece);
+      });
+    });
+
+    it("waits while a dictation runs, and stays loaded", async () => {
+      vi.useFakeTimers();
+      const reply = chat();
+      await started();
+      busy = true;
+      engine.busyChanged();
+      expect(workerMocks.exec).toHaveBeenLastCalledWith("holdChat", [true]);
+      await expect(engine.formatter(model).format(params)).resolves.toBe(
+        "Hello, world.",
+      );
+      busy = false;
+      engine.busyChanged();
+      expect(workerMocks.exec).toHaveBeenLastCalledWith("holdChat", [false]);
+      await vi.advanceTimersByTimeAsync(15 * MINUTE_MS);
+      expect(workerMocks.terminate).not.toHaveBeenCalled();
+
+      endChat("eog");
+      await expect(reply).resolves.toEqual({ stopReason: "eog" });
+      await vi.advanceTimersByTimeAsync(5 * MINUTE_MS);
+      expect(workerMocks.exec).toHaveBeenLastCalledWith("freeChat", []);
+      await vi.advanceTimersByTimeAsync(5 * MINUTE_MS);
+      expect(workerMocks.terminate).toHaveBeenCalledOnce();
+    });
+
+    it("stops at an abort, and keeps the model loaded", async () => {
+      const abort = new AbortController();
+      const reply = chat(abort.signal);
+      await started();
+      abort.abort();
+
+      await expect(reply).rejects.toBe(abort.signal.reason);
+      expect(workerMocks.terminate).not.toHaveBeenCalled();
+    });
+
+    it("does not start after an abort during the load", async () => {
+      const abort = new AbortController();
+      const reply = chat(abort.signal);
+      abort.abort();
+
+      await expect(reply).rejects.toBe(abort.signal.reason);
+      expect(workerMocks.exec).not.toHaveBeenCalledWith(
+        "chat",
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it("fails when the model is unloaded", async () => {
+      vi.useFakeTimers();
+      const reply = chat();
+      await started();
+      workerMocks.terminate.mockImplementation(async () =>
+        failChat(new Error("worker was stopped")),
+      );
+      const failed = expect(reply).rejects.toThrow("was stopped");
+      await engine.release();
+      await failed;
+      // Nothing may call the stopped worker: that starts it again.
+      workerMocks.exec.mockClear();
+      await vi.advanceTimersByTimeAsync(15 * MINUTE_MS);
+      expect(workerMocks.exec).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects calls after dispose", async () => {

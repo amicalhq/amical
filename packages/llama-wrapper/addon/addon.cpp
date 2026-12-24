@@ -31,6 +31,14 @@ namespace {
 struct LlamaHandle {
   llama_model* model = nullptr;  // nullptr once freed
   llama_context* ctx = nullptr;
+  bool gpu = true;
+
+  // The chat has its own context, so that other calls can run between its
+  // steps. Made at the first chat.
+  llama_context* chat_ctx = nullptr;
+  std::vector<llama_token> chat_tokens;  // in the memory of chat_ctx
+  std::vector<llama_token> chat_prompt;  // the full prompt of this chat
+  int32_t chat_left = 0;                 // tokens that it can still write
 };
 
 // llama.cpp logs are verbose. Print warnings and errors only, unless
@@ -108,8 +116,10 @@ LlamaHandle* unwrap_handle(const Napi::CallbackInfo& info) {
 void free_handle(LlamaHandle* handle) {
   if (!handle->model) return;
   llama_free(handle->ctx);
+  llama_free(handle->chat_ctx);
   llama_model_free(handle->model);
   handle->ctx = nullptr;
+  handle->chat_ctx = nullptr;
   handle->model = nullptr;
 }
 
@@ -147,6 +157,49 @@ void batch_set_tokens(llama_batch_ext* batch, const llama_token* tokens, int32_t
   }
 }
 
+llama_context* make_context(llama_model* model, uint32_t n_ctx, bool gpu) {
+  const int n_threads = default_threads();
+  llama_context_params cparams = llama_context_default_params();
+  cparams.n_ctx = n_ctx;
+  cparams.n_threads = n_threads;
+  cparams.n_threads_batch = n_threads;
+  // Logits are read for one token only. The default (n_batch) reserves
+  // logits for 512 outputs x 262k vocab: ~0.5 GB more GPU memory.
+  cparams.n_outputs_max = 1;
+  cparams.no_perf = true;
+  // With the GPU off, keep all work on the CPU. Otherwise the scheduler still
+  // sends large matrix multiplies (prompt batches) to the GPU backend.
+  cparams.op_offload = gpu;
+  return llama_init_from_model(model, cparams);
+}
+
+std::vector<llama_token> tokenize_prompt(Napi::Env env, const llama_vocab* vocab,
+                                         const std::string& prompt, llama_context* ctx) {
+  const int32_t n_prompt =
+    -llama_tokenize(vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()), nullptr, 0, true, true);
+  std::vector<llama_token> tokens(static_cast<size_t>(n_prompt));
+  if (llama_tokenize(vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()), tokens.data(),
+                     n_prompt, true, true) < 0) {
+    throw Napi::Error::New(env, "Failed to tokenize prompt");
+  }
+  const int32_t n_ctx = static_cast<int32_t>(llama_n_ctx(ctx));
+  if (n_prompt >= n_ctx) {
+    throw Napi::Error::New(env, "Prompt has " + std::to_string(n_prompt) +
+                                  " tokens; context size is " + std::to_string(n_ctx));
+  }
+  return tokens;
+}
+
+// Reads tokens into the memory of ctx, after the n_past tokens in it.
+void decode(Napi::Env env, llama_context* ctx, llama_batch_ext* batch, const llama_token* tokens,
+            int32_t n_tokens, size_t n_past, bool want_logits) {
+  batch_set_tokens(batch, tokens, n_tokens, static_cast<llama_pos>(n_past), want_logits);
+  const int32_t rc = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch);
+  if (rc != 0) {
+    throw Napi::Error::New(env, "Decode failed: " + std::to_string(rc));
+  }
+}
+
 Napi::Value init_model(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   if (info.Length() < 1 || !info[0].IsObject()) {
@@ -171,28 +224,18 @@ Napi::Value init_model(const Napi::CallbackInfo& info) {
     throw Napi::Error::New(env, "Failed to load model: " + model_path);
   }
 
-  const int n_threads = default_threads();
-  llama_context_params cparams = llama_context_default_params();
   // Formatter prompt ~1.2k tokens + context text + input + output (about
   // the input length). Room for long dictations; KV cache ~150 MB.
-  cparams.n_ctx = 8192;
-  cparams.n_threads = n_threads;
-  cparams.n_threads_batch = n_threads;
-  // generate() reads logits for one token only. The default (n_batch)
-  // reserves logits for 512 outputs x 262k vocab: ~0.5 GB more GPU memory.
-  cparams.n_outputs_max = 1;
-  cparams.no_perf = true;
-  // With the GPU off, keep all work on the CPU. Otherwise the scheduler still
-  // sends large matrix multiplies (prompt batches) to the GPU backend.
-  cparams.op_offload = gpu;
-
-  llama_context* ctx = llama_init_from_model(model, cparams);
+  llama_context* ctx = make_context(model, 8192, gpu);
   if (ctx == nullptr) {
     llama_model_free(model);
     throw Napi::Error::New(env, "Failed to create llama context");
   }
 
-  auto* handle = new LlamaHandle{model, ctx};
+  auto* handle = new LlamaHandle{};
+  handle->model = model;
+  handle->ctx = ctx;
+  handle->gpu = gpu;
   return Napi::External<LlamaHandle>::New(
     env,
     handle,
@@ -240,20 +283,9 @@ Napi::Value generate(const Napi::CallbackInfo& info) {
 
   const auto t_start = std::chrono::steady_clock::now();
 
-  const int32_t n_prompt =
-    -llama_tokenize(vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()), nullptr, 0, true, true);
-  std::vector<llama_token> tokens(static_cast<size_t>(n_prompt));
-  if (llama_tokenize(vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()), tokens.data(),
-                     n_prompt, true, true) < 0) {
-    throw Napi::Error::New(env, "Failed to tokenize prompt");
-  }
-
-  const int32_t n_ctx = static_cast<int32_t>(llama_n_ctx(ctx));
-  if (n_prompt >= n_ctx) {
-    throw Napi::Error::New(env, "Prompt has " + std::to_string(n_prompt) +
-                                  " tokens; context size is " + std::to_string(n_ctx));
-  }
-  max_tokens = std::min(max_tokens, n_ctx - n_prompt);
+  std::vector<llama_token> tokens = tokenize_prompt(env, vocab, prompt, ctx);
+  const int32_t n_prompt = static_cast<int32_t>(tokens.size());
+  max_tokens = std::min(max_tokens, static_cast<int32_t>(llama_n_ctx(ctx)) - n_prompt);
 
   std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> smpl(llama_sampler_init_greedy(),
                                                                      llama_sampler_free);
@@ -264,11 +296,7 @@ Napi::Value generate(const Napi::CallbackInfo& info) {
   const int32_t n_batch = static_cast<int32_t>(llama_n_batch(ctx));
   for (int32_t pos = 0; pos < n_prompt; pos += n_batch) {
     const int32_t n = std::min(n_batch, n_prompt - pos);
-    batch_set_tokens(batch.get(), tokens.data() + pos, n, pos, pos + n == n_prompt);
-    const int32_t rc = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch.get());
-    if (rc != 0) {
-      throw Napi::Error::New(env, "Prompt decode failed: " + std::to_string(rc));
-    }
+    decode(env, ctx, batch.get(), tokens.data() + pos, n, pos, pos + n == n_prompt);
   }
   const double prompt_ms = ms_since(t_start);
 
@@ -287,12 +315,8 @@ Napi::Value generate(const Napi::CallbackInfo& info) {
     text += token_to_piece(vocab, token);
     ++n_generated;
 
-    batch_set_tokens(batch.get(), &token, 1, n_pos, true);
+    decode(env, ctx, batch.get(), &token, 1, n_pos, true);
     ++n_pos;
-    const int32_t rc = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch.get());
-    if (rc != 0) {
-      throw Napi::Error::New(env, "Decode failed: " + std::to_string(rc));
-    }
   }
   const double generate_ms = ms_since(t_gen);
 
@@ -304,6 +328,92 @@ Napi::Value generate(const Napi::CallbackInfo& info) {
   result.Set("generateMs", Napi::Number::New(env, generate_ms));
   result.Set("stopReason", Napi::String::New(env, stop_reason));
   return result;
+}
+
+// Start a chat, in place of the one before. Its work is in chat_step. The
+// start that the prompt shares with the chat before it is not read again.
+Napi::Value chat_start(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  if (info.Length() < 4 || !info[1].IsString() || !info[2].IsNumber() || !info[3].IsNumber()) {
+    throw Napi::TypeError::New(env, "Expected arguments (handle, prompt, maxTokens, contextTokens)");
+  }
+  LlamaHandle* handle = live_handle(info);
+  if (handle->chat_ctx == nullptr) {
+    handle->chat_ctx = make_context(handle->model, info[3].As<Napi::Number>().Uint32Value(), handle->gpu);
+    if (handle->chat_ctx == nullptr) {
+      throw Napi::Error::New(env, "Failed to create llama chat context");
+    }
+  }
+  llama_context* ctx = handle->chat_ctx;
+  handle->chat_prompt = tokenize_prompt(env, llama_model_get_vocab(handle->model),
+                                        info[1].As<Napi::String>(), ctx);
+  const auto& prompt = handle->chat_prompt;
+  auto& tokens = handle->chat_tokens;
+  const auto shared = std::mismatch(tokens.begin(), tokens.end(), prompt.begin(), prompt.end());
+  // At least one token must be left, to get logits.
+  size_t keep = std::min(static_cast<size_t>(shared.first - tokens.begin()), prompt.size() - 1);
+  llama_memory_t memory = llama_get_memory(ctx);
+  if (!llama_memory_seq_rm(memory, 0, static_cast<llama_pos>(keep), -1)) {
+    llama_memory_clear(memory, true);
+    keep = 0;
+  }
+  tokens.resize(keep);
+  handle->chat_left = std::min(info[2].As<Napi::Number>().Int32Value(),
+                               static_cast<int32_t>(llama_n_ctx(ctx) - prompt.size()));
+  return env.Undefined();
+}
+
+// One short piece of the work of the chat: a part of the prompt, or one token
+// of the answer. Returns the bytes of the token (it can be a part of a
+// character), or null while the prompt is read, or the reason of the end.
+Napi::Value chat_step(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  LlamaHandle* handle = live_handle(info);
+  llama_context* ctx = handle->chat_ctx;
+  const auto& prompt = handle->chat_prompt;
+  auto& tokens = handle->chat_tokens;
+  if (ctx == nullptr || prompt.empty()) {
+    throw Napi::Error::New(env, "No chat was started");
+  }
+  std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch(llama_batch_ext_init(ctx),
+                                                                         llama_batch_ext_free);
+  const auto read = [&](const llama_token* next, size_t n, bool want_logits) {
+    decode(env, ctx, batch.get(), next, static_cast<int32_t>(n), tokens.size(), want_logits);
+    tokens.insert(tokens.end(), next, next + n);
+  };
+
+  if (tokens.size() < prompt.size()) {
+    const size_t pos = tokens.size();
+    // A dictation waits for the end of a step. On a CPU, 512 tokens can take
+    // several seconds.
+    const size_t step = handle->gpu ? llama_n_ubatch(ctx) : 128;
+    const size_t n = std::min(step, prompt.size() - pos);
+    read(prompt.data() + pos, n, pos + n == prompt.size());
+    return env.Null();
+  }
+  if (handle->chat_left <= 0) {
+    return Napi::String::New(env, "length");
+  }
+  std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> smpl(llama_sampler_init_greedy(),
+                                                                     llama_sampler_free);
+  const llama_vocab* vocab = llama_model_get_vocab(handle->model);
+  const llama_token token = llama_sampler_sample(smpl.get(), ctx, -1);
+  if (llama_vocab_is_eog(vocab, token)) {
+    return Napi::String::New(env, "eog");
+  }
+  read(&token, 1, true);
+  --handle->chat_left;
+  const std::string piece = token_to_piece(vocab, token);
+  return Napi::Buffer<char>::Copy(env, piece.data(), piece.size());
+}
+
+// Free the memory of the chat. The next chat makes it again.
+Napi::Value chat_free(const Napi::CallbackInfo& info) {
+  LlamaHandle* handle = live_handle(info);
+  llama_free(handle->chat_ctx);
+  handle->chat_ctx = nullptr;
+  handle->chat_tokens.clear();
+  return info.Env().Undefined();
 }
 
 Napi::Value free_model(const Napi::CallbackInfo& info) {
@@ -322,6 +432,9 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("init", Napi::Function::New(env, init_model));
   exports.Set("generate", Napi::Function::New(env, generate));
   exports.Set("countTokens", Napi::Function::New(env, count_tokens));
+  exports.Set("chatStart", Napi::Function::New(env, chat_start));
+  exports.Set("chatFree", Napi::Function::New(env, chat_free));
+  exports.Set("chatStep", Napi::Function::New(env, chat_step));
   exports.Set("free", Napi::Function::New(env, free_model));
   return exports;
 }

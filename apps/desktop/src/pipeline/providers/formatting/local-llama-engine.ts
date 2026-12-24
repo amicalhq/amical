@@ -35,6 +35,14 @@ function outputTokenLimit(inputTokens: number): number {
 /** A Draft is new text, not the input reformatted: a fixed output limit. */
 const DRAFT_OUTPUT_TOKENS = 1024;
 
+/**
+ * The context of a chat, apart from the one for formatting. It is made at the
+ * first chat, and needs about 600 MB for Gemma 4 E2B.
+ */
+const LOCAL_CHAT_CONTEXT_TOKENS = 32_768;
+/** The next question about the same notes comes in this time, or not soon. */
+const CHAT_MEMORY_MS = 5 * MINUTE_MS;
+
 export interface LocalLlamaModel {
   path: string;
   chatFormat: LocalChatFormat;
@@ -55,8 +63,13 @@ export class LocalLlamaEngine {
   private idleUnloadMs: number | null =
     DEFAULT_LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES * MINUTE_MS;
   private readonly mutex = new Mutex();
+  private readonly chatMutex = new Mutex();
+  private chatMemoryTimer: NodeJS.Timeout | null = null;
 
-  /** @param isBusy while true (e.g. during a recording), never unload. */
+  /**
+   * @param isBusy while true (e.g. during a recording), never unload, and
+   * hold the chat. Call busyChanged() when it changes.
+   */
   constructor(
     private readonly isBusy: () => boolean,
     private readonly onWorkerFailure: WorkerFailureHandler,
@@ -100,6 +113,67 @@ export class LocalLlamaEngine {
         2 ** 31 - 1,
       ]),
     );
+  }
+
+  /**
+   * Writes the next part of a chat, piece by piece. Each special token is a
+   * piece of its own. Other calls run between the pieces.
+   */
+  chat(
+    model: LocalLlamaModel,
+    request: {
+      prompt: string;
+      maxTokens: number;
+      signal?: AbortSignal;
+      onPiece: (piece: string) => void;
+    },
+  ): Promise<{ stopReason: "eog" | "length" }> {
+    const { prompt, maxTokens, signal, onPiece } = request;
+    return this.chatMutex.runExclusive(async () => {
+      signal?.throwIfAborted();
+      if (this.chatMemoryTimer) clearTimeout(this.chatMemoryTimer);
+      const worker = await this.withModel(model, async (worker) => worker);
+      signal?.throwIfAborted();
+      this.busyChanged();
+      const stop = () => void worker.exec("stopChat", []).catch(() => {});
+      signal?.addEventListener("abort", stop);
+      try {
+        const contextTokens = LOCAL_CHAT_CONTEXT_TOKENS;
+        const stopReason = await worker.exec<"eog" | "length">(
+          "chat",
+          [{ prompt, maxTokens, contextTokens }],
+          onPiece,
+        );
+        signal?.throwIfAborted();
+        return { stopReason };
+      } catch (error) {
+        if (!signal?.aborted) {
+          logger.pipeline.error("Local chat failed", { error });
+          await this.mutex.runExclusive(async () => {
+            if (this.worker === worker) await this.stopWorker();
+          });
+        }
+        throw error;
+      } finally {
+        signal?.removeEventListener("abort", stop);
+        // A call to a worker that was stopped would start it again.
+        if (this.worker === worker) {
+          this.chatMemoryTimer = setTimeout(
+            () => void worker.exec("freeChat", []).catch(() => {}),
+            CHAT_MEMORY_MS,
+          );
+          this.chatMemoryTimer.unref();
+        }
+        this.armIdleTimer();
+      }
+    });
+  }
+
+  /** A dictation must not share the computer with a chat. */
+  busyChanged(): void {
+    if (this.worker && this.chatMutex.isLocked()) {
+      void this.worker.exec("holdChat", [this.isBusy()]).catch(() => {});
+    }
   }
 
   /** Unload after this many idle minutes; 0 = keep the model loaded. */
@@ -195,6 +269,7 @@ export class LocalLlamaEngine {
 
   private async stopWorker(): Promise<void> {
     this.clearIdleTimer();
+    if (this.chatMemoryTimer) clearTimeout(this.chatMemoryTimer);
     const worker = this.worker;
     this.worker = null;
     await worker?.terminate();
@@ -208,7 +283,7 @@ export class LocalLlamaEngine {
     }
     this.idleTimer = setTimeout(() => {
       this.idleTimer = null;
-      if (this.isBusy()) {
+      if (this.isBusy() || this.chatMutex.isLocked()) {
         this.armIdleTimer();
         return;
       }

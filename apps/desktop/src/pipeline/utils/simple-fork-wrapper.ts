@@ -31,12 +31,20 @@ interface WorkerResponse {
   error?: string;
 }
 
+/** A part of the result of a call that is still running. */
+interface WorkerPiece {
+  id: number;
+  piece: string;
+}
+
 interface WorkerLogMessage {
   type: "log";
   level: string;
   message: string;
   args?: unknown[];
 }
+
+type WorkerOutput = WorkerResponse | WorkerPiece | WorkerLogMessage;
 
 /** Built worker script: next to main.js when packaged, .vite/build in dev. */
 function workerScriptPath(fileName: string): string {
@@ -70,6 +78,7 @@ export class SimpleForkWrapper {
       method: string;
       resolve: (value: any) => void;
       reject: (error: any) => void;
+      onPiece?: (piece: string) => void;
     }
   >();
 
@@ -158,7 +167,7 @@ export class SimpleForkWrapper {
       stderr = (stderr + text).slice(-STDERR_BUFFER_CHARS);
     });
 
-    child.on("message", (msg: WorkerResponse | WorkerLogMessage) => {
+    child.on("message", (msg: WorkerOutput) => {
       ready = true;
       // Handle IPC log messages from worker
       if ("type" in msg && msg.type === "log") {
@@ -169,6 +178,11 @@ export class SimpleForkWrapper {
             ...(msg.args ?? []),
           );
         }
+        return;
+      }
+
+      if ("piece" in msg) {
+        this.pendingCalls.get(msg.id)?.onPiece?.(msg.piece);
         return;
       }
 
@@ -251,14 +265,18 @@ export class SimpleForkWrapper {
     this.pendingCalls.clear();
   }
 
-  async exec<T>(method: string, args: unknown[]): Promise<T> {
+  async exec<T>(
+    method: string,
+    args: unknown[],
+    onPiece?: (piece: string) => void,
+  ): Promise<T> {
     if (!this.worker) {
       await this.initialize();
     }
 
     return new Promise((resolve, reject) => {
       const id = this.messageId++;
-      this.pendingCalls.set(id, { method, resolve, reject });
+      this.pendingCalls.set(id, { method, resolve, reject, onPiece });
 
       // Send Float32Array as one base64 string, not a JSON number array:
       // about 6 ms instead of 33 ms per 30 s chunk. Advanced serialization is
@@ -289,7 +307,7 @@ export class SimpleForkWrapper {
     if (this.worker) {
       this.worker.kill();
       this.worker = null;
-      this.pendingCalls.clear();
+      this.rejectAllPending(new Error(`${this.workerName} worker was stopped`));
     }
   }
 }
