@@ -16,6 +16,7 @@ node_modules/
 packages/api-contracts/src/
 
 # Byte copies of the cloud prompts and shared dictation and note code
+packages/prompts/src/ask/
 packages/prompts/src/formatting/
 packages/dictation-common-utils/src/
 packages/note-doc/src/
