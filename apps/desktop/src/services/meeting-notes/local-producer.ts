@@ -11,11 +11,9 @@ import { logger } from "../../main/logger";
 import type { TranscriptionService } from "../transcription-service";
 import { isContextOverflow } from "./language-model-client";
 import type { NoteResultProducer, ReportGeneration } from "./result-producer";
-import { clockMs, type RecordingClock } from "./recording-clock";
 import { summarize } from "./summarizer";
+import { readTranscriptLines } from "./transcript-text";
 import type { NoteTranscriptStore } from "./transcript-store";
-
-const SEGMENT_PAGE = 500;
 
 export interface LocalResultProducerOptions {
   languageModel: Pick<
@@ -160,31 +158,8 @@ export class LocalResultProducer implements NoteResultProducer {
       const recording = recordings.find(
         (item) => item.recording.id === recordingId,
       )!.recording;
-      // One track can hold several voices, so its lines have no speaker.
-      const labelled = recording.tracks.length > 1;
-      const lines: string[] = [];
-      for (let afterSeq = 0; ; ) {
-        const page = transcripts.segments(recordingId, rev, {
-          afterSeq,
-          limit: SEGMENT_PAGE,
-        });
-        for (const { track, startMs, text } of page) {
-          const speaker = track === "mic" ? "You" : "Others";
-          lines.push(
-            `[${clock(recording, startMs)}] ${labelled ? `${speaker}: ` : ""}${text.trim()}`,
-          );
-        }
-        if (page.length < SEGMENT_PAGE) return lines;
-        afterSeq = page.at(-1)!.seq;
-      }
+      return readTranscriptLines(transcripts, recording, rev);
     });
-    return lines.join("\n");
+    return lines.map(({ text }) => text).join("\n");
   }
-}
-
-/** The time of day of a place on the recording timeline, as "10:14". */
-function clock(recording: RecordingClock, positionMs: number): string {
-  const time = new Date(clockMs(recording, positionMs));
-  const two = (value: number) => String(value).padStart(2, "0");
-  return `${two(time.getHours())}:${two(time.getMinutes())}`;
 }
