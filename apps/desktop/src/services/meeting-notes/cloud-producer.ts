@@ -108,7 +108,7 @@ export class CloudResultProducer implements NoteResultProducer {
           retryMs = Math.min(retryMs * 2, timings.maxRetryMs);
           break;
         case "run": {
-          const { status, body, suggestedTitle, errorCode } = answer.generation;
+          const { status, body, suggestedTitle, error } = answer.generation;
           if (status === "ready") {
             // The run ends only when its text is here. Else the page shows the
             // old text, or none, as if the run was over.
@@ -119,8 +119,19 @@ export class CloudResultProducer implements NoteResultProducer {
             });
             return;
           }
+          if (status === "empty") {
+            endGeneration(generationId, "empty");
+            return;
+          }
           if (status === "failed") {
-            endGeneration(generationId, "failed", { errorCode });
+            logger.noteRecording.warn("Cloud summary failed", {
+              generationId,
+              error,
+            });
+            endGeneration(generationId, "failed", {
+              errorCode: error?.code,
+              errorText: error?.localizedMessage,
+            });
             return;
           }
           // Running, or a state that this version does not know.

@@ -1,0 +1,1 @@
+ALTER TABLE `note_generations` ADD `error_text` text;

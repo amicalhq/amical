@@ -11,6 +11,7 @@ import {
   blob,
   check,
 } from "drizzle-orm/sqlite-core";
+import type { ApiLocalizedErrorMessage } from "@amical/api-contracts/error";
 import type { RemoteConfig } from "@/types/remote-config";
 import type { HistoryRetentionPeriod } from "../constants/history-retention";
 import type { LocalLanguageModelUnloadMinutes } from "../constants/models";
@@ -626,7 +627,7 @@ export const noteGenerations = sqliteTable(
     // Local run: the selection key of the language model.
     modelId: text("model_id"),
     // Open: "queued" | "waiting_transcript" | "running". Final: "done" |
-    // "failed" | "cancelled" | "superseded". Open text.
+    // "failed" | "empty" | "cancelled" | "superseded". Open text.
     state: text("state").notNull(),
     // Markdown. Kept for the run that the view shows: other text is an edit.
     resultContent: text("result_content"),
@@ -635,6 +636,10 @@ export const noteGenerations = sqliteTable(
     createdAtMs: integer("created_at_ms").notNull(),
     completedAtMs: integer("completed_at_ms"),
     errorCode: text("error_code"),
+    // Cloud run: the text of the error for the user, in one language.
+    errorText: text("error_text", {
+      mode: "json",
+    }).$type<ApiLocalizedErrorMessage>(),
     // When this device wrote the result into the view.
     appliedAtMs: integer("applied_at_ms"),
   },

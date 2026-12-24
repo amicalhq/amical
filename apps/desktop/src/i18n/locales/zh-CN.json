@@ -1094,8 +1094,7 @@
             "contextOverflow": "无法撰写摘要。会议内容对此语言模型来说过长。请选择上下文窗口更大的模型。",
             "modelFailed": "无法撰写摘要。语言模型因出错而停止。",
             "providerFailed": "无法撰写摘要。语言模型的提供商返回了错误。",
-            "noLanguageModel": "无法撰写摘要。尚未设置语言模型。",
-            "noTranscript": "无法撰写摘要。没有转写文本。"
+            "noLanguageModel": "无法撰写摘要。尚未设置语言模型。"
           },
           "waitingSpeechModel": "尚未设置语音模型。设置后会生成转写内容和摘要。",
           "uploading": "录音上传完成后会撰写摘要。",

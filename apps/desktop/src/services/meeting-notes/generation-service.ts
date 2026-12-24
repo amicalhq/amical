@@ -82,7 +82,9 @@ export interface NoteSummaryState {
       })
     | null;
   /** The newest run failed, and no other run came after it. */
-  failed: { id: string; code: string | null } | null;
+  failed: ReturnType<typeof failure> | null;
+  /** The newest run found no text in the recordings, for example silence. */
+  empty: boolean;
   producer: ProducerChoice;
 }
 
@@ -442,6 +444,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
         startedAtMs: open.createdAtMs,
       },
       failed: newest?.state === "failed" ? failure(newest) : null,
+      empty: newest?.state === "empty",
       producer: this.chooseProducer(noteId),
     };
   }
@@ -649,7 +652,11 @@ const transcriptComes = (item: NoteRecordingTranscript) =>
     item.transcript.state === "running" ||
     item.transcript.state === "waiting_model");
 
-const failure = ({ id, errorCode: code }: NoteGeneration) => ({ id, code });
+const failure = ({ id, errorCode, errorText }: NoteGeneration) => ({
+  id,
+  code: errorCode,
+  text: errorText,
+});
 
 /** A result that is done and not in its view yet. */
 const isNotApplied = ({ state, appliedAtMs }: NoteGeneration) =>

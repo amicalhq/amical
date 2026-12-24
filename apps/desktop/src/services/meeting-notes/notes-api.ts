@@ -10,7 +10,7 @@ import type { NoteUploadAuth } from "../note-recording/note-upload";
 
 /** What a request for a summary run gave. */
 export type GenerationAnswer =
-  /** 200: ready or failed. 202: still running; send the request again. */
+  /** 200: the run ended. 202: still running; send the request again. */
   | { kind: "run"; generation: NoteGeneration }
   /** Send the same request again later: network, timeout, 5xx, 429, 401. */
   | { kind: "retry" }

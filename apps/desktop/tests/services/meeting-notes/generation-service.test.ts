@@ -60,7 +60,7 @@ class FakeProducer implements NoteResultProducer {
   close(): void {}
 
   fail(generationId: string): void {
-    endGeneration(generationId, "failed", { errorCode: "llm_failed" });
+    endGeneration(generationId, "failed");
     this.report(generationId);
   }
 
@@ -448,6 +448,20 @@ describe("note generation service", () => {
       });
     });
 
+    it("recordings without text are not a failure, and get no other run", async () => {
+      addRecording("rec_a", { state: "running" }, "cloud");
+      uploaded("rec_a");
+      await service.reconcile(noteId);
+      endGeneration(cloud.runs[0]!, "empty");
+      await service.reconcile(noteId);
+      expect(cloud.runs).toHaveLength(1);
+      expect(service.stateForNote(noteId)).toMatchObject({
+        generation: null,
+        failed: null,
+        empty: true,
+      });
+    });
+
     it("Regenerate during an automatic run starts no automatic run beside it", async () => {
       addRecording("rec_a", { state: "running" }, "cloud");
       addRecording("rec_b", { state: "running" }, "cloud");
@@ -634,6 +648,7 @@ describe("note generation service", () => {
     expect(service.stateForNote(noteId).failed).toEqual({
       id: first,
       code: "model_failed",
+      text: null,
     });
     // A failed run is not started again by itself.
     await service.reconcile(noteId);

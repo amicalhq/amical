@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ApiErrorDetailsSchema } from '../../error.js';
 import {
   LowercaseUuidSchema,
   NoteIdSchema,
@@ -64,11 +65,10 @@ export type NoteGenerationParams = z.output<typeof NoteGenerationParamsSchema>;
  *
  * - `seq` orders the runs of a note: the latest result is the `ready` run with the highest
  *   `seq`.
- * - `status`: `running`, `ready`, `failed`. `origin`: `auto` (asked for a finished recording)
- *   or `user` (Regenerate, another language). `triggerRecordingId` is the `recordingId` of the
- *   request of an `auto` run, else null.
- * - `errorCode` of a `failed` run: `no_transcript`, `too_long`, `llm_failed`,
- *   `quota_exceeded`.
+ * - `status`: `running`, `ready`, `failed`, `empty` (the recordings have no text, for example only
+ *   silence). `origin`: `auto` (asked for a finished recording) or `user` (Regenerate, another
+ *   language). `triggerRecordingId` is the `recordingId` of the request of an `auto` run, else null.
+ * - `error` of a `failed` run, else null. The user can try again.
  */
 export const NoteGenerationHeadSchema = z
   .object({
@@ -81,7 +81,7 @@ export const NoteGenerationHeadSchema = z
     status: z.string(),
     seq: z.number(),
     readyAtMs: z.number().nullable(),
-    errorCode: z.string().nullable(),
+    error: ApiErrorDetailsSchema.nullable(),
     recordingIds: z.array(z.string()),
   })
   .strip();
@@ -120,7 +120,7 @@ export type NoteRecording = z.output<typeof NoteRecordingSchema>;
  * GET /apps/v1/notes/:noteId
  *
  * `recordings` in recording order. `generations` holds the latest `ready` run per skill and
- * language, the runs that are `running`, and the newest `failed` run per skill.
+ * language, the runs that are `running`, and the newest `failed` and `empty` run per skill.
  * A note with no recordings answers empty lists. Poll it only while the note is open or a
  * request is in flight, with backoff up to 60 s.
  */
@@ -183,7 +183,7 @@ export type NoteTranscriptResponse = z.output<typeof NoteTranscriptResponseSchem
  * POST /apps/v1/notes/:noteId/generations
  *
  * Asks for an AI run and waits for it for up to about 85 s. Answers 200 with the run when it
- * is `ready` or `failed`, and 202 with the run while it is still `running`.
+ * has ended (`ready`, `failed` or `empty`), and 202 while it is still `running`.
  *
  * - The run goes on when the connection closes. After a 202, a 5xx, a timeout or a network
  *   error, send the same request again (same body), with backoff up to 60 s. A repeat waits
@@ -211,8 +211,7 @@ export type NoteTranscriptResponse = z.output<typeof NoteTranscriptResponseSchem
  *   `replacesSyncVersion`, it changed in the meantime: ask the user again, with a new
  *   `generationId`. For any other run there is nothing to do: the view has a newer or an edited text.
  * - The server makes up to 3 tries. A `failed` run is final; to try again, ask for a user run
- *   with a new `generationId`. A note with no transcript text still gets a run; it ends
- *   `failed` with `no_transcript`.
+ *   with a new `generationId`. An `empty` run is final too.
  * - Errors: 400 INVALID_REQUEST is a client error (a recording without all audio stored or
  *   not of this note, a skill the server does not have); do not send it again unchanged.
  *   404 NOT_FOUND for a deleted note; 429 RATE_LIMIT_EXCEEDED.

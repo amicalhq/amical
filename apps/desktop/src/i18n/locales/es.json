@@ -1104,8 +1104,7 @@
             "contextOverflow": "No se pudo escribir el resumen. La reunión es demasiado larga para este modelo de lenguaje. Elige un modelo con una ventana de contexto más grande.",
             "modelFailed": "No se pudo escribir el resumen. El modelo de lenguaje se detuvo con un error.",
             "providerFailed": "No se pudo escribir el resumen. El proveedor del modelo de lenguaje devolvió un error.",
-            "noLanguageModel": "No se pudo escribir el resumen. No hay ningún modelo de lenguaje configurado.",
-            "noTranscript": "No se pudo escribir el resumen. No hay texto de transcripción."
+            "noLanguageModel": "No se pudo escribir el resumen. No hay ningún modelo de lenguaje configurado."
           },
           "waitingSpeechModel": "No hay ningún modelo de voz configurado. La transcripción y el resumen se crean cuando configures uno.",
           "uploading": "El resumen se escribe cuando la grabación esté subida.",

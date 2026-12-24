@@ -43,20 +43,17 @@ import { ProgressCard } from "./progress-card";
 
 type Recording = MeetingNoteState["recordings"][number];
 type Generation = NonNullable<NoteSummaryState["generation"]>;
+type Failure = NonNullable<NoteSummaryState["failed"]>;
 
 const isCapturing = ({ recording }: Recording) =>
   recording.audioState === "capturing";
 
-// The run failures that have a text of their own; the last three come from
-// the server.
+// The failures of a local run that have a text of their own.
 const FAILURE_TEXTS = {
   context_overflow: "contextOverflow",
   model_failed: "modelFailed",
   provider_failed: "providerFailed",
   no_language_model: "noLanguageModel",
-  too_long: "contextOverflow",
-  llm_failed: "providerFailed",
-  no_transcript: "noTranscript",
 } as const;
 
 type SummaryTabProps = {
@@ -120,13 +117,16 @@ function useRunTitle() {
 }
 
 function useFailureText() {
-  const { t } = useTranslation();
-  return (errorCode: string | null) =>
-    t(
-      `settings.notes.meeting.summary.failed.${
-        FAILURE_TEXTS[errorCode as keyof typeof FAILURE_TEXTS] ?? "default"
-      }`,
-    );
+  const { t, i18n } = useTranslation();
+  return ({ code, text }: Failure) =>
+    // The server wrote it in the language that the app had then.
+    text?.locale === i18n.language
+      ? text.message
+      : t(
+          `settings.notes.meeting.summary.failed.${
+            FAILURE_TEXTS[code as keyof typeof FAILURE_TEXTS] ?? "default"
+          }`,
+        );
 }
 
 function SummaryView({
@@ -179,7 +179,7 @@ function SummaryView({
           </Banner>
         )}
         {!generation && failed && (
-          <Banner text={failureText(failed.code)} alert>
+          <Banner text={failureText(failed)} alert>
             <RetryButton
               actions={actions}
               onClick={() => replace(actions.retry)}
@@ -376,6 +376,12 @@ function SummaryPlaceholder({
       {t("settings.notes.meeting.summary.write")}
     </Button>
   );
+  const noSpeech = (
+    <Placeholder
+      title={t("settings.notes.meeting.summary.noSpeech.title")}
+      description={t("settings.notes.meeting.summary.noSpeech.description")}
+    />
+  );
 
   if (generation && generation.state !== "waiting_transcript") {
     return (
@@ -422,7 +428,7 @@ function SummaryPlaceholder({
   }
   if (failed) {
     return (
-      <Placeholder title={failureText(failed.code)} alert>
+      <Placeholder title={failureText(failed)} alert>
         <RetryButton actions={actions} onClick={() => actions.retry()} />
       </Placeholder>
     );
@@ -487,6 +493,7 @@ function SummaryPlaceholder({
     const uploading = recordings.some(
       ({ recording }) => recording.audioState === "on_device",
     );
+    if (summary.empty && !uploading) return noSpeech;
     return (
       <Placeholder
         title={t("settings.notes.meeting.summary.emptyTitle")}
@@ -505,14 +512,7 @@ function SummaryPlaceholder({
       </Placeholder>
     );
   }
-  if (outcome("no_speech")) {
-    return (
-      <Placeholder
-        title={t("settings.notes.meeting.summary.noSpeech.title")}
-        description={t("settings.notes.meeting.summary.noSpeech.description")}
-      />
-    );
-  }
+  if (outcome("no_speech")) return noSpeech;
   return (
     <Placeholder
       title={t("settings.notes.meeting.summary.emptyTitle")}

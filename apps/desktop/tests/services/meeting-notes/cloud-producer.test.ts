@@ -1,3 +1,4 @@
+import type { ApiErrorDetails } from "@amical/api-contracts/error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getNoteGeneration,
@@ -17,7 +18,7 @@ const generation = (
   extra: Partial<{
     body: { format: string; content: string } | null;
     suggestedTitle: string | null;
-    errorCode: string | null;
+    error: ApiErrorDetails | null;
   }> = {},
 ) => ({
   kind: "run" as const,
@@ -31,7 +32,7 @@ const generation = (
     status,
     seq: 1,
     readyAtMs: null,
-    errorCode: null,
+    error: null,
     recordingIds: ["rec_a"],
     body: null,
     suggestedTitle: null,
@@ -128,7 +129,16 @@ describe("cloud result producer", () => {
 
   it("a run of the user sends the version that it replaces, and no recording", async () => {
     insert({ trigger: "user", language: "de", replacesSyncVersion: 7 });
-    answers.push(generation("failed", { errorCode: "no_transcript" }));
+    const localizedMessage = { locale: "de", message: "Text für den Nutzer" };
+    answers.push(
+      generation("failed", {
+        error: {
+          code: "INTERNAL_SERVER_ERROR",
+          message: "For developers",
+          localizedMessage,
+        },
+      }),
+    );
     const cloud = producer();
     cloud.run(RUN_ID);
     await ended(cloud);
@@ -143,13 +153,15 @@ describe("cloud result producer", () => {
     ]);
     expect(getNoteGeneration(RUN_ID)).toMatchObject({
       state: "failed",
-      errorCode: "no_transcript",
+      errorCode: "INTERNAL_SERVER_ERROR",
+      errorText: localizedMessage,
     });
   });
 
   it.each([
     ["a deleted note", { kind: "gone" } as const, "cancelled", null],
     ["a refused request", { kind: "refused" } as const, "failed", "refused"],
+    ["recordings without text", generation("empty"), "empty", null],
     // The run goes on at the next sign-in.
     ["no signed-in user", { kind: "unavailable" } as const, "queued", null],
   ])("ends at %s", async (_name, answer, state, errorCode) => {

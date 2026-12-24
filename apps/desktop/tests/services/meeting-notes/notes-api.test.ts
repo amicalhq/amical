@@ -17,7 +17,7 @@ const RUN = {
   status: "running",
   seq: 1,
   readyAtMs: null,
-  errorCode: null,
+  error: null,
   recordingIds: [],
   body: null,
   suggestedTitle: null,

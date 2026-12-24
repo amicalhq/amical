@@ -11,7 +11,7 @@ import { visibleOwnerWhere } from "./user-data-account";
 import type { SyncDatabase } from "./settings-sync/types";
 
 export type GenerationProducer = "local" | "cloud";
-/** Open text in the row; the UI has a text for each of these. */
+/** Of a local run. Open text in the row; the UI has a text for each of these. */
 export type GenerationErrorCode =
   | "no_language_model"
   | "local_models_unsupported"
@@ -22,7 +22,7 @@ export type GenerationErrorCode =
 /** A run in one of these states can still give a result. */
 const OPEN_GENERATION_STATES = ["queued", "waiting_transcript", "running"];
 /** How an open run can end. A row that ended never changes its state again. */
-type GenerationEnd = "done" | "failed" | "cancelled";
+type GenerationEnd = "done" | "failed" | "empty" | "cancelled";
 
 export const isOpenGeneration = ({ state }: Pick<NoteGeneration, "state">) =>
   OPEN_GENERATION_STATES.includes(state);
@@ -171,7 +171,10 @@ export function endGeneration(
   id: string,
   state: GenerationEnd,
   result: Partial<
-    Pick<NoteGeneration, "resultContent" | "suggestedTitle" | "errorCode">
+    Pick<
+      NoteGeneration,
+      "resultContent" | "suggestedTitle" | "errorCode" | "errorText"
+    >
   > = {},
 ): boolean {
   const nowMs = Date.now();
