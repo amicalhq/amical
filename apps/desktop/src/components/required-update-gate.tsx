@@ -89,7 +89,7 @@ export function RequiredUpdateGate({ children }: { children: ReactNode }) {
             {busy || state === "downloaded" ? buttonLabel : ""}
           </span>
           {failed && !busy && (
-            <p role="alert" className="text-sm text-destructive-foreground">
+            <p role="alert" className="text-sm text-destructive">
               {t("updater.requiredUpdateFailed")}
             </p>
           )}
@@ -128,7 +128,7 @@ export function RequiredUpdateGate({ children }: { children: ReactNode }) {
               {t("updater.manualDownload")}
             </Button>
             {download.isError && (
-              <p role="alert" className="text-sm text-destructive-foreground">
+              <p role="alert" className="text-sm text-destructive">
                 {t("updater.manualDownloadFailed")}
               </p>
             )}

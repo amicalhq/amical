@@ -259,7 +259,7 @@ export default function SyncModelsDialog({
               <p
                 className={
                   provider === REMOTE_PROVIDERS.ollama
-                    ? "text-red-500 mb-2"
+                    ? "text-destructive mb-2"
                     : "text-destructive"
                 }
               >

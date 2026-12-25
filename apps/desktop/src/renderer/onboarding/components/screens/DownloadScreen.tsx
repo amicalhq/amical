@@ -116,7 +116,7 @@ export function DownloadScreen({ onNext, onBack }: DownloadScreenProps) {
         </div>
 
         {error ? (
-          <div className="flex items-center gap-2 text-[12.5px] leading-snug text-red-600 dark:text-red-400 [&_svg]:shrink-0">
+          <div className="flex items-center gap-2 text-[12.5px] leading-snug text-destructive [&_svg]:shrink-0">
             <AlertCircle size={16} />
             {error}
             <SkipPill className="ml-auto" onClick={() => void startDownload()}>
