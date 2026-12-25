@@ -42,6 +42,7 @@ describe("renderer failure telemetry", () => {
     installRendererFailureTelemetry(
       windows as unknown as WindowManager,
       { captureException } as unknown as TelemetryService,
+      vi.fn(),
     );
 
     windows.emit("window-created", window);
@@ -135,9 +136,11 @@ describe("renderer failure telemetry", () => {
     const window = new BrowserWindow();
     const windows = fakeWindows("widget", window);
     const captureExceptionOnce = vi.fn();
+    const onWidgetInputLost = vi.fn();
     installRendererFailureTelemetry(
       windows as unknown as WindowManager,
       { captureExceptionOnce } as unknown as TelemetryService,
+      onWidgetInputLost,
     );
     windows.emit("window-created", window);
 
@@ -151,6 +154,7 @@ describe("renderer failure telemetry", () => {
     vi.advanceTimersByTime(5_000);
     onUnresponsive();
     await vi.advanceTimersByTimeAsync(0);
+    expect(onWidgetInputLost).toHaveBeenCalledOnce();
 
     // The page's main thread is busy: the ping gets no answer.
     contents.executeJavaScript.mockReturnValueOnce(new Promise(() => {}));
@@ -175,17 +179,40 @@ describe("renderer failure telemetry", () => {
       expect.objectContaining({ name: "RendererUnresponsiveError" }),
       expect.objectContaining({ renderer_alive: false, uptime_ms: 6_000 }),
     );
-    // Only the page that runs but gets no input saves the input trace.
+    // Only the page that runs but gets no input saves the input trace and
+    // asks for a reload.
     expect(saveInputTrace).toHaveBeenCalledOnce();
     expect(saveInputTrace).toHaveBeenCalledWith("unresponsive");
+    expect(onWidgetInputLost).toHaveBeenCalledOnce();
+  });
+
+  it("asks for a reload of the widget only", async () => {
+    const window = new BrowserWindow();
+    const windows = fakeWindows("main", window);
+    const captureExceptionOnce = vi.fn();
+    const onWidgetInputLost = vi.fn();
+    installRendererFailureTelemetry(
+      windows as unknown as WindowManager,
+      { captureExceptionOnce } as unknown as TelemetryService,
+      onWidgetInputLost,
+    );
+    windows.emit("window-created", window);
+
+    const webContentsOn = window.webContents.on as ReturnType<typeof vi.fn>;
+    listenerFor(webContentsOn, "unresponsive")();
+    await vi.waitFor(() => expect(captureExceptionOnce).toHaveBeenCalled());
+
+    expect(onWidgetInputLost).not.toHaveBeenCalled();
   });
 
   it("reports non-clean Electron child-process failures", () => {
     const windows = new EventEmitter() as unknown as WindowManager;
     const captureException = vi.fn();
-    installRendererFailureTelemetry(windows, {
-      captureException,
-    } as unknown as TelemetryService);
+    installRendererFailureTelemetry(
+      windows,
+      { captureException } as unknown as TelemetryService,
+      vi.fn(),
+    );
 
     const appOn = app.on as unknown as ReturnType<typeof vi.fn>;
     const listener = listenerFor(appOn, "child-process-gone");

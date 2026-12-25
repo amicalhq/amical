@@ -41,6 +41,7 @@ function namedError(name: string, message: string): Error {
 export function installRendererFailureTelemetry(
   windowManager: WindowManager,
   telemetryService: TelemetryService,
+  onWidgetInputLost: () => void,
 ): void {
   const onWindowCreated = (window: BrowserWindow): void => {
     const surface = getWindowSurface(windowManager, window);
@@ -111,6 +112,7 @@ export function installRendererFailureTelemetry(
         namedError("RendererUnresponsiveError", "Renderer unresponsive"),
         { error_context: "renderer_unresponsive", runtime: "main", ...details },
       );
+      if (rendererAlive && surface === "widget") onWidgetInputLost();
     };
     contents.on("preload-error", onPreloadError);
     contents.on("did-fail-load", onDidFailLoad);
