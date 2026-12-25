@@ -143,15 +143,9 @@ export const NativeBridgeLive: Layer.Layer<
   NativeBridgeTag,
   Effect.gen(function* () {
     const telemetryService = yield* TelemetryServiceTag;
+    // Platform gate: the bridge (and its helper process) exists only on
+    // macOS/Windows/Linux — others hold null, and the shortcut layer dies on it.
     if (!isMacOS() && !isWindows() && !isLinux()) {
-      return yield* Effect.die(
-        new Error(`Unsupported platform: ${process.platform}`),
-      );
-    }
-    // Only Linux runs without a helper: no hotkeys, and paste falls back to
-    // the clipboard. macOS and Windows keep a missing helper fatal at boot.
-    if (isLinux() && !NativeBridge.helperAvailable()) {
-      logger.main.warn("Native helper not found, running without it");
       return null;
     }
     const appScope = yield* AppScopeTag;

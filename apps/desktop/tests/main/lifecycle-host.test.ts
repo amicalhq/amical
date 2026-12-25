@@ -403,13 +403,6 @@ describe("lifecycle host adapter", () => {
     ]);
   });
 
-  it("hands the text to the clipboard fallback when there is no helper", async () => {
-    const h = makeHarness({ bridgeless: true });
-    getLatestTranscription.mockResolvedValueOnce({ text: "no helper here" });
-    await h.adapter.pasteLatestTranscription();
-    expect(h.unavailable).toEqual(["no helper here"]);
-  });
-
   it("hands the text to the clipboard fallback only when the helper could not set the clipboard", async () => {
     let result: PasteTextResult = { success: false };
     const h = makeHarness({ pasteResult: async () => result });

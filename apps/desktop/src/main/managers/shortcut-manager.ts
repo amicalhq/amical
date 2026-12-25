@@ -47,8 +47,7 @@ export class ShortcutManager extends EventEmitter {
     draftMode: [],
   };
   private settingsService: SettingsService;
-  // Null on Linux when the helper is missing: no hotkeys, settings still work.
-  private nativeBridge: NativeBridge | null;
+  private nativeBridge: NativeBridge;
   private shortcutMutationChain: Promise<void> = Promise.resolve();
   private isRecordingShortcut: boolean = false;
   private recheckInFlight = false;
@@ -101,7 +100,7 @@ export class ShortcutManager extends EventEmitter {
   // build this manager, which also makes single-construction structural.
   private constructor(
     settingsService: SettingsService,
-    nativeBridge: NativeBridge | null,
+    nativeBridge: NativeBridge,
   ) {
     super();
     this.settingsService = settingsService;
@@ -113,7 +112,7 @@ export class ShortcutManager extends EventEmitter {
             this.shortcuts = shortcuts;
           },
           sync: () => this.syncShortcutsToNative(),
-          resync: (reason) => void this.resyncNativeHelper(reason),
+          resync: () => void this.resyncNativeHelper(),
           setPtt: (active, draft) => {
             this.pttActive = active;
             this.pttDraftActive = draft;
@@ -169,6 +168,15 @@ export class ShortcutManager extends EventEmitter {
       const settingsService = yield* SettingsServiceTag;
       const nativeBridge = yield* NativeBridgeTag;
       const recordingLifecycle = yield* RecordingLifecycleTag;
+      if (!nativeBridge) {
+        // Unsupported platform: boot stays fatal with the old
+        // initializeShortcutManager guard's exact message.
+        return yield* Effect.die(
+          new Error(
+            "SettingsService and NativeBridge must be initialized first",
+          ),
+        );
+      }
       const appScope = yield* AppScopeTag;
       const manager = new ShortcutManager(settingsService, nativeBridge);
       yield* addRelease(
@@ -200,12 +208,8 @@ export class ShortcutManager extends EventEmitter {
 
   private async initialize() {
     await this.loadShortcuts();
-    if (!this.nativeBridge) {
-      log.warn("No native helper: global shortcuts are unavailable");
-      return;
-    }
-    void this.resyncNativeHelper("startup");
-    this.setupEventListeners(this.nativeBridge);
+    void this.resyncNativeHelper();
+    this.setupEventListeners();
     this.startPeriodicRecheck();
   }
 
@@ -233,7 +237,6 @@ export class ShortcutManager extends EventEmitter {
    * the list.
    */
   private async syncShortcutsToNative(): Promise<boolean> {
-    if (!this.nativeBridge) return false;
     try {
       const subsetChords = [
         ...this.shortcuts.pushToTalk,
@@ -275,7 +278,6 @@ export class ShortcutManager extends EventEmitter {
    * and whenever the preference is toggled.
    */
   async syncAllowInjectedKeysToNative() {
-    if (!this.nativeBridge) return;
     try {
       const { allowInjectedKeys } = await this.settingsService.getPreferences();
       await this.nativeBridge.setAllowInjectedKeys(allowInjectedKeys);
@@ -388,7 +390,7 @@ export class ShortcutManager extends EventEmitter {
     }
 
     const pressedKeyCodes = this.getActiveKeys();
-    if (pressedKeyCodes.length === 0 || !this.nativeBridge) {
+    if (pressedKeyCodes.length === 0) {
       return;
     }
 
@@ -649,8 +651,8 @@ export class ShortcutManager extends EventEmitter {
     log.info("Shortcut recording state changed", { isRecording });
   }
 
-  private setupEventListeners(nativeBridge: NativeBridge) {
-    nativeBridge.on("helperEvent", (event: HelperEvent) => {
+  private setupEventListeners() {
+    this.nativeBridge.on("helperEvent", (event: HelperEvent) => {
       switch (event.type) {
         case "keyDown":
           this.handleKeyDown(event.payload);
@@ -665,8 +667,8 @@ export class ShortcutManager extends EventEmitter {
     // Each helper start (also a crash restart) emits "ready", and the new
     // process has none of the old one's state. The boot "ready" fires before
     // this subscribes; if not, the re-sync only repeats the initial sync.
-    nativeBridge.on("ready", () => {
-      void this.resyncNativeHelper("helper started");
+    this.nativeBridge.on("ready", () => {
+      void this.resyncNativeHelper();
     });
   }
 
@@ -674,13 +676,13 @@ export class ShortcutManager extends EventEmitter {
    * Push all helper state to a new helper process. Each push logs its own
    * failure.
    */
-  private async resyncNativeHelper(reason: string) {
-    log.info("Re-syncing native helper state", { reason });
+  private async resyncNativeHelper() {
+    log.info("Native helper started, re-syncing helper state");
     await this.linuxShortcuts?.refreshCapabilities();
     await this.syncShortcutsToNative();
     await this.syncAllowInjectedKeysToNative();
     if (this.draftActive) {
-      await this.nativeBridge?.setDraftEnterCapture(true);
+      await this.nativeBridge.setDraftEnterCapture(true);
     }
   }
 

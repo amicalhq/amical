@@ -53,7 +53,7 @@ export interface LinuxShortcutsHost {
   /** Sends the shortcuts to the helper; false when it did not take them. */
   sync(): Promise<boolean>;
   /** Sends all state to the helper again. */
-  resync(reason: string): void;
+  resync(): void;
   setPtt(active: boolean, draft: boolean): void;
   emitCommand(
     event:
@@ -98,8 +98,7 @@ export class LinuxShortcuts {
 
   constructor(
     private readonly settingsService: SettingsService,
-    // Null when the helper is missing: no shortcuts, settings still work.
-    private readonly nativeBridge: NativeBridge | null,
+    private readonly nativeBridge: NativeBridge,
     private readonly host: LinuxShortcutsHost,
   ) {}
 
@@ -109,21 +108,21 @@ export class LinuxShortcuts {
 
   /** The helper reports what this session allows; ask before each sync. */
   async refreshCapabilities(): Promise<void> {
-    await this.nativeBridge?.refreshHelperCapabilities();
+    await this.nativeBridge.refreshHelperCapabilities();
   }
 
   /** Whether the helper has a key input mode in this session. */
   available(): boolean {
-    const capabilities = this.nativeBridge?.getHelperCapabilities();
+    const capabilities = this.nativeBridge.getHelperCapabilities();
     return !!capabilities && capabilities.keyInputMode !== "none";
   }
 
   isChordMode(): boolean {
-    return this.nativeBridge?.getHelperCapabilities()?.keyInputMode === "chord";
+    return this.nativeBridge.getHelperCapabilities()?.keyInputMode === "chord";
   }
 
   holdSupport(): HoldSupport {
-    return this.nativeBridge?.getHelperCapabilities()?.holdSupport ?? "any";
+    return this.nativeBridge.getHelperCapabilities()?.holdSupport ?? "any";
   }
 
   /** One descriptor per configured chord, with its stored shortcut id. */
@@ -266,7 +265,8 @@ export class LinuxShortcuts {
       case "capabilitiesChanged":
         // The helper learned more after its first answer (for example, the
         // desktop portal started late).
-        this.host.resync("capabilities changed");
+        log.info("The helper's capabilities changed");
+        this.host.resync();
         break;
     }
   }

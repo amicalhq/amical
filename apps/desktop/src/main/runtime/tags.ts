@@ -7,8 +7,8 @@
  * auth-service import cycle. The only value import is `effect` itself.
  *
  * Nullability is honest at the tag level where reality is nullable:
- * - NativeBridgeTag is `NativeBridge | null` — null on Linux when the
- *   helper binary is missing (NativeBridgeLive owns this policy).
+ * - NativeBridgeTag is `NativeBridge | null` — the bridge only exists on
+ *   macOS/Windows/Linux (service-manager platform gate).
  * VADService and TranscriptionService stay non-null: their initialize()
  * catches its risky part (the onnxruntime load, the speech model preload)
  * and the service degrades internally.
