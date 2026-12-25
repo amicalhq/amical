@@ -52,8 +52,7 @@ fn requests() -> Vec<(&'static str, Value)> {
                 "shortcuts": [{
                     "id": "pushToTalk:0",
                     "keyCodes": [29, 56, 57],
-                    "label": "Amical: Push to talk",
-                    "kind": "hold"
+                    "label": "Amical: Push to talk"
                 }]
             }),
         ),
@@ -68,7 +67,6 @@ fn requests() -> Vec<(&'static str, Value)> {
             "getHelperCapabilities",
             json!({ "appId": "com.example.Test" }),
         ),
-        ("setHelperOptions", json!({ "evdevKeyInput": true })),
         ("prepareInjection", json!({})),
     ]
 }
@@ -76,7 +74,7 @@ fn requests() -> Vec<(&'static str, Value)> {
 #[test]
 fn every_method_answers_with_a_schema_valid_result() {
     let requests = requests();
-    let protocol_methods: BTreeSet<String> = schema("rpc/rpc-request.schema.json")["properties"]
+    let protocol_methods: BTreeSet<String> = schema("linux/rpc-request.schema.json")["properties"]
         ["method"]["anyOf"]
         .as_array()
         .unwrap()
@@ -139,8 +137,14 @@ fn every_method_answers_with_a_schema_valid_result() {
         let answer = &answers[&format!("r{index}")];
         assert!(answer.get("error").is_none(), "{method}: {answer}");
         let result = answer["result"].clone();
+        // The paste result has a Linux-only field.
+        let category = if *method == "pasteText" {
+            "linux"
+        } else {
+            "methods"
+        };
         assert_valid(
-            &format!("methods/{}-result.schema.json", kebab_case(method)),
+            &format!("{category}/{}-result.schema.json", kebab_case(method)),
             &result,
         );
         results.insert(*method, result);
@@ -168,33 +172,16 @@ fn every_method_answers_with_a_schema_valid_result() {
         json!({ "staleKeyCodes": [] })
     );
 
-    let mut capabilities = results["getHelperCapabilities"].clone();
-    assert!(capabilities["message"].is_string());
-    capabilities.as_object_mut().unwrap().remove("message");
     assert_eq!(
-        capabilities,
+        results["getHelperCapabilities"],
         json!({
             "keyInputMode": "none",
-            "keyInputBackend": null,
             "holdSupport": "tap-only",
-            "chord": null,
-            "evdev": { "available": false, "reason": "not-built" },
-            "chordConsume": "none",
             "injectionAvailable": false,
-            "injectionBackend": null,
             "injectionConsent": "none",
-            "clipboardBackend": null,
-            "clipboardStealsFocus": false,
-            "accessibilityContextAvailable": false,
-            "ambianceAvailable": false,
             "sessionType": "wayland",
             "desktop": "ubuntu:GNOME",
-            "helperVersion": env!("CARGO_PKG_VERSION"),
         })
-    );
-    assert_eq!(
-        results["setHelperOptions"],
-        json!({ "success": true, "capabilities": results["getHelperCapabilities"] })
     );
 
     // The transcript reaches neither stdout nor the log.
@@ -258,7 +245,8 @@ impl FakeGlobalShortcuts {
 async fn capabilities_on(bus: &PrivateBus) -> Value {
     let address = bus.address.clone();
     tokio::task::spawn_blocking(move || {
-        let mut helper = Helper::spawn(Some(&address), &[]);
+        // Only a Wayland session uses the portal.
+        let mut helper = Helper::spawn(Some(&address), &[("WAYLAND_DISPLAY", "wayland-0")]);
         helper.call(
             "getHelperCapabilities",
             json!({ "appId": "com.example.Test" }),
@@ -295,24 +283,7 @@ async fn portal_registration_comes_first_and_is_optional() {
         .await
         .unwrap();
 
-    // The probe runs in the background: keep the helper until the portal
-    // has seen it.
-    let address = bus.address.clone();
-    let seen = calls.clone();
-    let with_portal = tokio::task::spawn_blocking(move || {
-        let mut helper = Helper::spawn(Some(&address), &[]);
-        let answer = helper.call(
-            "getHelperCapabilities",
-            json!({ "appId": "com.example.Test" }),
-        );
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while seen.lock().unwrap().len() < 2 && std::time::Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
-        answer
-    })
-    .await
-    .unwrap();
+    let with_portal = capabilities_on(&bus).await;
     // No backend of this session uses the portal, so the answer is the same.
     assert_eq!(with_portal["result"], without_portal["result"]);
     // The registry takes an app id only before any other portal call.
@@ -489,10 +460,7 @@ fn consent(helper: &mut Helper) -> Value {
         "getHelperCapabilities",
         json!({ "appId": "com.example.Test" }),
     );
-    assert_eq!(
-        answer["result"]["injectionBackend"],
-        "portal-remote-desktop"
-    );
+    assert_eq!(answer["result"]["injectionAvailable"], true);
     answer["result"]["injectionConsent"].clone()
 }
 
@@ -627,14 +595,11 @@ async fn a_slow_portal_sends_capabilities_changed_when_it_answers() {
     })
     .await;
     // The first answer comes within the desktop's 3 s, without the portal.
-    assert_eq!(first["result"]["injectionBackend"], Value::Null);
+    assert_eq!(first["result"]["injectionAvailable"], false);
     let event: Value = serde_json::from_str(&event.expect("no capabilitiesChanged")).unwrap();
     assert_valid("events/capabilities-changed-event.schema.json", &event);
     assert_eq!(event["type"], "capabilitiesChanged");
-    assert_eq!(
-        second["result"]["injectionBackend"],
-        "portal-remote-desktop"
-    );
+    assert_eq!(second["result"]["injectionAvailable"], true);
 }
 
 /// A GlobalShortcuts portal: CreateSession and BindShortcuts answer at
@@ -771,9 +736,9 @@ async fn portal_shortcuts_bind_the_full_list_and_report_one_edge_per_press() {
             "subsetChords": [[29, 56, 57]],
             "exactChords": [[29, 56, toggle_key], [29, 56]],
             "shortcuts": [
-                { "id": "pushToTalk:0", "keyCodes": [29, 56, 57], "label": "Push to talk", "kind": "hold" },
-                { "id": "toggleRecording:0", "keyCodes": [29, 56, toggle_key], "label": "Toggle", "kind": "tap" },
-                { "id": "newNote:0", "keyCodes": [29, 56], "label": "New note", "kind": "tap" }
+                { "id": "pushToTalk:0", "keyCodes": [29, 56, 57], "label": "Push to talk" },
+                { "id": "toggleRecording:0", "keyCodes": [29, 56, toggle_key], "label": "Toggle" },
+                { "id": "newNote:0", "keyCodes": [29, 56], "label": "New note" }
             ]
         })
     };
@@ -802,10 +767,7 @@ async fn portal_shortcuts_bind_the_full_list_and_report_one_edge_per_press() {
     };
     let capabilities = &capabilities["result"];
     assert_eq!(capabilities["keyInputMode"], "chord");
-    assert_eq!(capabilities["keyInputBackend"], "portal-global-shortcuts");
     assert_eq!(capabilities["holdSupport"], "modifier-plus-key");
-    assert_eq!(capabilities["chordConsume"], "compositor");
-    assert_eq!(capabilities["chord"]["backend"], "kde");
     assert_valid("events/shortcuts-bound-event.schema.json", &bound);
     assert_eq!(
         bound["payload"],

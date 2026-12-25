@@ -8,8 +8,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use futures_util::StreamExt as _;
+use zbus::proxy::SignalStream;
 use zbus::proxy::{Builder as ProxyBuilder, CacheProperties};
-use zbus::zvariant::{DynamicType, OwnedValue, Value};
+use zbus::zvariant::{DynamicType, OwnedObjectPath, OwnedValue, Value};
 use zbus::{Connection, Proxy};
 
 use crate::log::log;
@@ -19,6 +20,7 @@ pub const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
 const REGISTRY_INTERFACE: &str = "org.freedesktop.host.portal.Registry";
 const PROPERTIES_INTERFACE: &str = "org.freedesktop.DBus.Properties";
 const REQUEST_INTERFACE: &str = "org.freedesktop.portal.Request";
+const SESSION_INTERFACE: &str = "org.freedesktop.portal.Session";
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 /// The results of a Request.Response.
@@ -35,7 +37,6 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(60);
 pub struct PortalVersions {
     pub global_shortcuts: u32,
     pub remote_desktop: u32,
-    pub clipboard: u32,
 }
 
 pub struct PortalProbe {
@@ -64,8 +65,8 @@ impl PortalProbe {
     pub fn summary(&self) -> String {
         match &self.versions {
             Some(v) => format!(
-                "GlobalShortcuts v{} RemoteDesktop v{} Clipboard v{}",
-                v.global_shortcuts, v.remote_desktop, v.clipboard
+                "GlobalShortcuts v{} RemoteDesktop v{}",
+                v.global_shortcuts, v.remote_desktop
             ),
             None => "unavailable".to_owned(),
         }
@@ -120,12 +121,11 @@ pub async fn register(connection: &Connection, app_id: &str) {
 }
 
 async fn versions(connection: &Connection) -> Option<PortalVersions> {
-    let (global_shortcuts, remote_desktop, clipboard) = tokio::join!(
+    let (global_shortcuts, remote_desktop) = tokio::join!(
         version_of(connection, "org.freedesktop.portal.GlobalShortcuts"),
         version_of(connection, "org.freedesktop.portal.RemoteDesktop"),
-        version_of(connection, "org.freedesktop.portal.Clipboard"),
     );
-    for result in [&global_shortcuts, &remote_desktop, &clipboard] {
+    for result in [&global_shortcuts, &remote_desktop] {
         if let Err(error) = result {
             if portal_is_missing(error) {
                 log!("Portal", "no portal service: {}", error_name(error));
@@ -137,7 +137,6 @@ async fn versions(connection: &Connection) -> Option<PortalVersions> {
     Some(PortalVersions {
         global_shortcuts: global_shortcuts.unwrap_or(0),
         remote_desktop: remote_desktop.unwrap_or(0),
-        clipboard: clipboard.unwrap_or(0),
     })
 }
 
@@ -237,6 +236,53 @@ pub async fn close_request(conn: &Connection, token: &str) {
             &(),
         )
         .await;
+}
+
+/// Calls CreateSession of `interface`: the path of the new session.
+pub async fn create_session(conn: &Connection, interface: &str) -> Result<OwnedObjectPath, Error> {
+    let token = token();
+    let options = HashMap::from([
+        ("handle_token", Value::from(token.as_str())),
+        ("session_handle_token", Value::from(self::token())),
+    ]);
+    let (code, results) = request(conn, interface, "CreateSession", &token, &(options,)).await?;
+    if code != RESPONSE_SUCCESS {
+        return Err(format!("CreateSession answered {code}").into());
+    }
+    let session = String::try_from(
+        results
+            .get("session_handle")
+            .ok_or("CreateSession gave no session handle")?
+            .try_clone()?,
+    )?;
+    Ok(OwnedObjectPath::try_from(session)?)
+}
+
+/// The Closed signal of `session`: the portal ended it.
+pub async fn session_closed(
+    conn: &Connection,
+    session: &OwnedObjectPath,
+) -> zbus::Result<SignalStream<'static>> {
+    let proxy: Proxy<'static> = ProxyBuilder::new(conn)
+        .destination(PORTAL_SERVICE)?
+        .path(session.clone())?
+        .interface(SESSION_INTERFACE)?
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?;
+    proxy.receive_signal("Closed").await
+}
+
+pub async fn close_session(conn: &Connection, session: &OwnedObjectPath) -> zbus::Result<()> {
+    conn.call_method(
+        Some(PORTAL_SERVICE),
+        session.as_ref(),
+        Some(SESSION_INTERFACE),
+        "Close",
+        &(),
+    )
+    .await
+    .map(|_| ())
 }
 
 /// For a D-Bus error, its name only: never the message text.

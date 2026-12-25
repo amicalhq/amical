@@ -4,8 +4,9 @@ import { GetAccessibilityContextParamsSchema } from "../methods/get-accessibilit
 import { PasteTextParamsSchema } from "../methods/paste-text.js";
 import { RecheckPressedKeysParamsSchema } from "../methods/recheck-pressed-keys.js";
 
-// Define a union of all possible RPC method names
-const RPCMethodNameSchema = z.union([
+// Methods that every helper has. The Swift and C# models are generated from
+// this list, so Linux-only methods stay out of it.
+const MacWindowsMethodNameSchema = z.union([
   z.literal("getAccessibilityTreeDetails"),
   z.literal("getAccessibilityContext"),
   z.literal("getAccessibilityStatus"),
@@ -21,8 +22,12 @@ const RPCMethodNameSchema = z.union([
   z.literal("startEditWatch"),
   z.literal("readEditWatch"),
   z.literal("stopEditWatch"),
+]);
+
+// Define a union of all possible RPC method names
+const RPCMethodNameSchema = z.union([
+  ...MacWindowsMethodNameSchema.options,
   z.literal("getHelperCapabilities"),
-  z.literal("setHelperOptions"),
   z.literal("prepareInjection"),
 ]);
 
@@ -35,6 +40,10 @@ export const RpcRequestSchema = z.object({
 });
 
 export type RpcRequest = z.infer<typeof RpcRequestSchema>;
+
+export const MacWindowsRpcRequestSchema = RpcRequestSchema.extend({
+  method: MacWindowsMethodNameSchema,
+});
 
 // --- Specific Request Schemas (Optional but good for clarity and potential future use) ---
 

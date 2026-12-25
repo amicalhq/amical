@@ -20,6 +20,7 @@ mod models;
 mod portal;
 mod remote_desktop;
 mod rpc;
+mod util;
 mod writer;
 mod x11;
 

@@ -84,9 +84,6 @@ export const ShortcutBindFailureReasonSchema = z.enum([
   "unsupported-shape",
   "denied",
   "dismissed",
-  "hyprland-manual-bind",
-  "no-backend",
-  "portal-unavailable",
   "backend-error",
 ]);
 export type ShortcutBindFailureReason = z.infer<

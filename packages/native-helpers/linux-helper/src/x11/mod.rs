@@ -21,7 +21,7 @@ mod keys;
 mod transaction;
 
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 use tokio::sync::Notify;
 use x11rb::connection::{Connection, RequestConnection};
@@ -33,6 +33,7 @@ use x11rb::NONE;
 
 use crate::log::log;
 use crate::models::{GetSelectedTextViaCopyResult, PasteTextResult};
+use crate::util::lock;
 use crate::writer::WeakOut;
 use clipboard::{Owner, Reader};
 use keys::KeyInput;
@@ -146,13 +147,6 @@ fn connection_lost(thread: &str, error: &dyn std::fmt::Display, lost: &Notify) {
     lost.notify_one();
 }
 
-/// A lock that a panic on another thread does not poison for good.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 /// The window manager's active window (_NET_ACTIVE_WINDOW), or NONE.
 fn active_window(conn: &RustConnection, root: Window, atoms: &Atoms) -> Result<Window, ReplyError> {
     Ok(conn
@@ -170,18 +164,7 @@ fn active_window(conn: &RustConnection, root: Window, atoms: &Atoms) -> Result<W
         .unwrap_or(NONE))
 }
 
-/// What the X server lets the backend do beyond key input, which it always
-/// has (the backend needs XInput 2.1).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Features {
-    /// XTEST: the paste and copy chords.
-    pub injection: bool,
-    /// XFIXES selection events: the clipboard owner and change counter.
-    pub clipboard: bool,
-}
-
 pub struct X11Backend {
-    features: Features,
     keys: Arc<KeyInput>,
     transaction: Transaction,
     /// None without XFIXES. Its lock serializes the transactions.
@@ -238,18 +221,12 @@ impl X11Backend {
             None => None,
         };
 
-        let features = Features {
-            injection: xtest,
-            clipboard: selection.is_some(),
-        };
         log!(
             "X11",
-            "connected: injection {}, clipboard {}",
-            features.injection,
-            features.clipboard
+            "connected: injection {xtest}, clipboard {}",
+            selection.is_some()
         );
         Ok(Self {
-            features,
             keys,
             transaction: Transaction {
                 conn: reader_conn,
@@ -261,8 +238,9 @@ impl X11Backend {
         })
     }
 
-    pub fn features(&self) -> Features {
-        self.features
+    /// Whether the server has XTEST, for the paste and copy chords.
+    pub fn can_inject(&self) -> bool {
+        self.transaction.xtest
     }
 
     /// Replaces the consumed chords. Codes that are not valid evdev codes
@@ -301,13 +279,7 @@ impl X11Backend {
     /// result says that nothing was pasted.
     pub fn paste(&self, transcript: &str, preserve: bool) -> PasteTextResult {
         let Some(selection) = &self.selection else {
-            return PasteTextResult {
-                success: false,
-                clipboard_set: Some(false),
-                message: Some("No clipboard on this X server".to_owned()),
-                reason: None,
-                target_elevated: None,
-            };
+            return PasteTextResult::failed(false, "No clipboard on this X server");
         };
         self.transaction.paste(
             &Keys::XTest(&self.keys),
@@ -319,11 +291,7 @@ impl X11Backend {
 
     pub fn copy_selection(&self) -> GetSelectedTextViaCopyResult {
         let Some(selection) = &self.selection else {
-            return GetSelectedTextViaCopyResult {
-                selected_text: None,
-                clipboard_changed: false,
-                message: Some("No clipboard on this X server".to_owned()),
-            };
+            return GetSelectedTextViaCopyResult::failed("No clipboard on this X server");
         };
         self.transaction
             .copy_selection(&Keys::XTest(&self.keys), &mut *lock(selection))

@@ -585,32 +585,18 @@ fn evdev(keycodes: &[(u8, bool)]) -> Vec<(i64, bool)> {
 fn capabilities_on_an_x11_session() {
     let _serial = serial();
     let mut helper = helper();
-    let mut capabilities = result(&mut helper, "getHelperCapabilities", json!({}));
+    let capabilities = result(&mut helper, "getHelperCapabilities", json!({}));
     assert_valid(
         "methods/get-helper-capabilities-result.schema.json",
         &capabilities,
     );
-    capabilities.as_object_mut().unwrap().remove("message");
-    capabilities
-        .as_object_mut()
-        .unwrap()
-        .remove("helperVersion");
     assert_eq!(
         capabilities,
         json!({
             "keyInputMode": "per-key",
-            "keyInputBackend": "xi2",
             "holdSupport": "any",
-            "chord": null,
-            "evdev": { "available": false, "reason": "not-built" },
-            "chordConsume": "helper",
             "injectionAvailable": true,
-            "injectionBackend": "xtest",
             "injectionConsent": "none",
-            "clipboardBackend": "x11",
-            "clipboardStealsFocus": false,
-            "accessibilityContextAvailable": false,
-            "ambianceAvailable": false,
             "sessionType": "x11",
             "desktop": null,
         })
@@ -895,7 +881,7 @@ fn paste_sends_the_chord_and_restores_every_target() {
         "pasteText",
         json!({ "transcript": "pasted ✓ text", "preserveClipboard": true }),
     );
-    assert_valid("methods/paste-text-result.schema.json", &paste);
+    assert_valid("linux/paste-text-result.schema.json", &paste);
     assert_eq!(paste, json!({ "success": true, "clipboardSet": true }));
     assert_eq!(app.state().pasted, ["pasted ✓ text"]);
     assert_eq!(

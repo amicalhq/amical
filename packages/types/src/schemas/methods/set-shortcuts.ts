@@ -20,12 +20,12 @@ import { z } from "zod";
 // native consume gate — collapse them into one `chords` array. That touches this
 // schema, the generated Swift/C# models, both RpcHandlers, and the desktop
 // syncShortcutsToNative; left split for now.
-// Linux only: one descriptor per configured shortcut. A per-key backend
-// consumes the chord keys from keyCodes. A chord backend binds each
-// descriptor with the compositor and reports edges by id. The macOS and
-// Windows helpers ignore this field.
+
+// Linux only: one descriptor per configured shortcut. A chord backend binds
+// each descriptor with the compositor and reports edges by id. A per-key
+// backend uses the ids only to name the shortcuts in its log.
 export const ShortcutDescriptorSchema = z.object({
-  /** `${type}:${index}`, e.g. "pushToTalk:0". Stable across versions: compositors store consent per id. */
+  /** `${type}:${random}`, e.g. "pushToTalk:1a2b3c4d". Compositors store the consent and the key per id, so a changed key set gets a new id. */
   id: z.string(),
   /** evdev key codes. */
   keyCodes: z.array(z.number().int()),
@@ -40,6 +40,11 @@ export const SetShortcutsParamsSchema = z.object({
   shortcuts: z.array(ShortcutDescriptorSchema).optional(),
 });
 export type SetShortcutsParams = z.infer<typeof SetShortcutsParamsSchema>;
+
+// For the Swift and C# models.
+export const MacWindowsSetShortcutsParamsSchema = SetShortcutsParamsSchema.omit(
+  { shortcuts: true },
+);
 
 export const SetShortcutsResultSchema = z.object({
   success: z.boolean(),

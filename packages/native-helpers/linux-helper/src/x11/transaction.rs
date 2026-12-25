@@ -404,26 +404,15 @@ impl Transaction {
                 "the focused terminal has no paste key; transcript {}",
                 Redacted(transcript)
             );
-            return PasteTextResult {
-                success: false,
-                clipboard_set: Some(false),
-                message: Some(
-                    "The focused terminal has no key that pastes the clipboard".to_owned(),
-                ),
-                reason: None,
-                target_elevated: None,
-            };
+            return PasteTextResult::failed(
+                false,
+                "The focused terminal has no key that pastes the clipboard",
+            );
         }
         let snapshot = preserve.then(|| selection.snapshot(PASTE_SNAPSHOT_BUDGET));
         if let Err(error) = selection.set_text(transcript) {
             log!("Paste", "cannot set the clipboard: {error}");
-            return PasteTextResult {
-                success: false,
-                clipboard_set: Some(false),
-                message: Some("Could not set the clipboard".to_owned()),
-                reason: None,
-                target_elevated: None,
-            };
+            return PasteTextResult::failed(false, "Could not set the clipboard");
         }
 
         let terminal = target == Target::Terminal;
@@ -435,13 +424,7 @@ impl Transaction {
         if let Err(error) = self.inject(keys, chord) {
             // The transcript stays on the clipboard for a manual paste.
             log!("Paste", "cannot send the paste chord: {error}");
-            return PasteTextResult {
-                success: false,
-                clipboard_set: Some(true),
-                message: Some("Could not send the paste keys".to_owned()),
-                reason: None,
-                target_elevated: None,
-            };
+            return PasteTextResult::failed(true, "Could not send the paste keys");
         }
 
         sleep(RESTORE_DELAY);
@@ -471,19 +454,16 @@ impl Transaction {
         keys: &Keys<'_>,
         selection: &mut S,
     ) -> GetSelectedTextViaCopyResult {
-        let none = |message: &str| GetSelectedTextViaCopyResult {
-            selected_text: None,
-            clipboard_changed: false,
-            message: Some(message.to_owned()),
-        };
         if !self.can_inject(keys) {
-            return none("Injection is not available");
+            return GetSelectedTextViaCopyResult::failed("Injection is not available");
         }
         let start = Instant::now();
         self.wait_until_idle(keys, COPY_IDLE_WAIT);
         let target = self.target();
         if target == Target::NoClipboardKeys {
-            return none("The focused terminal has no key that copies to the clipboard");
+            return GetSelectedTextViaCopyResult::failed(
+                "The focused terminal has no key that copies to the clipboard",
+            );
         }
         let snapshot = selection.snapshot(COPY_SNAPSHOT_BUDGET);
         let changes = selection.changes();
@@ -495,13 +475,13 @@ impl Transaction {
         };
         if let Err(error) = self.inject(keys, chord) {
             log!("Copy", "cannot send the copy chord: {error}");
-            return none("Could not send the copy keys");
+            return GetSelectedTextViaCopyResult::failed("Could not send the copy keys");
         }
         let poll_deadline = Instant::now() + COPY_WAIT;
         while selection.changes() == changes {
             if Instant::now() >= poll_deadline {
                 log!("Copy", "no copy within {} ms", COPY_WAIT.as_millis());
-                return none("No copy landed within timeout");
+                return GetSelectedTextViaCopyResult::failed("No copy landed within timeout");
             }
             sleep(COPY_POLL);
         }

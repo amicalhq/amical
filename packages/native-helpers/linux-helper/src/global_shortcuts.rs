@@ -22,25 +22,24 @@
 //! Key codes are never logged.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt as _;
 use zbus::fdo::DBusProxy;
 use zbus::message::Type as MessageType;
-use zbus::proxy::{Builder as ProxyBuilder, CacheProperties};
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
-use zbus::{Connection, MatchRule, MessageStream, Proxy};
+use zbus::{Connection, MatchRule, MessageStream};
 
 use crate::log::{iso8601_now, log};
 use crate::models::*;
 use crate::portal::{
     self, error_name, Error, PORTAL_PATH, PORTAL_SERVICE, RESPONSE_CANCELLED, RESPONSE_SUCCESS,
 };
+use crate::util::lock;
 use crate::writer::WeakOut;
 
 const GLOBAL_SHORTCUTS: &str = "org.freedesktop.portal.GlobalShortcuts";
-const SESSION: &str = "org.freedesktop.portal.Session";
 /// GNOME's portal backend. Its grabs vanish with it.
 const GNOME_BACKEND: &str = "org.freedesktop.impl.portal.desktop.gnome";
 /// GNOME repeats Activated while a key is held: the first repeat after the
@@ -100,12 +99,6 @@ pub struct GlobalShortcuts {
     version: u32,
     events: WeakOut,
     state: Mutex<State>,
-}
-
-fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
-    state
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The XDG shortcut name (an xkb keysym name) of an evdev key code, for
@@ -260,19 +253,6 @@ impl GlobalShortcuts {
         }
     }
 
-    pub fn chord(&self) -> Chord {
-        Chord {
-            backend: match self.desktop {
-                Desktop::Gnome => Backend::Gnome,
-                Desktop::Kde => Backend::Kde,
-            },
-            emits_shortcuts_changed: true,
-            needs_manual_bind: false,
-            release_on_any_key_up: self.desktop == Desktop::Kde,
-            reports_bound_trigger: true,
-        }
-    }
-
     fn hold_reliable(&self, descriptor: &Descriptor) -> bool {
         match self.hold_support() {
             HoldSupport::UnmodifiedKeyOnly => !descriptor.has_modifiers,
@@ -370,29 +350,7 @@ impl GlobalShortcuts {
         }
         lock(&self.state).held.clear();
 
-        let token = portal::token();
-        let mut options: HashMap<&str, Value<'_>> = HashMap::new();
-        options.insert("handle_token", Value::from(token.as_str()));
-        let session_token = portal::token();
-        options.insert("session_handle_token", Value::from(session_token.as_str()));
-        let (code, results) = portal::request(
-            &self.conn,
-            GLOBAL_SHORTCUTS,
-            "CreateSession",
-            &token,
-            &(options,),
-        )
-        .await?;
-        if code != RESPONSE_SUCCESS {
-            return Err(format!("CreateSession answered {code}").into());
-        }
-        let session = String::try_from(
-            results
-                .get("session_handle")
-                .ok_or("CreateSession gave no session handle")?
-                .try_clone()?,
-        )?;
-        let session = OwnedObjectPath::try_from(session)?;
+        let session = portal::create_session(&self.conn, GLOBAL_SHORTCUTS).await?;
         lock(&self.state).session = Some(session.clone());
         self.watch_closed(&session).await;
 
@@ -624,20 +582,8 @@ impl GlobalShortcuts {
 
     /// Forgets the session when the portal closes it, and binds again.
     async fn watch_closed(self: &Arc<Self>, session: &OwnedObjectPath) {
-        let proxy = ProxyBuilder::new(&self.conn)
-            .destination(PORTAL_SERVICE)
-            .and_then(|builder| builder.path(session.clone()))
-            .and_then(|builder| builder.interface(SESSION));
-        let proxy: Result<Proxy<'static>, zbus::Error> = match proxy {
-            Ok(builder) => builder.cache_properties(CacheProperties::No).build().await,
-            Err(error) => Err(error),
-        };
-        let mut closed = match proxy {
-            Ok(proxy) => match proxy.receive_signal("Closed").await {
-                Ok(closed) => closed,
-                Err(_) => return,
-            },
-            Err(_) => return,
+        let Ok(mut closed) = portal::session_closed(&self.conn, session).await else {
+            return;
         };
         let this = Arc::downgrade(self);
         let session = session.clone();
@@ -712,17 +658,7 @@ impl GlobalShortcuts {
     }
 
     async fn close_session(&self, session: &OwnedObjectPath) {
-        let result = self
-            .conn
-            .call_method(
-                Some(PORTAL_SERVICE),
-                session.as_ref(),
-                Some(SESSION),
-                "Close",
-                &(),
-            )
-            .await;
-        if let Err(error) = result {
+        if let Err(error) = portal::close_session(&self.conn, session).await {
             log!(
                 "Shortcuts",
                 "cannot close the session: {}",

@@ -21,7 +21,9 @@ use wayland_client::backend::ObjectId;
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::protocol::wl_seat::WlSeat;
-use wayland_client::{event_created_child, Connection, Dispatch, Proxy as _, QueueHandle};
+use wayland_client::{
+    delegate_noop, event_created_child, Connection, Dispatch, Proxy as _, QueueHandle,
+};
 use wayland_protocols::ext::data_control::v1::client::ext_data_control_device_v1::{
     self, ExtDataControlDeviceV1,
 };
@@ -34,6 +36,7 @@ use wayland_protocols::ext::data_control::v1::client::ext_data_control_source_v1
 };
 
 use crate::log::log;
+use crate::util;
 use crate::x11::Selection;
 
 /// Largest value read for one MIME type of a snapshot or a copy.
@@ -85,9 +88,7 @@ struct Inner {
 
 impl Inner {
     fn lock(&self) -> MutexGuard<'_, Shared> {
-        self.shared
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        util::lock(&self.shared)
     }
 }
 
@@ -330,7 +331,7 @@ impl Selection for DataControl {
 }
 
 /// Writes `data` to a reader's pipe, giving up when the reader stalls.
-fn serve(fd: OwnedFd, data: Vec<u8>) {
+fn serve(fd: OwnedFd, data: &[u8]) {
     if let Err(error) = rustix::fs::fcntl_setfl(&fd, rustix::fs::OFlags::NONBLOCK) {
         log!("Clipboard", "cannot serve a read: {error}");
         return;
@@ -373,29 +374,8 @@ impl Dispatch<WlRegistry, GlobalListContents> for State {
     }
 }
 
-impl Dispatch<WlSeat, ()> for State {
-    fn event(
-        _: &mut Self,
-        _: &WlSeat,
-        _: wayland_client::protocol::wl_seat::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-    }
-}
-
-impl Dispatch<ExtDataControlManagerV1, ()> for State {
-    fn event(
-        _: &mut Self,
-        _: &ExtDataControlManagerV1,
-        _: wayland_protocols::ext::data_control::v1::client::ext_data_control_manager_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-    }
-}
+delegate_noop!(State: ignore WlSeat);
+delegate_noop!(State: ignore ExtDataControlManagerV1);
 
 impl Dispatch<ExtDataControlDeviceV1, ()> for State {
     fn event(
@@ -478,22 +458,21 @@ impl Dispatch<ExtDataControlSourceV1, ()> for State {
     ) {
         match event {
             ext_data_control_source_v1::Event::Send { mime_type, fd } => {
-                let data = {
+                let items = {
                     let shared = state.inner.lock();
                     shared
                         .serving
                         .as_ref()
                         .filter(|(serving, _)| serving.id() == source.id())
-                        .and_then(|(_, items)| {
-                            items
-                                .iter()
-                                .find(|(mime, _)| *mime == mime_type)
-                                .map(|(_, data)| data.clone())
-                        })
+                        .map(|(_, items)| items.clone())
                 };
                 // A slow reader must not hold up the event thread.
-                if let Some(data) = data {
-                    std::thread::spawn(move || serve(fd, data));
+                if let Some(items) = items {
+                    std::thread::spawn(move || {
+                        if let Some((_, data)) = items.iter().find(|(mime, _)| *mime == mime_type) {
+                            serve(fd, data);
+                        }
+                    });
                 }
             }
             ext_data_control_source_v1::Event::Cancelled => {

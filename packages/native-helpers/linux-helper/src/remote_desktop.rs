@@ -17,26 +17,24 @@
 
 use std::collections::HashMap;
 use std::io::Write as _;
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use futures_util::StreamExt as _;
 use tokio::sync::watch;
 use tokio::task::AbortHandle;
-use zbus::proxy::{Builder as ProxyBuilder, CacheProperties};
 use zbus::zvariant::{OwnedObjectPath, Value};
-use zbus::{Connection, Proxy};
+use zbus::Connection;
 
 use crate::log::log;
 use crate::portal::{
     self, error_name, Error, PORTAL_PATH, PORTAL_SERVICE, RESPONSE_CANCELLED, RESPONSE_SUCCESS,
 };
+use crate::util::{create_private, lock};
 
 const REMOTE_DESKTOP: &str = "org.freedesktop.portal.RemoteDesktop";
-const SESSION: &str = "org.freedesktop.portal.Session";
 /// SelectDevices `types`: keyboard only.
 const KEYBOARD: u32 = 1;
 /// SelectDevices `persist_mode`: until the user revokes the permission.
@@ -89,6 +87,8 @@ impl Unavailable {
 struct Session {
     handle: OwnedObjectPath,
     closed: AtomicBool,
+    /// The task that waits for the portal to close the session.
+    watcher: OnceLock<AbortHandle>,
 }
 
 #[derive(Clone)]
@@ -112,12 +112,6 @@ pub struct RemoteDesktop {
     state: Mutex<State>,
 }
 
-fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
-    state
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
 /// `$XDG_STATE_HOME/amical-desktop/helper/remote-desktop.token`, with the
 /// XDG default under `$HOME`.
 pub fn default_token_file() -> Option<PathBuf> {
@@ -139,19 +133,8 @@ fn read_token(file: &Path) -> Option<String> {
 /// Writes the token readable by the user only, through a rename so that a
 /// crash never leaves half a token.
 fn write_token(file: &Path, token: &str) -> std::io::Result<()> {
-    if let Some(dir) = file.parent() {
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(dir)?;
-    }
     let temporary = file.with_extension("token.new");
-    let mut out = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&temporary)?;
+    let mut out = create_private(&temporary)?;
     out.write_all(token.as_bytes())?;
     out.sync_all()?;
     std::fs::rename(&temporary, file)
@@ -261,48 +244,29 @@ impl RemoteDesktop {
     /// CreateSession, SelectDevices (keyboard, persistent, with the saved
     /// token) and Start. None when the user refused.
     async fn start(self: &Arc<Self>) -> Result<Option<Arc<Session>>, Error> {
-        let mut options = Options::new();
-        options.insert("session_handle_token", Value::from(portal::token()));
-        let token = portal::token();
-        let (code, results) = portal::request(
-            &self.conn,
-            REMOTE_DESKTOP,
-            "CreateSession",
-            &token,
-            &(with_handle(&options, &token),),
-        )
-        .await?;
-        if code != RESPONSE_SUCCESS {
-            return Err(format!("CreateSession answered {code}").into());
-        }
-        let handle = String::try_from(
-            results
-                .get("session_handle")
-                .ok_or("CreateSession gave no session handle")?
-                .try_clone()?,
-        )?;
-        let handle = OwnedObjectPath::try_from(handle)?;
+        let handle = portal::create_session(&self.conn, REMOTE_DESKTOP).await?;
         let session = Arc::new(Session {
             handle,
             closed: AtomicBool::new(false),
+            watcher: OnceLock::new(),
         });
         self.watch_closed(&session).await;
 
-        let mut options = Options::new();
+        let token = portal::token();
+        let mut options = Options::from([("handle_token", Value::from(token.as_str()))]);
         options.insert("types", Value::from(KEYBOARD));
         options.insert("persist_mode", Value::from(PERSIST_UNTIL_REVOKED));
         let saved = self.token_file.as_deref().and_then(read_token);
         if let Some(token) = &saved {
-            options.insert("restore_token", Value::from(token.clone()));
+            options.insert("restore_token", Value::from(token.as_str()));
         }
         let path = session.handle.as_ref();
-        let token = portal::token();
         let (code, _) = portal::request(
             &self.conn,
             REMOTE_DESKTOP,
             "SelectDevices",
             &token,
-            &(path.clone(), with_handle(&options, &token)),
+            &(path.clone(), options),
         )
         .await?;
         if code != RESPONSE_SUCCESS {
@@ -311,12 +275,13 @@ impl RemoteDesktop {
         }
 
         let token = portal::token();
+        let options = Options::from([("handle_token", Value::from(token.as_str()))]);
         let (code, results) = portal::request(
             &self.conn,
             REMOTE_DESKTOP,
             "Start",
             &token,
-            &(path.clone(), "", with_handle(&Options::new(), &token)),
+            &(path.clone(), "", options),
         )
         .await?;
         if code == RESPONSE_CANCELLED {
@@ -350,38 +315,24 @@ impl RemoteDesktop {
 
     /// Marks the session closed when the portal closes it.
     async fn watch_closed(self: &Arc<Self>, session: &Arc<Session>) {
-        let proxy = ProxyBuilder::new(&self.conn)
-            .destination(PORTAL_SERVICE)
-            .and_then(|builder| builder.path(session.handle.clone()))
-            .and_then(|builder| builder.interface(SESSION));
-        let proxy: Result<Proxy<'static>, zbus::Error> = match proxy {
-            Ok(builder) => builder.cache_properties(CacheProperties::No).build().await,
-            Err(error) => Err(error),
-        };
-        let mut closed = match proxy {
-            Ok(proxy) => match proxy.receive_signal("Closed").await {
-                Ok(closed) => closed,
-                Err(error) => {
-                    log!("Inject", "cannot watch the session: {}", error_name(&error));
-                    return;
-                }
-            },
+        let mut closed = match portal::session_closed(&self.conn, &session.handle).await {
+            Ok(closed) => closed,
             Err(error) => {
                 log!("Inject", "cannot watch the session: {}", error_name(&error));
                 return;
             }
         };
         let this = Arc::downgrade(self);
-        let session = session.clone();
-        tokio::spawn(async move {
+        let watched = session.clone();
+        let task = tokio::spawn(async move {
             if closed.next().await.is_some() {
-                session.closed.store(true, Ordering::Release);
+                watched.closed.store(true, Ordering::Release);
                 if let Some(this) = this.upgrade() {
                     let mut state = lock(&this.state);
                     if state
                         .session
                         .as_ref()
-                        .is_some_and(|current| Arc::ptr_eq(current, &session))
+                        .is_some_and(|current| Arc::ptr_eq(current, &watched))
                     {
                         state.session = None;
                     }
@@ -389,6 +340,7 @@ impl RemoteDesktop {
                 log!("Inject", "the portal closed the remote control session");
             }
         });
+        let _ = session.watcher.set(task.abort_handle());
     }
 
     /// Sends `codes` (evdev key codes) as one chord on the current session:
@@ -408,7 +360,6 @@ impl RemoteDesktop {
             if index > 0 {
                 tokio::time::sleep(KEY_GAP).await;
             }
-            let options: HashMap<&str, Value<'_>> = HashMap::new();
             let result = self
                 .conn
                 .call_method(
@@ -418,7 +369,7 @@ impl RemoteDesktop {
                     "NotifyKeyboardKeycode",
                     &(
                         session.handle.as_ref(),
-                        options,
+                        Options::new(),
                         i32::from(code),
                         u32::from(down),
                     ),
@@ -468,17 +419,11 @@ impl RemoteDesktop {
         if session.closed.swap(true, Ordering::AcqRel) {
             return;
         }
-        let result = self
-            .conn
-            .call_method(
-                Some(PORTAL_SERVICE),
-                session.handle.as_ref(),
-                Some(SESSION),
-                "Close",
-                &(),
-            )
-            .await;
-        match result {
+        // Nothing needs this session's Closed signal any more.
+        if let Some(watcher) = session.watcher.get() {
+            watcher.abort();
+        }
+        match portal::close_session(&self.conn, &session.handle).await {
             // The portal closed it already (after a refusal, for example).
             Err(zbus::Error::MethodError(name, _, _))
                 if name.as_str() == "org.freedesktop.DBus.Error.UnknownMethod"
@@ -503,17 +448,7 @@ impl RemoteDesktop {
     }
 }
 
-type Options = HashMap<&'static str, Value<'static>>;
-
-/// `options` plus the `handle_token` of the Request.
-fn with_handle(options: &Options, handle: &str) -> Options {
-    let mut options: Options = options
-        .iter()
-        .filter_map(|(key, value)| Some((*key, value.try_clone().ok()?)))
-        .collect();
-    options.insert("handle_token", Value::from(handle.to_owned()));
-    options
-}
+type Options<'a> = HashMap<&'static str, Value<'a>>;
 
 #[cfg(test)]
 mod tests {

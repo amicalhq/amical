@@ -33,3 +33,8 @@ export const PasteTextResultSchema = z.object({
   clipboardSet: z.boolean().optional(),
 });
 export type PasteTextResult = z.infer<typeof PasteTextResultSchema>;
+
+// For the Swift and C# models.
+export const MacWindowsPasteTextResultSchema = PasteTextResultSchema.omit({
+  clipboardSet: true,
+});

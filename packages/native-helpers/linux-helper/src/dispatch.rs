@@ -5,7 +5,7 @@
 //! that it can call never answers with an error for valid params.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -21,8 +21,9 @@ use crate::models::*;
 use crate::portal::{self, PortalProbe};
 use crate::remote_desktop::{self, Consent, Policy, RemoteDesktop};
 use crate::rpc::{optional, required, RpcError};
+use crate::util::lock;
 use crate::writer::Out;
-use crate::x11::{ChordSender, PasteRoute, WaylandClipboard, X11Backend};
+use crate::x11::{self, ChordSender, PasteRoute, WaylandClipboard, X11Backend};
 
 /// Covers the three X connections and their setup. The desktop's call
 /// timeout is 7 s.
@@ -47,9 +48,8 @@ pub struct Ctx {
     env: SessionEnv,
     /// The portal probe runs once, in its own task, so that a slow portal
     /// start never cancels it. Set when the probe ends.
-    probe: Arc<OnceLock<Probe>>,
+    probe: Arc<watch::Sender<Option<Arc<Probe>>>>,
     probe_started: AtomicBool,
-    probe_done: Arc<watch::Sender<bool>>,
     /// True when a capabilities answer went out before the probe ended.
     /// The probe task sets `probe` under this lock.
     answered_early: Arc<Mutex<bool>>,
@@ -73,8 +73,8 @@ struct Probe {
 struct Wayland {
     /// The RemoteDesktop portal, for the paste and copy keys.
     injector: Option<Arc<RemoteDesktop>>,
-    /// The clipboard of the paste route, and its kind.
-    clipboard: Option<(Arc<dyn PasteRoute>, ClipboardBackend)>,
+    /// The clipboard of the paste route.
+    clipboard: Option<Arc<dyn PasteRoute>>,
     /// The GlobalShortcuts portal (GNOME 48+, KDE).
     shortcuts: Option<Arc<GlobalShortcuts>>,
 }
@@ -103,9 +103,8 @@ impl Ctx {
         Self {
             out,
             env,
-            probe: Arc::new(OnceLock::new()),
+            probe: Arc::new(watch::channel(None).0),
             probe_started: AtomicBool::new(false),
-            probe_done: Arc::new(watch::channel(false).0),
             answered_early: Arc::new(Mutex::new(false)),
             x11: OnceCell::new(),
             wayland: OnceCell::new(),
@@ -114,9 +113,9 @@ impl Ctx {
         }
     }
 
-    /// The X11 backend on an X11 session, connected at the first call. On
-    /// other sessions P1 has no backend: connecting there could start
-    /// Xwayland, and its routes are not the ones those sessions use.
+    /// The X11 backend on an X11 session, connected at the first call. None
+    /// on other sessions: connecting there could start Xwayland, and its
+    /// routes are not the ones those sessions use.
     pub async fn x11(&self) -> Option<Arc<X11Backend>> {
         self.x11
             .get_or_init(|| async {
@@ -125,24 +124,11 @@ impl Ctx {
                 }
                 let display = self.env.display.clone();
                 let (events, lost) = (self.out.downgrade(), self.x11_lost.clone());
-                let connect = tokio::task::spawn_blocking(move || {
+                connect("X11", "X server", move || {
                     X11Backend::connect(display.as_deref(), events, lost)
-                });
-                match tokio::time::timeout(X11_CONNECT_TIMEOUT, connect).await {
-                    Ok(Ok(Ok(backend))) => Some(Arc::new(backend)),
-                    Ok(Ok(Err(error))) => {
-                        log!("X11", "cannot use the X server: {error}");
-                        None
-                    }
-                    Ok(Err(error)) => {
-                        log!("X11", "the X11 setup stopped: {error}");
-                        None
-                    }
-                    Err(_) => {
-                        log!("X11", "no X connection within {X11_CONNECT_TIMEOUT:?}");
-                        None
-                    }
-                }
+                })
+                .await
+                .map(Arc::new)
             })
             .await
             .clone()
@@ -181,17 +167,16 @@ impl Ctx {
             caps::session_type(&self.env),
             self.env.xdg_current_desktop.as_deref().unwrap_or("unset")
         );
-        let (cell, done) = (self.probe.clone(), self.probe_done.clone());
+        let probe = self.probe.clone();
         let (early, events) = (self.answered_early.clone(), self.out.downgrade());
         tokio::spawn(async move {
             let portal = portal::probe(app_id.as_deref()).await;
             log!("Caps", "{session} portal={}", portal.summary());
             let early = {
                 let early = lock(&early);
-                let _ = cell.set(Probe { portal, app_id });
+                probe.send_replace(Some(Arc::new(Probe { portal, app_id })));
                 *early
             };
-            done.send_replace(true);
             if early {
                 log!(
                     "Caps",
@@ -207,13 +192,14 @@ impl Ctx {
     }
 
     /// The portal probe, waiting at most `wait` for it to end.
-    async fn probe(&self, app_id: Option<&str>, wait: Duration) -> Option<&Probe> {
+    async fn probe(&self, app_id: Option<&str>, wait: Duration) -> Option<Arc<Probe>> {
         self.start_probe(app_id);
-        if self.probe.get().is_none() {
-            let mut done = self.probe_done.subscribe();
-            let _ = tokio::time::timeout(wait, done.wait_for(|done| *done)).await;
-        }
-        let probe = self.probe.get()?;
+        let mut probe = self.probe.subscribe();
+        let probe = tokio::time::timeout(wait, probe.wait_for(Option::is_some))
+            .await
+            .ok()?
+            .ok()?
+            .clone()?;
         // The desktop sends getHelperCapabilities with its app id first; a
         // later id cannot register any more.
         if app_id.is_some() && probe.app_id.is_none() {
@@ -261,7 +247,7 @@ impl Ctx {
                 } else {
                     None
                 };
-                let shortcuts = self.global_shortcuts(probe).await;
+                let shortcuts = self.global_shortcuts(&probe).await;
                 Wayland {
                     injector,
                     clipboard,
@@ -307,114 +293,67 @@ impl Ctx {
     }
 
     /// Xwayland's CLIPBOARD, which GNOME bridges both ways.
-    async fn xwayland_clipboard(&self) -> Option<(Arc<dyn PasteRoute>, ClipboardBackend)> {
+    async fn xwayland_clipboard(&self) -> Option<Arc<dyn PasteRoute>> {
         let display = self.env.display.clone()?;
         let lost = self.x11_lost.clone();
-        let connect =
-            tokio::task::spawn_blocking(move || WaylandClipboard::xwayland(Some(&display), lost));
-        match tokio::time::timeout(X11_CONNECT_TIMEOUT, connect).await {
-            Ok(Ok(Ok(clipboard))) => Some((Arc::new(clipboard), ClipboardBackend::X11)),
-            Ok(Ok(Err(error))) => {
-                log!("X11", "no Xwayland clipboard: {error}");
-                None
-            }
-            Ok(Err(error)) => {
-                log!("X11", "the Xwayland clipboard setup stopped: {error}");
-                None
-            }
-            Err(_) => {
-                log!(
-                    "X11",
-                    "no Xwayland connection within {X11_CONNECT_TIMEOUT:?}"
-                );
-                None
-            }
-        }
+        let clipboard = connect("X11", "Xwayland clipboard", move || {
+            WaylandClipboard::xwayland(Some(&display), lost)
+        })
+        .await?;
+        Some(Arc::new(clipboard))
     }
 
     /// The data-control clipboard (KDE reads Wayland selections only
     /// through it; its Xwayland bridge passes them to X clients only while
     /// an X window is active).
-    async fn data_control_clipboard(&self) -> Option<(Arc<dyn PasteRoute>, ClipboardBackend)> {
+    async fn data_control_clipboard(&self) -> Option<Arc<dyn PasteRoute>> {
         let display = self.env.display.clone()?;
         let lost = self.x11_lost.clone();
-        let connect = tokio::task::spawn_blocking(move || {
+        let clipboard = connect("Clipboard", "data-control clipboard", move || {
             let selection = DataControl::connect(lost)?;
             WaylandClipboard::with_selection(Some(&display), selection)
-        });
-        match tokio::time::timeout(X11_CONNECT_TIMEOUT, connect).await {
-            Ok(Ok(Ok(clipboard))) => Some((Arc::new(clipboard), ClipboardBackend::WlDataControl)),
-            Ok(Ok(Err(error))) => {
-                log!("Clipboard", "no data-control clipboard: {error}");
-                None
-            }
-            Ok(Err(error)) => {
-                log!("Clipboard", "the data-control setup stopped: {error}");
-                None
-            }
-            Err(_) => {
-                log!(
-                    "Clipboard",
-                    "no data-control clipboard within {X11_CONNECT_TIMEOUT:?}"
-                );
-                None
-            }
-        }
+        })
+        .await?;
+        Some(Arc::new(clipboard))
     }
 
     /// What the backends of this session can do now. The probe runs once;
     /// the consent state is read at each call.
     async fn backends(&self) -> Backends {
         if let Some(backend) = self.x11().await {
-            let features = backend.features();
             return Backends {
                 xi2: true,
                 chord: None,
-                ambiance: self.ambiance.available(),
-                injection: features
-                    .injection
-                    .then_some((InjectionBackend::Xtest, InjectionConsent::None)),
-                clipboard: features.clipboard.then_some(ClipboardBackend::X11),
+                injection: backend.can_inject().then_some(InjectionConsent::None),
             };
         }
         let Some(wayland) = self.wayland(Duration::ZERO).await else {
-            return Backends {
-                ambiance: self.ambiance.available(),
-                ..Backends::default()
-            };
+            return Backends::default();
         };
         Backends {
             xi2: false,
-            ambiance: self.ambiance.available(),
             chord: wayland
                 .shortcuts
                 .as_ref()
-                .map(|shortcuts| (shortcuts.hold_support(), shortcuts.chord())),
-            injection: wayland.injector.as_ref().map(|injector| {
-                let consent = match injector.consent() {
+                .map(|shortcuts| shortcuts.hold_support()),
+            injection: wayland
+                .injector
+                .as_ref()
+                .map(|injector| match injector.consent() {
                     Consent::Granted => InjectionConsent::Granted,
                     Consent::Required => InjectionConsent::Required,
                     Consent::Denied => InjectionConsent::Denied,
-                };
-                (InjectionBackend::PortalRemoteDesktop, consent)
-            }),
-            clipboard: wayland
-                .clipboard
-                .as_ref()
-                .map(|(_, backend)| backend.clone()),
+                }),
         }
     }
 
-    async fn capabilities(&self, app_id: Option<&str>) -> Capabilities {
+    async fn capabilities(&self, app_id: Option<&str>) -> GetHelperCapabilitiesResult {
         // Only the Wayland backends need the portal.
-        let wait = if caps::session_type(&self.env) == SessionType::Wayland {
-            CAPS_PROBE_WAIT
-        } else {
-            Duration::ZERO
-        };
-        if self.probe(app_id, wait).await.is_none() && wait > Duration::ZERO {
+        if caps::session_type(&self.env) == SessionType::Wayland
+            && self.probe(app_id, CAPS_PROBE_WAIT).await.is_none()
+        {
             let mut early = lock(&self.answered_early);
-            if self.probe.get().is_none() {
+            if self.probe.borrow().is_none() {
                 *early = true;
             }
         }
@@ -425,17 +364,26 @@ impl Ctx {
     /// the clipboard. None when the session has no such route.
     async fn wayland_routes(&self) -> Option<(Arc<RemoteDesktop>, Arc<dyn PasteRoute>)> {
         let wayland = self.wayland(SESSION_WAIT).await?;
-        Some((
-            wayland.injector.clone()?,
-            wayland.clipboard.as_ref()?.0.clone(),
-        ))
+        Some((wayland.injector.clone()?, wayland.clipboard.clone()?))
     }
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+/// Connects a display backend on a blocking thread, within
+/// X11_CONNECT_TIMEOUT. A failure is logged and leaves the backend out.
+async fn connect<T: Send + 'static>(
+    tag: &str,
+    what: &str,
+    work: impl FnOnce() -> Result<T, x11::Error> + Send + 'static,
+) -> Option<T> {
+    let error =
+        match tokio::time::timeout(X11_CONNECT_TIMEOUT, tokio::task::spawn_blocking(work)).await {
+            Ok(Ok(Ok(backend))) => return Some(backend),
+            Ok(Ok(Err(error))) => error.to_string(),
+            Ok(Err(error)) => format!("the setup stopped: {error}"),
+            Err(_) => format!("no connection within {X11_CONNECT_TIMEOUT:?}"),
+        };
+    log!(tag, "cannot use the {what}: {error}");
+    None
 }
 
 /// The method enum generated from the request schema, or None for a name
@@ -487,15 +435,7 @@ pub async fn handle(
                         unavailable.message(),
                         Redacted(&params.transcript)
                     );
-                    // clipboardSet false: the desktop puts the transcript
-                    // on the clipboard and tells the user.
-                    return to_value(PasteTextResult {
-                        success: false,
-                        clipboard_set: Some(false),
-                        message: Some(unavailable.message()),
-                        reason: None,
-                        target_elevated: None,
-                    });
+                    return to_value(PasteTextResult::failed(false, unavailable.message()));
                 }
                 let sender = PortalChords {
                     injector,
@@ -511,15 +451,10 @@ pub async fn handle(
                 "no paste backend; transcript {}",
                 Redacted(&params.transcript)
             );
-            // clipboardSet false: the desktop puts the transcript on the
-            // clipboard itself.
-            to_value(PasteTextResult {
-                success: false,
-                clipboard_set: Some(false),
-                message: Some("This helper build cannot paste".to_owned()),
-                reason: None,
-                target_elevated: None,
-            })
+            to_value(PasteTextResult::failed(
+                false,
+                "This helper build cannot paste",
+            ))
         }
         Method::StartRecording => {
             let params: StartRecordingParams = required(name, params)?;
@@ -609,11 +544,7 @@ pub async fn handle(
             }
             if let Some((injector, clipboard)) = ctx.wayland_routes().await {
                 if let Err(unavailable) = injector.session(SESSION_WAIT, false).await {
-                    return to_value(GetSelectedTextViaCopyResult {
-                        selected_text: None,
-                        clipboard_changed: false,
-                        message: Some(unavailable.message()),
-                    });
+                    return to_value(GetSelectedTextViaCopyResult::failed(unavailable.message()));
                 }
                 let sender = PortalChords {
                     injector,
@@ -621,11 +552,9 @@ pub async fn handle(
                 };
                 return to_value(blocking(move || clipboard.copy_selection(&sender)).await?);
             }
-            to_value(GetSelectedTextViaCopyResult {
-                selected_text: None,
-                clipboard_changed: false,
-                message: Some("This helper build cannot copy the selection".to_owned()),
-            })
+            to_value(GetSelectedTextViaCopyResult::failed(
+                "This helper build cannot copy the selection",
+            ))
         }
         Method::StartEditWatch => {
             let _: StartEditWatchParams = optional(name, params)?;
@@ -651,27 +580,10 @@ pub async fn handle(
             let params: GetHelperCapabilitiesParams = optional(name, params)?;
             to_value(ctx.capabilities(params.app_id.as_deref()).await)
         }
-        Method::SetHelperOptions => {
-            let params: SetHelperOptionsParams = optional(name, params)?;
-            if params.evdev_key_input == Some(true) {
-                log!(
-                    "Keys",
-                    "evdev key input asked for; this build has no evdev reader"
-                );
-            }
-            to_value(SetHelperOptionsResult {
-                success: true,
-                capabilities: ctx.capabilities(None).await,
-            })
-        }
         Method::PrepareInjection => {
             let _: PrepareInjectionParams = optional(name, params)?;
             // XTest on an X11 session needs no consent.
-            if ctx
-                .x11()
-                .await
-                .is_some_and(|backend| backend.features().injection)
-            {
+            if ctx.x11().await.is_some_and(|backend| backend.can_inject()) {
                 return to_value(PrepareInjectionResult {
                     ready: true,
                     message: None,

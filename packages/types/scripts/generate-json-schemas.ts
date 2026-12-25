@@ -3,7 +3,10 @@ import path from "path";
 import { z } from "zod";
 
 // Import schemas from the types package
-import { RpcRequestSchema } from "../src/schemas/rpc/request.js";
+import {
+  MacWindowsRpcRequestSchema,
+  RpcRequestSchema,
+} from "../src/schemas/rpc/request.js";
 import { RpcResponseSchema } from "../src/schemas/rpc/response.js";
 import {
   GetAccessibilityTreeDetailsParamsSchema,
@@ -18,6 +21,7 @@ import {
   RequestAccessibilityPermissionResultSchema,
 } from "../src/schemas/methods/get-accessibility-context.js";
 import {
+  MacWindowsPasteTextResultSchema,
   PasteTextParamsSchema,
   PasteTextResultSchema,
 } from "../src/schemas/methods/paste-text.js";
@@ -30,6 +34,7 @@ import {
   StopRecordingResultSchema,
 } from "../src/schemas/methods/stop-recording.js";
 import {
+  MacWindowsSetShortcutsParamsSchema,
   SetShortcutsParamsSchema,
   SetShortcutsResultSchema,
 } from "../src/schemas/methods/set-shortcuts.js";
@@ -73,10 +78,6 @@ import {
   GetHelperCapabilitiesResultSchema,
 } from "../src/schemas/methods/get-helper-capabilities.js";
 import {
-  SetHelperOptionsParamsSchema,
-  SetHelperOptionsResultSchema,
-} from "../src/schemas/methods/set-helper-options.js";
-import {
   PrepareInjectionParamsSchema,
   PrepareInjectionResultSchema,
 } from "../src/schemas/methods/prepare-injection.js";
@@ -84,8 +85,11 @@ import {
 // Output directory
 const baseOutputDir = "generated/json-schemas";
 
+// The Swift, C# and Rust generators read these files. A schema that has
+// Linux-only parts is here without them, and complete in "linux" for the Rust
+// models.
 const schemasToGenerate = [
-  { zod: RpcRequestSchema, name: "RpcRequest", category: "rpc" },
+  { zod: MacWindowsRpcRequestSchema, name: "RpcRequest", category: "rpc" },
   { zod: RpcResponseSchema, name: "RpcResponse", category: "rpc" },
   {
     zod: GetAccessibilityTreeDetailsParamsSchema,
@@ -139,11 +143,13 @@ const schemasToGenerate = [
     name: "ActiveDisplayChangedEvent",
     category: "events",
   },
-  // The Swift and C# models read this file, so it holds only the events that
-  // those helpers send. Linux-only events have their own files below.
   { zod: MacWindowsHelperEventSchema, name: "HelperEvent", category: "events" },
   { zod: PasteTextParamsSchema, name: "PasteTextParams", category: "methods" },
-  { zod: PasteTextResultSchema, name: "PasteTextResult", category: "methods" },
+  {
+    zod: MacWindowsPasteTextResultSchema,
+    name: "PasteTextResult",
+    category: "methods",
+  },
   {
     zod: StartRecordingParamsSchema,
     name: "StartRecordingParams",
@@ -165,7 +171,7 @@ const schemasToGenerate = [
     category: "methods",
   },
   {
-    zod: SetShortcutsParamsSchema,
+    zod: MacWindowsSetShortcutsParamsSchema,
     name: "SetShortcutsParams",
     category: "methods",
   },
@@ -245,6 +251,13 @@ const schemasToGenerate = [
     category: "methods",
   },
   // Linux helper only
+  { zod: RpcRequestSchema, name: "RpcRequest", category: "linux" },
+  { zod: PasteTextResultSchema, name: "PasteTextResult", category: "linux" },
+  {
+    zod: SetShortcutsParamsSchema,
+    name: "SetShortcutsParams",
+    category: "linux",
+  },
   {
     zod: GetHelperCapabilitiesParamsSchema,
     name: "GetHelperCapabilitiesParams",
@@ -253,16 +266,6 @@ const schemasToGenerate = [
   {
     zod: GetHelperCapabilitiesResultSchema,
     name: "GetHelperCapabilitiesResult",
-    category: "methods",
-  },
-  {
-    zod: SetHelperOptionsParamsSchema,
-    name: "SetHelperOptionsParams",
-    category: "methods",
-  },
-  {
-    zod: SetHelperOptionsResultSchema,
-    name: "SetHelperOptionsResult",
     category: "methods",
   },
   {

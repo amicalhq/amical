@@ -37,18 +37,18 @@ The X11 tests need an X server with XTEST (packages `xvfb`, `xauth`):
 xvfb-run -a cargo test --features it-x11 --test x11
 ```
 
-`pnpm build:native` fails when the binary is larger than 6 MiB. A binary that
-needs a glibc newer than 2.35 fails in CI and gives a warning on a local build.
-Build release binaries on Ubuntu 22.04 or in an `ubuntu:22.04` container.
+`pnpm build:native` fails when the binary is larger than 6 MiB. The desktop's
+`verify:linux-package` fails when a binary needs a glibc newer than 2.35, so build
+release packages on Ubuntu 22.04 or in an `ubuntu:22.04` container.
 
 ## What the helper touches
 
 - stdin, stdout and stderr.
-- The session bus: at the first capability request it registers the
-  request's `appId` (if any) with the portal host registry
+- On a Wayland session, the session bus: at the first capability request it
+  registers the request's `appId` (if any) with the portal host registry
   (`org.freedesktop.host.portal.Registry`), then reads the `version` property
-  of the GlobalShortcuts, RemoteDesktop and Clipboard portal interfaces. On a
-  Wayland session it then uses those portals on the same connection.
+  of the GlobalShortcuts and RemoteDesktop portal interfaces, and uses those
+  portals on the same connection.
 - On an X11 session, the X server (`DISPLAY`), with three connections:
   - XInput 2 raw key events on the root window, and passive key grabs for the
     configured shortcut keys and, while Draft review is open, for Enter;

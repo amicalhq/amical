@@ -11,13 +11,10 @@ const schemaDir = "generated/json-schemas";
 // - rpc/rpc-response: the helper writes its own envelope. quicktype types the
 //   `any` result as an Option that it writes as null, but a response must
 //   omit the field that it does not use.
-// - methods/get-helper-capabilities-result: set-helper-options-result holds
-//   the same object as `capabilities`. quicktype never merges top-level types,
-//   so it would make two identical structs. The helper uses `Capabilities`.
 // - events/helper-event: it holds only the macOS and Windows events.
 // - events/flags-changed-event: no helper sends it.
 const schemaNames = [
-  "rpc/rpc-request",
+  "linux/rpc-request",
   "methods/get-accessibility-tree-details-params",
   "methods/get-accessibility-tree-details-result",
   "methods/get-accessibility-context-params",
@@ -27,12 +24,12 @@ const schemaNames = [
   "methods/request-accessibility-permission-params",
   "methods/request-accessibility-permission-result",
   "methods/paste-text-params",
-  "methods/paste-text-result",
+  "linux/paste-text-result",
   "methods/start-recording-params",
   "methods/start-recording-result",
   "methods/stop-recording-params",
   "methods/stop-recording-result",
-  "methods/set-shortcuts-params",
+  "linux/set-shortcuts-params",
   "methods/set-shortcuts-result",
   "methods/set-draft-enter-capture-params",
   "methods/set-draft-enter-capture-result",
@@ -49,8 +46,7 @@ const schemaNames = [
   "methods/stop-edit-watch-params",
   "methods/stop-edit-watch-result",
   "methods/get-helper-capabilities-params",
-  "methods/set-helper-options-params",
-  "methods/set-helper-options-result",
+  "methods/get-helper-capabilities-result",
   "methods/prepare-injection-params",
   "methods/prepare-injection-result",
   "events/key-down-event",

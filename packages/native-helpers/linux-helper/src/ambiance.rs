@@ -10,7 +10,8 @@
 //! A marker file in the runtime directory records that this helper muted
 //! the output, so that a restarted helper still unmutes it.
 
-use std::path::{Path, PathBuf};
+use std::io::Write as _;
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -18,6 +19,7 @@ use tokio::process::Command;
 use tokio::sync::Mutex;
 
 use crate::log::log;
+use crate::util::create_private;
 
 /// Longest wait for a sound. The sounds are about 0.1 s.
 const SOUND_LIMIT: Duration = Duration::from_secs(1);
@@ -26,12 +28,6 @@ const MIXER_LIMIT: Duration = Duration::from_secs(1);
 
 const REC_START: &[u8] = include_bytes!("../sounds/rec-start.wav");
 const REC_STOP: &[u8] = include_bytes!("../sounds/rec-stop.wav");
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Player {
-    PwPlay,
-    Paplay,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mixer {
@@ -82,7 +78,8 @@ fn find<T: Copy>(path: &str, names: &[(&str, T)]) -> Option<T> {
 }
 
 pub struct Ambiance {
-    player: Option<Player>,
+    /// pw-play or paplay.
+    player: Option<&'static str>,
     mixer: Option<Mixer>,
     /// The sound files and the mute marker live here.
     dir: PathBuf,
@@ -93,10 +90,7 @@ pub struct Ambiance {
 impl Ambiance {
     pub fn new() -> Self {
         let path = std::env::var("PATH").unwrap_or_default();
-        let player = find(
-            &path,
-            &[("pw-play", Player::PwPlay), ("paplay", Player::Paplay)],
-        );
+        let player = find(&path, &[("pw-play", "pw-play"), ("paplay", "paplay")]);
         let mixer = find(&path, &[("wpctl", Mixer::Wpctl), ("pactl", Mixer::Pactl)]);
         let dir = std::env::var_os("XDG_RUNTIME_DIR")
             .filter(|dir| !dir.is_empty())
@@ -109,10 +103,6 @@ impl Ambiance {
             dir,
             lock: Mutex::new(()),
         }
-    }
-
-    pub fn available(&self) -> bool {
-        self.player.is_some() || self.mixer.is_some()
     }
 
     fn marker(&self) -> PathBuf {
@@ -163,7 +153,7 @@ impl Ambiance {
         if run(mixer.program(), &mixer.set(true)).await.is_none() {
             return false;
         }
-        if let Err(error) = write_private(&self.dir, &self.marker(), b"") {
+        if let Err(error) = create_private(&self.marker()) {
             log!("Ambiance", "cannot write the mute marker: {}", error.kind());
         }
         true
@@ -186,19 +176,16 @@ impl Ambiance {
     }
 
     async fn play(&self, name: &str, bytes: &[u8]) {
-        let Some(player) = self.player else { return };
+        let Some(program) = self.player else { return };
         let file = self.dir.join(name);
         let current = std::fs::metadata(&file).is_ok_and(|meta| meta.len() == bytes.len() as u64);
         if !current {
-            if let Err(error) = write_private(&self.dir, &file, bytes) {
+            let written = create_private(&file).and_then(|mut out| out.write_all(bytes));
+            if let Err(error) = written {
                 log!("Ambiance", "cannot write {name}: {}", error.kind());
                 return;
             }
         }
-        let program = match player {
-            Player::PwPlay => "pw-play",
-            Player::Paplay => "paplay",
-        };
         let child = Command::new(program)
             .arg(&file)
             .stdin(Stdio::null())
@@ -259,23 +246,6 @@ async fn run(program: &str, args: &[&str]) -> Option<String> {
             None
         }
     }
-}
-
-/// Writes `bytes` to `file` in `dir`, both readable by the user only.
-fn write_private(dir: &Path, file: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write as _;
-    use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(dir)?;
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(file)?
-        .write_all(bytes)
 }
 
 #[cfg(test)]
