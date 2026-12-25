@@ -4,25 +4,27 @@ import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import Note from "./note";
 import { NoteEditor } from "./note-editor";
-import { NoteTabs } from "./note-tabs";
-import { RecordMeetingButton } from "@/renderer/main/components/record-meeting-button";
-import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
+import { NoteTabs, type NoteTab } from "./note-tabs";
 import { FileTextIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { autoNoteTitle } from "@/notes/title";
+import { useMeetingNoteState } from "@/renderer/main/hooks/use-meeting-note-state";
 import { useNoteTitleSave } from "@/renderer/main/hooks/use-note-title-save";
 
 type NotePageProps = {
   noteId: string;
   onBack?: () => void;
   autoRecord?: boolean;
+  /** The tab that opens; without it, the note says it. */
+  initialTab?: NoteTab;
 };
 
 export default function NotePage({
   noteId,
   onBack,
   autoRecord,
+  initialTab,
 }: NotePageProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -34,15 +36,7 @@ export default function NotePage({
   const [isSyncing, setIsSyncing] = useState(false);
   const [noteIcon, setNoteIcon] = useState<string | null>(null);
   const [editorReady, setEditorReady] = useState(false);
-  const [meetingState, setMeetingState] = useState<MeetingNoteState | null>(
-    null,
-  );
-  api.meetingNotes.onNoteState.useSubscription(
-    { noteId },
-    { enabled: !!noteId, onData: setMeetingState },
-  );
-  // The state of the note before this one is not shown.
-  const noteState = meetingState?.noteId === noteId ? meetingState : null;
+  const noteState = useMeetingNoteState(noteId);
 
   // Refs
   const noteRef = useRef<typeof note>(null);
@@ -220,14 +214,18 @@ export default function NotePage({
       onEmojiChange={handleEmojiChange}
       onBack={onBack}
       isDeleting={deleteMutation.isPending}
-      actions={<RecordMeetingButton noteId={noteId} />}
     >
       {note?.syncError && (
         <p role="alert" className="px-4 py-2 text-sm text-destructive">
           {t("settings.notes.cloud.error", { reason: note.syncError })}
         </p>
       )}
-      <NoteTabs noteId={noteId} state={noteState}>
+      <NoteTabs
+        key={noteId}
+        noteId={noteId}
+        state={noteState}
+        initialTab={initialTab}
+      >
         <NoteEditor
           noteId={noteId}
           onSyncStatusChange={handleSyncStatusChange}

@@ -7,6 +7,7 @@ import { useAsk, useAskStatus } from "../../components/ask/ask-context";
 /** `note`: the note that the user came from with "Open full page". */
 export const chatSearchSchema = z.object({
   note: SyncIdSchema.optional().catch(undefined),
+  chat: z.string().optional().catch(undefined),
 });
 
 /** The current chat as a full page. */

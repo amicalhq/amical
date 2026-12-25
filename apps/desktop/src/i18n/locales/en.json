@@ -1023,6 +1023,7 @@
         "edited": "Edited {{date}}",
         "actions": {
           "openInNotesWindow": "Open in notes window",
+          "openInAmical": "Open in Amical",
           "delete": "Delete"
         },
         "deleteDialog": {
@@ -1097,9 +1098,6 @@
         },
         "summary": {
           "emptyTitle": "No summary yet",
-          "recording": {
-            "title": "Recording…"
-          },
           "progress": {
             "step": "Step {{step}} of {{steps}}",
             "leave": "You can leave this page.",
@@ -1157,6 +1155,8 @@
         "transcript": {
           "recording": "Recording",
           "waitingForText": "The transcript will appear here as people speak.",
+          "onThisComputer": "Recording on this computer",
+          "comesAfterStop": "The transcript comes after you stop.",
           "notAvailable": "No transcript yet.",
           "making": "Transcribing… {{percent}}%",
           "dictationSlow": "Dictation may be slower until this finishes.",

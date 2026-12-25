@@ -2,6 +2,7 @@ import { SyncIdSchema } from "@amical/api-contracts/apps/v1";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { z } from "zod";
+import { NOTE_TABS } from "../../pages/notes/components/note-tabs";
 import NotePage from "../../pages/notes/components/note-wrapper";
 import { useSettingsHeaderActions } from "../../components/settings-header-actions-context";
 import { NotesPopoutHeaderAction } from "../../components/notes-popout-header-action";
@@ -13,6 +14,15 @@ const noteSearchSchema = z.object({
     if (typeof value === "string") return value === "true";
     return undefined;
   }, z.boolean().optional()),
+  // What the note window showed: its tab, and its Ask panel.
+  tab: z.enum(NOTE_TABS).optional().catch(undefined),
+  chat: z.string().optional().catch(undefined),
+  draft: z
+    .array(
+      z.union([z.string(), z.object({ id: z.string(), title: z.string() })]),
+    )
+    .optional()
+    .catch(undefined),
 });
 
 export const Route = createFileRoute("/_app/notes/$noteId")({
@@ -22,7 +32,7 @@ export const Route = createFileRoute("/_app/notes/$noteId")({
 
 function NotePageWrapper() {
   const { noteId } = Route.useParams();
-  const { autoRecord } = Route.useSearch();
+  const { autoRecord, tab } = Route.useSearch();
   const { setActions } = useSettingsHeaderActions();
   const validNoteId = SyncIdSchema.safeParse(noteId).success;
 
@@ -41,5 +51,5 @@ function NotePageWrapper() {
     };
   }, [setActions]);
 
-  return <NotePage noteId={noteId} autoRecord={autoRecord} />;
+  return <NotePage noteId={noteId} autoRecord={autoRecord} initialTab={tab} />;
 }

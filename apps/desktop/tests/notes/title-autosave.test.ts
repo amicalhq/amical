@@ -46,11 +46,29 @@ vi.mock("@/trpc/react", () => ({
       getPreferences: { useQuery: () => ({ data: state.preferences }) },
     },
     recording: { signalStart: { useMutation: () => state.otherMutation } },
-    meetingNotes: { onNoteState: { useSubscription: () => undefined } },
-    widget: { closeNotesWindow: { useMutation: () => state.otherMutation } },
+    meetingNotes: {
+      onNoteState: { useSubscription: () => undefined },
+    },
+    widget: {
+      closeNotesWindow: { useMutation: () => state.otherMutation },
+      navigateMainWindow: { useMutation: () => state.otherMutation },
+    },
   },
 }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useParams: () => ({ noteId: state.note.id }),
+}));
+vi.mock("@/renderer/main/components/ask/ask-context", () => ({
+  useAsk: () => ({ chatId: null, panel: "closed" }),
+}));
+vi.mock("@/renderer/main/components/ask/ask-dock", () => ({
+  AskDock: () => null,
+  useAskDockPadding: () => null,
+}));
+vi.mock("@/renderer/main/pages/notes/components/note-recording-row", () => ({
+  NoteRecordingRow: () => null,
+}));
 vi.mock("react-i18next", () => {
   const value = { t: (key: string) => key, i18n: { language: "en" } };
   return { useTranslation: () => value };
@@ -135,7 +153,7 @@ it.each(["main", "widget"])(
     const view = render(
       surface === "main"
         ? createElement(NotePage, { noteId: state.note.id })
-        : createElement(NotesWindowPanel, { initialNoteId: state.note.id }),
+        : createElement(NotesWindowPanel),
     );
     await act(async () => {});
     fireEvent.change(view.getByRole("textbox"), {
@@ -171,7 +189,7 @@ it.each(["main", "widget"])(
     const view = render(
       surface === "main"
         ? createElement(NotePage, { noteId: state.note.id })
-        : createElement(NotesWindowPanel, { initialNoteId: state.note.id }),
+        : createElement(NotesWindowPanel),
     );
     await act(async () => {});
     fireEvent.change(view.getByRole("textbox"), { target: { value: "B" } });
@@ -305,7 +323,7 @@ it.each(["main", "widget"])(
     const view = render(
       surface === "main"
         ? createElement(NotePage, { noteId: state.note.id })
-        : createElement(NotesWindowPanel, { initialNoteId: state.note.id }),
+        : createElement(NotesWindowPanel),
     );
     await act(async () => {});
     fireEvent.change(view.getByRole("textbox"), { target: { value: "B" } });
@@ -336,7 +354,7 @@ it.each(["main", "widget"])(
     const view = render(
       surface === "main"
         ? createElement(NotePage, { noteId: state.note.id })
-        : createElement(NotesWindowPanel, { initialNoteId: state.note.id }),
+        : createElement(NotesWindowPanel),
     );
     await act(async () => {});
     fireEvent.change(view.getByRole("textbox"), { target: { value: "Draft" } });

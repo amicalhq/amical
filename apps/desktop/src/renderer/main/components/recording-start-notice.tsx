@@ -6,8 +6,7 @@ import {
   SystemSettingsButton,
 } from "@/renderer/main/pages/notes/components/notice-actions";
 import type { StartFailure } from "@/services/note-recording/service";
-
-const START = "settings.notes.meeting.start";
+import { startFailureMessage } from "./start-failure";
 
 /** Why a click on Record did not start a recording. */
 export function RecordingStartNotice({
@@ -18,77 +17,22 @@ export function RecordingStartNotice({
   onRecordInNewNote: () => void;
 }) {
   const { t } = useTranslation();
-  switch (failure.reason) {
-    case "note_full":
-      return (
-        <NoteNotice
-          tone="warning"
-          title={t(`${START}.noteFull`)}
-          description={t(`${START}.noteFullDescription`)}
-        >
-          <Button variant="outline" size="sm" onClick={onRecordInNewNote}>
-            {t(`${START}.recordInNewNote`)}
-          </Button>
-        </NoteNotice>
-      );
-    case "disk_full":
-      return (
-        <NoteNotice
-          tone="error"
-          title={t(`${START}.diskFull`)}
-          description={t(`${START}.diskFullDescription`)}
-        />
-      );
-    case "speech_model_not_downloaded":
-      return (
-        <NoteNotice
-          tone="warning"
-          title={t(`${START}.speechModelNotDownloaded`, {
-            model: failure.model,
-          })}
-        >
-          <AppSettingsButton page="speechModels" />
-        </NoteNotice>
-      );
-    case "speech_model_not_selected":
-      return (
-        <NoteNotice tone="warning" title={t(`${START}.speechModelNotSelected`)}>
-          <AppSettingsButton page="speechModels" />
-        </NoteNotice>
-      );
-    case "local_models_unsupported":
-      return (
-        <NoteNotice tone="warning" title={t(`${START}.localModelsUnsupported`)}>
-          <AppSettingsButton page="speechModels" />
-        </NoteNotice>
-      );
-    case "microphone_denied":
-      return (
-        <NoteNotice
-          tone="warning"
-          title={t(`${START}.failed`)}
-          description={t(`${START}.microphoneDenied`)}
-        >
-          <SystemSettingsButton page="microphoneAccess" />
-        </NoteNotice>
-      );
-    case "already_recording":
-    case "note_missing":
-    case "not_available":
-    case "capture_failed":
-      return (
-        <NoteNotice
-          tone="error"
-          title={t(`${START}.failed`)}
-          description={t(`${START}.${OTHER_REASONS[failure.reason]}`)}
-        />
-      );
-  }
+  const { tone, title, description, settings } = startFailureMessage(failure);
+  return (
+    <NoteNotice
+      tone={tone}
+      title={t(title.key, title.params)}
+      description={description && t(description.key, description.params)}
+    >
+      {settings === "speechModels" && <AppSettingsButton page={settings} />}
+      {settings === "microphoneAccess" && (
+        <SystemSettingsButton page={settings} />
+      )}
+      {failure.reason === "note_full" && (
+        <Button variant="outline" size="sm" onClick={onRecordInNewNote}>
+          {t("settings.notes.meeting.start.recordInNewNote")}
+        </Button>
+      )}
+    </NoteNotice>
+  );
 }
-
-const OTHER_REASONS = {
-  already_recording: "alreadyRecording",
-  note_missing: "noteMissing",
-  not_available: "notAvailable",
-  capture_failed: "tryAgain",
-} as const;

@@ -1,21 +1,17 @@
-import { useNotesRefresh } from "@/renderer/main/hooks/use-notes-refresh";
-import { RequiredUpdateGate } from "@/components/required-update-gate";
-import React from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
-import { NotesWidgetPage } from "./pages/notes-widget";
 import { createQueryClient } from "@/trpc/query-client";
 import { api, trpcClient } from "@/trpc/react";
 import { ThemeProvider } from "@/components/theme-provider";
 import { initializeRendererI18n } from "@/renderer/lib/initialize-i18n";
-import { Toaster } from "@/components/ui/sonner";
 import {
   captureRendererException,
   initializeRendererPostHog,
-  usePostHog,
 } from "@/renderer/lib/posthog";
 import { RendererErrorBoundary } from "@/renderer/lib/renderer-error-boundary";
+import { createNotesWidgetRouter, noteIdOfHash } from "./router";
 import "@/styles/globals.css";
 
 // Extend Console interface to include original methods
@@ -66,19 +62,7 @@ console.original = originalConsole;
 
 const queryClient = createQueryClient();
 
-const NotesWidgetShell: React.FC = () => {
-  useNotesRefresh();
-  usePostHog("notes");
-
-  return (
-    <>
-      <RequiredUpdateGate>
-        <NotesWidgetPage />
-      </RequiredUpdateGate>
-      <Toaster />
-    </>
-  );
-};
+const router = createNotesWidgetRouter(noteIdOfHash(window.location.hash));
 
 const container = document.getElementById("root");
 if (container) {
@@ -93,7 +77,8 @@ if (container) {
           <ThemeProvider>
             <api.Provider client={trpcClient} queryClient={queryClient}>
               <QueryClientProvider client={queryClient}>
-                <NotesWidgetShell />
+                {/* The type is the router of the main window. */}
+                <RouterProvider router={router as never} />
               </QueryClientProvider>
             </api.Provider>
           </ThemeProvider>

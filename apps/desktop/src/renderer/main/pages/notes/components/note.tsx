@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Sparkles,
   Share,
@@ -53,6 +53,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useTranslation } from "react-i18next";
+import { EditedTime } from "./edited-time";
+import { NoteRecordingRow } from "./note-recording-row";
 
 type InvitedUser = {
   id: number;
@@ -78,48 +80,11 @@ export type NotePageUIProps = {
   onEmojiChange: (emoji: string | null) => void;
   onBack?: () => void;
   isDeleting?: boolean;
-  /** Shown in the top bar, before the menu. */
-  actions?: React.ReactNode;
   children?: React.ReactNode;
 };
 
-function formatRelativeTime(date: Date, locale: string): string {
-  const now = new Date();
-  const diffSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-
-  if (diffSeconds < 60) {
-    return rtf.format(0, "second");
-  }
-
-  const diffMins = Math.floor(diffSeconds / 60);
-  if (diffMins < 60) {
-    return rtf.format(-diffMins, "minute");
-  }
-
-  const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) {
-    return rtf.format(-diffHours, "hour");
-  }
-
-  const yesterday = new Date(now);
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (
-    date.getDate() === yesterday.getDate() &&
-    date.getMonth() === yesterday.getMonth() &&
-    date.getFullYear() === yesterday.getFullYear()
-  ) {
-    return rtf.format(-1, "day");
-  }
-
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-  }).format(date);
-}
-
 export default function Note({
+  noteId,
   noteTitle,
   autoTitle,
   noteEmoji,
@@ -131,10 +96,9 @@ export default function Note({
   onDelete,
   onEmojiChange,
   isDeleting = false,
-  actions,
   children,
 }: NotePageUIProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   // Local UI state
   const [shareEmail, setShareEmail] = useState("");
   const [accessLevel, setAccessLevel] = useState("can-read");
@@ -143,23 +107,6 @@ export default function Note({
   const [starred, setStarred] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [, setTick] = useState(0);
-  const [localEditTime, setLocalEditTime] = useState<Date | null>(null);
-
-  // Update relative time every 1 minute
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTick((t) => t + 1);
-    }, 60000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Update local edit time when syncing starts (user just edited)
-  useEffect(() => {
-    if (isSyncing) {
-      setLocalEditTime(new Date());
-    }
-  }, [isSyncing]);
 
   // Mock shared users data
   /* const sharedUsers = [
@@ -299,20 +246,16 @@ export default function Note({
           </div>
 
           {/* Top Bar */}
-          <div className="flex items-center justify-start pl-4 pb-0.5 bg-card">
+          <div className="flex min-h-9 items-center justify-start pl-4 pb-0.5 bg-card">
             {/* Right side - Actions */}
-            <div className="flex items-center ">
-              {/* Last edited date */}
-              <span className="text-sm text-muted-foreground">
-                {t("settings.notes.note.edited", {
-                  date: formatRelativeTime(
-                    localEditTime && localEditTime > lastEditDate
-                      ? localEditTime
-                      : lastEditDate,
-                    i18n.language,
-                  ),
-                })}
-              </span>
+            <div className="flex min-w-0 flex-1 items-center">
+              <NoteRecordingRow noteId={noteId}>
+                <EditedTime
+                  key={noteId}
+                  lastEditDate={lastEditDate}
+                  isSyncing={isSyncing}
+                />
+              </NoteRecordingRow>
 
               {/* {console.log("[v0] Note ID:", noteId)} */}
 
@@ -490,8 +433,6 @@ export default function Note({
                 </TooltipTrigger>
                 <TooltipContent>Transcription coming soon</TooltipContent>
               </Tooltip> */}
-
-              {actions && <div className="ml-2">{actions}</div>}
 
               {/* More actions dropdown */}
               <DropdownMenu>

@@ -17,6 +17,9 @@ import type { AskChat, AskStatus } from "@/types/ask";
 import type { AskDraft, AskFieldHandle, AskNote } from "./ask-field";
 import { askChatAfterNoteOpen, askChatAtStart } from "./ask-rules";
 
+/** The `chat` of an address that opens with a new chat. */
+export const NEW_CHAT = "new";
+
 export type AskPanelSize = "closed" | "open" | "big";
 
 interface AskContextValue {
@@ -141,6 +144,27 @@ export function AskProvider({ children }: { children: ReactNode }) {
         askChatAfterNoteOpen(chatRef.current, previous, pageNoteId, Date.now()),
       );
   }, [pageNoteId]);
+
+  // The note window gives its chat to this window, with the question that is
+  // not sent yet.
+  const { chat: broughtChat, draft: broughtDraft } = search;
+  useEffect(() => {
+    if (!broughtChat) return;
+    // In a window that opens now, the last chat must not take its place.
+    started.current = true;
+    setChatId(broughtChat === NEW_CHAT ? null : broughtChat);
+    setPanel((panel) => (panel === "closed" ? "open" : panel));
+    if (broughtDraft) {
+      draft.current = broughtDraft;
+      field.current?.load(broughtDraft);
+    }
+    // Once: "Back" must not bring it again.
+    void navigate({
+      to: ".",
+      search: (search) => ({ ...search, chat: undefined, draft: undefined }),
+      replace: true,
+    });
+  }, [broughtChat, broughtDraft]);
 
   // The chip of the open note is there again at each visit of a note. The
   // state changes during render, so that the next question has the new note.

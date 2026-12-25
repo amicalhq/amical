@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps } from "react";
 import {
   Copy,
   Languages,
@@ -48,6 +48,7 @@ import {
   type SummaryActions,
   type SummaryProblem,
 } from "./summary-problem";
+import { TabPlaceholder } from "./tab-placeholder";
 import { hasOutcome, isCapturing, isTranscribing } from "./transcript-lines";
 
 type Recording = MeetingNoteState["recordings"][number];
@@ -290,7 +291,6 @@ function SummaryPlaceholder({
 }: SummaryTabProps & { actions: SummaryActions }) {
   const { t } = useTranslation();
   const runTitle = useRunTitle();
-  const stop = api.noteRecording.stop.useMutation();
   const { generation, producer } = summary;
 
   const capturing = recordings.some(isCapturing);
@@ -321,16 +321,7 @@ function SummaryPlaceholder({
   }
   if (capturing) {
     return (
-      <Placeholder title={t("settings.notes.meeting.summary.recording.title")}>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={stop.isPending}
-          onClick={() => stop.mutate()}
-        >
-          {t("noteRecording.stop")}
-        </Button>
-      </Placeholder>
+      <Placeholder title={t("settings.notes.meeting.summary.emptyTitle")} />
     );
   }
   if (transcribing) {
@@ -377,23 +368,10 @@ function SummaryPlaceholder({
   return <Placeholder title={t("settings.notes.meeting.summary.emptyTitle")} />;
 }
 
-/** An empty tab where nothing is wrong. A problem gets a NoteNotice. */
-function Placeholder({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children?: ReactNode;
-}) {
+function Placeholder(props: ComponentProps<typeof TabPlaceholder>) {
   return (
-    <div className="mx-4 mt-2 space-y-3 rounded-lg border border-dashed p-6 text-center">
-      <p className="text-sm">{title}</p>
-      {description && (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      )}
-      {children && <div className="flex justify-center gap-2">{children}</div>}
+    <div className="mx-4 mt-2">
+      <TabPlaceholder {...props} />
     </div>
   );
 }

@@ -1026,6 +1026,7 @@
         "edited": "Editado {{date}}",
         "actions": {
           "openInNotesWindow": "Abrir en ventana de notas",
+          "openInAmical": "Abrir en Amical",
           "delete": "Eliminar"
         },
         "deleteDialog": {
@@ -1100,9 +1101,6 @@
         },
         "summary": {
           "emptyTitle": "Aún no hay resumen",
-          "recording": {
-            "title": "Grabando…"
-          },
           "progress": {
             "step": "Paso {{step}} de {{steps}}",
             "leave": "Puedes salir de esta página.",
@@ -1160,6 +1158,8 @@
         "transcript": {
           "recording": "Grabando",
           "waitingForText": "La transcripción aparecerá aquí a medida que se hable.",
+          "onThisComputer": "Grabando en este equipo",
+          "comesAfterStop": "La transcripción llegará cuando detengas la grabación.",
           "notAvailable": "Aún no hay transcripción.",
           "making": "Transcribiendo… {{percent}} %",
           "dictationSlow": "El dictado puede ir más lento hasta que termine.",

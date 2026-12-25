@@ -1,15 +1,19 @@
 import type { RecordingProcessing } from "../../db/note-recordings";
 import type { NoteUploadStatus } from "./note-upload";
 import type { CaptureStatus } from "./recorder";
+import {
+  isCorrectableProblem,
+  type RecordingNotice,
+} from "./recording-notices";
 import type { NoteTrack } from "./types";
 import type { TranscriptPartial, TranscriptSegment } from "./wire";
 
-// Lines of live text in the recording window.
+// Lines of live text; the page has the saved ones before them.
 const VIEW_SEGMENTS = 8;
 /** How often a window reads the view. */
 export const VIEW_POLL_MS = 200;
 
-/** What the recording window shows of one recording. */
+/** What the widget and the note show of a recording that runs. */
 export interface NoteRecordingView {
   recordingId: string;
   noteId: string;
@@ -19,8 +23,10 @@ export interface NoteRecordingView {
   phase: "recording" | "paused" | "restarting" | "finishing";
   /** Recorded time; pauses do not count. */
   elapsedMs: number;
-  /** The recorded time until the note is full. */
-  leftMs: number;
+  /** The recorded time until the note is full; null while that is far. */
+  timeLeftMs: number | null;
+  /** Audio that is missing now, also after the user closed its notice. */
+  problem: "no_system_audio" | "silent_microphone" | null;
   tracks: { track: NoteTrack; level: number }[];
   /** False while no live text can come. Capture does not depend on it. */
   live: boolean;
@@ -39,6 +45,7 @@ export function noteRecordingView(
   }: Pick<NoteRecordingView, "recordingId" | "noteId" | "processing">,
   capture: CaptureStatus | null,
   upload: NoteUploadStatus | null,
+  notices: RecordingNotice[] = [],
 ): NoteRecordingView | null {
   const active = capture && capture.state !== "stopped" ? capture : null;
   const sending =
@@ -58,7 +65,11 @@ export function noteRecordingView(
         ? active.state
         : "recording",
     elapsedMs: Math.max(0, ...tracks.map(({ capturedMs }) => capturedMs)),
-    leftMs: active?.leftMs ?? 0,
+    timeLeftMs:
+      active && notices.some(({ kind }) => kind === "time_left")
+        ? active.leftMs
+        : null,
+    problem: (active && notices.find(isCorrectableProblem)?.kind) ?? null,
     tracks: tracks.map(({ track, level }) => ({ track, level })),
     live: upload?.state === "open",
     noteCannotSync: upload?.state === "note cannot sync",

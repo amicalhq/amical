@@ -1026,6 +1026,7 @@
         "edited": "{{date}}에 수정됨",
         "actions": {
           "openInNotesWindow": "메모 창에서 열기",
+          "openInAmical": "Amical에서 열기",
           "delete": "삭제"
         },
         "deleteDialog": {
@@ -1100,9 +1101,6 @@
         },
         "summary": {
           "emptyTitle": "아직 요약이 없습니다",
-          "recording": {
-            "title": "녹음 중…"
-          },
           "progress": {
             "step": "{{steps}}단계 중 {{step}}단계",
             "leave": "이 페이지를 떠나도 됩니다.",
@@ -1160,6 +1158,8 @@
         "transcript": {
           "recording": "녹음 중",
           "waitingForText": "대화가 시작되면 여기에 스크립트가 표시됩니다.",
+          "onThisComputer": "이 컴퓨터에서 녹음 중",
+          "comesAfterStop": "스크립트는 녹음을 중지한 후에 표시됩니다.",
           "notAvailable": "아직 스크립트가 없습니다.",
           "making": "스크립트를 만드는 중… {{percent}}%",
           "dictationSlow": "완료될 때까지 받아쓰기가 느려질 수 있습니다.",

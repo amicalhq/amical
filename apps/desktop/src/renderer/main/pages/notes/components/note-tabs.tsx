@@ -1,63 +1,82 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
 import { RecordingNotices } from "./recording-notices";
 import { SummaryTab } from "./summary-tab";
+import { isCapturing } from "./transcript-lines";
 import { TranscriptTab } from "./transcript-tab";
 
-type NoteTab = "summary" | "transcript" | "notes";
+export const NOTE_TABS = ["summary", "transcript", "notes"] as const;
+export type NoteTab = (typeof NOTE_TABS)[number];
 
 type NoteTabsProps = {
   noteId: string;
   /** Null until the state of this note is here. */
   state: MeetingNoteState | null;
+  /** The tab that opens; without it, the state of the note says it. */
+  initialTab?: NoteTab;
+  onTabChange?: (tab: NoteTab) => void;
+  /**
+   * For a window that does not scroll as a whole: gets the tab that is open,
+   * and gives it back in the area under the tabs that scrolls.
+   */
+  scrollArea?: (content: ReactNode) => ReactNode;
   /** The editor of the note: the "My notes" tab. */
   children: ReactNode;
 };
+
+/** The user has the cursor in a text of the note. */
+const isWriting = () =>
+  document.hasFocus() && !!document.activeElement?.closest(".note-editor");
 
 /**
  * A note with a recording or a summary gets tabs; a plain note shows only its
  * editor. The editor has the same place in the tree in both cases, so it
  * stays mounted when the first recording starts and when the tab changes.
+ * Another note needs another key.
  */
-export function NoteTabs({ noteId, state, children }: NoteTabsProps) {
+export function NoteTabs({
+  noteId,
+  state,
+  initialTab,
+  onTabChange,
+  scrollArea,
+  children,
+}: NoteTabsProps) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<NoteTab>("notes");
-  useEffect(() => setTab("notes"), [noteId]);
-  // The first state of a note says which tab opens: the summary, when there
-  // is one or one is on its way.
-  const opened = useRef<string | null>(null);
+  const [tab, setTab] = useState<NoteTab>(initialTab ?? "notes");
   useEffect(() => {
-    if (!state || opened.current === noteId) return;
-    opened.current = noteId;
-    const { view, generation } = state.summary;
-    if (view || generation) setTab("summary");
-  }, [noteId, state]);
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
   const recordings = state?.recordings ?? [];
   const meeting = recordings.length > 0 || !!state?.summary.view;
+  const capturing = recordings.some(isCapturing);
 
-  return (
-    <Tabs
-      value={meeting ? tab : "notes"}
-      onValueChange={(value) => setTab(value as NoteTab)}
-    >
-      {state && (
-        <RecordingNotices noteId={noteId} notices={state.recording.notices} />
-      )}
-      {meeting && (
-        <TabsList className="ml-4">
-          <TabsTrigger value="summary">
-            {t("settings.notes.meeting.tabs.summary")}
-          </TabsTrigger>
-          <TabsTrigger value="transcript">
-            {t("settings.notes.meeting.tabs.transcript")}
-          </TabsTrigger>
-          <TabsTrigger value="notes">
-            {t("settings.notes.meeting.tabs.notes")}
-          </TabsTrigger>
-        </TabsList>
-      )}
+  // The first state of a note says which tab opens: the summary, when there
+  // is one, one is on its way, or it failed. During a recording, "My notes".
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!state || opened.current) return;
+    opened.current = true;
+    if (initialTab || capturing) return;
+    const { view, generation, failed } = state.summary;
+    if (view || generation || failed) setTab("summary");
+  }, [state]);
+
+  // After the recording comes its summary. The user who writes goes on.
+  const captured = useRef(false);
+  useEffect(() => {
+    if (captured.current && !capturing && !isWriting()) setTab("summary");
+    captured.current = capturing;
+  }, [capturing]);
+
+  const shown = meeting ? tab : "notes";
+  useEffect(() => onTabChange?.(shown), [shown]);
+
+  const content = (
+    <>
       {meeting && state && (
         <>
           <TabsContent value="summary" tabIndex={-1}>
@@ -82,6 +101,36 @@ export function NoteTabs({ noteId, state, children }: NoteTabsProps) {
       >
         {children}
       </TabsContent>
+    </>
+  );
+
+  return (
+    <Tabs
+      value={shown}
+      onValueChange={(value) => setTab(value as NoteTab)}
+      className={cn(scrollArea && "min-h-0 flex-1")}
+    >
+      {state && (
+        <RecordingNotices
+          noteId={noteId}
+          notices={state.recording.notices}
+          className={cn(scrollArea && "max-h-[40%] overflow-y-auto")}
+        />
+      )}
+      {meeting && (
+        <TabsList className="ml-4 shrink-0">
+          <TabsTrigger value="summary">
+            {t("settings.notes.meeting.tabs.summary")}
+          </TabsTrigger>
+          <TabsTrigger value="transcript">
+            {t("settings.notes.meeting.tabs.transcript")}
+          </TabsTrigger>
+          <TabsTrigger value="notes">
+            {t("settings.notes.meeting.tabs.notes")}
+          </TabsTrigger>
+        </TabsList>
+      )}
+      {scrollArea ? scrollArea(content) : content}
     </Tabs>
   );
 }

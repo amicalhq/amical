@@ -1,59 +1,74 @@
 import { autoNoteTitle } from "@/notes/title";
+import { useMeetingNoteState } from "@/renderer/main/hooks/use-meeting-note-state";
 import { useNoteTitleSave } from "@/renderer/main/hooks/use-note-title-save";
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Loader2, Plus, X } from "lucide-react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { Loader2, Plus, SquareArrowOutUpRight, X } from "lucide-react";
 import { api } from "@/trpc/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NEW_CHAT, useAsk } from "@/renderer/main/components/ask/ask-context";
+import {
+  AskDock,
+  useAskDockPadding,
+} from "@/renderer/main/components/ask/ask-dock";
+import { EditedTime } from "@/renderer/main/pages/notes/components/edited-time";
 import { NoteEditor } from "@/renderer/main/pages/notes/components/note-editor";
+import { NoteRecordingRow } from "@/renderer/main/pages/notes/components/note-recording-row";
+import {
+  NoteTabs,
+  type NoteTab,
+} from "@/renderer/main/pages/notes/components/note-tabs";
+import { isCapturing } from "@/renderer/main/pages/notes/components/transcript-lines";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
-interface NotesWindowPanelProps {
-  initialNoteId?: string;
-  shouldCreateInitialNote?: boolean;
-}
-
-export function NotesWindowPanel({
-  initialNoteId,
-  shouldCreateInitialNote = false,
-}: NotesWindowPanelProps): ReactNode {
+/** The note of the address of this window. Without one, it makes a new note. */
+export function NotesWindowPanel(): ReactNode {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const utils = api.useUtils();
   const preferencesQuery = api.settings.getPreferences.useQuery();
   const createNoteMutation = api.notes.createNote.useMutation();
   const closeNotesWindowMutation = api.widget.closeNotesWindow.useMutation();
+  const navigateMainWindow = api.widget.navigateMainWindow.useMutation();
   const startRecordingMutation = api.recording.signalStart.useMutation();
 
-  const [currentNoteId, setCurrentNoteId] = useState<string | null>(null);
+  const { noteId } = useParams({ strict: false });
+  const currentNoteId = noteId ?? null;
   const [noteTitle, setNoteTitle] = useState("");
   const [editorReady, setEditorReady] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const noteState = useMeetingNoteState(currentNoteId);
+  const tab = useRef<NoteTab>("notes");
+  const { chatId, panel, draft } = useAsk();
 
-  const { pendingTitle, setPendingTitle } = useNoteTitleSave(currentNoteId);
+  const { pendingTitle, setPendingTitle, flushTitle } =
+    useNoteTitleSave(currentNoteId);
   const currentNoteQuery = api.notes.getNoteById.useQuery(
     { id: currentNoteId ?? "" },
     { enabled: currentNoteId !== null },
   );
+  const note = currentNoteQuery.data;
   useEffect(() => {
     if (currentNoteQuery.isError) {
-      setCurrentNoteId(null);
-      setNoteTitle("");
       setPendingTitle(null);
-    } else if (currentNoteQuery.data)
-      setNoteTitle(pendingTitle.current?.title ?? currentNoteQuery.data.title);
-  }, [currentNoteQuery.data, currentNoteQuery.isError]);
+      void navigate({ to: "/" });
+    }
+    setNoteTitle(pendingTitle.current?.title ?? note?.title ?? "");
+  }, [currentNoteId, note, currentNoteQuery.isError]);
 
   const autoRecordPendingNoteIdRef = useRef<string | null>(null);
   const autoRecordStartedNoteIdRef = useRef<string | null>(null);
 
-  const createAndSwitchToNewNote = useCallback(async () => {
+  const createAndSwitchToNewNote = async () => {
     if (createNoteMutation.isPending) {
       return;
     }
@@ -61,9 +76,12 @@ export function NotesWindowPanel({
     try {
       const note = await createNoteMutation.mutateAsync({});
 
-      setCurrentNoteId(note.id);
-      setNoteTitle(note.title);
       setEditorReady(false);
+      void navigate({
+        to: "/notes/$noteId",
+        params: { noteId: note.id },
+        search: {},
+      });
 
       let autoRecord = preferencesQuery.data?.autoDictateOnNewNote;
       if (autoRecord === undefined) {
@@ -82,68 +100,48 @@ export function NotesWindowPanel({
         error instanceof Error ? error.message : t("errors.generic");
       toast.error(t("settings.notes.toast.createFailed", { message }));
     }
-  }, [
-    createNoteMutation,
-    preferencesQuery.data,
-    t,
-    utils.settings.getPreferences,
-  ]);
+  };
 
-  const openAndSwitchToExistingNote = useCallback(
-    async (noteId: string) => {
-      try {
-        const note = await utils.notes.getNoteById.fetch({ id: noteId });
-        if (!note) {
-          toast.error(t("settings.notes.notFound"));
-          return;
-        }
-
-        setCurrentNoteId(note.id);
-        setNoteTitle(note.title);
-        setEditorReady(false);
-        autoRecordPendingNoteIdRef.current = null;
-        autoRecordStartedNoteIdRef.current = null;
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : t("errors.generic");
-        toast.error(t("settings.notes.toast.loadFailed", { message }));
-      }
-    },
-    [t, utils.notes.getNoteById],
-  );
-
-  const handleOpenRequest = useCallback(
-    (noteId?: string) => {
-      if (typeof noteId === "string" && noteId.length > 0) {
-        void openAndSwitchToExistingNote(noteId);
+  const openAndSwitchToExistingNote = async (noteId: string) => {
+    try {
+      const note = await utils.notes.getNoteById.fetch({ id: noteId });
+      if (!note) {
+        toast.error(t("settings.notes.notFound"));
         return;
       }
 
-      void createAndSwitchToNewNote();
-    },
-    [createAndSwitchToNewNote, openAndSwitchToExistingNote],
-  );
+      autoRecordPendingNoteIdRef.current = null;
+      autoRecordStartedNoteIdRef.current = null;
+      void navigate({
+        to: "/notes/$noteId",
+        params: { noteId: note.id },
+        search: {},
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : t("errors.generic");
+      toast.error(t("settings.notes.toast.loadFailed", { message }));
+    }
+  };
 
+  const openRequested = useRef<(noteId?: string) => void>(() => {});
+  openRequested.current = (noteId) => {
+    if (noteId) void openAndSwitchToExistingNote(noteId);
+    else void createAndSwitchToNewNote();
+  };
+  // Once: a listener more would make a note more.
   useEffect(() => {
-    const handler = (noteId?: string) => {
-      handleOpenRequest(noteId);
-    };
-
+    const handler = (noteId?: string) => openRequested.current(noteId);
     window.electronAPI.on("notes-window:open-requested", handler);
     return () => {
       window.electronAPI.off("notes-window:open-requested", handler);
     };
-  }, [handleOpenRequest]);
+  }, []);
 
+  // The window opened for a new note.
   useEffect(() => {
-    if (typeof initialNoteId === "string" && initialNoteId.length > 0) {
-      handleOpenRequest(initialNoteId);
-      return;
-    }
-    if (shouldCreateInitialNote) {
-      handleOpenRequest(undefined);
-    }
-  }, [handleOpenRequest, initialNoteId, shouldCreateInitialNote]);
+    if (currentNoteId === null) void createAndSwitchToNewNote();
+  }, []);
 
   useEffect(() => {
     if (!editorReady || currentNoteId === null) {
@@ -168,7 +166,7 @@ export function NotesWindowPanel({
       const previous = pendingTitle.current;
       const remoteVersion = previous
         ? previous.remoteVersion
-        : (currentNoteQuery.data?.remoteVersion ?? null);
+        : (note?.remoteVersion ?? null);
       const originalTitle = previous?.originalTitle ?? noteTitle;
       setPendingTitle({
         id: currentNoteId,
@@ -181,120 +179,179 @@ export function NotesWindowPanel({
 
   const handleClose = async () => {
     try {
+      await flushTitle();
       await closeNotesWindowMutation.mutateAsync();
     } catch (error) {
       console.error("Failed to close notes window widget", error);
     }
   };
 
+  // The note goes on in the main window, with this tab and this Ask panel.
+  const handleOpenInMain = () => {
+    const search = new URLSearchParams({ tab: tab.current });
+    if (panel !== "closed") {
+      search.set("chat", chatId ?? NEW_CHAT);
+      search.set("draft", JSON.stringify(draft.current));
+    }
+    navigateMainWindow.mutate({ route: `/notes/${currentNoteId}?${search}` });
+    void handleClose();
+  };
+
   const titlePlaceholder =
-    autoNoteTitle(currentNoteQuery.data?.content) ||
-    t("settings.notes.note.titlePlaceholder");
-  const headerTitle =
-    currentNoteId === null
-      ? createNoteMutation.isPending
-        ? t("settings.notes.loading")
-        : titlePlaceholder
-      : noteTitle.trim().length > 0
-        ? noteTitle
-        : titlePlaceholder;
-  const headerTitleInputWidthCh = Math.max(
-    12,
-    Math.min(36, headerTitle.length + 1),
-  );
+    autoNoteTitle(note?.content) || t("settings.notes.note.titlePlaceholder");
+  // The row under the title has Record: "New note" waits until it ends.
+  const capturing = noteState?.recordings.some(isCapturing) ?? false;
 
   return (
     <div className="h-full w-full p-[1px]">
-      <div className="h-full w-full rounded-[22px] overflow-hidden border border-border/60 bg-background">
+      <div className="flex h-full w-full flex-col rounded-[22px] overflow-hidden border border-border/60 bg-background">
         <div
-          className="h-12 px-4 border-b border-border/60 flex items-center justify-between gap-3"
+          className="h-12 shrink-0 pr-2 pl-4 border-b border-border/60 flex items-center gap-1"
           style={{ WebkitAppRegion: "drag" } as CSSProperties}
         >
           {currentNoteId === null ? (
             <p className="text-sm font-medium text-foreground truncate pr-3 flex-1 min-w-0">
-              {headerTitle}
+              {createNoteMutation.isPending
+                ? t("settings.notes.loading")
+                : titlePlaceholder}
             </p>
           ) : (
-            <Input
-              value={noteTitle}
-              onChange={(event) => handleTitleChange(event.target.value)}
-              readOnly={currentNoteQuery.data?.isReadOnly}
-              className="h-8 text-sm font-medium border-0 px-0 bg-transparent dark:bg-transparent rounded-none shadow-none focus-visible:ring-0 focus-visible:border-0"
-              placeholder={titlePlaceholder}
-              style={
-                {
-                  WebkitAppRegion: "no-drag",
-                  width: `${headerTitleInputWidthCh}ch`,
-                } as CSSProperties
-              }
-            />
+            // The title is as wide as its text; the rest moves the window.
+            <div className="flex min-w-0 flex-1">
+              <Input
+                value={noteTitle}
+                onChange={(event) => handleTitleChange(event.target.value)}
+                readOnly={note?.isReadOnly}
+                className="h-8 w-auto min-w-24 max-w-full text-ellipsis [field-sizing:content] text-sm font-medium border-0 px-0 bg-transparent dark:bg-transparent rounded-none shadow-none focus-visible:ring-0 focus-visible:border-0"
+                placeholder={titlePlaceholder}
+                style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
+              />
+            </div>
           )}
-          <div
-            className="flex items-center gap-2"
-            style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent"
+          {currentNoteId !== null && (
+            <HeaderButton
+              label={t("settings.notes.note.actions.openInAmical")}
+              onClick={handleOpenInMain}
+            >
+              <SquareArrowOutUpRight className="h-4 w-4" />
+            </HeaderButton>
+          )}
+          {!capturing && (
+            <HeaderButton
+              label={t("settings.notes.create")}
               onClick={() => void createAndSwitchToNewNote()}
               disabled={createNoteMutation.isPending}
-              aria-label={t("settings.notes.create")}
             >
               {createNoteMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Plus className="h-4 w-4" />
               )}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent"
-              onClick={() => void handleClose()}
-              aria-label={t("settings.notes.backToNotes")}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+            </HeaderButton>
+          )}
+          <HeaderButton
+            label={t("settings.notes.meeting.notice.close")}
+            onClick={() => void handleClose()}
+          >
+            <X className="h-4 w-4" />
+          </HeaderButton>
         </div>
 
-        <div className="h-[calc(100%-3rem)] flex flex-col min-h-0">
-          <div className="px-4 py-3 flex-1 min-h-0">
-            {currentNoteId === null ? (
-              <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
-                {createNoteMutation.isPending ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {t("settings.notes.loading")}
-                  </span>
-                ) : (
-                  t("settings.notes.empty.description")
-                )}
-              </div>
+        {currentNoteId === null ? (
+          <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
+            {createNoteMutation.isPending ? (
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {t("settings.notes.loading")}
+              </span>
             ) : (
-              <div className="h-full flex flex-col min-h-0">
-                <div
-                  className="flex-1 min-h-0 overflow-y-auto"
-                  style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
-                >
-                  {currentNoteQuery.data?.syncError && (
-                    <p role="alert" className="py-2 text-sm text-destructive">
-                      {t("settings.notes.cloud.error", {
-                        reason: currentNoteQuery.data.syncError,
-                      })}
-                    </p>
-                  )}
-                  <NoteEditor
-                    noteId={currentNoteId}
-                    onReady={() => setEditorReady(true)}
-                  />
-                </div>
-              </div>
+              t("settings.notes.empty.description")
             )}
           </div>
-        </div>
+        ) : (
+          <>
+            {/* Always in view, so Stop is too. */}
+            <div className="mx-3 my-2 flex h-9 shrink-0 items-center">
+              <NoteRecordingRow noteId={currentNoteId}>
+                {note && (
+                  <span className="flex min-w-0 pl-1">
+                    <EditedTime
+                      key={currentNoteId}
+                      lastEditDate={new Date(note.updatedAt)}
+                      isSyncing={isSyncing}
+                    />
+                  </span>
+                )}
+              </NoteRecordingRow>
+            </div>
+            {note?.syncError && (
+              <p
+                role="alert"
+                className="shrink-0 px-4 pb-2 text-sm text-destructive"
+              >
+                {t("settings.notes.cloud.error", { reason: note.syncError })}
+              </p>
+            )}
+            <NoteTabs
+              key={currentNoteId}
+              noteId={currentNoteId}
+              state={noteState}
+              onTabChange={(shown) => {
+                tab.current = shown;
+              }}
+              scrollArea={(content) => <ScrollArea>{content}</ScrollArea>}
+            >
+              <NoteEditor
+                noteId={currentNoteId}
+                onSyncStatusChange={setIsSyncing}
+                onReady={() => setEditorReady(true)}
+              />
+            </NoteTabs>
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+function HeaderButton({
+  label,
+  ...props
+}: { label: string } & React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground hover:bg-accent"
+      style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
+      aria-label={label}
+      title={label}
+      {...props}
+    />
+  );
+}
+
+/** The area under the tabs: the open tab scrolls, with Ask over its end. */
+function ScrollArea({ children }: { children: ReactNode }) {
+  const askDockPadding = useAskDockPadding();
+  const isAskOpen = useAsk().panel !== "closed";
+  return (
+    // Ask fits under the tabs, so the row with Stop stays in view. In a small
+    // window the boxes above the tabs give it their space.
+    <div
+      className={cn(
+        "relative flex-1 [--ask-dock-max:calc(100%-20px)]",
+        isAskOpen ? "min-h-[156px]" : "min-h-0",
+      )}
+    >
+      <div
+        data-page-scroll
+        className="h-full overflow-y-auto [container-type:size] [&_.note-editor]:min-h-[calc(100cqh-92px)]"
+        style={{ paddingBottom: askDockPadding ?? 16 }}
+      >
+        {children}
+      </div>
+      <AskDock />
     </div>
   );
 }

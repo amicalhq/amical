@@ -25,13 +25,39 @@ const makeCaller = (localEnabled = true) => {
     stop: vi.fn(() => Effect.void),
   };
   const caller = noteRecordingRouter.createCaller({
-    services: { noteRecordingService: service },
+    services: { noteRecordingService: service, remoteConfigService },
   } as never);
   return { service, caller };
 };
 
+const configListeners = new Set<() => void>();
+const remoteConfigService = {
+  onChange: (listener: () => void) => {
+    configListeners.add(listener);
+    return () => configListeners.delete(listener);
+  },
+};
+/** What a window hears of the availability, until the end of the test. */
+const available = async (
+  caller: ReturnType<typeof noteRecordingRouter.createCaller>,
+) => {
+  const heard: boolean[] = [];
+  (await caller.onAvailable()).subscribe({
+    next: (value) => heard.push(value as boolean),
+  });
+  return heard;
+};
+
 describe("noteRecordingRouter", () => {
-  it("the recording window controls and start work in a packaged build; the development panel does not", async () => {
+  it("tells the windows when the flag of recording changes", async () => {
+    const { service, caller } = makeCaller(false);
+    const heard = await available(caller);
+    service.isLocalEnabled.mockReturnValue(true);
+    configListeners.forEach((listener) => listener());
+    expect(heard).toEqual([false, true]);
+  });
+
+  it("the controls and start work in a packaged build; the development panel does not", async () => {
     Reflect.set(app, "isPackaged", true);
     const { service, caller } = makeCaller();
 
@@ -45,7 +71,6 @@ describe("noteRecordingRouter", () => {
     expect(service.stop).toHaveBeenCalledOnce();
 
     expect(await caller.status()).toBeNull();
-    expect(await caller.availability()).toEqual({ available: true });
     expect(await caller.start({ noteId: NOTE_ID })).toEqual({
       noteId: NOTE_ID,
       failure: null,
@@ -55,7 +80,6 @@ describe("noteRecordingRouter", () => {
 
   it("refuses to start where local recording is off", async () => {
     const { service, caller } = makeCaller(false);
-    expect(await caller.availability()).toEqual({ available: false });
     expect(await caller.start({ noteId: NOTE_ID })).toEqual({
       noteId: null,
       failure: { reason: "not_available" },
@@ -74,9 +98,9 @@ describe("noteRecordingRouter", () => {
 
   it("answers without the service (not macOS)", async () => {
     const caller = noteRecordingRouter.createCaller({
-      services: { noteRecordingService: null },
+      services: { noteRecordingService: null, remoteConfigService },
     } as never);
-    expect(await caller.availability()).toEqual({ available: false });
+    expect(await available(caller)).toEqual([false]);
     expect(await caller.view()).toBeNull();
     await caller.pause();
     await caller.stop();

@@ -11,13 +11,27 @@ import {
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { AskChat } from "./ask-chat";
-import { useAsk, useAskStatus, type AskPanelSize } from "./ask-context";
+import {
+  NEW_CHAT,
+  useAsk,
+  useAskStatus,
+  type AskPanelSize,
+} from "./ask-context";
 import { AskHistory, DOCK_BUTTON, DOCK_COLORS } from "./ask-history";
 
+// A page with less room sets --ask-dock-max for the open box.
 const SIZES = {
   closed: { width: 600, height: "44px", pagePadding: 92 },
-  open: { width: 620, height: "min(440px, 66%)", pagePadding: 480 },
-  big: { width: 820, height: "min(660px, 84%)", pagePadding: 700 },
+  open: {
+    width: 620,
+    height: "min(440px, var(--ask-dock-max, 66%))",
+    pagePadding: 480,
+  },
+  big: {
+    width: 820,
+    height: "min(660px, var(--ask-dock-max, 84%))",
+    pagePadding: 700,
+  },
 } satisfies Record<AskPanelSize, unknown>;
 
 /**
@@ -106,7 +120,7 @@ export function AskDock() {
           "absolute bottom-4 left-1/2 z-[2] flex -translate-x-1/2 flex-col overflow-hidden rounded-[14px] border border-[oklch(0.87_0_0)] bg-background transition-[width,height] duration-[240ms] ease-[cubic-bezier(0.32,0.72,0.28,1)] motion-reduce:transition-none dark:border-[#3a3a3a]",
           DOCK_COLORS,
           open
-            ? "shadow-[0_10px_30px_rgba(0,0,0,0.14)] dark:shadow-[0_10px_34px_rgba(0,0,0,0.6)]"
+            ? "[container-type:size] shadow-[0_10px_30px_rgba(0,0,0,0.14)] dark:shadow-[0_10px_34px_rgba(0,0,0,0.6)]"
             : "shadow-[0_2px_10px_rgba(0,0,0,0.08)] hover:border-foreground/35 dark:shadow-[0_2px_10px_rgba(0,0,0,0.4)]",
         )}
       >
@@ -152,7 +166,10 @@ export function AskDock() {
                   void navigate(
                     chatId
                       ? { to: "/chats/$chatId", params: { chatId }, search }
-                      : { to: "/chats/new", search },
+                      : {
+                          to: "/chats/new",
+                          search: { ...search, chat: NEW_CHAT },
+                        },
                   );
                 }}
               >

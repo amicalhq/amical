@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatElapsed } from "@/renderer/note-recording/NoteRecordingPanel";
+import { formatElapsed } from "@/utils/format-elapsed";
 
 const STEPS = ["transcript", "summary"] as const;
 export type SummaryStep = (typeof STEPS)[number];

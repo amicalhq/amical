@@ -6,7 +6,7 @@ import { z } from "zod";
 import NotesService from "@/services/notes-service";
 import {
   NOTE_RECORDING_CHANGE_EVENTS,
-  type NoteRecordingRef,
+  type ShownNoteRecording,
   type StartFailure,
 } from "@/services/note-recording/service";
 import { createRouter, procedure } from "../trpc";
@@ -28,9 +28,16 @@ const notStarted = (failure: StartFailure): StartResult => ({
 export const noteRecordingRouter = createRouter({
   status: procedure.query(({ ctx }) => getDevService(ctx)?.status() ?? null),
 
-  availability: procedure.query(({ ctx }) => ({
-    available: ctx.services.noteRecordingService?.isLocalEnabled() ?? false,
-  })),
+  // Now, then after each change of the flag.
+  onAvailable: procedure.subscription(({ ctx }) =>
+    observable<boolean>((emit) => {
+      const { noteRecordingService, remoteConfigService } = ctx.services;
+      const onChange = () =>
+        emit.next(noteRecordingService?.isLocalEnabled() ?? false);
+      onChange();
+      return remoteConfigService.onChange(onChange);
+    }),
+  ),
 
   // Without a note id, records into a new note.
   start: procedure
@@ -68,15 +75,15 @@ export const noteRecordingRouter = createRouter({
       ctx.services.noteRecordingService?.closeNotice(noteId, kind),
     ),
 
-  // The recording whose capture runs: now, then after each change.
+  // The recording that runs, or that is being sent: now, then after each change.
   onChange: procedure.subscription(({ ctx }) =>
-    observable<NoteRecordingRef | null>((emit) => {
+    observable<ShownNoteRecording | null>((emit) => {
       const service = ctx.services.noteRecordingService;
       if (!service) {
         emit.next(null);
         return;
       }
-      const onChange = () => emit.next(service.current());
+      const onChange = () => emit.next(service.shown());
       for (const event of NOTE_RECORDING_CHANGE_EVENTS)
         service.on(event, onChange);
       onChange();
@@ -87,7 +94,7 @@ export const noteRecordingRouter = createRouter({
     }),
   ),
 
-  // For the recording window, which exists only while a recording does.
+  // Read many times a second, only while a recording runs or finishes.
   view: procedure.query(
     ({ ctx }) => ctx.services.noteRecordingService?.view() ?? null,
   ),

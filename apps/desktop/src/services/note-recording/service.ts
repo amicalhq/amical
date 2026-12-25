@@ -79,6 +79,8 @@ import {
 import { UploadGate } from "./upload-gate";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Without a connection, the rest of the audio can wait for hours.
+const FINISHING_MAX_MS = 10_000;
 // The audio of a local recording stays this long after capture; when its
 // transcript is final, the transcription service gives it a nearer date.
 const AUDIO_KEPT_WITHOUT_TRANSCRIPT_MS = 30 * DAY_MS;
@@ -148,6 +150,11 @@ export interface NoteRecordingRef {
   noteId: string;
 }
 
+export interface ShownNoteRecording extends NoteRecordingRef {
+  /** False while the rest of its audio is being sent. */
+  capturing: boolean;
+}
+
 interface NoteRecordingEvents {
   "recording-started": [NoteRecordingRef];
   "capture-ended": [NoteRecordingRef & { processing: RecordingProcessing }];
@@ -190,6 +197,8 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   private viewed:
     | (NoteRecordingRef & { processing: RecordingProcessing })
     | null = null;
+  /** When the capture of `viewed` ended. */
+  private captureEndedAtMs = 0;
   private starting = false;
   /** System audio of the recording that runs. */
   private systemAudio: SystemAudio = "on";
@@ -376,14 +385,27 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     return { recordingId: viewed.recordingId, noteId: viewed.noteId };
   }
 
+  /** The recording that view() shows, also after its capture. */
+  shown(): ShownNoteRecording | null {
+    const view = this.view();
+    if (!view) return null;
+    const { recordingId, noteId, phase } = view;
+    return { recordingId, noteId, capturing: phase !== "finishing" };
+  }
+
+  /** The recording that runs, and for a moment the one that is being sent. */
   view(): NoteRecordingView | null {
     const { viewed, recorder } = this;
     if (!viewed) return null;
     const { recordingId } = viewed;
+    const active = recorder?.recordingId === recordingId ? recorder : null;
+    if (!active && Date.now() - this.captureEndedAtMs > FINISHING_MAX_MS)
+      return null;
     return noteRecordingView(
       viewed,
-      recorder?.recordingId === recordingId ? recorder.status() : null,
+      active?.status() ?? null,
       this.entries.get(recordingId)?.upload.status() ?? null,
+      active ? this.noticesOf(active) : [],
     );
   }
 
@@ -392,14 +414,10 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     const { recorder, stopped } = this;
     const notices: RecordingNotice[] = [];
     if (recorder && this.current()?.noteId === noteId) {
-      if (this.systemAudio !== "on") {
-        const supported = this.systemAudio === "denied";
-        notices.push({ kind: "no_system_audio", supported });
-      }
       notices.push(
-        ...recorder
-          .notices()
-          .filter(({ kind }) => !this.closedNotices.has(kind)),
+        ...this.noticesOf(recorder).filter(
+          ({ kind }) => !this.closedNotices.has(kind),
+        ),
       );
     } else if (stopped?.noteId === noteId) {
       notices.push(stopped.notice);
@@ -408,6 +426,22 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       .filter(({ files }) => files.spec.noteId === noteId)
       .map((entry) => [entry.files.recordingId, this.uploadOf(entry)]);
     return { notices, uploads: Object.fromEntries(uploads) };
+  }
+
+  /** Also those that the user closed. */
+  private noticesOf(recorder: NoteRecorder): RecordingNotice[] {
+    const { systemAudio } = this;
+    return [
+      ...(systemAudio === "on"
+        ? []
+        : [
+            {
+              kind: "no_system_audio",
+              supported: systemAudio === "denied",
+            } as const,
+          ]),
+      ...recorder.notices(),
+    ];
   }
 
   /** The user closed a notice; it does not come again for this recording. */
@@ -544,6 +578,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
             Effect.sync(() => {
               this.recorder = null;
               this.captureEnd = null;
+              this.captureEndedAtMs = Date.now();
               this.gate.setRecording(null);
               const { stopReason: reason } = recorder;
               if (reason) {

@@ -1023,6 +1023,7 @@
         "edited": "Bearbeitet {{date}}",
         "actions": {
           "openInNotesWindow": "Im Notizen-Fenster öffnen",
+          "openInAmical": "In Amical öffnen",
           "delete": "Löschen"
         },
         "deleteDialog": {
@@ -1097,9 +1098,6 @@
         },
         "summary": {
           "emptyTitle": "Noch keine Zusammenfassung",
-          "recording": {
-            "title": "Aufnahme läuft…"
-          },
           "progress": {
             "step": "Schritt {{step}} von {{steps}}",
             "leave": "Du kannst diese Seite verlassen.",
@@ -1157,6 +1155,8 @@
         "transcript": {
           "recording": "Aufnahme läuft",
           "waitingForText": "Das Transkript erscheint hier, sobald jemand spricht.",
+          "onThisComputer": "Aufnahme auf diesem Computer",
+          "comesAfterStop": "Das Transkript kommt, nachdem du stoppst.",
           "notAvailable": "Noch kein Transkript.",
           "making": "Transkript wird erstellt… {{percent}} %",
           "dictationSlow": "Bis das fertig ist, kann das Diktieren langsamer sein.",

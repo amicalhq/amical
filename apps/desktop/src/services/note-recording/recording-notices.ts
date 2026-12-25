@@ -7,10 +7,20 @@ export type RecordingNotice =
       supported: boolean;
     }
   | { kind: "silent_microphone" }
-  /** The note is almost full; leftMs of the view counts down. */
+  /** The note is almost full; timeLeftMs of the view counts down. */
   | { kind: "time_left" }
   /** The recording ended on its own. Its audio until then is on the disk. */
   | { kind: "stopped"; reason: StopReason };
+
+/** Audio is missing, and the user can do something about it. */
+export const isCorrectableProblem = (
+  notice: RecordingNotice,
+): notice is Extract<
+  RecordingNotice,
+  { kind: "no_system_audio" | "silent_microphone" }
+> =>
+  notice.kind === "silent_microphone" ||
+  (notice.kind === "no_system_audio" && notice.supported);
 
 export type StopReason = "disk_full" | "write_failed";
 

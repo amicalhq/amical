@@ -1023,6 +1023,7 @@
         "edited": "{{date}}に編集",
         "actions": {
           "openInNotesWindow": "ノートウィンドウで開く",
+          "openInAmical": "Amicalで開く",
           "delete": "削除"
         },
         "deleteDialog": {
@@ -1097,9 +1098,6 @@
         },
         "summary": {
           "emptyTitle": "要約はまだありません",
-          "recording": {
-            "title": "録音中…"
-          },
           "progress": {
             "step": "ステップ {{step}}/{{steps}}",
             "leave": "このページを離れても大丈夫です。",
@@ -1157,6 +1155,8 @@
         "transcript": {
           "recording": "録音中",
           "waitingForText": "話し始めると、ここに文字起こしが表示されます。",
+          "onThisComputer": "このコンピューターで録音中",
+          "comesAfterStop": "文字起こしは停止後に表示されます。",
           "notAvailable": "文字起こしはまだありません。",
           "making": "文字起こし中… {{percent}}%",
           "dictationSlow": "完了するまで、ディクテーションが遅くなることがあります。",

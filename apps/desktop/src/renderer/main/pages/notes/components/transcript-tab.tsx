@@ -1,5 +1,17 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { Pause, WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import {
+  useLiveTextProblem,
+  useNoteRecording,
+} from "@/hooks/use-note-recording";
 import { cn } from "@/lib/utils";
 import { api, trpcClient } from "@/trpc/react";
 import type { NoteTranscriptSegment } from "@/db/schema";
@@ -9,7 +21,13 @@ import { VIEW_POLL_MS } from "@/services/note-recording/recording-view";
 import { NoteNotice } from "./note-notice";
 import { AppSettingsButton } from "./notice-actions";
 import { RetryTranscriptButton, useAudioDeletedOn } from "./summary-problem";
-import { transcriptLines, wasOffline, type LiveText } from "./transcript-lines";
+import { TabPlaceholder } from "./tab-placeholder";
+import {
+  isCapturing,
+  transcriptLines,
+  wasOffline,
+  type LiveText,
+} from "./transcript-lines";
 
 type Recording = MeetingNoteState["recordings"][number];
 
@@ -17,8 +35,10 @@ const PAGE_SIZE = 500;
 
 /** The recordings of a note in order, each with its text. */
 export function TranscriptTab({ recordings }: { recordings: Recording[] }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useFollowEnd(rootRef, recordings.some(isCapturing));
   return (
-    <div className="space-y-6 px-4 pt-2 pb-8">
+    <div ref={rootRef} className="space-y-6 px-4 pt-2 pb-8">
       {recordings.map((item) => (
         // Another transcript of the recording starts with no text.
         <RecordingTranscript
@@ -45,10 +65,8 @@ function RecordingTranscript({ item }: { item: Recording }) {
   );
   // One track can hold several voices, so it gets no speaker label.
   const labelled = recording.tracks.length > 1;
-  const capturing = recording.audioState === "capturing";
+  const capturing = isCapturing(item);
   const { textGaps } = recording;
-  // The transcript of a local recording is made on this device, after capture.
-  const local = recording.processing === "local" && !capturing;
   const clock = useMemo(
     () =>
       new Intl.DateTimeFormat(i18n.language, {
@@ -99,20 +117,23 @@ function RecordingTranscript({ item }: { item: Recording }) {
           {recording.durationMs !== null &&
             ` · ${formatDuration(recording.durationMs, i18n.language)}`}
         </span>
-        {capturing && (
-          <span className="flex shrink-0 items-center gap-1.5">
-            <span className="size-1.5 animate-pulse rounded-full bg-red-500" />
-            {t("settings.notes.meeting.transcript.recording")}
-          </span>
-        )}
+        {capturing && <CapturePhase />}
       </header>
 
-      {local ? (
-        <LocalTranscriptState item={item} />
+      {recording.processing === "local" ? (
+        // Its transcript is made on this device, after capture.
+        capturing ? (
+          <TabPlaceholder
+            title={t("settings.notes.meeting.transcript.onThisComputer")}
+            description={t("settings.notes.meeting.transcript.comesAfterStop")}
+          />
+        ) : (
+          <LocalTranscriptState item={item} />
+        )
       ) : (
         rows.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            {capturing && recording.processing === "cloud"
+            {capturing
               ? t("settings.notes.meeting.transcript.waitingForText")
               : t("settings.notes.meeting.transcript.notAvailable")}
           </p>
@@ -145,8 +166,72 @@ function RecordingTranscript({ item }: { item: Recording }) {
           ),
         )
       )}
+      {capturing && <LiveTextLost />}
     </section>
   );
+}
+
+/** The recording runs, or the user paused it. */
+function CapturePhase() {
+  const { t } = useTranslation();
+  const paused = useNoteRecording()?.phase === "paused";
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {paused ? (
+        <Pause className="size-2.5 fill-current text-warn" />
+      ) : (
+        <span className="size-1.5 animate-pulse rounded-full bg-red-500" />
+      )}
+      {t(
+        paused
+          ? "noteRecording.paused"
+          : "settings.notes.meeting.transcript.recording",
+      )}
+    </span>
+  );
+}
+
+/** Says that the text stopped, not the recording. */
+function LiveTextLost() {
+  const { t } = useTranslation();
+  const problem = useLiveTextProblem(useNoteRecording());
+  if (!problem) return null;
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <WifiOff className="size-3.5 shrink-0" aria-hidden />
+      {t(`noteRecording.${problem}`)}
+    </p>
+  );
+}
+
+/**
+ * Keeps the end of the page in view while text comes, if it is in view. A tab
+ * that opens during a recording starts there.
+ */
+function useFollowEnd(ref: RefObject<HTMLElement | null>, active: boolean) {
+  const opened = useRef(active);
+  useEffect(() => {
+    const content = ref.current;
+    const page = content?.closest<HTMLElement>("[data-page-scroll]");
+    if (!active || !content || !page) return;
+    const isAtEnd = () =>
+      page.scrollHeight - page.scrollTop - page.clientHeight < 24;
+    // Another recording can start while the user reads the one before.
+    let atEnd = opened.current || isAtEnd();
+    opened.current = false;
+    const onScroll = () => {
+      atEnd = isAtEnd();
+    };
+    const observer = new ResizeObserver(() => {
+      if (atEnd) page.scrollTop = page.scrollHeight;
+    });
+    page.addEventListener("scroll", onScroll);
+    observer.observe(content);
+    return () => {
+      page.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
+  }, [ref, active]);
 }
 
 /** Where the transcript of a local recording is, when that needs a line. */

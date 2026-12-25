@@ -1016,6 +1016,7 @@
         "edited": "编辑于 {{date}}",
         "actions": {
           "openInNotesWindow": "在笔记窗口中打开",
+          "openInAmical": "在 Amical 中打开",
           "delete": "删除"
         },
         "deleteDialog": {
@@ -1090,9 +1091,6 @@
         },
         "summary": {
           "emptyTitle": "暂无摘要",
-          "recording": {
-            "title": "正在录音…"
-          },
           "progress": {
             "step": "第 {{step}} 步，共 {{steps}} 步",
             "leave": "你可以离开此页面。",
@@ -1150,6 +1148,8 @@
         "transcript": {
           "recording": "正在录音",
           "waitingForText": "有人说话时，转写内容会显示在这里。",
+          "onThisComputer": "正在这台电脑上录音",
+          "comesAfterStop": "停止录音后会显示转写内容。",
           "notAvailable": "暂无转写内容。",
           "making": "正在转写… {{percent}}%",
           "dictationSlow": "完成之前，听写速度可能会变慢。",

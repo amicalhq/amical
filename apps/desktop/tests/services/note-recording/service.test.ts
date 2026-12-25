@@ -687,7 +687,7 @@ describe("note recording service", () => {
     const notices = () => service.noteState(noteId).notices;
     await until(() => notices().length === 1, "notice");
     expect(notices()).toEqual([{ kind: "time_left" }]);
-    const leftMs = () => service.view()!.leftMs;
+    const leftMs = () => service.view()!.timeLeftMs!;
     expect(leftMs()).toBeLessThanOrEqual(14 * 60_000 + 480);
     capture.last.emit(2000);
     await until(() => leftMs() <= 14 * 60_000 - 1000, "less time");
@@ -813,18 +813,26 @@ describe("note recording service", () => {
     expect(service.view()).toMatchObject({
       noteId,
       phase: "recording",
+      problem: "no_system_audio",
       tracks: [{ track: "mic" }],
       partials: [{ track: "mic", text: "hel" }],
     });
 
-    harness.server.recording(recordingId).secured = true;
     await stop(service);
     expect(changes).toEqual([
       ["started", { recordingId, noteId }],
       ["ended", { recordingId, noteId, processing: "cloud" }],
     ]);
     expect(service.current()).toBeNull();
-    // The view of the ended recording stays until its audio is sent.
+    // The view of the ended recording stays until its audio is sent, but not
+    // longer than some seconds.
+    expect(service.shown()).toEqual({ recordingId, noteId, capturing: false });
+    expect(service.view()).toMatchObject({ phase: "finishing", problem: null });
+    const later = Date.now() + 10_001;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    expect(service.shown()).toBeNull();
+    clock.mockRestore();
+    harness.server.recording(recordingId).secured = true;
     await until(() => service.view() === null, "no view");
   });
 

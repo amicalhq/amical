@@ -23,6 +23,8 @@ export type AskDraft = (string | AskNote)[];
 
 export interface AskFieldHandle {
   focus: () => void;
+  /** Another text in the place of what the user wrote. */
+  load: (draft: AskDraft) => void;
 }
 
 const MENU_ROWS = 6;
@@ -169,6 +171,15 @@ export function AskField({
     if (!mention) setSelected(0);
   };
 
+  const fill = (el: HTMLElement, parts: AskDraft) => {
+    for (const part of parts)
+      el.append(
+        typeof part === "string"
+          ? part
+          : createChip(part, removeLabel(part.title)),
+      );
+  };
+
   const noteId = note?.id;
   const noteTitle = note?.title;
   useLayoutEffect(() => {
@@ -176,12 +187,7 @@ export function AskField({
     if (!el) return;
     if (!filled.current) {
       filled.current = true;
-      for (const part of draft.current)
-        el.append(
-          typeof part === "string"
-            ? part
-            : createChip(part, removeLabel(part.title)),
-        );
+      fill(el, draft.current);
     }
     const chip = el.querySelector<HTMLElement>("[data-auto]");
     if (
@@ -211,7 +217,14 @@ export function AskField({
     el.focus({ preventScroll: true });
     placeCaretAtEnd(el);
   };
-  useImperativeHandle(ref, () => ({ focus }));
+  const load = (parts: AskDraft) => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.replaceChildren(...el.querySelectorAll("[data-auto]"));
+    fill(el, parts);
+    sync();
+  };
+  useImperativeHandle(ref, () => ({ focus, load }));
 
   const tagNote = (tagged: AskNote) => {
     const el = inputRef.current;
@@ -396,7 +409,8 @@ export function AskField({
               });
             sync();
           }}
-          className="max-h-[120px] min-h-7 overflow-y-auto py-0.5 text-sm leading-6 whitespace-pre-wrap outline-none [overflow-wrap:anywhere] after:pointer-events-none after:text-muted-foreground data-[empty]:after:content-[attr(data-placeholder)]"
+          // Not over the title of a low panel.
+          className="max-h-[min(120px,calc(100cqh-88px))] min-h-7 overflow-y-auto py-0.5 text-sm leading-6 whitespace-pre-wrap outline-none [overflow-wrap:anywhere] after:pointer-events-none after:text-muted-foreground data-[empty]:after:content-[attr(data-placeholder)]"
         />
         {busy ? (
           <button

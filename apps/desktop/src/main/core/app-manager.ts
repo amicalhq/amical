@@ -12,12 +12,10 @@ import type { ShortcutManager } from "../managers/shortcut-manager";
 import type { SettingsService } from "../../services/settings-service";
 import type { NativeBridge } from "../../services/platform/native-bridge-service";
 import { runAuthEffect, type AuthService } from "../../services/auth-service";
-import type { FeatureFlagService } from "../../services/feature-flag-service";
 import type { AutoUpdaterService } from "../services/auto-updater";
 import type { HelperEvent } from "@amical/types";
 import { runDataMigrations } from "../migrations/data-migrations";
-import { getMainFeatureFlagState } from "@/main/utils/feature-flags";
-import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
+import { isNoteWindowEnabled } from "@/main/utils/feature-flags";
 import { getApplicationLocale } from "@/i18n/application-locale";
 import { installRendererFailureTelemetry } from "../telemetry/renderer-failure-telemetry";
 import { startInputTrace } from "../telemetry/input-trace";
@@ -35,7 +33,6 @@ export class AppManager {
   private settingsService!: SettingsService;
   private shortcutManager!: ShortcutManager;
   private recordingLifecycle!: DesktopRecordingLifecycle;
-  private featureFlagService!: FeatureFlagService;
   private autoUpdaterService!: AutoUpdaterService;
   private authService!: AuthService;
   private serviceManager: ServiceManager;
@@ -103,7 +100,6 @@ export class AppManager {
     this.settingsService = services.settingsService;
     this.shortcutManager = services.shortcutManager;
     this.recordingLifecycle = services.recordingLifecycle;
-    this.featureFlagService = services.featureFlagService;
     this.autoUpdaterService = services.autoUpdaterService;
     this.authService = services.authService;
     const telemetryService = services.telemetryService;
@@ -124,6 +120,7 @@ export class AppManager {
     if (nativeBridge) {
       this.setupNativeBridgeEventListeners(nativeBridge);
     }
+
     const { noteRecordingService } = services;
     noteRecordingService?.on("recording-started", () =>
       this.windowManager.showNoteRecordingWindow(),
@@ -304,19 +301,8 @@ export class AppManager {
 
   private async handleOpenNotesWindowShortcut(): Promise<void> {
     try {
-      const noteWindowFlag = await getMainFeatureFlagState(
-        this.featureFlagService,
-        NOTE_WINDOW_FEATURE_FLAG,
-      );
-
-      if (!noteWindowFlag.enabled) {
-        logger.main.debug(
-          "Ignored notes window shortcut: feature flag is disabled",
-          {
-            flagKey: NOTE_WINDOW_FEATURE_FLAG,
-            flagValue: noteWindowFlag.value,
-          },
-        );
+      if (!(await isNoteWindowEnabled(this.serviceManager.services()))) {
+        logger.main.debug("Ignored notes window shortcut: feature is disabled");
         return;
       }
 

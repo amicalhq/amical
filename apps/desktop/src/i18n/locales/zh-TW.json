@@ -1016,6 +1016,7 @@
         "edited": "編輯於 {{date}}",
         "actions": {
           "openInNotesWindow": "在筆記視窗中開啟",
+          "openInAmical": "在 Amical 中開啟",
           "delete": "刪除"
         },
         "deleteDialog": {
@@ -1090,9 +1091,6 @@
         },
         "summary": {
           "emptyTitle": "尚無摘要",
-          "recording": {
-            "title": "錄音中…"
-          },
           "progress": {
             "step": "步驟 {{step}}/{{steps}}",
             "leave": "你可以離開此頁面。",
@@ -1150,6 +1148,8 @@
         "transcript": {
           "recording": "錄音中",
           "waitingForText": "有人說話時，逐字稿會顯示在這裡。",
+          "onThisComputer": "正在這台電腦上錄音",
+          "comesAfterStop": "停止錄音後會顯示逐字稿。",
           "notAvailable": "尚無逐字稿。",
           "making": "正在製作逐字稿… {{percent}}%",
           "dictationSlow": "完成之前，聽寫速度可能會變慢。",

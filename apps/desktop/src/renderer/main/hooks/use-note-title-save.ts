@@ -133,5 +133,5 @@ export function useNoteTitleSave(
     };
   }, [noteId, saver]);
 
-  return { pendingTitle, setPendingTitle };
+  return { pendingTitle, setPendingTitle, flushTitle: flush };
 }

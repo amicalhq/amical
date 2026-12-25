@@ -3,22 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/trpc/react";
-
-const SYSTEM_SETTINGS = {
-  microphoneAccess: {
-    label: "settings.notes.meeting.openSettings",
-    url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
-  },
-  systemAudioAccess: {
-    label: "settings.notes.meeting.openSettings",
-    url: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture",
-  },
-  // A recording uses the microphone that is selected in macOS.
-  soundInput: {
-    label: "settings.notes.meeting.notice.microphoneSettings",
-    url: "x-apple.systempreferences:com.apple.preference.sound?input",
-  },
-} as const;
+import { APP_SETTINGS, SYSTEM_SETTINGS } from "./settings-pages";
 
 /** Opens a page of the system settings. */
 export function SystemSettingsButton({
@@ -38,22 +23,6 @@ export function SystemSettingsButton({
     </Button>
   );
 }
-
-const APP_SETTINGS = {
-  speechModels: {
-    label: "settings.notes.meeting.transcript.speechSettings",
-    link: { to: "/settings/ai-models", search: { tab: "speech" } },
-  },
-  languageModels: {
-    label: "settings.notes.meeting.summary.noLanguageModel.settings",
-    link: { to: "/settings/ai-models", search: { tab: "language" } },
-  },
-  // The default language model, chosen there, also writes the summaries.
-  selectLanguageModel: {
-    label: "settings.notes.meeting.summary.problem.chooseModel",
-    link: { to: "/settings/ai-models", search: { tab: "language" } },
-  },
-} as const;
 
 /** Opens a page of the settings of the app. */
 export function AppSettingsButton({

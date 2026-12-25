@@ -8,9 +8,10 @@ import {
   PopoverAnchor,
   PopoverContent,
 } from "@/components/ui/popover";
-import type { StartFailure } from "@/services/note-recording/service";
+import { useCanRecordNotes } from "@/hooks/use-note-recording";
 import { api } from "@/trpc/react";
 import { RecordingStartNotice } from "./recording-start-notice";
+import { startFailureOf } from "./start-failure";
 
 type RecordMeetingButtonProps = {
   /** Records into this note; without it, into a new note that then opens. */
@@ -22,10 +23,10 @@ export function RecordMeetingButton({ noteId }: RecordMeetingButtonProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const utils = api.useUtils();
-  const { data: availability } = api.noteRecording.availability.useQuery();
+  const canRecord = useCanRecordNotes();
   const [recording, setRecording] = useState(false);
   api.noteRecording.onChange.useSubscription(undefined, {
-    onData: (current) => setRecording(current !== null),
+    onData: (current) => setRecording(current?.capturing ?? false),
   });
   const start = api.noteRecording.start.useMutation({
     onSuccess: (started, input) => {
@@ -39,11 +40,9 @@ export function RecordMeetingButton({ noteId }: RecordMeetingButtonProps) {
     },
   });
   // Why the last click did not start a recording; shown at the button.
-  const failure: StartFailure | null = start.isError
-    ? { reason: "capture_failed" }
-    : (start.data?.failure ?? null);
+  const failure = startFailureOf(start);
 
-  if (!availability?.available) return null;
+  if (!canRecord) return null;
   return (
     <Popover
       open={failure !== null}

@@ -1,23 +1,27 @@
 import { useTranslation } from "react-i18next";
+import { useNoteRecording } from "@/hooks/use-note-recording";
+import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
-import { formatElapsed } from "@/renderer/note-recording/NoteRecordingPanel";
 import type { RecordingNotice } from "@/services/note-recording/recording-notices";
-import { VIEW_POLL_MS } from "@/services/note-recording/recording-view";
+import { formatElapsed } from "@/utils/format-elapsed";
 import { NoteNotice } from "./note-notice";
 import { SystemSettingsButton } from "./notice-actions";
+import { recordingNoticeMessage } from "./recording-notice-message";
 
 /** What the user is to know of the recording that runs, or that just ended. */
 export function RecordingNotices({
   noteId,
   notices,
+  className,
 }: {
   noteId: string;
   notices: RecordingNotice[];
+  className?: string;
 }) {
   const close = api.noteRecording.closeNotice.useMutation();
   if (notices.length === 0) return null;
   return (
-    <div className="mx-4 mb-3 space-y-2">
+    <div className={cn("mx-4 mb-3 space-y-2", className)}>
       {notices.map((notice) => (
         <Notice
           key={notice.kind}
@@ -37,72 +41,40 @@ function Notice({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  switch (notice.kind) {
-    case "no_system_audio":
-      // For the whole recording, so without a close button.
-      return (
-        <NoteNotice
-          tone="warning"
-          title={t("settings.notes.meeting.notice.noSystemAudio")}
-          description={
-            notice.supported
-              ? t("settings.notes.meeting.notice.noSystemAudioDescription")
-              : t("settings.notes.meeting.notice.systemAudioUnsupported")
-          }
-        >
-          {notice.supported && (
-            <SystemSettingsButton page="systemAudioAccess" />
-          )}
-        </NoteNotice>
-      );
-    case "silent_microphone":
-      return (
-        <NoteNotice
-          tone="warning"
-          title={t("settings.notes.meeting.notice.silentMicrophone")}
-          description={t(
-            "settings.notes.meeting.notice.silentMicrophoneDescription",
-          )}
-          onClose={onClose}
-        >
-          <SystemSettingsButton page="soundInput" />
-        </NoteNotice>
-      );
-    case "time_left":
-      return (
-        <NoteNotice
-          tone="warning"
-          title={<StopsIn />}
-          description={t("settings.notes.meeting.start.noteFullDescription")}
-          onClose={onClose}
-        />
-      );
-    case "stopped": {
-      const text = notice.reason === "disk_full" ? "diskFull" : "writeFailed";
-      return (
-        <NoteNotice
-          tone="error"
-          title={t(`settings.notes.meeting.notice.${text}`)}
-          description={t(`settings.notes.meeting.notice.${text}Description`)}
-          onClose={onClose}
-        />
-      );
-    }
+  if (notice.kind === "time_left") {
+    return (
+      <NoteNotice
+        tone="warning"
+        title={<StopsIn />}
+        description={t("settings.notes.meeting.start.noteFullDescription")}
+        onClose={onClose}
+      />
+    );
   }
+  const { tone, title, description, settings } = recordingNoticeMessage(notice);
+  return (
+    <NoteNotice
+      tone={tone}
+      title={t(title)}
+      description={t(description)}
+      // Without system audio for the whole recording, so without a close button.
+      onClose={notice.kind === "no_system_audio" ? undefined : onClose}
+    >
+      {settings && <SystemSettingsButton page={settings} />}
+    </NoteNotice>
+  );
 }
 
 /** Counts down until the recording stops; a pause holds it. */
 function StopsIn() {
   const { t } = useTranslation();
-  const { data } = api.noteRecording.view.useQuery(undefined, {
-    refetchInterval: VIEW_POLL_MS,
-  });
-  if (!data) return null;
+  const timeLeftMs = useNoteRecording()?.timeLeftMs;
+  if (!timeLeftMs) return null;
   return (
     // A timer, so a screen reader does not read each second.
     <span role="timer" className="tabular-nums">
       {t("settings.notes.meeting.notice.stopsIn", {
-        time: formatElapsed(data.leftMs),
+        time: formatElapsed(timeLeftMs),
       })}
     </span>
   );
