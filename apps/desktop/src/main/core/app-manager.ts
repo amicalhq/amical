@@ -21,6 +21,7 @@ import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
 import { getApplicationLocale } from "@/i18n/application-locale";
 import { installRendererFailureTelemetry } from "../telemetry/renderer-failure-telemetry";
 import { startInputTrace } from "../telemetry/input-trace";
+import { createWidgetReloader } from "./widget-reloader";
 import { getRelaunchArgs } from "../launch-options";
 import { watchBluetoothMic } from "../../services/bluetooth-mic-notice";
 
@@ -109,7 +110,11 @@ export class AppManager {
     const onboardingService = services.onboardingService;
     const nativeBridge = services.nativeBridge;
 
-    installRendererFailureTelemetry(this.windowManager, telemetryService);
+    installRendererFailureTelemetry(
+      this.windowManager,
+      telemetryService,
+      createWidgetReloader(this.windowManager, this.recordingLifecycle),
+    );
     void startInputTrace();
     telemetryService.trackAppLaunch();
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { powerMonitor } from "electron";
 import type { RecordingState } from "../../src/types/recording";
 import { recordingRouter } from "../../src/trpc/routers/recording";
@@ -8,7 +8,16 @@ import {
   type CaptureTimingsBatch,
 } from "../../src/types/capture-timings";
 
-afterEach(() => vi.restoreAllMocks());
+// A new subscriber gets a recent message again, so each test starts later.
+let now = Date.now();
+beforeEach(() => {
+  now += 60_000;
+  vi.useFakeTimers({ toFake: ["Date"], now });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 type FakeSnapshot = {
   sessionId: string | null;
@@ -335,6 +344,43 @@ describe("recordingRouter capture lifecycle", () => {
     });
 
     observer.unsubscribe();
+  });
+
+  it("shows a message again after a reload of the widget, until its time is over", async () => {
+    let notify!: (data: { type: "recording_auto_stopped" }) => void;
+    const caller = recordingRouter.createCaller({
+      services: {
+        recordingLifecycle: {
+          onNotification: (listener: typeof notify) => {
+            notify = listener;
+            return () => undefined;
+          },
+        },
+      },
+    } as never);
+    const openPage = async () => {
+      const types: string[] = [];
+      const subscription = await caller.widgetNotifications();
+      const page = subscription.subscribe({
+        next: (notification) => types.push(notification.type),
+      });
+      return { types, close: () => page.unsubscribe() };
+    };
+
+    const first = await openPage();
+    notify({ type: "recording_auto_stopped" });
+    expect(first.types).toEqual(["recording_auto_stopped"]);
+    first.close();
+
+    vi.setSystemTime(now + 6_000);
+    const reloaded = await openPage();
+    expect(reloaded.types).toEqual(["recording_auto_stopped"]);
+    reloaded.close();
+
+    vi.setSystemTime(now + 7_000);
+    const later = await openPage();
+    expect(later.types).toEqual([]);
+    later.close();
   });
 
   it("gives the missed-paste toast a preview and Copy with the full transcript", async () => {

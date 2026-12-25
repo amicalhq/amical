@@ -12,6 +12,7 @@ import type {
 } from "../../types/widget-notification";
 import {
   WIDGET_NOTIFICATION_CONFIG,
+  WIDGET_NOTIFICATION_TIMEOUT,
   ERROR_CODE_CONFIG,
   buildNotificationDescription,
 } from "../../types/widget-notification";
@@ -67,6 +68,10 @@ function requireLifecycle(ctx: {
   }
   return lifecycle;
 }
+
+/** Shown again after a reload of the widget page (see `createWidgetReloader`),
+ * which often comes just after a dictation ends with a message. */
+let lastNotification: WidgetNotification | null = null;
 
 const PREVIEW_MAX_CHARS = 160;
 
@@ -196,6 +201,16 @@ export const recordingRouter = createRouter({
   widgetNotifications: procedure.subscription(({ ctx }) => {
     return observable<WidgetNotification>((emit) => {
       const lifecycle = requireLifecycle(ctx);
+      const show = (notification: WidgetNotification) => {
+        lastNotification = notification;
+        emit.next(notification);
+      };
+      if (
+        lastNotification &&
+        Date.now() - lastNotification.timestamp < WIDGET_NOTIFICATION_TIMEOUT
+      ) {
+        emit.next(lastNotification);
+      }
 
       const handleNotification = (data: LifecycleNotification) => {
         let config: WidgetNotificationConfig;
@@ -237,7 +252,7 @@ export const recordingRouter = createRouter({
                 command: { kind: "copyText", text: data.transcript },
               };
 
-        emit.next({
+        show({
           id: uuid(),
           type: data.type,
           title: data.uiTitle ?? injectParams(config.title),
@@ -259,13 +274,10 @@ export const recordingRouter = createRouter({
       const unsubscribeLifecycle = lifecycle.onNotification(handleNotification);
       // Second source: the vocabulary learning service builds its toasts
       // (title, Undo and View actions) itself.
-      const unsubscribeLearned = vocabularyLearningNotifications.onLearned(
-        (notification) => emit.next(notification),
-      );
+      const unsubscribeLearned =
+        vocabularyLearningNotifications.onLearned(show);
       // Third source: the Bluetooth-mic tip.
-      const unsubscribeBluetooth = bluetoothMicNotices.onNotice(
-        (notification) => emit.next(notification),
-      );
+      const unsubscribeBluetooth = bluetoothMicNotices.onNotice(show);
       return () => {
         unsubscribeLifecycle();
         unsubscribeLearned();

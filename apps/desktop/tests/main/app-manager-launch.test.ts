@@ -48,6 +48,7 @@ function createManager(needsOnboarding = false) {
     onboardingService,
     settingsService,
     shortcutManager,
+    recordingLifecycle: { onSnapshot: vi.fn() },
     telemetryService: { trackAppLaunch: vi.fn() },
   };
   const serviceManager = {
