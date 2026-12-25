@@ -3,6 +3,7 @@ import { observable } from "@trpc/server/observable";
 import { app } from "electron";
 import { Effect } from "effect";
 import { z } from "zod";
+import { noteDisplayTitle } from "@/notes/title";
 import NotesService from "@/services/notes-service";
 import {
   NOTE_RECORDING_CHANGE_EVENTS,
@@ -98,6 +99,13 @@ export const noteRecordingRouter = createRouter({
   view: procedure.query(
     ({ ctx }) => ctx.services.noteRecordingService?.view() ?? null,
   ),
+  // For the label of the widget, which does not need the text of the note.
+  noteTitle: procedure
+    .input(z.object({ noteId: SyncIdSchema }))
+    .query(async ({ input }) => {
+      const note = await NotesService.getInstance().getNote(input.noteId);
+      return note ? noteDisplayTitle(note) : "";
+    }),
   pause: procedure.mutation(({ ctx }) =>
     ctx.services.noteRecordingService?.pause(),
   ),

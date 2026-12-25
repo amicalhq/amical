@@ -9,12 +9,18 @@ vi.mock("@/components/RippleWaveform", () => ({
   RippleWaveform: () => null,
 }));
 
-vi.mock("@/hooks/useFeatureFlag", () => ({
-  useFeatureFlag: () => ({ enabled: false }),
+vi.mock("@/hooks/use-note-window-enabled", () => ({
+  useNoteWindowEnabled: () => false,
 }));
 
 vi.mock("@/trpc/react", () => ({
   api: {
+    noteRecording: {
+      pause: { useMutation: () => ({}) },
+      resume: { useMutation: () => ({}) },
+      stop: { useMutation: () => ({}) },
+      noteTitle: { useQuery: () => ({}) },
+    },
     widget: {
       openNotesWindow: {
         useMutation: () => ({ mutateAsync: vi.fn() }),
@@ -86,6 +92,9 @@ describe("FloatingButton recording triggers", () => {
           stopRecording,
           dismissRecording,
           hintAllowed: true,
+          note: null,
+          recordNote: null,
+          reviewOpen: false,
         }),
       );
 

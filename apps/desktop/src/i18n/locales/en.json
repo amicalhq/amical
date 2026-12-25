@@ -447,13 +447,14 @@
     "paused": "Paused",
     "restarting": "Restarting audio…",
     "finishing": "Finishing…",
-    "listening": "Listening…",
+    "timeLeft": "{{time}} left",
     "noLiveText": "Live text is paused. Still recording.",
     "noteCannotSync": "This note cannot sync, so live text is off. Still recording.",
     "pause": "Pause",
     "resume": "Resume",
     "stop": "Stop",
-    "openNote": "Open note"
+    "openNote": "Open note",
+    "summaryReady": "Summary ready"
   },
   "settings": {
     "nav": {

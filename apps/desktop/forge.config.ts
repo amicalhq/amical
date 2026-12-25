@@ -904,10 +904,6 @@ const config: ForgeConfig = {
           config: "vite.notes-widget.config.mts",
         },
         {
-          name: "note_recording_window",
-          config: "vite.note-recording.config.mts",
-        },
-        {
           name: "onboarding_window",
           config: "vite.onboarding.config.mts",
         },

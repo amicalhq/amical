@@ -4,11 +4,14 @@ import type { RecordingState } from "@/types/recording";
 
 export const useWidgetVisibility = ({
   recordingState,
+  isNoteRecording,
   hasPendingDraft,
   hasVisibleNotification,
   notificationSequence,
 }: {
   recordingState: RecordingState;
+  /** Also while the rest of the recording is being saved. */
+  isNoteRecording: boolean;
   hasPendingDraft: boolean;
   hasVisibleNotification: boolean;
   notificationSequence: number;
@@ -26,7 +29,10 @@ export const useWidgetVisibility = ({
   });
 
   const hasVisibleContent =
-    recordingState !== "idle" || hasPendingDraft || hasVisibleNotification;
+    recordingState !== "idle" ||
+    isNoteRecording ||
+    hasPendingDraft ||
+    hasVisibleNotification;
   const shouldShowWidget = showWhileInactive === true || hasVisibleContent;
   const hasActiveRecording =
     recordingState === "starting" || recordingState === "recording";

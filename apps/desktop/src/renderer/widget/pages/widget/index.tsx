@@ -1,5 +1,6 @@
 import { FloatingButton } from "./components/FloatingButton";
 import { DraftReview } from "./components/DraftReview";
+import { useMeetingNotices } from "../../hooks/useMeetingNotices";
 import { useWidgetNotifications } from "../../hooks/useWidgetNotifications";
 import { useRecordingSettingsSync } from "@/hooks/useRecordingSettingsSync";
 import { useHealPendingMicrophone } from "../../hooks/useHealPendingMicrophone";
@@ -9,7 +10,13 @@ import { useWidgetVisibility } from "../../hooks/useWidgetVisibility";
 import { useWidgetFeed } from "../../hooks/useWidgetFeed";
 import { useCardPresence } from "../../hooks/useCardPresence";
 import { WidgetFeedCard } from "../../components/WidgetFeedCard";
+import {
+  useCanRecordNotes,
+  useNoteRecording,
+} from "@/hooks/use-note-recording";
+import { startFailureOf } from "@/renderer/main/components/start-failure";
 import { useRecording } from "@/hooks/useRecording";
+import { api } from "@/trpc/react";
 
 export function WidgetPage() {
   // Hosted at the widget root (always mounted) so the mic keeps capturing
@@ -17,11 +24,21 @@ export function WidgetPage() {
   // what lets you re-dictate while a draft preview is open without losing audio.
   const recording = useRecording();
   const draft = useDraftReview();
+  const note = useNoteRecording();
+  const canRecord = useCanRecordNotes();
+  const startNote = api.noteRecording.start.useMutation();
 
   // Pass the live recording state so a new press clears any stale notification
   // toast from the previous session before it can bleed into this recording.
-  const { hasVisibleNotification, notificationSequence } =
+  const { hasVisibleNotification: hasVisibleToast, notificationSequence } =
     useWidgetNotifications(recording.recordingStatus.state);
+  const { hasVisibleNotice } = useMeetingNotices({
+    startFailure: startFailureOf(startNote),
+    onStartFailureClosed: startNote.reset,
+    recordingId: note?.recordingId,
+    hidden: draft.review !== null,
+  });
+  const hasVisibleNotification = hasVisibleToast || hasVisibleNotice;
   const feed = useWidgetFeed({
     recordingState: recording.recordingStatus.state,
     hasVisibleToast: hasVisibleNotification,
@@ -31,6 +48,7 @@ export function WidgetPage() {
   const feedCard = useCardPresence(feed.card);
   useWidgetVisibility({
     recordingState: recording.recordingStatus.state,
+    isNoteRecording: note !== null,
     hasPendingDraft: draft.review !== null,
     hasVisibleNotification: hasVisibleNotification || feedCard.card !== null,
     notificationSequence: notificationSequence + feed.showSequence,
@@ -39,21 +57,19 @@ export function WidgetPage() {
   useHealPendingMicrophone();
   useReportAudioInputs(recording.recordingStatus.state);
 
-  if (draft.review) {
-    return (
-      <DraftReview
-        text={draft.review.text}
-        onInsert={draft.insert}
-        onDismiss={draft.dismiss}
-        onCopy={draft.copy}
-        recordingStatus={recording.recordingStatus}
-        audioLevelRef={recording.audioLevelRef}
-      />
-    );
-  }
-
   return (
-    <>
+    <div className="flex flex-col items-center">
+      {draft.review && (
+        <DraftReview
+          text={draft.review.text}
+          onInsert={draft.insert}
+          onDismiss={draft.dismiss}
+          onCopy={draft.copy}
+          recordingStatus={recording.recordingStatus}
+          audioLevelRef={recording.audioLevelRef}
+          hasPill={note !== null}
+        />
+      )}
       {feedCard.card && (
         // Above the FAB, in the space the toasts use. The slot spans the window
         // above that, less room for the card's shadow, so a tall card scrolls.
@@ -65,14 +81,31 @@ export function WidgetPage() {
           />
         </div>
       )}
-      <FloatingButton
-        recordingStatus={recording.recordingStatus}
-        audioLevelRef={recording.audioLevelRef}
-        startRecording={recording.startRecording}
-        stopRecording={recording.stopRecording}
-        dismissRecording={recording.dismissRecording}
-        hintAllowed={!hasVisibleNotification && feedCard.card === null}
-      />
-    </>
+      {/* The review takes the place of the pill, but not of a recording. */}
+      {(!draft.review || note) && (
+        <FloatingButton
+          recordingStatus={recording.recordingStatus}
+          audioLevelRef={recording.audioLevelRef}
+          startRecording={recording.startRecording}
+          stopRecording={recording.stopRecording}
+          dismissRecording={recording.dismissRecording}
+          hintAllowed={
+            !hasVisibleNotification &&
+            feedCard.card === null &&
+            draft.review === null
+          }
+          note={note}
+          recordNote={
+            canRecord
+              ? {
+                  starting: startNote.isPending,
+                  start: () => startNote.mutate(undefined),
+                }
+              : null
+          }
+          reviewOpen={draft.review !== null}
+        />
+      )}
+    </div>
   );
 }

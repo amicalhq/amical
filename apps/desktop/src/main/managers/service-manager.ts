@@ -28,6 +28,7 @@ import type { NoteRecordingService } from "../../services/note-recording/service
 import type { NoteTranscriptStore } from "../../services/meeting-notes/transcript-store";
 import type { NoteTranscriptionService } from "../../services/meeting-notes/transcription-service";
 import type { NoteGenerationService } from "../../services/meeting-notes/generation-service";
+import type { MeetingNoticeService } from "../../services/meeting-notes/notice-service";
 import type { AskService } from "../../services/ask/ask-service";
 
 /**
@@ -51,6 +52,7 @@ export interface ServiceMap {
   noteTranscriptStore: NoteTranscriptStore;
   noteTranscriptionService: NoteTranscriptionService;
   noteGenerationService: NoteGenerationService;
+  meetingNoticeService: MeetingNoticeService | null;
   askService: AskService;
   vadService: VADService;
   // The bridge only exists on macOS/Windows.

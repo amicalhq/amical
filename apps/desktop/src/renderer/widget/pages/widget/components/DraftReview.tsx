@@ -9,6 +9,7 @@ import { CornerDownLeft, Copy, Check, X, PenLine } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { RecordingStatus } from "@/hooks/useRecording";
 import { RippleWaveform } from "@/components/RippleWaveform";
+import { WritingDots } from "./PillParts";
 
 interface DraftReviewProps {
   text: string;
@@ -17,6 +18,8 @@ interface DraftReviewProps {
   onCopy: () => Promise<void>;
   recordingStatus: RecordingStatus;
   audioLevelRef: RefObject<number>;
+  /** The pill is under the review. */
+  hasPill: boolean;
 }
 
 // A small keyboard-cap hint (e.g. ↵, esc) that teaches the shortcut driving
@@ -52,6 +55,7 @@ export function DraftReview({
   onCopy,
   recordingStatus,
   audioLevelRef,
+  hasPill,
 }: DraftReviewProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -89,7 +93,7 @@ export function DraftReview({
 
   return (
     <div
-      className={`relative mb-2 flex max-h-[296px] w-[560px] select-text flex-col rounded-[20px] bg-black shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] ring-[1px] ring-black/60 transition-all duration-200 ease-out before:pointer-events-none before:absolute before:inset-[1px] before:rounded-[19px] before:outline before:outline-white/15 ${
+      className={`relative mb-2 flex ${hasPill ? "max-h-[262px]" : "max-h-[296px]"} w-[560px] select-text flex-col rounded-[20px] bg-black shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] ring-[1px] ring-black/60 transition-all duration-200 ease-out before:pointer-events-none before:absolute before:inset-[1px] before:rounded-[19px] before:outline before:outline-white/15 ${
         shown ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"
       }`}
       style={{ pointerEvents: "auto" }}
@@ -133,11 +137,7 @@ export function DraftReview({
               : t("widget.draft.listening")}
           </span>
           {isStopping ? (
-            <span className="flex items-center gap-[4px]">
-              <span className="h-[4px] w-[4px] rounded-full bg-blue-500 animate-bounce [animation-delay:-0.3s]" />
-              <span className="h-[4px] w-[4px] rounded-full bg-blue-500 animate-bounce [animation-delay:-0.15s]" />
-              <span className="h-[4px] w-[4px] rounded-full bg-blue-500 animate-bounce" />
-            </span>
+            <WritingDots />
           ) : (
             <span className="flex h-4 items-center">
               <RippleWaveform levelRef={audioLevelRef} isRecording />

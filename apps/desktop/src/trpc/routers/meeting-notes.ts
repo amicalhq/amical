@@ -1,5 +1,6 @@
 import { SyncIdSchema } from "@amical/api-contracts/apps/v1";
 import { observable } from "@trpc/server/observable";
+import type { MeetingNotice } from "@/types/meeting-notice";
 import { z } from "zod";
 import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
 import { NOTE_RECORDING_CHANGE_EVENTS } from "@/services/note-recording/service";
@@ -122,6 +123,35 @@ export const meetingNotesRouter = createRouter({
             noteRecordingService?.off(event, onChange);
           }
         };
+      }),
+    ),
+
+  // The notices of the widget: now, then after each change.
+  onNotices: procedure.subscription(({ ctx }) =>
+    observable<MeetingNotice[]>((emit) => {
+      const service = ctx.services.meetingNoticeService;
+      if (!service) return;
+      const onChange = () => emit.next(service.notices());
+      service.on("changed", onChange);
+      onChange();
+      return () => {
+        service.off("changed", onChange);
+      };
+    }),
+  ),
+  closeNotice: procedure
+    .input(z.object({ id: z.string() }))
+    .mutation(({ ctx, input }) =>
+      ctx.services.meetingNoticeService?.close(input.id),
+    ),
+  // Runs while the note window shows this note. It gives no data.
+  shownInNoteWindow: procedure
+    .input(noteInput)
+    .subscription(({ ctx, input: { noteId } }) =>
+      observable<never>(() => {
+        const service = ctx.services.meetingNoticeService;
+        service?.noteShown(noteId);
+        return () => service?.noteHidden(noteId);
       }),
     ),
 });

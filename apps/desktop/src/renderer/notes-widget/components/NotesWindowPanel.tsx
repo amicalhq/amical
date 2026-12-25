@@ -47,6 +47,11 @@ export function NotesWindowPanel(): ReactNode {
   const [editorReady, setEditorReady] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const noteState = useMeetingNoteState(currentNoteId);
+  // The widget has no notice for what this window shows.
+  api.meetingNotes.shownInNoteWindow.useSubscription(
+    { noteId: currentNoteId ?? "" },
+    { enabled: currentNoteId !== null },
+  );
   const tab = useRef<NoteTab>("notes");
   const { chatId, panel, draft } = useAsk();
 

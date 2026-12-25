@@ -1,17 +1,52 @@
-import React, { useState, useRef, useEffect, type RefObject } from "react";
-import { NotebookPen, Check, X, Pencil } from "lucide-react";
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { NotebookPen, Check, X } from "lucide-react";
 import { RippleWaveform } from "@/components/RippleWaveform";
 import type { RecordingStatus } from "@/hooks/useRecording";
-import { useFeatureFlag } from "@/hooks/useFeatureFlag";
+import {
+  useLiveTextProblem,
+  type RunningNoteRecording,
+} from "@/hooks/use-note-recording";
+import { useNoteWindowEnabled } from "@/hooks/use-note-window-enabled";
+import { recordingNoticeMessage } from "@/renderer/main/pages/notes/components/recording-notice-message";
 import { api } from "@/trpc/react";
-import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
+import { formatElapsed } from "@/utils/format-elapsed";
+import { PILL_HEIGHT_VAR } from "../../../components/ToasterWrapper";
 import { setPassThroughReason } from "../../../pass-through";
 import { useTranslation } from "react-i18next";
 import { KeycapSentence, KEYS_SENTINEL } from "@/components/keycap-sentence";
+import { dictationState, pillState, type PillState } from "./pill-state";
+import {
+  DraftPen,
+  IdleActions,
+  NoteAtRest,
+  NoteControls,
+  NoteFinishing,
+  NoteSign,
+  PILL_ZONES,
+  TimeLeft,
+  WritingDots,
+  type PillZone,
+} from "./PillParts";
 
 const DEBOUNCE_DELAY = 100; // milliseconds
 // The pill sits where the cursor often passes, so wait before the hint shows.
 const HINT_DELAY = 500; // milliseconds
+// The first label of the actions waits a moment; the next ones come at once.
+const LABEL_DELAY = 150; // milliseconds
+
+const HEIGHTS: Partial<Record<PillState, number>> = { idle: 8, recording: 16 };
+// The label is above its part, at the sides of the actions.
+const ACTION_LABEL_PLACES: Partial<Record<PillZone, string>> = {
+  record: "ml-[-49px]",
+  newNote: "ml-[49px]",
+};
 
 type ControlButtonProps = {
   label: string;
@@ -48,29 +83,6 @@ const DismissButton: React.FC<ControlButtonProps> = ({ label, onClick }) => (
   </button>
 );
 
-// Indigo pencil marking a draft (instruct) session in the FAB (dictating + processing).
-// mr-2 adds gap between the glyph and the waveform/dots that follow it.
-const DraftPen: React.FC = () => (
-  <Pencil
-    className="w-[13px] h-[13px] text-brand shrink-0 mr-2"
-    strokeWidth={2}
-  />
-);
-
-// Separate component for the processing indicator. Draft (instruct) sessions add
-// an indigo pen glyph so "drafting…" reads differently from normal dictation;
-// the dots stay blue in both cases.
-const ProcessingIndicator: React.FC<{ isDraft?: boolean }> = ({ isDraft }) => (
-  <div className="flex gap-1.5 items-center justify-center flex-1 h-6">
-    {isDraft && <DraftPen />}
-    <div className="flex gap-[4px] items-center">
-      <div className="w-[4px] h-[4px] bg-blue-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
-      <div className="w-[4px] h-[4px] bg-blue-500 rounded-full animate-bounce [animation-delay:-0.15s]" />
-      <div className="w-[4px] h-[4px] bg-blue-500 rounded-full animate-bounce" />
-    </div>
-  </div>
-);
-
 interface FloatingButtonProps {
   recordingStatus: RecordingStatus;
   audioLevelRef: RefObject<number>;
@@ -79,6 +91,12 @@ interface FloatingButtonProps {
   dismissRecording: () => Promise<void>;
   // False while a toast or feed card is on screen; the hint stays hidden.
   hintAllowed: boolean;
+  /** The note recording that runs, or that is being saved. */
+  note: RunningNoteRecording | null;
+  /** Records into a new note. Null where recording is not available. */
+  recordNote: { starting: boolean; start: () => void } | null;
+  /** The review of a draft is open: it shows the dictation itself. */
+  reviewOpen: boolean;
 }
 
 export const FloatingButton: React.FC<FloatingButtonProps> = ({
@@ -88,9 +106,14 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   stopRecording,
   dismissRecording,
   hintAllowed,
+  note,
+  recordNote,
+  reviewOpen,
 }) => {
   const { t } = useTranslation();
   const [isHovered, setIsHovered] = useState(false);
+  const isHoveredRef = useRef(isHovered);
+  isHoveredRef.current = isHovered;
   const leaveTimeoutRef = useRef<NodeJS.Timeout | null>(null); // Ref for debounce timeout
   const clickTimeRef = useRef<number | null>(null); // Track when user clicked
   const [isHintVisible, setIsHintVisible] = useState(false);
@@ -102,7 +125,14 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
 
   const openNotesWindow = api.widget.openNotesWindow.useMutation();
   const showContextMenu = api.widget.showContextMenu.useMutation();
-  const noteWindowFeatureFlag = useFeatureFlag(NOTE_WINDOW_FEATURE_FLAG);
+  const pauseNote = api.noteRecording.pause.useMutation();
+  const resumeNote = api.noteRecording.resume.useMutation();
+  const stopNote = api.noteRecording.stop.useMutation();
+  const isNoteWindowEnabled = useNoteWindowEnabled();
+  // After a click that changes the pill, the actions show again only when the
+  // pointer comes back: a second click must not hit what is there then.
+  const [isHoverSpent, setIsHoverSpent] = useState(false);
+  const [zone, setZone] = useState<PillZone | null>(null);
 
   // Release the hover pass-through reason if the FAB unmounts mid-hover (e.g.
   // a draft review takes over the widget), so it can't pin the window
@@ -130,18 +160,16 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     }
   }, [recordingStatus.state]);
 
-  // STARTING is a brief handshake before renderer capture begins; keep the
-  // widget expanded and waveform-shaped like the pre-FSM flow.
-  const isRecording =
-    recordingStatus.state === "recording" ||
-    recordingStatus.state === "starting";
-  // Dismissals show no processing indicator: nothing is being transcribed
-  // (stopKind, D7) — the widget collapses as if the session never was.
-  const isStopping =
-    recordingStatus.state === "stopping" &&
-    recordingStatus.stopKind !== "dismiss";
+  const dictation = reviewOpen ? "idle" : dictationState(recordingStatus);
+  const isRecording = dictation === "talking";
   const isHandsFreeMode = recordingStatus.mode === "hands-free";
-  const isNoteWindowEnabled = noteWindowFeatureFlag.enabled;
+  const state = pillState({
+    dictation,
+    notePhase: note?.phase ?? null,
+    noteStarts: recordNote?.starting ?? false,
+    hovered: isHovered && !(isHoverSpent && recordNote !== null),
+    canRecord: recordNote !== null,
+  });
   // Draft (instruct) session: show a distinct indicator while dictating + processing.
   const isDraft = recordingStatus.isDraft;
 
@@ -184,6 +212,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   const handleStopClick = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation(); // Prevent triggering the main button click
+    setIsHoverSpent(true);
     console.log("FAB: Stopping hands-free recording");
     await stopRecording();
   };
@@ -192,18 +221,21 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   const handleDismissClick = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    setIsHoverSpent(true);
     console.log("FAB: Dismissing recording");
     await dismissRecording();
   };
 
-  const handleOpenNotesClick = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  /** Opens a note in the note window; without an id, a new one. */
+  const openNote = async (noteId?: string) => {
     if (!isNoteWindowEnabled) {
       return;
     }
     try {
-      await openNotesWindow.mutateAsync();
+      await openNotesWindow.mutateAsync(noteId ? { noteId } : undefined);
+      // The main process gives all clicks to the apps below when the window
+      // opens. The pointer is still on the pill.
+      if (isHoveredRef.current) setPassThroughReason("hover", true);
     } catch (error) {
       console.error("Failed to open notes window widget", error);
     }
@@ -223,7 +255,15 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     }
     // A native menu can swallow mouseleave, so drop hover; a mouse move over
     // the pill restores it.
+    endHover();
+  };
+
+  const endHover = () => {
     setIsHovered(false);
+    setIsHoverSpent(false);
+    setZone(null);
+    // Drop only the hover reason; the controller keeps the widget clickable
+    // if a toast or draft review still needs it.
     setPassThroughReason("hover", false);
   };
 
@@ -233,12 +273,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     if (leaveTimeoutRef.current) {
       clearTimeout(leaveTimeoutRef.current);
     }
-    leaveTimeoutRef.current = setTimeout(() => {
-      setIsHovered(false);
-      // Drop only the hover reason; the controller keeps the widget clickable
-      // if a toast or draft review still needs it.
-      setPassThroughReason("hover", false);
-    }, DEBOUNCE_DELAY);
+    leaveTimeoutRef.current = setTimeout(endHover, DEBOUNCE_DELAY);
   };
 
   // Mouse enter handler - clears any pending leave timeout
@@ -256,10 +291,13 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
       !hintTimeoutRef.current
     ) {
       void shortcutsQuery.refetch();
-      hintTimeoutRef.current = setTimeout(() => {
-        hintTimeoutRef.current = null;
-        setIsHintVisible(true);
-      }, HINT_DELAY);
+      hintTimeoutRef.current = setTimeout(
+        () => {
+          hintTimeoutRef.current = null;
+          setIsHintVisible(true);
+        },
+        recordNote ? LABEL_DELAY : HINT_DELAY,
+      );
     }
   };
 
@@ -269,37 +307,64 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     }
   };
 
-  const isWidgetActive = isRecording || isStopping || isHovered;
-  const showHint =
-    isHintVisible &&
-    hintAllowed &&
-    recordingStatus.state === "idle" &&
-    pushToTalkKeys.length > 0;
-  const showNotesAction =
-    isNoteWindowEnabled && isHovered && !isRecording && !isStopping;
-  const sizeClass = !isWidgetActive
-    ? "h-[8px] w-[48px]"
-    : showNotesAction
-      ? "h-[24px] w-[124px]"
-      : isHandsFreeMode && isRecording
-        ? "h-[24px] w-[100px]"
-        : isDraft
-          ? "h-[24px] w-[116px]"
-          : "h-[24px] w-[96px]";
+  const liveTextProblem = useLiveTextProblem(note);
+  const { data: noteTitle } = api.noteRecording.noteTitle.useQuery(
+    { noteId: note?.noteId ?? "" },
+    { enabled: state === "controls" },
+  );
 
-  // Function to render widget content based on state
-  const renderWidgetContent = () => {
-    if (!isWidgetActive) return null;
+  const dictateHint = pushToTalkKeys.length > 0 && (
+    <KeycapSentence
+      className="whitespace-nowrap"
+      sentence={t("widget.hint.dictate", { keys: KEYS_SENTINEL })}
+      codes={pushToTalkKeys}
+      kbdClassName="rounded-[4px] border border-white/20 bg-white/15 px-1 py-px font-mono text-[10.5px] font-semibold"
+    />
+  );
 
-    // Show processing indicator when stopping.
-    if (isStopping) {
-      return <ProcessingIndicator isDraft={isDraft} />;
+  // The text above the pill.
+  const renderLabel = (): ReactNode => {
+    if (state === "hover") return isHintVisible && dictateHint;
+    if (state === "actions") {
+      if (!isHintVisible || !zone || recordNote?.starting) return null;
+      return zone === "dictate" ? dictateHint : t(PILL_ZONES[zone]);
     }
+    if (state !== "controls" || !note) return null;
+    if (zone === "dictate") return dictateHint;
+    // The same button is both, also under a pointer that stays.
+    if (zone === "pause" || zone === "resume")
+      return t(PILL_ZONES[note.phase === "paused" ? "resume" : "pause"]);
+    if (zone) return t(PILL_ZONES[zone]);
+    if (note.problem)
+      return t(
+        recordingNoticeMessage({ kind: note.problem, supported: true }).title,
+      );
+    if (note.phase === "restarting") return t("noteRecording.restarting");
+    if (note.timeLeftMs !== null)
+      return (
+        <span className="tabular-nums text-amber-400">
+          {t("settings.notes.meeting.notice.stopsIn", {
+            time: formatElapsed(note.timeLeftMs),
+          })}
+        </span>
+      );
+    if (liveTextProblem) return t(`noteRecording.${liveTextProblem}`);
+    if (noteTitle === undefined) return null;
+    return (
+      <span className="block max-w-[240px] truncate">
+        {noteTitle || t("settings.notes.untitledTitle")}
+      </span>
+    );
+  };
+  const label = hintAllowed && renderLabel();
 
+  const openRecordedNote = () => void openNote(note?.noteId);
+
+  const renderDictation = () => {
     // Show dismiss (✗) | waveform | stop (✓) when hands-free and recording
     if (isHandsFreeMode && isRecording) {
       return (
-        <>
+        <div className="flex h-full w-[100px] justify-between gap-[2px]">
           <div className="h-full items-center flex ml-[5px]">
             <DismissButton
               label={t("widget.controls.cancel")}
@@ -315,66 +380,171 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
               onClick={handleStopClick}
             />
           </div>
-        </>
+        </div>
       );
     }
-
-    // Show waveform visualization for all other states
     return (
-      <>
-        <button
-          className="justify-center items-center flex flex-1 gap-1 h-full"
-          role="button"
-          onClick={handleButtonClick}
-        >
-          {isDraft && <DraftPen />}
-          <RippleWaveform levelRef={audioLevelRef} isRecording={isRecording} />
-        </button>
-
-        {showNotesAction && (
-          <button
-            className="h-full px-2 flex items-center justify-center text-white/80 hover:text-white transition-colors"
-            onClick={handleOpenNotesClick}
-            aria-label={t("settings.notes.note.actions.openInNotesWindow")}
-            title={t("settings.notes.note.actions.openInNotesWindow")}
-          >
-            <NotebookPen className="w-[14px] h-[14px]" />
-          </button>
+      <div
+        className={`flex h-full items-center justify-center ${isDraft ? "w-[116px]" : "w-[96px]"}`}
+      >
+        {isDraft && <DraftPen />}
+        {isRecording ? (
+          <RippleWaveform levelRef={audioLevelRef} isRecording />
+        ) : (
+          <WritingDots />
         )}
-      </>
+      </div>
     );
   };
+
+  // Function to render widget content based on state
+  const renderWidgetContent = (): ReactNode => {
+    switch (state) {
+      case "idle":
+        return (
+          <button
+            type="button"
+            className="h-full w-12"
+            aria-label={t("settings.nav.dictation.title")}
+            onClick={handleButtonClick}
+          />
+        );
+      case "hover":
+        return (
+          <div
+            className={`flex h-full ${isNoteWindowEnabled ? "w-[124px]" : "w-[96px]"}`}
+          >
+            <button
+              className="justify-center items-center flex flex-1 gap-1 h-full"
+              onClick={handleButtonClick}
+            >
+              <RippleWaveform levelRef={audioLevelRef} isRecording={false} />
+            </button>
+            {isNoteWindowEnabled && (
+              <button
+                className="h-full px-2 flex items-center justify-center text-white/80 hover:text-white transition-colors"
+                onClick={() => void openNote()}
+                aria-label={t("settings.notes.note.actions.openInNotesWindow")}
+                title={t("settings.notes.note.actions.openInNotesWindow")}
+              >
+                <NotebookPen className="w-[14px] h-[14px]" />
+              </button>
+            )}
+          </div>
+        );
+      case "actions":
+        return (
+          <IdleActions
+            starting={recordNote?.starting ?? false}
+            onRecord={() => {
+              setIsHoverSpent(true);
+              recordNote?.start();
+            }}
+            onDictate={handleButtonClick}
+            onNewNote={() => void openNote()}
+          />
+        );
+      case "talking":
+      case "writing":
+        return (
+          <>
+            {note && (
+              // The recording goes on beside the dictation.
+              <span className="flex items-center gap-[5px] pl-[10px]">
+                <span className="flex w-[10px] justify-center">
+                  <NoteSign phase={note.phase} />
+                </span>
+                <TimeLeft note={note} />
+              </span>
+            )}
+            {renderDictation()}
+          </>
+        );
+      case "finishing":
+        return <NoteFinishing onOpenNote={openRecordedNote} />;
+      case "recording":
+      case "controls":
+        if (!note) return null;
+        return state === "recording" ? (
+          <NoteAtRest
+            note={note}
+            writing={dictation === "writing"}
+            isDraft={isDraft}
+            onOpenNote={openRecordedNote}
+          />
+        ) : (
+          <NoteControls
+            note={note}
+            writing={dictation === "writing"}
+            canDictate={recordingStatus.state === "idle" && !reviewOpen}
+            onStop={() => {
+              setIsHoverSpent(true);
+              stopNote.mutate();
+            }}
+            onPause={() => pauseNote.mutate()}
+            onResume={() => resumeNote.mutate()}
+            onDictate={handleButtonClick}
+            onOpenNote={openRecordedNote}
+          />
+        );
+    }
+  };
+
+  // The pill gets the width of its content, so that each change moves.
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(48);
+  useLayoutEffect(() => {
+    if (contentRef.current) setWidth(contentRef.current.offsetWidth);
+  });
+  const height = HEIGHTS[state] ?? 24;
+  // The notices of a meeting stay while the pill is used.
+  const canHaveNotices = recordNote !== null;
+  useLayoutEffect(() => {
+    if (!canHaveNotices) return;
+    const { style } = document.documentElement;
+    style.setProperty(PILL_HEIGHT_VAR, `${height}px`);
+    return () => {
+      style.removeProperty(PILL_HEIGHT_VAR);
+    };
+  }, [height, canHaveNotices]);
 
   return (
     <div
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onMouseMove={handleMouseMove}
+      onMouseOver={(event) => {
+        const part = (event.target as Element).closest<HTMLElement>(
+          "[data-zone]",
+        );
+        setZone((part?.dataset.zone as PillZone | undefined) ?? null);
+      }}
       onContextMenu={handleContextMenu}
       className={`
         transition-all duration-200 ease-in-out
-        ${sizeClass}
         bg-black/70 rounded-[24px] backdrop-blur-md ring-[1px] ring-black/60 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)]
         before:content-[''] before:absolute before:inset-[1px] before:rounded-[23px] before:outline before:outline-white/15 before:pointer-events-none
-        relative mb-2 cursor-pointer select-none
+        relative mb-2 shrink-0 cursor-pointer select-none
       `}
-      style={{ pointerEvents: "auto" }}
+      style={{ pointerEvents: "auto", width, height }}
     >
-      {showHint && (
-        <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-lg bg-black/85 px-2.5 py-1.5 ring-1 ring-white/15 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)]">
-          <KeycapSentence
-            className="whitespace-nowrap text-[12px] font-medium text-white"
-            sentence={t("widget.hint.dictate", { keys: KEYS_SENTINEL })}
-            codes={pushToTalkKeys}
-            kbdClassName="rounded-[4px] border border-white/20 bg-white/15 px-1 py-px font-mono text-[10.5px] font-semibold"
-          />
+      {label && (
+        <div
+          className={`pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1.5 text-[12px] font-medium text-white ring-1 ring-white/15 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] ${(state === "actions" && zone && ACTION_LABEL_PLACES[zone]) || ""}`}
+        >
+          {label}
         </div>
       )}
-      {isWidgetActive && (
-        <div className="flex gap-[2px] h-full w-full justify-between">
+      {/* The parts have their place at once and only the visible area grows,
+          so what is under the pointer does not change during the move. */}
+      <div className="absolute inset-0 flex justify-center overflow-hidden rounded-[24px]">
+        <div
+          ref={contentRef}
+          className="flex h-full w-max shrink-0 items-center"
+        >
           {renderWidgetContent()}
         </div>
-      )}
+      </div>
     </div>
   );
 };

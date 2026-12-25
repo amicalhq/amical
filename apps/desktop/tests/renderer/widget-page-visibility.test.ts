@@ -35,6 +35,23 @@ vi.mock("@/renderer/widget/hooks/useWidgetNotifications", () => ({
   useWidgetNotifications: mocks.useWidgetNotifications,
 }));
 
+vi.mock("@/renderer/widget/hooks/useMeetingNotices", () => ({
+  useMeetingNotices: () => ({ hasVisibleNotice: false }),
+}));
+
+vi.mock("@/hooks/use-note-recording", () => ({
+  useCanRecordNotes: () => false,
+  useNoteRecording: () => null,
+}));
+
+vi.mock("@/trpc/react", () => ({
+  api: {
+    noteRecording: {
+      start: { useMutation: () => ({ isPending: false, isError: false }) },
+    },
+  },
+}));
+
 vi.mock("@/renderer/widget/hooks/useWidgetVisibility", () => ({
   useWidgetVisibility: mocks.useWidgetVisibility,
 }));
@@ -86,6 +103,7 @@ describe("WidgetPage visibility composition", () => {
     });
     expect(mocks.useWidgetVisibility).toHaveBeenCalledWith({
       recordingState: "idle",
+      isNoteRecording: false,
       hasPendingDraft: true,
       hasVisibleNotification: true,
       notificationSequence: 9,

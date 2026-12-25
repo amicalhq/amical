@@ -40,6 +40,7 @@ import { useWidgetVisibility } from "@/renderer/widget/hooks/useWidgetVisibility
 
 type HookProps = {
   recordingState: RecordingState;
+  isNoteRecording: boolean;
   hasPendingDraft: boolean;
   hasVisibleNotification: boolean;
   notificationSequence: number;
@@ -47,6 +48,7 @@ type HookProps = {
 
 const idleProps: HookProps = {
   recordingState: "idle",
+  isNoteRecording: false,
   hasPendingDraft: false,
   hasVisibleNotification: false,
   notificationSequence: 0,
@@ -97,6 +99,9 @@ describe("useWidgetVisibility", () => {
     act(() => mocks.subscription?.onData(false));
 
     rerender({ ...idleProps, recordingState: "recording" });
+    expect(mocks.setVisible).toHaveBeenLastCalledWith({ visible: true });
+
+    rerender({ ...idleProps, isNoteRecording: true });
     expect(mocks.setVisible).toHaveBeenLastCalledWith({ visible: true });
 
     rerender({ ...idleProps, hasPendingDraft: true });

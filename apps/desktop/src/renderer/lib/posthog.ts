@@ -2,12 +2,7 @@ import { useEffect, useState } from "react";
 import posthog from "posthog-js";
 import { api, trpcClient } from "@/trpc/react";
 
-export type RendererSurface =
-  | "main"
-  | "widget"
-  | "notes"
-  | "noteRecording"
-  | "onboarding";
+export type RendererSurface = "main" | "widget" | "notes" | "onboarding";
 
 interface RendererTelemetryConfig {
   apiKey: string;

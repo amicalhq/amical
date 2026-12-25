@@ -440,13 +440,14 @@
     "paused": "已暫停",
     "restarting": "正在重新啟動音訊…",
     "finishing": "正在完成…",
-    "listening": "聆聽中…",
+    "timeLeft": "剩餘 {{time}}",
     "noLiveText": "即時文字已暫停，錄音仍在繼續。",
     "noteCannotSync": "此筆記無法同步，因此即時文字已關閉。錄音仍在繼續。",
     "pause": "暫停",
     "resume": "繼續",
     "stop": "停止",
-    "openNote": "開啟筆記"
+    "openNote": "開啟筆記",
+    "summaryReady": "摘要已完成"
   },
   "settings": {
     "nav": {

@@ -10,7 +10,6 @@ import { logger } from "../logger";
 import type { SettingsService } from "../../services/settings-service";
 import { openExternalLinksInBrowser } from "./windows/external-links";
 import { NotesWindowController } from "./windows/notes-window-controller";
-import { NoteRecordingWindowController } from "./windows/note-recording-window-controller";
 import { EventEmitter } from "events";
 import { Effect, Layer } from "effect";
 import { WindowManagerTag, SettingsServiceTag } from "../runtime/tags";
@@ -23,7 +22,6 @@ declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string;
 declare const MAIN_WINDOW_VITE_NAME: string;
 declare const WIDGET_WINDOW_VITE_NAME: string;
 declare const NOTES_WIDGET_WINDOW_VITE_NAME: string;
-declare const NOTE_RECORDING_WINDOW_VITE_NAME: string;
 declare const ONBOARDING_WINDOW_VITE_NAME: string;
 
 interface WindowManagerEvents {
@@ -42,7 +40,6 @@ export class WindowManager extends EventEmitter {
   private mainWindow: BrowserWindow | null = null;
   private widgetWindow: BrowserWindow | null = null;
   private notesWindowController: NotesWindowController;
-  private noteRecordingWindowController: NoteRecordingWindowController;
   private onboardingWindow: BrowserWindow | null = null;
   private widgetDisplayId: number | null = null;
   private cursorPollingInterval: NodeJS.Timeout | null = null;
@@ -170,16 +167,6 @@ export class WindowManager extends EventEmitter {
       notesWidgetFilePath: path.join(
         __dirname,
         `../renderer/${NOTES_WIDGET_WINDOW_VITE_NAME}/notes-widget.html`,
-      ),
-      mainWindowViteDevServerUrl: MAIN_WINDOW_VITE_DEV_SERVER_URL || undefined,
-    });
-    this.noteRecordingWindowController = new NoteRecordingWindowController({
-      onWindowCreated: (window) => this.emit("window-created", window),
-      onWindowClosing: (window) => this.emit("window-closing", window),
-      preloadPath: path.join(__dirname, "preload.js"),
-      filePath: path.join(
-        __dirname,
-        `../renderer/${NOTE_RECORDING_WINDOW_VITE_NAME}/note-recording.html`,
       ),
       mainWindowViteDevServerUrl: MAIN_WINDOW_VITE_DEV_SERVER_URL || undefined,
     });
@@ -791,15 +778,6 @@ export class WindowManager extends EventEmitter {
     this.notesWindowController.open(noteId);
   }
 
-  showNoteRecordingWindow(): void {
-    this.noteRecordingWindowController.show();
-  }
-
-  /** After capture has ended; see NoteRecordingWindowController.closeWhen. */
-  closeNoteRecordingWindowWhen(isDone: () => boolean): void {
-    this.noteRecordingWindowController.closeWhen(isDone);
-  }
-
   async navigateMainWindow(route: string): Promise<void> {
     const existingWindow = this.getMainWindow();
     const windowExisted =
@@ -855,10 +833,6 @@ export class WindowManager extends EventEmitter {
     void this.navigateMainWindow(route);
   }
 
-  getNoteRecordingWindow(): BrowserWindow | null {
-    return this.noteRecordingWindowController.getWindow();
-  }
-
   getOnboardingWindow(): BrowserWindow | null {
     return this.onboardingWindow;
   }
@@ -874,7 +848,6 @@ export class WindowManager extends EventEmitter {
       this.mainWindow,
       this.widgetWindow,
       this.notesWindowController.getWindow(),
-      this.noteRecordingWindowController.getWindow(),
       this.onboardingWindow,
     ];
   }
@@ -897,7 +870,6 @@ export class WindowManager extends EventEmitter {
   cleanup(): void {
     this.notesWindowController.cleanup();
     this.stopWidgetHideCheck();
-    this.noteRecordingWindowController.close();
 
     // Stop cursor polling
     if (this.cursorPollingInterval) {

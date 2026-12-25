@@ -450,13 +450,14 @@
     "paused": "En pausa",
     "restarting": "Reiniciando el audio…",
     "finishing": "Finalizando…",
-    "listening": "Escuchando…",
+    "timeLeft": "Quedan {{time}}",
     "noLiveText": "El texto en vivo está en pausa. La grabación continúa.",
     "noteCannotSync": "Esta nota no se puede sincronizar, así que el texto en vivo está desactivado. La grabación continúa.",
     "pause": "Pausar",
     "resume": "Reanudar",
     "stop": "Detener",
-    "openNote": "Abrir nota"
+    "openNote": "Abrir nota",
+    "summaryReady": "Resumen listo"
   },
   "settings": {
     "nav": {

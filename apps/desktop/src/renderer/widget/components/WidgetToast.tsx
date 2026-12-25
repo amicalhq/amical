@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, type ReactNode } from "react";
 import { XIcon } from "lucide-react";
 import type {
   LocalizedText,
@@ -21,13 +21,15 @@ interface WidgetToastProps {
   description?: LocalizedText;
   subDescription?: LocalizedText;
   tone?: WidgetNotificationTone;
+  /** Before the title. */
+  icon?: ReactNode;
   traceId?: string;
   primaryAction?: WidgetNotificationAction;
   secondaryAction?: WidgetNotificationAction;
   onActionClick: (action: WidgetNotificationAction) => void;
   /** Writes text to the clipboard (from the main process: the widget window
    * never has focus, so navigator.clipboard fails here). */
-  onCopy: (text: string) => void;
+  onCopy?: (text: string) => void;
   onDismiss: () => void;
 }
 
@@ -36,6 +38,7 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
   description,
   subDescription,
   tone = "error",
+  icon,
   traceId,
   primaryAction,
   secondaryAction,
@@ -81,8 +84,9 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
       </button>
       <CardHeader className="gap-1 px-4 py-0 text-center">
         <CardTitle
-          className={`text-sm ${tone === "error" ? "text-destructive" : ""}`}
+          className={`text-sm ${tone === "error" ? "text-destructive" : ""} ${icon ? "flex items-start justify-center gap-2 px-5 text-left" : ""}`}
         >
+          {icon}
           {resolveText(title)}
         </CardTitle>
         {description && (
@@ -97,51 +101,53 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
         )}
       </CardHeader>
 
-      <CardFooter className="flex-col items-center gap-2 px-4 py-0">
-        <div className="flex gap-2">
-          {secondaryAction && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onActionClick(secondaryAction)}
+      {(primaryAction || secondaryAction || traceId) && (
+        <CardFooter className="flex-col items-center gap-2 px-4 py-0">
+          <div className="flex gap-2">
+            {secondaryAction && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onActionClick(secondaryAction)}
+              >
+                {secondaryAction.icon === "discord" && (
+                  <img
+                    src="assets/discord-icon.svg"
+                    alt={t("widget.notifications.discordAlt")}
+                    className="size-3.5"
+                  />
+                )}
+                {resolveText(secondaryAction.label)}
+              </Button>
+            )}
+            {primaryAction && (
+              <Button
+                variant="default"
+                size="sm"
+                className="flex-1"
+                onClick={() => onActionClick(primaryAction)}
+              >
+                {primaryAction.icon === "discord" && (
+                  <img
+                    src="assets/discord-icon.svg"
+                    alt={t("widget.notifications.discordAlt")}
+                    className="size-3.5"
+                  />
+                )}
+                {resolveText(primaryAction.label)}
+              </Button>
+            )}
+          </div>
+          {traceId && (
+            <button
+              onClick={() => onCopy?.(traceId)}
+              className="text-muted-foreground hover:text-foreground text-xs"
             >
-              {secondaryAction.icon === "discord" && (
-                <img
-                  src="assets/discord-icon.svg"
-                  alt={t("widget.notifications.discordAlt")}
-                  className="size-3.5"
-                />
-              )}
-              {resolveText(secondaryAction.label)}
-            </Button>
+              {t("widget.notifications.copyErrorId")}
+            </button>
           )}
-          {primaryAction && (
-            <Button
-              variant="default"
-              size="sm"
-              className="flex-1"
-              onClick={() => onActionClick(primaryAction)}
-            >
-              {primaryAction.icon === "discord" && (
-                <img
-                  src="assets/discord-icon.svg"
-                  alt={t("widget.notifications.discordAlt")}
-                  className="size-3.5"
-                />
-              )}
-              {resolveText(primaryAction.label)}
-            </Button>
-          )}
-        </div>
-        {traceId && (
-          <button
-            onClick={() => onCopy(traceId)}
-            className="text-muted-foreground hover:text-foreground text-xs"
-          >
-            {t("widget.notifications.copyErrorId")}
-          </button>
-        )}
-      </CardFooter>
+        </CardFooter>
+      )}
     </Card>
   );
 };

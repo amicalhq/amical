@@ -9,7 +9,8 @@
  * Nullability is honest at the tag level where reality is nullable:
  * - NativeBridgeTag is `NativeBridge | null` — the bridge only exists on
  *   macOS/Windows (service-manager platform gate).
- * - NoteRecordingServiceTag is `NoteRecordingService | null` — macOS only.
+ * - NoteRecordingServiceTag is `NoteRecordingService | null` — macOS only;
+ *   MeetingNoticeServiceTag goes with it.
  * VADService and TranscriptionService stay non-null: their initialize()
  * catches its risky part (the onnxruntime load, the speech model preload)
  * and the service degrades internally.
@@ -32,6 +33,7 @@ import type { NoteRecordingService } from "../../services/note-recording/service
 import type { NoteTranscriptStore } from "../../services/meeting-notes/transcript-store";
 import type { NoteTranscriptionService } from "../../services/meeting-notes/transcription-service";
 import type { NoteGenerationService } from "../../services/meeting-notes/generation-service";
+import type { MeetingNoticeService } from "../../services/meeting-notes/notice-service";
 import type { AskService } from "../../services/ask/ask-service";
 import type { AuthService } from "../../services/auth-service";
 import type { PostHogClient } from "../../services/posthog-client";
@@ -106,6 +108,11 @@ export class NoteGenerationServiceTag extends Context.Service<
   NoteGenerationServiceTag,
   NoteGenerationService
 >()("AmicalApp/NoteGenerationService") {}
+
+export class MeetingNoticeServiceTag extends Context.Service<
+  MeetingNoticeServiceTag,
+  MeetingNoticeService | null
+>()("AmicalApp/MeetingNoticeService") {}
 
 export class AskServiceTag extends Context.Service<AskServiceTag, AskService>()(
   "AmicalApp/AskService",
@@ -238,6 +245,7 @@ export type AppServices =
   | NoteTranscriptStoreTag
   | NoteTranscriptionServiceTag
   | NoteGenerationServiceTag
+  | MeetingNoticeServiceTag
   | AskServiceTag
   | PostHogClientTag
   | TelemetryServiceTag

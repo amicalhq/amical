@@ -92,6 +92,7 @@ import { NoteRecordingService } from "../../services/note-recording/service";
 import { NoteTranscriptStore } from "../../services/meeting-notes/transcript-store";
 import { NoteTranscriptionService } from "../../services/meeting-notes/transcription-service";
 import { NoteGenerationService } from "../../services/meeting-notes/generation-service";
+import { MeetingNoticeService } from "../../services/meeting-notes/notice-service";
 import { AskService } from "../../services/ask/ask-service";
 import { AuthService } from "../../services/auth-service";
 import { PostHogClient } from "../../services/posthog-client";
@@ -123,6 +124,7 @@ import {
   NoteTranscriptStoreTag,
   NoteTranscriptionServiceTag,
   NoteGenerationServiceTag,
+  MeetingNoticeServiceTag,
   AskServiceTag,
   AuthServiceTag,
   PostHogClientTag,
@@ -197,6 +199,7 @@ export const ServicesBundleLive: Layer.Layer<
   | NoteTranscriptStoreTag
   | NoteTranscriptionServiceTag
   | NoteGenerationServiceTag
+  | MeetingNoticeServiceTag
   | AskServiceTag
   | PostHogClientTag
   | TelemetryServiceTag
@@ -234,6 +237,7 @@ export const ServicesBundleLive: Layer.Layer<
       noteTranscriptStore: yield* NoteTranscriptStoreTag,
       noteTranscriptionService: yield* NoteTranscriptionServiceTag,
       noteGenerationService: yield* NoteGenerationServiceTag,
+      meetingNoticeService: yield* MeetingNoticeServiceTag,
       askService: yield* AskServiceTag,
       vadService: yield* VadServiceTag,
       nativeBridge: yield* NativeBridgeTag,
@@ -306,6 +310,7 @@ export const AppLive: Layer.Layer<
   EarlyRefsTag | AppScopeTag
 > = TrpcHandlerLive.pipe(
   Layer.provideMerge(ServicesBundleLive),
+  Layer.provideMerge(MeetingNoticeService.Live),
   Layer.provideMerge(
     Layer.mergeAll(
       NoteTranscriptionService.Live,

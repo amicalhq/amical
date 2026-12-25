@@ -4,13 +4,7 @@ import type { TelemetryService } from "../../services/telemetry-service";
 import { logger } from "../logger";
 import { saveInputTrace } from "./input-trace";
 
-type WindowSurface =
-  | "main"
-  | "widget"
-  | "notes"
-  | "noteRecording"
-  | "onboarding"
-  | "unknown";
+type WindowSurface = "main" | "widget" | "notes" | "onboarding" | "unknown";
 
 const RENDERER_PING_TIMEOUT_MS = 1_000;
 
@@ -34,7 +28,6 @@ function getWindowSurface(
   if (windowManager.getMainWindow() === window) return "main";
   if (windowManager.getWidgetWindow() === window) return "widget";
   if (windowManager.getNotesWindow() === window) return "notes";
-  if (windowManager.getNoteRecordingWindow() === window) return "noteRecording";
   if (windowManager.getOnboardingWindow() === window) return "onboarding";
   return "unknown";
 }
