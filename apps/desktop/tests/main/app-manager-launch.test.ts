@@ -10,7 +10,7 @@ vi.mock("../../src/main/migrations/data-migrations", () => ({
 }));
 vi.mock("../../src/services/auth-service", () => ({ runAuthEffect: vi.fn() }));
 vi.mock("../../src/main/utils/feature-flags", () => ({
-  isNoteWindowEnabled: vi.fn(),
+  isDesktopNotesEnabled: vi.fn(),
 }));
 vi.mock("../../src/main/menu", () => ({ setupApplicationMenu: vi.fn() }));
 vi.mock("../../src/main/managers/tray-manager", () => ({

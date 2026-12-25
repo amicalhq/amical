@@ -3,6 +3,7 @@ import { observable } from "@trpc/server/observable";
 import { app } from "electron";
 import { Effect } from "effect";
 import { z } from "zod";
+import { isDesktopNotesEnabled } from "@/main/utils/feature-flags";
 import { noteDisplayTitle } from "@/notes/title";
 import NotesService from "@/services/notes-service";
 import {
@@ -29,12 +30,15 @@ const notStarted = (failure: StartFailure): StartResult => ({
 export const noteRecordingRouter = createRouter({
   status: procedure.query(({ ctx }) => getDevService(ctx)?.status() ?? null),
 
-  // Now, then after each change of the flag.
+  // Now, then after each change of the flag. Not all computers can record.
   onAvailable: procedure.subscription(({ ctx }) =>
-    observable<boolean>((emit) => {
+    observable<{ noteWindow: boolean; recording: boolean }>((emit) => {
       const { noteRecordingService, remoteConfigService } = ctx.services;
       const onChange = () =>
-        emit.next(noteRecordingService?.isLocalEnabled() ?? false);
+        emit.next({
+          noteWindow: isDesktopNotesEnabled(remoteConfigService),
+          recording: noteRecordingService?.isLocalEnabled() ?? false,
+        });
       onChange();
       return remoteConfigService.onChange(onChange);
     }),

@@ -1,21 +1,10 @@
-import type { FeatureFlagService } from "@/services/feature-flag-service";
-import type { NoteRecordingService } from "@/services/note-recording/service";
-import {
-  isFeatureFlagEnabled,
-  NOTE_WINDOW_FEATURE_FLAG,
-} from "@/utils/feature-flags";
+import { app } from "electron";
+import type { RemoteConfigService } from "@/services/remote-config-service";
+import { DESKTOP_NOTES_FLAG } from "@/types/remote-config";
 
-/** Its flag, or recording: the widget opens a recording in the note window. */
-export async function isNoteWindowEnabled({
-  featureFlagService,
-  noteRecordingService,
-}: {
-  featureFlagService: FeatureFlagService;
-  noteRecordingService: Pick<NoteRecordingService, "isLocalEnabled"> | null;
-}): Promise<boolean> {
-  if (noteRecordingService?.isLocalEnabled()) return true;
-  const { value } = await featureFlagService.getFlagWithPayload(
-    NOTE_WINDOW_FEATURE_FLAG,
-  );
-  return isFeatureFlagEnabled(value);
-}
+/** Note recording, the note window and Ask. Unpackaged builds have them. */
+export const isDesktopNotesEnabled = (
+  remoteConfigService: Pick<RemoteConfigService, "getConfig">,
+): boolean =>
+  !app.isPackaged ||
+  remoteConfigService.getConfig().flags[DESKTOP_NOTES_FLAG] === true;

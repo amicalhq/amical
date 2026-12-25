@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { noteRecordingRouter } from "../../src/trpc/routers/note-recording";
 import type { NoteRecordingFailed } from "../../src/services/note-recording/service";
 import NotesService from "../../src/services/notes-service";
+import { DESKTOP_NOTES_FLAG } from "../../src/types/remote-config";
 
 const NOTE_ID = "nt_a00000000000000000000000";
 
@@ -31,7 +32,9 @@ const makeCaller = (localEnabled = true) => {
 };
 
 const configListeners = new Set<() => void>();
+const flags = { [DESKTOP_NOTES_FLAG]: false };
 const remoteConfigService = {
+  getConfig: () => ({ flags }),
   onChange: (listener: () => void) => {
     configListeners.add(listener);
     return () => configListeners.delete(listener);
@@ -41,20 +44,25 @@ const remoteConfigService = {
 const available = async (
   caller: ReturnType<typeof noteRecordingRouter.createCaller>,
 ) => {
-  const heard: boolean[] = [];
+  const heard: unknown[] = [];
   (await caller.onAvailable()).subscribe({
-    next: (value) => heard.push(value as boolean),
+    next: (value) => heard.push(value),
   });
   return heard;
 };
 
 describe("noteRecordingRouter", () => {
-  it("tells the windows when the flag of recording changes", async () => {
+  it("tells the windows when the flag changes", async () => {
+    Reflect.set(app, "isPackaged", true);
     const { service, caller } = makeCaller(false);
     const heard = await available(caller);
     service.isLocalEnabled.mockReturnValue(true);
+    flags[DESKTOP_NOTES_FLAG] = true;
     configListeners.forEach((listener) => listener());
-    expect(heard).toEqual([false, true]);
+    expect(heard).toEqual([
+      { noteWindow: false, recording: false },
+      { noteWindow: true, recording: true },
+    ]);
   });
 
   it("the controls and start work in a packaged build; the development panel does not", async () => {
@@ -100,7 +108,9 @@ describe("noteRecordingRouter", () => {
     const caller = noteRecordingRouter.createCaller({
       services: { noteRecordingService: null, remoteConfigService },
     } as never);
-    expect(await available(caller)).toEqual([false]);
+    expect(await available(caller)).toEqual([
+      { noteWindow: true, recording: false },
+    ]);
     expect(await caller.view()).toBeNull();
     await caller.pause();
     await caller.stop();

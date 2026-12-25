@@ -9,13 +9,10 @@ vi.mock("@/components/RippleWaveform", () => ({
   RippleWaveform: () => null,
 }));
 
-vi.mock("@/hooks/use-note-window-enabled", () => ({
-  useNoteWindowEnabled: () => false,
-}));
-
 vi.mock("@/trpc/react", () => ({
   api: {
     noteRecording: {
+      onAvailable: { useSubscription: () => undefined },
       pause: { useMutation: () => ({}) },
       resume: { useMutation: () => ({}) },
       stop: { useMutation: () => ({}) },

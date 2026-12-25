@@ -3,7 +3,7 @@ import { observable } from "@trpc/server/observable";
 import { createRouter, procedure } from "../trpc";
 import { z } from "zod";
 import { logger } from "@/main/logger";
-import { isNoteWindowEnabled } from "@/main/utils/feature-flags";
+import { isDesktopNotesEnabled } from "@/main/utils/feature-flags";
 import type { WidgetFeedItem } from "@/types/widget-feed";
 import { audioInputRegistry } from "@/services/audio-input-registry";
 import { showWidgetContextMenu } from "@/main/menus/widget-menu";
@@ -46,7 +46,7 @@ export const widgetRouter = createRouter({
     .mutation(async ({ ctx, input }) => {
       const windowManager = ctx.services.windowManager;
 
-      if (!(await isNoteWindowEnabled(ctx.services))) {
+      if (!isDesktopNotesEnabled(ctx.services.remoteConfigService)) {
         logger.main.info("Skipped opening notes window: feature disabled", {
           noteId: input?.noteId,
         });

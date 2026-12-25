@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { app, systemPreferences } from "electron";
+import { systemPreferences } from "electron";
 import { Data, Effect, Exit, Fiber, Layer, Scope } from "effect";
 import { createEntityId } from "@amical/types";
 import {
@@ -30,7 +30,7 @@ import {
   SettingsServiceTag,
   SettingsSyncServiceTag,
 } from "../../main/runtime/tags";
-import { DESKTOP_NOTE_RECORDING_FLAG } from "../../types/remote-config";
+import { isDesktopNotesEnabled } from "../../main/utils/feature-flags";
 import { getAmicalClientInfo, getUserAgent } from "../../utils/http-client";
 import { isMacOS } from "../../utils/platform";
 import {
@@ -239,10 +239,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       const syncService = yield* SettingsSyncServiceTag;
       const appScope = yield* AppScopeTag;
 
-      const isLocalEnabled = () =>
-        !app.isPackaged ||
-        remoteConfigService.getConfig().flags[DESKTOP_NOTE_RECORDING_FLAG] ===
-          true;
+      const isLocalEnabled = () => isDesktopNotesEnabled(remoteConfigService);
       const service = new NoteRecordingService({
         isLocalEnabled,
         isCloudEnabled: () => isLocalEnabled() && notesEndpoint() !== "",

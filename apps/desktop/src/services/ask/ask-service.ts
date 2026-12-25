@@ -4,7 +4,6 @@ import type {
   AskHistoryMessage,
   AskSource,
 } from "@amical/api-contracts/apps/v1";
-import { app } from "electron";
 import { Effect, Layer, Scope } from "effect";
 import {
   addAskQuestion,
@@ -29,6 +28,7 @@ import {
   SettingsServiceTag,
   TranscriptionServiceTag,
 } from "../../main/runtime/tags";
+import { isDesktopNotesEnabled } from "../../main/utils/feature-flags";
 import type {
   AskChat,
   AskChatEvent,
@@ -38,7 +38,6 @@ import type {
   AskStatus,
   StoredAskSource,
 } from "../../types/ask";
-import { DESKTOP_ASK_FLAG } from "../../types/remote-config";
 import type { NoteTranscriptStore } from "../meeting-notes/transcript-store";
 import { isWebAddress } from "../../utils/web-address";
 import { focusNotes, noteTools } from "./answer-notes";
@@ -106,9 +105,7 @@ export class AskService extends EventEmitter<AskServiceEvents> {
 
       stopUnfinishedAskAnswers();
       const service = new AskService({
-        isEnabled: () =>
-          !app.isPackaged ||
-          remoteConfigService.getConfig().flags[DESKTOP_ASK_FLAG] === true,
+        isEnabled: () => isDesktopNotesEnabled(remoteConfigService),
         model: () =>
           resolveAskModel({
             authService,

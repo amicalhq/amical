@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { useNoteWindowEnabled } from "@/hooks/use-note-window-enabled";
+import { useNoteWindowEnabled } from "@/hooks/use-note-recording";
 import { api } from "@/trpc/react";
 import { Loader2, PanelTopOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";

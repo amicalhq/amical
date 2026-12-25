@@ -4,8 +4,7 @@ import { logger } from "../main/logger";
 import {
   DESKTOP_REFERRALS_FLAG,
   DESKTOP_STAR_NUDGE_FLAG,
-  DESKTOP_ASK_FLAG,
-  DESKTOP_NOTE_RECORDING_FLAG,
+  DESKTOP_NOTES_FLAG,
   DESKTOP_WIDGET_FEED_FLAG,
   RemoteConfigSchema,
   RemoteConfigSurfaceSchema,
@@ -155,8 +154,7 @@ export type DesktopRemoteConfig = Omit<RemoteConfig, "flags"> & {
       | typeof DESKTOP_STAR_NUDGE_FLAG
       | typeof DESKTOP_REFERRALS_FLAG
       | typeof DESKTOP_WIDGET_FEED_FLAG
-      | typeof DESKTOP_NOTE_RECORDING_FLAG
-      | typeof DESKTOP_ASK_FLAG
+      | typeof DESKTOP_NOTES_FLAG
       | typeof DESKTOP_STEREO_MIC_DOWNMIX_FLAG
       | typeof DESKTOP_REFRESH_AUDIO_DEVICES_ON_START_FLAG,
       boolean
@@ -173,8 +171,7 @@ const resolveRemoteConfig = (config: RemoteConfig): DesktopRemoteConfig => ({
     [DESKTOP_STAR_NUDGE_FLAG]: true,
     [DESKTOP_REFERRALS_FLAG]: false,
     [DESKTOP_WIDGET_FEED_FLAG]: true,
-    [DESKTOP_NOTE_RECORDING_FLAG]: false,
-    [DESKTOP_ASK_FLAG]: false,
+    [DESKTOP_NOTES_FLAG]: false,
     [DESKTOP_STEREO_MIC_DOWNMIX_FLAG]: true,
     [DESKTOP_REFRESH_AUDIO_DEVICES_ON_START_FLAG]: false,
     ...(config.flags ?? {}),

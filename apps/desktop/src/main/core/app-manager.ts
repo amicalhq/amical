@@ -15,7 +15,7 @@ import { runAuthEffect, type AuthService } from "../../services/auth-service";
 import type { AutoUpdaterService } from "../services/auto-updater";
 import type { HelperEvent } from "@amical/types";
 import { runDataMigrations } from "../migrations/data-migrations";
-import { isNoteWindowEnabled } from "@/main/utils/feature-flags";
+import { isDesktopNotesEnabled } from "@/main/utils/feature-flags";
 import { getApplicationLocale } from "@/i18n/application-locale";
 import { installRendererFailureTelemetry } from "../telemetry/renderer-failure-telemetry";
 import { startInputTrace } from "../telemetry/input-trace";
@@ -291,7 +291,8 @@ export class AppManager {
 
   private async handleOpenNotesWindowShortcut(): Promise<void> {
     try {
-      if (!(await isNoteWindowEnabled(this.serviceManager.services()))) {
+      const { remoteConfigService } = this.serviceManager.services();
+      if (!isDesktopNotesEnabled(remoteConfigService)) {
         logger.main.debug("Ignored notes window shortcut: feature is disabled");
         return;
       }

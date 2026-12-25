@@ -11,9 +11,9 @@ import { RippleWaveform } from "@/components/RippleWaveform";
 import type { RecordingStatus } from "@/hooks/useRecording";
 import {
   useLiveTextProblem,
+  useNoteWindowEnabled,
   type RunningNoteRecording,
 } from "@/hooks/use-note-recording";
-import { useNoteWindowEnabled } from "@/hooks/use-note-window-enabled";
 import { recordingNoticeMessage } from "@/renderer/main/pages/notes/components/recording-notice-message";
 import { api } from "@/trpc/react";
 import { formatElapsed } from "@/utils/format-elapsed";

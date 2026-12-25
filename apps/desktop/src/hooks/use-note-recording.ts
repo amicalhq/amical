@@ -81,11 +81,19 @@ export function useLiveTextProblem(
   return recording.noteCannotSync ? "noteCannotSync" : "noLiveText";
 }
 
-/** False where the flag is off, and on computers that cannot record. */
-export function useCanRecordNotes(): boolean {
-  const [available, setAvailable] = useState(false);
+function useNotesAvailable() {
+  const [available, setAvailable] = useState({
+    noteWindow: false,
+    recording: false,
+  });
   api.noteRecording.onAvailable.useSubscription(undefined, {
     onData: setAvailable,
   });
   return available;
 }
+
+/** False where the flag is off, and on computers that cannot record. */
+export const useCanRecordNotes = () => useNotesAvailable().recording;
+
+/** False where the flag is off. */
+export const useNoteWindowEnabled = () => useNotesAvailable().noteWindow;
