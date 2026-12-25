@@ -22,7 +22,7 @@ import { getApplicationLocale } from "@/i18n/application-locale";
 import { installRendererFailureTelemetry } from "../telemetry/renderer-failure-telemetry";
 import { startInputTrace } from "../telemetry/input-trace";
 import { createWidgetReloader } from "./widget-reloader";
-import { getRelaunchArgs } from "../launch-options";
+import { relaunchApp } from "../launch-options";
 import { watchBluetoothMic } from "../../services/bluetooth-mic-notice";
 
 export class AppManager {
@@ -220,7 +220,7 @@ export class AppManager {
       if (shouldRelaunch) {
         // Production: relaunch app to reinitialize with new settings
         logger.main.info("Relaunching app after onboarding completion");
-        app.relaunch({ args: getRelaunchArgs() });
+        relaunchApp();
         app.quit();
       } else {
         // Development: just show the main app windows

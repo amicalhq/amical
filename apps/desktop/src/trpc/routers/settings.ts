@@ -15,7 +15,7 @@ import {
 } from "../../constants/history-retention";
 import { supportedLocales } from "../../i18n/shared";
 import { LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES } from "../../constants/models";
-import { getRelaunchArgs } from "../../main/launch-options";
+import { relaunchApp } from "../../main/launch-options";
 
 // FormatterConfig schema
 const FormatterConfigSchema = z.object({
@@ -998,7 +998,7 @@ export const settingsRouter = createRouter({
       return true;
     }
 
-    app.relaunch({ args: getRelaunchArgs() });
+    relaunchApp();
     app.quit();
     return true;
   }),
@@ -1114,7 +1114,7 @@ export const settingsRouter = createRouter({
         app.quit();
       } else {
         // Production mode: relaunch the app
-        app.relaunch({ args: getRelaunchArgs() });
+        relaunchApp();
         app.quit();
       }
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
-import { app } from "electron";
 import { AppManager } from "../../src/main/core/app-manager";
+import { relaunchApp } from "../../src/main/launch-options";
 import type { ServiceManager } from "../../src/main/managers/service-manager";
 
 vi.mock("../../src/db/skills", () => ({ ensureSeededSkills: vi.fn() }));
@@ -22,6 +22,7 @@ vi.mock("../../src/main/telemetry/renderer-failure-telemetry", () => ({
 vi.mock("../../src/services/bluetooth-mic-notice", () => ({
   watchBluetoothMic: vi.fn(() => () => {}),
 }));
+vi.mock("../../src/main/launch-options", () => ({ relaunchApp: vi.fn() }));
 
 function createManager(needsOnboarding = false) {
   const windowManager = {
@@ -89,16 +90,10 @@ describe("AppManager startup windows", () => {
     expect(windowManager.createOrShowMainWindow).not.toHaveBeenCalled();
   });
 
-  it("does not inherit silent-start after completing onboarding", async () => {
-    const argv = process.argv;
-    process.argv = ["Amical", "--silent-start"];
-    try {
-      const { manager, onboardingService } = createManager(true);
-      await manager.initialize({ silentStart: true });
-      onboardingService.emit("completed");
-      expect(app.relaunch).toHaveBeenCalledWith({ args: [] });
-    } finally {
-      process.argv = argv;
-    }
+  it("restarts after completing onboarding", async () => {
+    const { manager, onboardingService } = createManager(true);
+    await manager.initialize();
+    onboardingService.emit("completed");
+    expect(relaunchApp).toHaveBeenCalledOnce();
   });
 });

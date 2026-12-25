@@ -5,7 +5,7 @@ import { logger } from "../main/logger";
 import { clearUserData, hasPendingUserData } from "../db/user-data";
 import { deleteAudioFilesForTranscriptions } from "../utils/audio-file-cleanup";
 import { runAuthEffect } from "./auth-service";
-import { getRelaunchArgs } from "../main/launch-options";
+import { relaunchApp } from "../main/launch-options";
 
 type LogoutServices = Pick<
   ServiceMap,
@@ -76,7 +76,7 @@ export async function logoutAndClearUserData(
     );
   }
   if (app.isPackaged && process.env.NODE_ENV !== "development") {
-    app.relaunch({ args: getRelaunchArgs() });
+    relaunchApp();
   }
   app.quit();
   return { success: true };
