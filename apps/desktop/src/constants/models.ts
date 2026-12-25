@@ -1,5 +1,22 @@
 export type LocalSpeechEngine = "whisper" | "parakeet";
 
+/** Lucide icon names for model features, drawn by ModelFeatureIcons. */
+export type ModelFeatureIcon =
+  | "award"
+  | "bolt"
+  | "case-sensitive"
+  | "cloud"
+  | "cpu"
+  | "crosshair"
+  | "gauge"
+  | "languages"
+  | "memory-stick"
+  | "rabbit"
+  | "rocket"
+  | "scale"
+  | "timer"
+  | "zap";
+
 export interface AvailableWhisperModel {
   id: string;
   name: string;
@@ -11,7 +28,7 @@ export interface AvailableWhisperModel {
   filename: string; // Expected filename after download
   checksum?: string; // Optional checksum for validation
   features: {
-    icon: string;
+    icon: ModelFeatureIcon;
     tooltip: string;
   }[];
   speed: number;
@@ -393,7 +410,7 @@ export interface AvailableLanguageModel {
   size: number; // bytes
   sizeFormatted: string;
   features: {
-    icon: string;
+    icon: ModelFeatureIcon;
     tooltip: string;
   }[];
   speed: number;
