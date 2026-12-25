@@ -39,6 +39,7 @@ const descriptor = {
                     ERROR_REASON_INVALID_REQUEST: 3,
                     ERROR_REASON_PARENT_NOTE_DELETED: 4,
                     ERROR_REASON_NOTE_NOT_FOUND: 5,
+                    ERROR_REASON_NOTE_RECORDING_DURATION_REACHED: 6,
                   },
                 },
                 StreamNoteRequest: {
@@ -204,6 +205,10 @@ const descriptor = {
                     liveCatchupMs: {
                       type: "uint32",
                       id: 2,
+                    },
+                    maxEndSeq: {
+                      type: "uint64",
+                      id: 3,
                     },
                   },
                 },

@@ -6,6 +6,7 @@ import {
   allNoteRecordings,
   deleteNoteRecording,
   insertNoteRecording,
+  listNoteRecordings,
   listNoteRecordingsWithDueAudio,
   listRemovedNoteRecordings,
   markNoteRecordingSent,
@@ -60,6 +61,7 @@ import {
 import { checkSystemAudioPermission } from "./system-audio-permission";
 import {
   errorMessage,
+  MAX_NOTE_RECORDING_MS,
   PCM_BYTES_PER_MS,
   tracksForMode,
   type CaptureMode,
@@ -67,6 +69,8 @@ import {
 import { UploadGate } from "./upload-gate";
 
 const NOTE_MISSING = "The note does not exist.";
+const NOTE_FULL =
+  "This note already has 4 hours of recordings. Record into a new note.";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // The audio of a local recording stays this long after capture; when its
@@ -104,7 +108,7 @@ interface Entry {
   files: RecordingFiles;
   upload: NoteUpload;
   fiber: Fiber.Fiber<void> | null;
-  /** The server refused this user; nothing more until the user changes. */
+  /** The server refused it; nothing more until the user changes. */
   denied: boolean;
 }
 
@@ -408,6 +412,8 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       if (!(yield* Effect.promise(() => notesService.getNote(noteId)))) {
         return yield* startFailed(NOTE_MISSING);
       }
+      const maxMs = recordingMsLeft(noteId);
+      if (maxMs <= 0) return yield* startFailed(NOTE_FULL);
       const captureMode = yield* this.options.chooseMode;
       const hints = yield* this.options.hints;
       const mode = resolveRecordingMode({
@@ -418,6 +424,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       const { processing } = mode;
       const recorder = new NoteRecorder({
         mode: captureMode,
+        maxMs,
         openCapture: this.options.openCapture,
         createFiles: (startedAtUnixMs) => {
           const files = RecordingFiles.create(this.options.rootDir, mode, {
@@ -454,7 +461,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         this.updateUpload(entry);
       }
       this.emit("recording-started", recording);
-      // Capture can also end on its own: 12 h, a full disk.
+      // Capture can also end on its own: the note is full, a full disk.
       this.captureEnd = Effect.runFork(
         recorder.awaitEnd().pipe(
           Effect.andThen(
@@ -565,6 +572,10 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
           if (markNoteRecordingSent(recordingId))
             this.emit("audio-sent", { recordingId, noteId: files.spec.noteId });
         },
+        onMaxMs: (maxMs) => {
+          if (files.recordingId === this.recorder?.recordingId)
+            this.recorder.setServerMaxMs(maxMs);
+        },
         gate: this.gate,
       }),
       fiber: null,
@@ -629,6 +640,13 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
 
 const startFailed = (message: string) =>
   Effect.fail(new NoteRecordingFailed({ message }));
+
+/** What the recordings of a note leave of its maximum. */
+const recordingMsLeft = (noteId: string): number =>
+  listNoteRecordings(noteId).reduce(
+    (left, { durationMs }) => left - (durationMs ?? 0),
+    MAX_NOTE_RECORDING_MS,
+  );
 
 /** The index fields of a recording whose capture ends now. */
 const captureEnded = (files: RecordingFiles) => ({

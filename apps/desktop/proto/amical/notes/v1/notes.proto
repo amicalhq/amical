@@ -22,7 +22,8 @@ import "amical/dictation/v1/dictation.proto";
 //   per packet). The app cuts packets from PCM when it sends them.
 // - Window: window_packets packets of one track, the unit of storage. Window W is
 //   seq [W * window_packets, (W + 1) * window_packets); the last can be shorter.
-// - The app ends capture at 12 h.
+// - Duration: all recordings of a note together have at most a duration that
+//   the server sets. StreamOpened.max_end_seq says where this recording ends.
 //
 // STREAMS
 // - One stream at a time per recording. The first StreamOpen creates the
@@ -82,6 +83,10 @@ enum ErrorReason {
   // FAILED_PRECONDITION. The first StreamOpen of a new recording names a note that
   // the server does not have. Keep the files; sync the note, then open again.
   ERROR_REASON_NOTE_NOT_FOUND = 5;
+  // FAILED_PRECONDITION. The first StreamOpen of a new recording names a note whose
+  // recordings already have the maximum duration together. Keep the files; do not
+  // open the recording again.
+  ERROR_REASON_NOTE_RECORDING_DURATION_REACHED = 6;
 }
 
 // ---------------------------------------------------------------------------
@@ -157,7 +162,7 @@ message NoteAudioBatch {
 // whole number of packets. It sends CaptureEnd after the last live packet; on a
 // stream opened later, right after StreamOpened if the status has no end_seq.
 // The first end_seq that the server gets is final; audio at or above it is
-// dropped. The server counts a recording with no audio for 24 h as ended, but still
+// dropped on that stream, and refused on later ones (max_end_seq). The server counts a recording with no audio for 24 h as ended, but still
 // accepts its audio and CaptureEnd.
 message CaptureEnd {
   // Packets per track.
@@ -186,6 +191,13 @@ message StreamOpened {
   // How far behind capture live audio can start. Not saved; can change between
   // streams.
   uint32 live_catchup_ms = 2;
+  // Packets per track that this recording can have: what the note's other
+  // recordings leave of the duration, or end_seq when the recording has one.
+  // Every packet must be below it, and CaptureEnd.end_seq at or below it. The app
+  // ends capture at max_end_seq; when it has more audio, it sends CaptureEnd with
+  // max_end_seq. Can change between streams, but never goes below the stored
+  // windows.
+  uint64 max_end_seq = 3;
 }
 
 // Every 2 s while the stream is open, and after each backfill batch.

@@ -33,6 +33,8 @@ export interface StreamOpened {
   /** Null when the server chose audio that the app cannot send. */
   status: RecordingStatus | null;
   liveCatchupMs: number;
+  /** Packets per track that the recording can have. */
+  maxEndSeq: number;
 }
 
 export interface StreamProgress {
@@ -74,7 +76,7 @@ interface WireStatus {
 }
 
 interface WireEvent {
-  opened?: { status: WireStatus | null; liveCatchupMs: number };
+  opened?: Omit<StreamOpened, "status"> & { status: WireStatus | null };
   progress?: {
     live: OnWire<StreamProgress["live"][number]>[];
     backfillReceivedBytes: number;
@@ -168,8 +170,8 @@ export const decodeEvent = (data: Buffer): NoteEvent => {
   const event = decode<WireEvent>(StreamNoteEvent, data);
   return {
     opened: event.opened && {
+      ...event.opened,
       status: parseStatus(event.opened.status),
-      liveCatchupMs: event.opened.liveCatchupMs,
     },
     progress: event.progress && {
       ...event.progress,

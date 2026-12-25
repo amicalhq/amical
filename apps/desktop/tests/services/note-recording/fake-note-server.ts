@@ -84,6 +84,8 @@ export interface FakeNoteServerOptions {
   packetMs: number;
   windowPackets: number;
   liveCatchupMs: number;
+  /** What the note's other recordings leave, in packets. */
+  maxEndSeq: number;
   progressMs: number;
 }
 
@@ -330,6 +332,7 @@ export class FakeNoteServer {
       opened: {
         status: this.status(recording),
         liveCatchupMs: this.options.liveCatchupMs,
+        maxEndSeq: this.maxEndSeq(recording),
       },
     });
     for (const segment of recording.segments) {
@@ -354,6 +357,10 @@ export class FakeNoteServer {
     });
     const bytes = batch.chunks.reduce((sum, chunk) => sum + chunk.length, 0);
     if (batch.chunks.length === 0) this.violations.push("empty batch");
+    const recording = this.recording(stream.open.spec.recordingId);
+    if (batch.firstSeq + batch.chunks.length > this.maxEndSeq(recording)) {
+      this.violations.push("audio past max_end_seq");
+    }
     if (bytes > 16 * 1024) this.violations.push(`batch of ${bytes} bytes`);
     if (batch.chunks.length * this.options.packetMs > 1000) {
       this.violations.push("batch longer than 1 s");
@@ -467,6 +474,9 @@ export class FakeNoteServer {
     if (recording.endSeq !== null) {
       this.violations.push("CaptureEnd although the status has end_seq");
     }
+    if (endSeq > this.maxEndSeq(recording)) {
+      this.violations.push("CaptureEnd past max_end_seq");
+    }
     for (const [track, live] of stream.live) {
       if (live.next !== endSeq) {
         this.violations.push(`CaptureEnd before live audio of track ${track}`);
@@ -539,6 +549,10 @@ export class FakeNoteServer {
         this.violations.push("half-close before every window is stored");
       }
     }
+  }
+
+  private maxEndSeq(recording: RecordingState): number {
+    return recording.endSeq ?? this.options.maxEndSeq;
   }
 
   private windowEnd(recording: RecordingState, index: number): number {

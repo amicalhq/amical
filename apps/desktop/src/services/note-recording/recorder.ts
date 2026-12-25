@@ -30,6 +30,8 @@ export interface CaptureStatus {
 
 export interface NoteRecorderOptions {
   mode: CaptureMode;
+  /** The most audio on the timeline; capture ends there. */
+  maxMs: number;
   openCapture: OpenCapture;
   /** Makes the files when the first capture session gives audio time 0. */
   createFiles: (startedAtUnixMs: number) => RecordingFiles;
@@ -83,6 +85,11 @@ export class NoteRecorder {
 
   resume(): void {
     if (this.desired === "paused") this.setDesired("recording");
+  }
+
+  /** What the server allows for this recording; the last value counts. */
+  setServerMaxMs(maxMs: number): void {
+    this.timeline?.setMaxMs(Math.min(this.options.maxMs, maxMs));
   }
 
   /** Ends capture. Resolves when the files are complete. */
@@ -198,11 +205,15 @@ export class NoteRecorder {
         this.stopWithError("Cannot create note recording", error);
         return;
       }
-      this.timeline = new RecordingTimeline(this.tracks, (track, pcm) => {
-        const chunks = this.pending.get(track) ?? [];
-        chunks.push(pcm);
-        this.pending.set(track, chunks);
-      });
+      this.timeline = new RecordingTimeline(
+        this.tracks,
+        (track, pcm) => {
+          const chunks = this.pending.get(track) ?? [];
+          chunks.push(pcm);
+          this.pending.set(track, chunks);
+        },
+        this.options.maxMs,
+      );
       Deferred.doneUnsafe(this.started, Effect.succeed(this.files));
     }
     if (this.openPause) {

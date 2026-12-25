@@ -1,6 +1,6 @@
 import { float32ToPcmS16le } from "../../pipeline/utils/pcm-encoding";
 import { Decimator } from "./decimator";
-import { MAX_RECORDING_MS, type NoteTrack } from "./types";
+import { PCM_ALIGNMENT_MS, type NoteTrack } from "./types";
 
 const SAMPLES_PER_MS = 48;
 const SILENCE = new Float32Array(1000 * SAMPLES_PER_MS);
@@ -33,7 +33,7 @@ interface Lane {
  */
 export class RecordingTimeline {
   private readonly lanes: Lane[];
-  private readonly maxSamples: number;
+  private maxSamples = 0;
   private activeMs = 0;
   /** Timeline position of the helper's sample index 0. */
   private base = 0;
@@ -41,9 +41,9 @@ export class RecordingTimeline {
   constructor(
     tracks: readonly NoteTrack[],
     private readonly write: (track: NoteTrack, pcm: Uint8Array) => void,
-    maxMs = MAX_RECORDING_MS,
+    maxMs: number,
   ) {
-    this.maxSamples = maxMs * SAMPLES_PER_MS;
+    this.setMaxMs(maxMs);
     this.lanes = tracks.map((track) => ({
       track,
       decimator: new Decimator(),
@@ -51,6 +51,13 @@ export class RecordingTimeline {
       arrivedAtMs: 0,
       arrivalPosition: 0,
     }));
+  }
+
+  /** Also below what is recorded already: then the timeline is full. */
+  setMaxMs(maxMs: number): void {
+    // Rounded down, so that the padding at the capture end stays in it.
+    this.maxSamples =
+      Math.floor(maxMs / PCM_ALIGNMENT_MS) * PCM_ALIGNMENT_MS * SAMPLES_PER_MS;
   }
 
   /** The helper set its sample index 0 now (first start, restart, resume). */
@@ -136,7 +143,10 @@ export class RecordingTimeline {
   }
 
   private append(lane: Lane, samples: Float32Array): void {
-    const accepted = samples.subarray(0, this.maxSamples - lane.position);
+    const accepted = samples.subarray(
+      0,
+      Math.max(0, this.maxSamples - lane.position),
+    );
     if (accepted.length === 0) return;
     lane.position += accepted.length;
     const pcm = float32ToPcmS16le(lane.decimator.push(accepted));

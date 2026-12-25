@@ -1,6 +1,11 @@
 import type { RecordingFiles } from "./recording-files";
 import { PCM_BYTES_PER_MS, type NoteTrack } from "./types";
-import type { RecordingStatus, NoteEvent, StreamProgress } from "./wire";
+import type {
+  NoteEvent,
+  RecordingStatus,
+  StreamOpened,
+  StreamProgress,
+} from "./wire";
 
 // A batch is at most 1 s and at most 16 KiB; the encoded batch stays below the
 // byte limit too.
@@ -78,6 +83,8 @@ export class StreamPlan {
   private readonly tracks: TrackPlan[];
   private readonly maxBatchPackets: number;
   private readonly serverEndSeq: number | null;
+  /** The server takes no audio from here on. */
+  private readonly maxEndSeq: number;
   /** The server has the end, or CaptureEnd was sent on this stream. */
   private endSent: boolean;
   private endSaved: boolean;
@@ -90,7 +97,7 @@ export class StreamPlan {
 
   constructor(
     status: RecordingStatus,
-    liveCatchupMs: number,
+    { liveCatchupMs, maxEndSeq }: Omit<StreamOpened, "status">,
     private readonly files: RecordingFiles,
     private readonly timings: StreamPlanTimings,
   ) {
@@ -108,6 +115,7 @@ export class StreamPlan {
       ),
     );
     this.serverEndSeq = status.endSeq;
+    this.maxEndSeq = maxEndSeq;
     this.endSent = status.endSeq !== null;
     this.endSaved = this.endSent;
 
@@ -246,14 +254,16 @@ export class StreamPlan {
   }
 
   /**
-   * Packets per track; null while capture runs. The first end_seq that the
-   * server got is final.
+   * Packets per track; null while capture runs. Captured audio after maxEndSeq
+   * is not sent. The first end_seq that the server got is final.
    */
   private get endSeq(): number | null {
     const { captureEndBytes } = this.files;
     return (
       this.serverEndSeq ??
-      (captureEndBytes === null ? null : captureEndBytes / this.packetBytes)
+      (captureEndBytes === null
+        ? null
+        : Math.min(captureEndBytes / this.packetBytes, this.maxEndSeq))
     );
   }
 
@@ -321,6 +331,7 @@ export class StreamPlan {
     // Time order: the track that is behind goes first, and no track is ahead of
     // what the other one has in its file.
     const limit = Math.min(
+      this.maxEndSeq,
       ...this.tracks.map(({ track }) => this.captured(track)),
     );
     const [first] = this.tracks
@@ -399,7 +410,8 @@ export class StreamPlan {
   private isComplete(plan: TrackPlan, window: number): boolean {
     const end = this.windowEnd(window);
     return (
-      window * this.windowPackets < end && this.captured(plan.track) >= end
+      window * this.windowPackets < end &&
+      end <= Math.min(this.captured(plan.track), this.maxEndSeq)
     );
   }
 

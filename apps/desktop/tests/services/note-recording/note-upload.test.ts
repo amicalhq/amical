@@ -674,6 +674,36 @@ describe("note upload", () => {
     expect(fs.existsSync(recording.files.dir)).toBe(true);
   });
 
+  it.each([
+    { capture: "ended before the first open", live: false },
+    { capture: "runs", live: true },
+  ])(
+    "sends nothing past max_end_seq when capture $capture",
+    async ({ live }) => {
+      // In the middle of the second window.
+      const maxEndSeq = WINDOW_PACKETS + 5;
+      const server = await setup({ maxEndSeq });
+      const recording = harness.record();
+      if (live) recording.startUpload();
+      await recording.capture(3 * WINDOW_MS, live ? 20 : undefined);
+      recording.endCapture();
+      if (!live) recording.startUpload();
+      await until(
+        () => server.streams.some((stream) => stream.halfClosed),
+        "half-close",
+      );
+      expect(server.violations).toEqual([]);
+      expect(server.recording(recording.id).endSeq).toBe(maxEndSeq);
+      for (const [track, pcm] of recording.pcm) {
+        expect(
+          server
+            .storedBytes(recording.id, track)
+            .equals(pcm.subarray(0, maxEndSeq * PACKET_BYTES)),
+        ).toBe(true);
+      }
+    },
+  );
+
   it("INVALID_REQUEST keeps the files and waits long", async () => {
     const server = await setup();
     const recording = harness.record();

@@ -482,6 +482,68 @@ describe("note recording service", () => {
     expectServerHas(recordingId, readTracks(recordingId));
   });
 
+  it("a full note: capture ends, the files stay, and no new stream", async () => {
+    const { server } = harness;
+    server.openAnswers.push({
+      code: grpcStatus.FAILED_PRECONDITION,
+      reason: "NOTE_RECORDING_DURATION_REACHED",
+    });
+    const service = makeService();
+    service.setUser(ALICE);
+    const recordingId = await start(service);
+    capture.last.emit(1000);
+    await until(() => service.current() === null, "capture end");
+    await sleep(300);
+    expect(server.streams).toHaveLength(1);
+    expect(fs.existsSync(dir(recordingId))).toBe(true);
+    expect(row(recordingId)?.audioState).toBe("on_device");
+  });
+
+  it("capture ends at the maximum of the server", async () => {
+    const { server } = harness;
+    server.options.maxEndSeq = 1000 / server.options.packetMs;
+    const service = makeService();
+    service.setUser(ALICE);
+    const recordingId = await start(service);
+    await until(() => server.streams.length === 1, "stream");
+    await sleep(100);
+    capture.last.emit(2000);
+    await until(() => service.current() === null, "capture end");
+    // Whole paddings of 480 ms.
+    expect(row(recordingId)?.durationMs).toBe(960);
+    await halfClosed();
+    expectServerHas(recordingId, readTracks(recordingId));
+  });
+
+  it("all recordings of a note together have at most 4 h, also without a server", async () => {
+    cloudSpeech = false;
+    const service = makeService();
+    const noteId = await newNote();
+    const earlier = (id: string, durationMs: number, audioState: string) =>
+      database.db.insert(noteRecordings).values({
+        id,
+        noteId,
+        processing: "cloud",
+        startedAtMs: 1,
+        durationMs,
+        tracks: ["mic"],
+        audioState,
+      });
+    await earlier("rec_uploaded", 3 * 60 * 60 * 1000, "uploaded");
+    await earlier("rec_deleted", 60 * 60 * 1000 - 960, "deleted");
+    const recordingId = await start(service, noteId);
+    capture.last.emit(2000);
+    await until(() => service.current() === null, "capture end");
+    expect(row(recordingId)?.durationMs).toBe(960);
+
+    const { length } = capture.sessions;
+    const failure = await Effect.runPromise(Effect.flip(service.start(noteId)));
+    expect(failure.message).toMatch("4 hours");
+    expect(capture.sessions).toHaveLength(length);
+    // Another note has its own 4 h.
+    await start(service);
+  });
+
   it("RECORDING_DELETED while recording: capture ends and the recording is deleted", async () => {
     const { server } = harness;
     const service = makeService();

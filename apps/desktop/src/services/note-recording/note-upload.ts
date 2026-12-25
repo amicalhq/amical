@@ -62,6 +62,8 @@ export interface NoteUploadDeps {
   readonly noteOnServer: NoteOnServer;
   /** The server has all audio of the recording; called again in later runs. */
   readonly onAudioSent: (recordingId: string) => void;
+  /** The most audio that the server takes of this recording, at each open. */
+  readonly onMaxMs: (maxMs: number) => void;
   readonly auth: NoteUploadAuth;
   readonly gate: UploadGate;
   readonly timings: NoteUploadTimings;
@@ -74,8 +76,9 @@ export interface NoteUploadDeps {
 
 /**
  * secured: the server has the final audio. deleted: the note was deleted, also
- * before the server had the recording. denied: not this user's note; the files
- * stay, and nothing more until the user changes.
+ * before the server had the recording. denied: not this user's note, or a note
+ * that has its maximum of audio; the files stay, and nothing more until the user
+ * changes.
  */
 export type NoteUploadResult = "secured" | "deleted" | "denied";
 
@@ -304,6 +307,10 @@ export class NoteUpload {
         case "RECORDING_ACCESS_DENIED":
           logger.noteRecording.warn("Note recording refused", details);
           return "denied";
+        case "NOTE_RECORDING_DURATION_REACHED":
+          logger.noteRecording.warn("Note has its maximum of audio", details);
+          this.deps.onMaxMs(0);
+          return "denied";
         case "INVALID_REQUEST":
           logger.noteRecording.error("Note request is invalid", details);
           this.state = "invalid request";
@@ -363,7 +370,7 @@ export class NoteUpload {
             const { status } = event.opened;
             if (status?.allAudioStored) return { _tag: "Secured" };
             if (!status) return { _tag: "Dead", reason: "unusable status" };
-            plan = this.openPlan(event.opened.liveCatchupMs, status);
+            plan = this.openPlan(event.opened, status);
             onOpened();
           }
           plan?.onEvent(event, lastEventAt);
@@ -430,7 +437,7 @@ export class NoteUpload {
   }
 
   private openPlan(
-    liveCatchupMs: number,
+    opened: StreamOpened,
     status: NonNullable<StreamOpened["status"]>,
   ): StreamPlan {
     if (!this.files.negotiated) {
@@ -439,12 +446,8 @@ export class NoteUpload {
         windowPackets: status.windowPackets,
       });
     }
-    this.plan = new StreamPlan(
-      status,
-      liveCatchupMs,
-      this.files,
-      this.deps.timings,
-    );
+    this.deps.onMaxMs(opened.maxEndSeq * status.packetMs);
+    this.plan = new StreamPlan(status, opened, this.files, this.deps.timings);
     this.state = "open";
     return this.plan;
   }

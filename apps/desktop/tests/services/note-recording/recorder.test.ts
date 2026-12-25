@@ -28,6 +28,7 @@ describe("note recorder", () => {
   const make = (mode: CaptureMode = "dual") =>
     new NoteRecorder({
       mode,
+      maxMs: 60_000,
       openCapture: capture.open,
       createFiles: (startedAtUnixMs) =>
         RecordingFiles.create(root, cloudMode(), {

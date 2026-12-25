@@ -44,6 +44,7 @@ const SERVER_OPTIONS: FakeNoteServerOptions = {
   packetMs: PACKET_MS,
   windowPackets: WINDOW_PACKETS,
   liveCatchupMs: 60_000,
+  maxEndSeq: 1_000_000,
   progressMs: 30,
 };
 
@@ -133,6 +134,7 @@ export class Harness {
     return {
       noteOnServer: (...args) => this.noteOnServer(...args),
       onAudioSent: (recordingId) => this.audioSent.push(recordingId),
+      onMaxMs: () => undefined,
       client: () => ({
         endpoint: `http://127.0.0.1:${this.proxy.port}`,
         userAgent: "test-agent",

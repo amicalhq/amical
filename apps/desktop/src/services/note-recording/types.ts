@@ -15,7 +15,11 @@ export const PCM_BYTES_PER_MS = 32;
  */
 export const PCM_ALIGNMENT_MS = 480;
 
-export const MAX_RECORDING_MS = 12 * 60 * 60 * 1000;
+/**
+ * The most audio of all recordings of a note together: a note is one meeting.
+ * The server allows a little more.
+ */
+export const MAX_NOTE_RECORDING_MS = 4 * 60 * 60 * 1000;
 
 export const errorMessage = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);

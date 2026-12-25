@@ -5,7 +5,7 @@ import type { NoteTrack } from "../../../src/services/note-recording/types";
 const FRAME = 480;
 const loud = (count = FRAME) => new Float32Array(count).fill(0.5);
 
-function setup(tracks: NoteTrack[] = ["mic", "system"], maxMs?: number) {
+function setup(tracks: NoteTrack[] = ["mic", "system"], maxMs = 60_000) {
   const pcm = new Map<NoteTrack, Buffer>(
     tracks.map((track) => [track, Buffer.alloc(0)]),
   );
@@ -177,5 +177,19 @@ describe("recording timeline", () => {
     timeline.finish();
     expect(length("mic")).toBe(480 * 32);
     expect(length("system")).toBe(480 * 32);
+  });
+
+  it("a new maximum counts in whole paddings, also below what is recorded", () => {
+    const { timeline, length } = setup(["mic", "system"], 480);
+    timeline.setMaxMs(1000);
+    push(timeline, "mic", 0, 1200);
+    push(timeline, "system", 0, 700);
+    expect(timeline.isFull()).toBe(true);
+    timeline.setMaxMs(480);
+    push(timeline, "system", 700, 1200);
+    expect(timeline.isFull()).toBe(true);
+    timeline.finish();
+    expect(length("mic")).toBe(960 * 32);
+    expect(length("system")).toBe(700 * 32);
   });
 });
