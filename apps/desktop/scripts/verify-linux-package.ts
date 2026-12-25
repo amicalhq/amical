@@ -2,9 +2,13 @@
 // after `pnpm make`; needs dpkg-deb and objdump (binutils).
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  closeSync,
   mkdtempSync,
+  openSync,
   readFileSync,
+  readSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
 } from "node:fs";
@@ -28,17 +32,11 @@ function findDeb(): string {
   return join(dir, debs[0]);
 }
 
-function walk(directory: string, files: string[] = []): string[] {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) walk(path, files);
-    else if (entry.isFile()) files.push(path);
-  }
-  return files;
-}
-
 function isElf(path: string): boolean {
-  const header = readFileSync(path).subarray(0, 4);
+  const header = Buffer.alloc(4);
+  const file = openSync(path, "r");
+  readSync(file, header);
+  closeSync(file);
   return header.toString("latin1") === "\x7fELF";
 }
 
@@ -54,14 +52,14 @@ const deb = findDeb();
 const root = mkdtempSync(join(tmpdir(), "amical-deb-"));
 try {
   execFileSync("dpkg-deb", ["-x", deb, root]);
-  const files = walk(root);
+  const files = readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
   const relative = (path: string) => path.slice(root.length + 1);
 
   // The bin is the launcher script that adds the X11 flag.
   const bin = join(root, `usr/bin/${LINUX_APP_ID}`);
-  const launcher = execFileSync("readlink", ["-f", bin], { encoding: "utf8" })
-    .trim()
-    .slice(root.length + 1);
+  const launcher = realpathSync(bin).slice(root.length + 1);
   if (launcher !== `${APP_DIR}/resources/amical-launcher`) {
     fail(`/usr/bin/${LINUX_APP_ID} points to ${launcher}, not the launcher`);
   }

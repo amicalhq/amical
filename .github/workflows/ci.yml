@@ -86,8 +86,9 @@ jobs:
           cache: true
 
       - name: Install dependencies
+        # Only what the model generators need.
         working-directory: .
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter "@amical/types..."
 
       - name: Generate JSON schemas and Rust models
         working-directory: .
@@ -111,14 +112,15 @@ jobs:
         run: cargo fmt --check
 
       - name: Clippy
-        # it-x11 only adds the X11 test target, so this also lints it.
+        # it-x11 only adds the X11 test target. Every step uses it, so that
+        # cargo compiles the helper once.
         run: cargo clippy --all-targets --locked --features it-x11 -- -D warnings
 
       - name: Unit tests
-        run: cargo test --locked --bins
+        run: cargo test --locked --features it-x11 --bins
 
       - name: Process tests (private session bus, temporary HOME and XDG dirs)
-        run: cargo test --locked --test protocol
+        run: cargo test --locked --features it-x11 --test protocol
 
       - name: X11 tests (Xvfb)
         run: xvfb-run -a cargo test --locked --features it-x11 --test x11
