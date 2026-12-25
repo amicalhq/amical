@@ -31,8 +31,6 @@ export const ShortcutDescriptorSchema = z.object({
   keyCodes: z.array(z.number().int()),
   /** Localized text that the compositor shows, e.g. "Amical: Push to talk". */
   label: z.string(),
-  /** hold: push-to-talk and draft. tap: toggle, paste last, new note. */
-  kind: z.enum(["hold", "tap"]),
 });
 export type ShortcutDescriptor = z.infer<typeof ShortcutDescriptorSchema>;
 

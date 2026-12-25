@@ -92,7 +92,6 @@ export class TrayManager {
     if (isWindows()) {
       this.tray.on("click", this.openWindow);
       this.tray.on("double-click", this.openWindow);
-      this.tray.on("right-click", this.openMenu);
     } else if (isLinux()) {
       // Linux has no dock icon; the tray is the way back to the console.
       this.tray.on("click", this.openWindow);
@@ -107,8 +106,8 @@ export class TrayManager {
       );
     } else {
       this.tray.on("click", this.openMenu);
-      this.tray.on("right-click", this.openMenu);
     }
+    this.tray.on("right-click", this.openMenu);
 
     // The tooltip names the dictation shortcut.
     const onShortcutsChanged = () => void this.updateToolTip();

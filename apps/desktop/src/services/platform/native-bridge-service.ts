@@ -1000,11 +1000,6 @@ export class NativeBridge extends EventEmitter {
   }
 
   /**
-   * Send the configured shortcuts to the native helper for key consumption.
-   * When these shortcuts are pressed, the native helper will consume the key events
-   * to prevent default behavior (e.g., cursor movement for arrow keys).
-   */
-  /**
    * Linux only: ask the helper what it can do in this session and keep the
    * answer. Call it first after each helper start; on failure the last answer
    * is cleared, so callers treat the helper as able to do nothing.
@@ -1036,6 +1031,11 @@ export class NativeBridge extends EventEmitter {
     return this.helperCapabilities;
   }
 
+  /**
+   * Send the configured shortcuts to the native helper for key consumption.
+   * When these shortcuts are pressed, the native helper will consume the key events
+   * to prevent default behavior (e.g., cursor movement for arrow keys).
+   */
   async setShortcuts(shortcuts: SetShortcutsParams): Promise<boolean> {
     try {
       const result = await this.call("setShortcuts", shortcuts);

@@ -1,18 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { EventEmitter } from "events";
 import { globalShortcut } from "electron";
 import { SettingsService } from "@/services/settings-service";
 import { NativeBridge } from "@/services/platform/native-bridge-service";
-import {
-  HoldSupport,
-  KeyEventPayload,
-  HelperEvent,
-  ShortcutDescriptor,
-  ShortcutsBoundEvent,
-} from "@amical/types";
-import type { AppSettingsData } from "@/db/schema";
-import { getApplicationLocale } from "@/i18n/application-locale";
-import { initMainI18n } from "@/i18n/main";
+import { HoldSupport, KeyEventPayload, HelperEvent } from "@amical/types";
 import { logger } from "@/main/logger";
 import { getKeyFromKeycode } from "@/utils/keycode-map";
 import { isLinux } from "@/utils/platform";
@@ -32,45 +22,10 @@ import {
   AppScopeTag,
 } from "../runtime/tags";
 import { addRelease, step, up } from "../runtime/layer-helpers";
-import { watchWindowKeys } from "./window-key-source";
+import { LinuxShortcuts } from "./linux-shortcuts";
 
 const log = logger.main;
 const PRESSED_KEYS_RECHECK_INTERVAL_MS = 10000;
-// Chord mode: a hold shortcut with a reliable release stops after this long
-// without one, in case the compositor lost it.
-const CHORD_HOLD_LIMIT_MS = 60_000;
-// Chord mode: how long a shortcut change waits for the system dialog.
-const SYSTEM_BIND_WAIT_MS = 5 * 60_000;
-
-// The shortcuts sent to a portal backend, with the label that the system
-// dialog shows and how each one is used.
-const CHORD_SHORTCUTS = [
-  {
-    type: "pushToTalk",
-    label: "settings.shortcuts.pushToTalk.label",
-    kind: "hold",
-  },
-  { type: "draftMode", label: "settings.shortcuts.draft.label", kind: "hold" },
-  {
-    type: "toggleRecording",
-    label: "settings.shortcuts.handsFree.label",
-    kind: "tap",
-  },
-  {
-    type: "pasteLastTranscript",
-    label: "settings.shortcuts.pasteLastTranscript.label",
-    kind: "tap",
-  },
-  { type: "newNote", label: "settings.shortcuts.newNote.label", kind: "tap" },
-] as const;
-
-type SystemShortcutIds = NonNullable<AppSettingsData["systemShortcutIds"]>;
-type ShortcutBindFailure = ShortcutsBoundEvent["payload"]["failed"][number];
-
-/** One key set's identity, independent of key order. */
-function chordKey(keyCodes: number[]): string {
-  return [...keyCodes].sort((a, b) => a - b).join("+");
-}
 
 interface KeyInfo {
   keyCode: number;
@@ -124,25 +79,8 @@ export class ShortcutManager extends EventEmitter {
   // reads this (latched per session) to send the instruct preset.
   private pttDraftActive = false;
 
-  // Chord mode (Linux portal shortcuts): the latest bind says which hold
-  // shortcuts get a reliable release. The hold that engaged PTT, if any.
-  private chordHoldReliable = new Map<string, boolean>();
-  private chordHold: { id: string; reliable: boolean } | null = null;
-  private chordHoldTimer: NodeJS.Timeout | null = null;
-  // Chord mode: the shortcut id of each key set. The system keeps the first
-  // key that it stored for an id, so a changed key set gets a new id (one
-  // system dialog) and an unchanged one keeps its id (no dialog).
-  private systemIds: SystemShortcutIds = {};
-  // A shortcut change made in Amical waits for the system's answer.
-  private systemBindWaiter: {
-    ids: Set<string>;
-    finish: (failure: ShortcutBindFailure | null) => void;
-  } | null = null;
-  // Chord mode recording: the keys held in Amical's windows, and the keys of
-  // an Amical shortcut that the system took before the window saw them.
-  private stopWindowKeys: (() => void) | null = null;
-  private windowKeys: number[] = [];
-  private grabbedKeys: number[] = [];
+  // Linux only (null elsewhere).
+  private readonly linuxShortcuts: LinuxShortcuts | null;
 
   // Generic command kill-switch (the onboarding wizard sets it: on while the
   // wizard is open, off while a dictation try-it step is on screen). While
@@ -168,31 +106,43 @@ export class ShortcutManager extends EventEmitter {
     super();
     this.settingsService = settingsService;
     this.nativeBridge = nativeBridge;
+    this.linuxShortcuts = isLinux()
+      ? new LinuxShortcuts(settingsService, nativeBridge, {
+          getShortcuts: () => this.shortcuts,
+          setShortcuts: (shortcuts) => {
+            this.shortcuts = shortcuts;
+          },
+          sync: () => this.syncShortcutsToNative(),
+          resync: (reason) => void this.resyncNativeHelper(reason),
+          setPtt: (active, draft) => {
+            this.pttActive = active;
+            this.pttDraftActive = draft;
+            this.emit("ptt-state-changed", active && !this.commandsSuppressed);
+          },
+          emitCommand: (event) => {
+            if (!this.commandsSuppressed) this.emit(event);
+          },
+          emitRecordingKeys: (keys) => this.emit("activeKeysChanged", keys),
+        })
+      : null;
   }
 
-  /**
-   * Whether global shortcuts can work. macOS and Windows always have them.
-   * Linux needs a helper that reports a key input mode.
-   */
+  /** Whether global shortcuts can work. */
   shortcutsAvailable(): boolean {
-    if (!this.nativeBridge) return false;
-    if (!isLinux()) return true;
-    const capabilities = this.nativeBridge.getHelperCapabilities();
-    return !!capabilities && capabilities.keyInputMode !== "none";
+    return this.linuxShortcuts?.available() ?? true;
   }
 
   /**
-   * Chord mode facts for the Shortcuts page: whether the system binds the
-   * shortcuts, and which hold shortcuts get a reliable release.
+   * For the Shortcuts page: whether the system binds the shortcuts, and which
+   * hold shortcuts get a reliable release.
    */
   systemShortcutSupport(): {
     systemShortcuts: boolean;
     holdSupport: HoldSupport;
   } {
     return {
-      systemShortcuts: this.isChordMode(),
-      holdSupport:
-        this.nativeBridge?.getHelperCapabilities()?.holdSupport ?? "any",
+      systemShortcuts: this.linuxShortcuts?.isChordMode() ?? false,
+      holdSupport: this.linuxShortcuts?.holdSupport() ?? "any",
     };
   }
 
@@ -254,7 +204,7 @@ export class ShortcutManager extends EventEmitter {
       log.warn("No native helper: global shortcuts are unavailable");
       return;
     }
-    void this.resyncNativeHelper(this.nativeBridge, "startup");
+    void this.resyncNativeHelper("startup");
     this.setupEventListeners(this.nativeBridge);
     this.startPeriodicRecheck();
   }
@@ -263,10 +213,7 @@ export class ShortcutManager extends EventEmitter {
     try {
       const shortcuts = await this.settingsService.getShortcuts();
       this.shortcuts = shortcuts;
-      if (isLinux()) {
-        this.systemIds =
-          (await this.settingsService.getSystemShortcutIds()) ?? {};
-      }
+      await this.linuxShortcuts?.load();
       log.info("Shortcuts loaded", { shortcuts });
     } catch (error) {
       log.error("Failed to load shortcuts", { error });
@@ -300,8 +247,9 @@ export class ShortcutManager extends EventEmitter {
       const synced = await this.nativeBridge.setShortcuts({
         subsetChords,
         exactChords,
-        // A portal backend binds each shortcut by id with the compositor.
-        ...(isLinux() && { shortcuts: await this.shortcutDescriptors() }),
+        ...(this.linuxShortcuts && {
+          shortcuts: await this.linuxShortcuts.descriptors(),
+        }),
       });
       log.info("Shortcuts synced to native helper");
       return synced;
@@ -309,98 +257,6 @@ export class ShortcutManager extends EventEmitter {
       log.error("Failed to sync shortcuts to native helper", { error });
       return false;
     }
-  }
-
-  /** One descriptor per configured chord, with its stored shortcut id. */
-  private async shortcutDescriptors(): Promise<ShortcutDescriptor[]> {
-    await this.refreshSystemIds();
-    const i18n = await initMainI18n(getApplicationLocale());
-    return CHORD_SHORTCUTS.flatMap(({ type, label, kind }) =>
-      this.shortcuts[type].flatMap((keyCodes, index) =>
-        keyCodes.length === 0
-          ? []
-          : [
-              {
-                // refreshSystemIds gave every chord an id.
-                id: this.systemIdOf(type, keyCodes)!,
-                keyCodes,
-                label:
-                  index === 0
-                    ? i18n.t(label)
-                    : `${i18n.t(label)} (${index + 1})`,
-                kind,
-              },
-            ],
-      ),
-    );
-  }
-
-  /**
-   * Gives each configured chord a shortcut id, drops the ids of chords that
-   * are gone, and stores the result when it changed. Returns the new ids.
-   *
-   * A new id is random, not made from the keys: KDE stores a cancelled id
-   * with no key, so a retry with the same keys needs an id it has not seen.
-   */
-  private async refreshSystemIds(): Promise<string[]> {
-    const added: string[] = [];
-    let dropped = false;
-    const next: SystemShortcutIds = {};
-    for (const { type } of CHORD_SHORTCUTS) {
-      const known = this.systemIds[type] ?? {};
-      const ids: Record<string, string> = {};
-      for (const keyCodes of this.shortcuts[type]) {
-        if (keyCodes.length === 0) continue;
-        const key = chordKey(keyCodes);
-        ids[key] = known[key] ?? `${type}:${randomUUID().slice(0, 8)}`;
-        if (!known[key]) added.push(ids[key]);
-      }
-      if (Object.keys(known).some((key) => !ids[key])) dropped = true;
-      if (Object.keys(ids).length > 0) next[type] = ids;
-    }
-    this.systemIds = next;
-    if (added.length > 0 || dropped) {
-      try {
-        await this.settingsService.setSystemShortcutIds(next);
-      } catch (error) {
-        log.error("Failed to store the system shortcut ids", { error });
-      }
-    }
-    return added;
-  }
-
-  private systemIdOf(type: ShortcutType, keyCodes: number[]) {
-    return this.systemIds[type]?.[chordKey(keyCodes)];
-  }
-
-  /** Chord mode: the system binds the shortcuts (Linux portal shortcuts). */
-  private isChordMode(): boolean {
-    return (
-      isLinux() &&
-      this.nativeBridge?.getHelperCapabilities()?.keyInputMode === "chord"
-    );
-  }
-
-  /**
-   * Resolves with the first failure of `ids` in the system's answer, or null
-   * when all of them are bound (or after SYSTEM_BIND_WAIT_MS).
-   */
-  private waitForSystemBind(
-    ids: Set<string>,
-  ): Promise<ShortcutBindFailure | null> {
-    this.systemBindWaiter?.finish(null);
-    return new Promise((resolve) => {
-      const finish = (failure: ShortcutBindFailure | null) => {
-        clearTimeout(timer);
-        this.systemBindWaiter = null;
-        resolve(failure);
-      };
-      const timer = setTimeout(() => {
-        log.warn("No answer from the system shortcut dialog");
-        finish(null);
-      }, SYSTEM_BIND_WAIT_MS);
-      this.systemBindWaiter = { ids, finish };
-    });
   }
 
   async reloadShortcuts() {
@@ -701,13 +557,12 @@ export class ShortcutManager extends EventEmitter {
     type: ShortcutType,
     bindings: ShortcutBindings,
   ): Promise<ValidationResult> {
-    const chordMode = this.isChordMode();
     const result = validateShortcutBindings({
       candidateBindings: bindings,
       candidateType: type,
       shortcutsByType: this.shortcuts,
       platform: process.platform,
-      systemShortcuts: chordMode,
+      systemShortcuts: this.linuxShortcuts?.isChordMode(),
     });
 
     if (!result.valid) {
@@ -732,48 +587,16 @@ export class ShortcutManager extends EventEmitter {
 
   /**
    * Sends changed shortcuts to the native helper; the caller has stored them.
-   *
-   * Chord mode: a new key set gets a new id, which the system shows in its
-   * dialog. This waits for the answer; without approval it restores
-   * `previousShortcuts` (the system now has none for this session) and returns
-   * the error to show.
+   * An error means that `previousShortcuts` are back.
    */
   private async syncChangedShortcuts(
     previousShortcuts: ShortcutsConfig,
   ): Promise<ValidationResult["error"]> {
-    const previousSystemIds = this.systemIds;
-    let systemAnswer: Promise<ShortcutBindFailure | null> | null = null;
-    if (this.isChordMode()) {
-      const newIds = await this.refreshSystemIds();
-      if (newIds.length > 0) {
-        systemAnswer = this.waitForSystemBind(new Set(newIds));
-      }
+    if (this.linuxShortcuts) {
+      return this.linuxShortcuts.syncChanged(previousShortcuts);
     }
-
-    // A helper that did not take the list binds it when it starts; do not wait
-    // for that.
-    const synced = await this.syncShortcutsToNative();
-    if (!synced) this.systemBindWaiter?.finish(null);
-
-    const failure = systemAnswer ? await systemAnswer : null;
-    if (!failure) return undefined;
-
-    log.warn("The system did not bind the new shortcuts; restoring", {
-      id: failure.id,
-      reason: failure.reason,
-    });
-    // The old keys keep their old ids, which the system binds silently.
-    await this.settingsService.setShortcuts(previousShortcuts);
-    await this.settingsService.setSystemShortcutIds(previousSystemIds);
-    this.shortcuts = previousShortcuts;
-    this.systemIds = previousSystemIds;
     await this.syncShortcutsToNative();
-    return {
-      key:
-        failure.reason === "dismissed" || failure.reason === "denied"
-          ? "settings.shortcuts.toast.systemDialogClosed"
-          : "settings.shortcuts.toast.systemShortcutFailed",
-    };
+    return undefined;
   }
 
   /**
@@ -781,7 +604,7 @@ export class ShortcutManager extends EventEmitter {
    * Runs on the same chain as setShortcutBindings. The defaults are valid as a
    * set, so it skips per-binding validation (a per-action reset could clash
    * with a custom binding on another action). Not valid when the system
-   * refused the defaults (chord mode); the old shortcuts are back then.
+   * refused the defaults (Linux); the old shortcuts are back then.
    */
   resetShortcutsToDefaults(): Promise<ValidationResult> {
     return this.enqueueShortcutMutation(async () => {
@@ -795,17 +618,7 @@ export class ShortcutManager extends EventEmitter {
 
   setIsRecordingShortcut(isRecording: boolean) {
     this.isRecordingShortcut = isRecording;
-    // Chord mode: the helper sees no keys; read them from Amical's windows.
-    this.stopWindowKeys?.();
-    this.stopWindowKeys = null;
-    this.windowKeys = [];
-    this.grabbedKeys = [];
-    if (isRecording && this.isChordMode()) {
-      this.stopWindowKeys = watchWindowKeys((keys) => {
-        this.windowKeys = keys;
-        this.emitRecordingKeys();
-      });
-    }
+    this.linuxShortcuts?.setRecording(isRecording);
     if (isRecording) {
       this.exactMatchState.toggleRecording = false;
       this.exactMatchState.pasteLastTranscript = false;
@@ -845,27 +658,15 @@ export class ShortcutManager extends EventEmitter {
         case "keyUp":
           this.handleKeyUp(event.payload);
           break;
-        case "shortcutActivated":
-          this.handleChordEdge(event.payload.id, true);
-          break;
-        case "shortcutDeactivated":
-          this.handleChordEdge(event.payload.id, false);
-          break;
-        case "shortcutsBound":
-          this.handleShortcutsBound(event.payload);
-          break;
-        case "capabilitiesChanged":
-          // The Linux helper learned more after its first answer (for
-          // example, the desktop portal started late).
-          void this.resyncNativeHelper(nativeBridge, "capabilities changed");
-          break;
+        default:
+          this.linuxShortcuts?.handleEvent(event);
       }
     });
     // Each helper start (also a crash restart) emits "ready", and the new
     // process has none of the old one's state. The boot "ready" fires before
     // this subscribes; if not, the re-sync only repeats the initial sync.
     nativeBridge.on("ready", () => {
-      void this.resyncNativeHelper(nativeBridge, "helper started");
+      void this.resyncNativeHelper("helper started");
     });
   }
 
@@ -873,112 +674,14 @@ export class ShortcutManager extends EventEmitter {
    * Push all helper state to a new helper process. Each push logs its own
    * failure.
    */
-  private async resyncNativeHelper(nativeBridge: NativeBridge, reason: string) {
+  private async resyncNativeHelper(reason: string) {
     log.info("Re-syncing native helper state", { reason });
-    // The Linux helper reports what this session allows; ask first.
-    if (isLinux()) await nativeBridge.refreshHelperCapabilities();
+    await this.linuxShortcuts?.refreshCapabilities();
     await this.syncShortcutsToNative();
     await this.syncAllowInjectedKeysToNative();
     if (this.draftActive) {
-      await nativeBridge.setDraftEnterCapture(true);
+      await this.nativeBridge?.setDraftEnterCapture(true);
     }
-  }
-
-  private handleShortcutsBound(payload: ShortcutsBoundEvent["payload"]) {
-    if (payload.pending) {
-      log.info("Waiting for the system shortcut dialog");
-      return;
-    }
-    this.chordHoldReliable = new Map(
-      payload.bound.map(({ id, holdReliable }) => [id, holdReliable]),
-    );
-    log.info("System shortcuts bound", {
-      bound: payload.bound.map(({ id }) => id),
-      failed: payload.failed.map(({ id, reason }) => ({ id, reason })),
-    });
-    // An answer for an older list names none of the waited-for ids.
-    const waiter = this.systemBindWaiter;
-    if (!waiter) return;
-    const failure = payload.failed.find(({ id }) => waiter.ids.has(id));
-    if (failure) {
-      waiter.finish(failure);
-    } else if (
-      [...waiter.ids].every((id) => payload.bound.some((b) => b.id === id))
-    ) {
-      waiter.finish(null);
-    }
-  }
-
-  // Chord mode: the compositor reports bound shortcuts by id.
-  private handleChordEdge(id: string, down: boolean) {
-    const type = id.slice(0, id.indexOf(":"));
-    if (this.isRecordingShortcut) {
-      if (this.stopWindowKeys) this.recordGrabbedShortcut(id, down);
-      return;
-    }
-    if (type === "pushToTalk" || type === "draftMode") {
-      this.handleChordHold(id, type === "draftMode", down);
-      return;
-    }
-    if (!down || this.commandsSuppressed) return;
-    if (type === "toggleRecording") this.emit("toggle-recording-triggered");
-    if (type === "pasteLastTranscript") {
-      this.emit("paste-last-transcript-triggered");
-    }
-    if (type === "newNote") this.emit("open-notes-window-triggered");
-  }
-
-  // While recording, the system takes the keys of an Amical shortcut before
-  // the window sees them; its Activated stands in for them, so that the
-  // recorder sees the whole chord (and validation names the conflict).
-  private recordGrabbedShortcut(id: string, down: boolean) {
-    const keyCodes = CHORD_SHORTCUTS.flatMap(({ type }) =>
-      this.shortcuts[type].filter((keys) => this.systemIdOf(type, keys) === id),
-    )[0];
-    this.grabbedKeys = down && keyCodes ? keyCodes : [];
-    this.emitRecordingKeys();
-  }
-
-  private emitRecordingKeys() {
-    this.emit("activeKeysChanged", [
-      ...new Set([...this.windowKeys, ...this.grabbedKeys]),
-    ]);
-  }
-
-  // A hold shortcut with a reliable release is push to talk; without one it
-  // toggles. A press while one is engaged stops it: the second tap, or a
-  // press after a release that the compositor lost.
-  private handleChordHold(id: string, draft: boolean, down: boolean) {
-    if (!down) {
-      if (this.chordHold?.id === id && this.chordHold.reliable) {
-        this.endChordHold();
-      }
-      return;
-    }
-    if (this.chordHold) {
-      this.endChordHold();
-      return;
-    }
-    const reliable = this.chordHoldReliable.get(id) === true;
-    this.chordHold = { id, reliable };
-    this.pttActive = true;
-    this.pttDraftActive = draft;
-    this.emit("ptt-state-changed", !this.commandsSuppressed);
-    if (reliable) {
-      this.chordHoldTimer = setTimeout(() => {
-        log.warn("No release for a held system shortcut; stopping", { id });
-        this.endChordHold();
-      }, CHORD_HOLD_LIMIT_MS);
-    }
-  }
-
-  private endChordHold() {
-    if (this.chordHoldTimer) clearTimeout(this.chordHoldTimer);
-    this.chordHoldTimer = null;
-    this.chordHold = null;
-    this.pttActive = false;
-    this.pttDraftActive = false;
-    this.emit("ptt-state-changed", false);
   }
 
   private startPeriodicRecheck() {
@@ -1265,7 +968,7 @@ export class ShortcutManager extends EventEmitter {
   cleanup() {
     this.unregisterAllShortcuts();
     this.stopPeriodicRecheck();
-    if (this.chordHoldTimer) clearTimeout(this.chordHoldTimer);
+    this.linuxShortcuts?.dispose();
     this.removeAllListeners();
     this.activeKeys.clear();
   }

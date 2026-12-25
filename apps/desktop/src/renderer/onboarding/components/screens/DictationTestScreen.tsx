@@ -38,7 +38,7 @@ export function DictationTestScreen({
   const { isRecording } = useOnboardingDictation();
   const { data: shortcuts } = api.settings.getShortcuts.useQuery();
   const configured = shortcuts?.pushToTalk[0] ?? [];
-  // Without global shortcuts (Linux for now) the take starts from the widget.
+  // Without global shortcuts (some Linux desktops) the take starts from the widget.
   const { data: shortcutSupport } = api.settings.getShortcutSupport.useQuery();
   const useWidget = shortcutSupport?.available === false;
   const screen = {

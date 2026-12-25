@@ -216,20 +216,16 @@ export class AutoUpdaterService extends EventEmitter {
     this.telemetryService = telemetryService;
     this.remoteConfigService = remoteConfigService;
     this.recordingLifecycle = recordingLifecycle;
-    // Download-only (Linux) never stages an install, so it needs neither the
-    // idle-install watch nor the native updater.
-    if (!this.downloadOnly) {
-      this.unsubscribeRecording = recordingLifecycle.onSnapshot((snapshot) =>
-        this.handleRecordingStateChanged(snapshot.projection.publicState),
-      );
-      this.handleRecordingStateChanged(
-        recordingLifecycle.getSnapshot().projection.publicState,
-      );
-      this.registerEventHandlers();
-    }
+    this.unsubscribeRecording = recordingLifecycle.onSnapshot((snapshot) =>
+      this.handleRecordingStateChanged(snapshot.projection.publicState),
+    );
+    this.handleRecordingStateChanged(
+      recordingLifecycle.getSnapshot().projection.publicState,
+    );
     this.currentChannel = await settingsService.getUpdateChannel();
 
     this.setFeedURL(this.currentChannel);
+    this.registerEventHandlers();
 
     // Listen for channel changes
     settingsService.on(
@@ -251,7 +247,6 @@ export class AutoUpdaterService extends EventEmitter {
   }
 
   private setFeedURL(channel: "stable" | "beta", targetVersion?: string): void {
-    if (this.downloadOnly) return;
     const platform = process.platform;
     const arch = process.arch;
     const runningVersion = encodeURIComponent(app.getVersion());
@@ -673,6 +668,7 @@ export class AutoUpdaterService extends EventEmitter {
       logger.updater.info("Skipping update check: app is not packaged");
       return;
     }
+
     if (this.isCheckingOrDownloading) {
       logger.updater.info("Update check already in progress, skipping");
       return;

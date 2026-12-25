@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { XIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { WidgetFeedButton, WidgetFeedItem } from "@/types/widget-feed";
-import { reportWidgetHitArea, setPassThroughReason } from "../pass-through";
+import { reportWidgetHitArea } from "../linux-hit-areas";
+import { setPassThroughReason } from "../pass-through";
 
 const BUTTON_CLASS =
   "max-w-full truncate rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors";

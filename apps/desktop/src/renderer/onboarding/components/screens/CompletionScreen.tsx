@@ -28,7 +28,7 @@ export function CompletionScreen({
 }: CompletionScreenProps) {
   const { t } = useTranslation();
   const { data: shortcuts } = api.settings.getShortcuts.useQuery();
-  // Without global shortcuts (Linux for now) dictation starts from the widget.
+  // Without global shortcuts (some Linux desktops) dictation starts from the widget.
   const { data: shortcutSupport } = api.settings.getShortcutSupport.useQuery();
   const useWidget = shortcutSupport?.available === false;
 

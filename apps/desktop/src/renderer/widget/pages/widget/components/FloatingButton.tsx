@@ -5,10 +5,8 @@ import type { RecordingStatus } from "@/hooks/useRecording";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { api } from "@/trpc/react";
 import { NOTE_WINDOW_FEATURE_FLAG } from "@/utils/feature-flags";
-import {
-  reportWidgetHitArea,
-  setPassThroughReason,
-} from "../../../pass-through";
+import { reportWidgetHitArea } from "../../../linux-hit-areas";
+import { setPassThroughReason } from "../../../pass-through";
 import { useTranslation } from "react-i18next";
 import { KeycapSentence, KEYS_SENTINEL } from "@/components/keycap-sentence";
 

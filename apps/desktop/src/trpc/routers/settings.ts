@@ -263,8 +263,8 @@ export const settingsRouter = createRouter({
     }
     return await settingsService.getShortcuts();
   }),
-  // Whether global shortcuts can work in this session (false on Linux until
-  // the helper has a key input backend)
+  // Whether global shortcuts can work in this session (always, except on a
+  // Linux desktop without them)
   getShortcutSupport: procedure.query(({ ctx }) => {
     const shortcutManager = ctx.services.shortcutManager;
     return {

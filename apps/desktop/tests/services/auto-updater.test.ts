@@ -958,7 +958,6 @@ describe("AutoUpdaterService", () => {
       expect(vi.mocked(net.fetch).mock.calls[0][0]).toContain(
         `/update-meta/stable/linux-${process.arch}/0.1.0-test`,
       );
-      expect(vi.mocked(autoUpdater.setFeedURL)).not.toHaveBeenCalled();
       expect(vi.mocked(autoUpdater.checkForUpdates)).not.toHaveBeenCalled();
       expect(linux.getUpdateState()).toBe("download-available");
       expect(linux.getUpdatePrompt()).toBeNull();
