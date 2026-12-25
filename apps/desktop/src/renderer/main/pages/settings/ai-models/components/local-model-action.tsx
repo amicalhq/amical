@@ -98,7 +98,7 @@ export function LocalModelAction({
         <button
           type="button"
           onClick={handle(onDelete)}
-          className="w-8 h-8 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-white transition-colors"
+          className="w-8 h-8 rounded-full bg-destructive hover:bg-destructive/90 dark:bg-destructive/60 flex items-center justify-center text-white transition-colors"
           title={t("settings.aiModels.speech.actions.deleteTitle")}
           aria-label={t("settings.aiModels.speech.actions.deleteAria", {
             modelName,

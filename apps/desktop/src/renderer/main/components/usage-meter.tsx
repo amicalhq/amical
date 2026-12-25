@@ -115,10 +115,7 @@ function CloudUsageMeter() {
   const low = !exhausted && used >= limit * NEAR_LIMIT_RATIO;
   // Literal class names, so Tailwind finds them.
   const [textTone, barTone] = exhausted
-    ? [
-        "text-destructive-foreground",
-        "[&>[data-slot=progress-indicator]]:bg-destructive-foreground",
-      ]
+    ? ["text-destructive", "[&>[data-slot=progress-indicator]]:bg-destructive"]
     : low
       ? ["text-warn", "[&>[data-slot=progress-indicator]]:bg-warn"]
       : ["text-muted-foreground", undefined];

@@ -14,7 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import EmojiPicker, { Theme } from "emoji-picker-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -554,7 +554,7 @@ export default function Note({
               </AlertDialogCancel>
               <AlertDialogAction
                 onClick={handleDeleteClick}
-                className="bg-destructive text-foreground hover:bg-destructive/90"
+                className={buttonVariants({ variant: "destructive" })}
                 disabled={isDeleting}
               >
                 {isDeleting ? (
