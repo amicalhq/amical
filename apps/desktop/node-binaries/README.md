@@ -45,4 +45,4 @@ These binaries are used to spawn a separate Node.js process for Whisper transcri
 
 ## Version
 
-Currently using Node.js v24.21.0 LTS binaries.
+Currently using Node.js v24.24.0 LTS binaries.
