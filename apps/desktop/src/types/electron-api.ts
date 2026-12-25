@@ -35,8 +35,8 @@ export interface ElectronAPI {
   // Model Management API (moved to tRPC)
   // Transcription Database API (moved to tRPC)
 
-  on: (channel: string, callback: (...args: any[]) => void) => void;
-  off: (channel: string, callback: (...args: any[]) => void) => void;
+  /** Returns the function that stops it. */
+  on: (channel: string, callback: (...args: any[]) => void) => () => void;
 
   // Logging API for renderer process
   log: {

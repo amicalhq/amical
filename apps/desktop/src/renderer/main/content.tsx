@@ -43,11 +43,7 @@ const App: React.FC = () => {
       });
     };
 
-    window.electronAPI?.on?.("navigate", handleNavigate);
-
-    return () => {
-      window.electronAPI?.off?.("navigate", handleNavigate);
-    };
+    return window.electronAPI?.on?.("navigate", handleNavigate);
   }, []);
 
   return <RouterProvider router={router} />;

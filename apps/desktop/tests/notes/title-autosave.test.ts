@@ -124,8 +124,7 @@ beforeEach(() => {
     async () => state.note,
   );
   window.electronAPI = {
-    on: vi.fn(),
-    off: vi.fn(),
+    on: () => () => {},
     notes: {
       onBodyChange: (callback: (change: NoteBodyChange) => void) => {
         bodyListeners.add(callback);

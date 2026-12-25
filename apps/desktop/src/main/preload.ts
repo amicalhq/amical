@@ -44,34 +44,15 @@ const api: ElectronAPI = {
   // Model Management API (moved to tRPC)
   // Transcription Database API (moved to tRPC)
 
+  // Returns the function that stops it. The bridge gives a new copy of the
+  // callback for each call, so a callback cannot be found again.
   on: (channel: string, callback: (...args: any[]) => void) => {
     const handler = (_event: IpcRendererEvent, ...args: any[]) =>
       callback(...args);
     ipcRenderer.on(channel, handler);
-    // Store the handler mapping for proper cleanup
-    if (!(window as any).__electronEventHandlers) {
-      (window as any).__electronEventHandlers = new Map();
-    }
-    if (!(window as any).__electronEventHandlers.has(channel)) {
-      (window as any).__electronEventHandlers.set(channel, []);
-    }
-    (window as any).__electronEventHandlers
-      .get(channel)
-      .push({ original: callback, handler });
-  },
-  off: (channel: string, callback: (...args: any[]) => void) => {
-    if (
-      (window as any).__electronEventHandlers &&
-      (window as any).__electronEventHandlers.has(channel)
-    ) {
-      const handlers = (window as any).__electronEventHandlers.get(channel);
-      const handlerInfo = handlers.find((h: any) => h.original === callback);
-      if (handlerInfo) {
-        ipcRenderer.removeListener(channel, handlerInfo.handler);
-        const index = handlers.indexOf(handlerInfo);
-        handlers.splice(index, 1);
-      }
-    }
+    return () => {
+      ipcRenderer.removeListener(channel, handler);
+    };
   },
 
   // Logging API for renderer process - sends to main process via IPC

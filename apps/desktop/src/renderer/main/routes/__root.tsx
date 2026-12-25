@@ -38,11 +38,7 @@ function AppShell() {
       void utils.snippets.getScopeAccess.invalidate();
     };
 
-    window.electronAPI.on("settings-sync-updated", handleSettingsSync);
-
-    return () => {
-      window.electronAPI.off("settings-sync-updated", handleSettingsSync);
-    };
+    return window.electronAPI.on("settings-sync-updated", handleSettingsSync);
   }, [utils]);
 
   return (

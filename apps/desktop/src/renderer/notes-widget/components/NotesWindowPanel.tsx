@@ -134,14 +134,13 @@ export function NotesWindowPanel(): ReactNode {
     if (noteId) void openAndSwitchToExistingNote(noteId);
     else void createAndSwitchToNewNote();
   };
-  // Once: a listener more would make a note more.
-  useEffect(() => {
-    const handler = (noteId?: string) => openRequested.current(noteId);
-    window.electronAPI.on("notes-window:open-requested", handler);
-    return () => {
-      window.electronAPI.off("notes-window:open-requested", handler);
-    };
-  }, []);
+  useEffect(
+    () =>
+      window.electronAPI.on("notes-window:open-requested", (noteId?: string) =>
+        openRequested.current(noteId),
+      ),
+    [],
+  );
 
   // The window opened for a new note.
   useEffect(() => {
