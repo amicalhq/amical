@@ -348,7 +348,6 @@
         "viewUsage": "Ver uso",
         "viewHistory": "Ver historial",
         "settings": "Configuración",
-        "dictationSettings": "Configuración de Dictado",
         "aiModels": "Modelos de IA",
         "configureMicrophone": "Configurar micrófono",
         "upgradePlan": "Mejorar plan",
@@ -440,7 +439,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "Borrador requiere un modelo de lenguaje",
-          "description": "Cambia a Amical Cloud o elige un modelo de formato en la configuración de Dictado para usar Borrador."
+          "description": "Elige un modelo para Borrador en Modelos de IA."
         }
       }
     }
@@ -896,9 +895,7 @@
           "signIn": "Requiere iniciar sesión",
           "notDownloaded": "No descargado. Descárgalo en Modelos de IA › Lenguaje."
         },
-        "manageLanguageModels": "Administrar modelos de lenguaje",
-        "modelLabel": "Modelo de formato",
-        "modelDescription": "Elige el modelo usado para dar formato a tu transcripción.",
+        "usesDefaultModel": "Usa el modelo de lenguaje predeterminado: {{model}}",
         "modelPlaceholder": "Seleccionar un modelo...",
         "localGroup": "En este equipo",
         "requiresCloudSpeech": "Requiere transcripción de Amical Cloud.",
@@ -906,9 +903,9 @@
         "signInCloud": "Inicia sesión para usar el formato de Amical Cloud.",
         "signIn": "Iniciar sesión",
         "cloudReadyFallback": "Usando formato de Amical Cloud. Si cambias el modelo de voz, el formato usará {{model}}.",
-        "cloudReadyNoFallback": "Usando formato de Amical Cloud. Si cambias el modelo de voz, elige otro modelo de formato.",
+        "cloudReadyNoFallback": "Usando formato de Amical Cloud. Si cambias el modelo de voz, elige otro modelo de lenguaje predeterminado.",
         "noLanguageModels": "El formato no se ejecutará: no hay modelo de lenguaje disponible.",
-        "noFormattingModel": "El formato no se ejecutará: elige un modelo de formato.",
+        "noDefaultModel": "El formato no se ejecutará: elige un modelo de lenguaje predeterminado.",
         "syncLanguageModels": "Sincronizar modelos de lenguaje",
         "downloadLocalModel": "Descargar modelo local",
         "toast": {
@@ -1240,6 +1237,29 @@
           "syncFailed": "No se pudieron sincronizar los modelos con la base de datos. Por favor, inténtalo de nuevo."
         }
       },
+      "defaults": {
+        "title": "Predeterminados",
+        "description": "El modelo que usa cada función.",
+        "change": "Cambiar",
+        "none": "Ninguno",
+        "badge": "Predeterminado",
+        "speech": {
+          "label": "Voz",
+          "description": "Convierte tu voz en texto."
+        },
+        "language": {
+          "label": "Modelo de lenguaje predeterminado",
+          "description": "Se usa para formatear."
+        },
+        "draft": {
+          "label": "Borrador",
+          "description": "El modelo que escribe tus borradores.",
+          "useDefault": "Usar el predeterminado ({{model}})",
+          "noLanguageModels": "Borrador no se ejecutará: no hay modelo de lenguaje disponible.",
+          "noModel": "Borrador no se ejecutará: elige un modelo.",
+          "saveFailed": "No se pudo guardar el modelo de Borrador. Por favor, inténtalo de nuevo."
+        }
+      },
       "speech": {
         "loading": "Cargando modelos...",
         "availableModels": "Modelos disponibles",
@@ -1299,11 +1319,6 @@
         "tabs": {
           "local": "Local",
           "providers": "Proveedores"
-        },
-        "formattingModel": {
-          "description": "Añade modelos aquí. Elige cuál usar en Dictado › Formato.",
-          "change": "Cambiar",
-          "none": "Ninguno"
         },
         "local": {
           "description": "Descarga un modelo para formatear tus dictados en este equipo.",

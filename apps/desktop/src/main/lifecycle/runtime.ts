@@ -84,8 +84,8 @@ export interface RecordingLifecycleDeps {
   getPreserveClipboard: () => Promise<boolean>;
   /** The selected speech model id, or null when none is selected. */
   getSpeechModel: () => Promise<string | null>;
-  /** Whether a language model can write a Draft without Amical Cloud. */
-  hasDraftLanguageModel: () => Promise<boolean>;
+  /** Whether Amical Cloud or a language model can write a Draft. */
+  canWriteDraft: (usesCloudSpeech: boolean) => Promise<boolean>;
   isUpdateRequired?: () => boolean;
   onUpdateRequired?: () => void;
   /** Second-binding (draft chord) level, polled at start and per chunk. */
@@ -174,11 +174,12 @@ export function createRecordingLifecycle(
 
   const failureDetails = new Map<SessionId, TranscriptionFailureDetail>();
 
-  // Draft runs on Amical Cloud, or else on a language model. Set at each
-  // admitted start (one session at a time) for the chunk-time draft latch
-  // below: null = not known yet, a promise = the lookup runs. Without Amical
-  // Cloud the language model is looked up only when the Draft chord comes, so
-  // a dictation start reads nothing more.
+  // Whether something can write a Draft. Set at each admitted start (one
+  // session at a time) for the chunk-time draft latch below: null = not known
+  // yet, a promise = the lookup runs. A dictation start never waits for it.
+  // With Amical Cloud speech the lookup runs beside the start, so the answer
+  // is there before the first audio opens the stream; without it, the lookup
+  // runs only when the Draft chord comes.
   let draftAllowed: boolean | Promise<boolean> | null = null;
   // A session dismissed because its draft chord came without a model to
   // write the draft: its later chunks are dropped, so the toast shows once.
@@ -186,7 +187,7 @@ export function createRecordingLifecycle(
 
   /**
    * The Draft chord came during the session: tag the session as a Draft, or
-   * end it when no model can write the Draft. While the language model lookup
+   * end it when nothing can write the Draft. While the language model lookup
    * runs, the lookup applies the chord when it ends, so a short tap of the
    * chord still counts.
    */
@@ -194,14 +195,7 @@ export function createRecordingLifecycle(
     const snapshot = shell.getSnapshot();
     if (snapshot.sessionId !== session || snapshot.metadata?.isDraft) return;
     if (draftAllowed === null) {
-      const lookup = lookUpDraftLanguageModel();
-      draftAllowed = lookup;
-      void lookup.then((found) => {
-        // A newer start replaced the lookup: its answer is stale.
-        if (draftAllowed !== lookup) return;
-        draftAllowed = found;
-        applyDraftChord(session);
-      });
+      void lookUpDraftWriter(false).then(() => applyDraftChord(session));
     }
     if (draftAllowed === false) {
       // Ends the session as Esc does.
@@ -394,9 +388,18 @@ export function createRecordingLifecycle(
     });
   }
 
-  /** A timed-out or failed lookup refuses the Draft. */
-  async function lookUpDraftLanguageModel(): Promise<boolean> {
-    return (await boundedGate(deps.hasDraftLanguageModel())) === true;
+  /**
+   * Looks up whether something can write a Draft and keeps the answer. A
+   * timed-out or failed lookup refuses the Draft.
+   */
+  async function lookUpDraftWriter(usesCloudSpeech: boolean): Promise<void> {
+    const lookup = boundedGate(deps.canWriteDraft(usesCloudSpeech)).then(
+      (result) => result === true,
+    );
+    draftAllowed = lookup;
+    const found = await lookup;
+    // If a newer start replaced the lookup, its answer is stale.
+    if (draftAllowed === lookup) draftAllowed = found;
   }
 
   /** A refused start leaves the grammar idle: the grammar latched (or held)
@@ -446,9 +449,12 @@ export function createRecordingLifecycle(
     // (PTT only — the grammar host drops toggle inputs while draft-blocked).
     const isDraft =
       deps.isDraftChordActive() || host.getPendingDraft() !== null;
-    draftAllowed = isAmicalCloudSelectionValue(speechModel) ? true : null;
-    if (isDraft && draftAllowed === null) {
-      draftAllowed = await lookUpDraftLanguageModel();
+    const usesCloudSpeech = isAmicalCloudSelectionValue(speechModel);
+    draftAllowed = null;
+    if (isDraft || usesCloudSpeech) {
+      const lookup = lookUpDraftWriter(usesCloudSpeech);
+      // Only a Draft waits: without a writer it must not start.
+      if (isDraft) await lookup;
     }
     // Re-check after the awaits: a history retry admitted during the model
     // lookup holds the engines — refuse with the truthful reason instead of

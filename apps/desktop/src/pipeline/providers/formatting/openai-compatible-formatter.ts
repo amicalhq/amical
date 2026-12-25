@@ -1,9 +1,9 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { extractFormattedText } from "@amical/dictation-common-utils";
 import { generateText } from "ai";
 import { FormattingProvider, FormatParams } from "../../core/pipeline-types";
 import { logger } from "../../../main/logger";
 import { getUserAgent } from "../../../utils/http-client";
+import { readReply } from "./read-reply";
 
 export class OpenAICompatibleFormatter implements FormattingProvider {
   readonly name = "openai-compatible";
@@ -60,28 +60,15 @@ export class OpenAICompatibleFormatter implements FormattingProvider {
         rawResponse: aiResponse,
       });
 
-      const extraction = extractFormattedText(aiResponse, text);
-
-      if (extraction.usedFallback) {
-        logger.pipeline.warn(
-          {
-            model: this.model,
-            reason: extraction.reason,
-            rawResponseLength: aiResponse.length,
-          },
-          "Formatting XML extraction failed, returning original text",
-        );
-      }
+      const formatted = readReply(aiResponse, params, this.model);
 
       logger.pipeline.debug("Formatting LLM parsed response", {
         provider: this.name,
         original: text,
-        formatted: extraction.text,
-        usedFallback: extraction.usedFallback,
-        fallbackReason: extraction.reason,
+        formatted,
       });
 
-      return extraction.text;
+      return formatted;
     } catch (error) {
       logger.pipeline.error("Formatting failed:", error);
       throw error;

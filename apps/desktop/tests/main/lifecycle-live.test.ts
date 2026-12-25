@@ -148,6 +148,7 @@ function makeLive(options?: {
     cancelStreamingSession: vi.fn(async () => undefined),
     resetVadForNewSession: vi.fn(async () => undefined),
     warmupActiveProvider: vi.fn(async () => undefined),
+    canWriteDraft: vi.fn(async () => true),
     isHistoryRetryInProgress: vi.fn(() => false),
     updateStreamingSession: vi.fn(async () => undefined),
   } as unknown as TranscriptionService;

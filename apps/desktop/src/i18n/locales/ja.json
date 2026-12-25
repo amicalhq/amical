@@ -348,7 +348,6 @@
         "viewUsage": "使用状況を表示",
         "viewHistory": "履歴を表示",
         "settings": "設定",
-        "dictationSettings": "音声入力の設定",
         "aiModels": "AIモデル",
         "configureMicrophone": "マイクを設定",
         "upgradePlan": "プランをアップグレード",
@@ -440,7 +439,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "下書きには言語モデルが必要です",
-          "description": "下書きを使うには、Amical Cloudに切り替えるか、音声入力の設定でフォーマットモデルを選択してください。"
+          "description": "AIモデルで下書きのモデルを選択してください。"
         }
       }
     }
@@ -896,9 +895,7 @@
           "signIn": "ログインが必要です",
           "notDownloaded": "未ダウンロードです。AIモデル › 言語 からダウンロードしてください。"
         },
-        "manageLanguageModels": "言語モデルを管理",
-        "modelLabel": "フォーマットモデル",
-        "modelDescription": "文字起こしのフォーマットに使用するモデルを選択してください。",
+        "usesDefaultModel": "デフォルトの言語モデルを使用: {{model}}",
         "modelPlaceholder": "モデルを選択...",
         "localGroup": "このコンピューター上",
         "requiresCloudSpeech": "Amical Cloud文字起こしが必要です。",
@@ -906,9 +903,9 @@
         "signInCloud": "Amical Cloudフォーマットを使用するにはログインしてください。",
         "signIn": "ログイン",
         "cloudReadyFallback": "Amical Cloudフォーマットを使用中。音声モデルを変更すると、フォーマットには{{model}}が使われます。",
-        "cloudReadyNoFallback": "Amical Cloudフォーマットを使用中。音声モデルを変更する場合は、別のフォーマットモデルを選択してください。",
+        "cloudReadyNoFallback": "Amical Cloudフォーマットを使用中。音声モデルを変更する場合は、別のデフォルトの言語モデルを選択してください。",
         "noLanguageModels": "フォーマットは実行されません - 言語モデルがありません。",
-        "noFormattingModel": "フォーマットは実行されません - フォーマットモデルを選択してください。",
+        "noDefaultModel": "フォーマットは実行されません - デフォルトの言語モデルを選択してください。",
         "syncLanguageModels": "言語モデルを同期",
         "downloadLocalModel": "ローカルモデルをダウンロード",
         "toast": {
@@ -1240,6 +1237,29 @@
           "syncFailed": "モデルのデータベースへの同期に失敗しました。もう一度お試しください。"
         }
       },
+      "defaults": {
+        "title": "デフォルト",
+        "description": "各機能が使用するモデルです。",
+        "change": "変更",
+        "none": "なし",
+        "badge": "デフォルト",
+        "speech": {
+          "label": "音声",
+          "description": "音声をテキストに変換します。"
+        },
+        "language": {
+          "label": "デフォルトの言語モデル",
+          "description": "フォーマットに使用します。"
+        },
+        "draft": {
+          "label": "下書き",
+          "description": "下書きを作成するモデルです。",
+          "useDefault": "デフォルトを使用（{{model}}）",
+          "noLanguageModels": "下書きは実行されません - 言語モデルがありません。",
+          "noModel": "下書きは実行されません - モデルを選択してください。",
+          "saveFailed": "下書きのモデルの保存に失敗しました。もう一度お試しください。"
+        }
+      },
       "speech": {
         "loading": "モデルを読み込み中...",
         "availableModels": "利用可能なモデル",
@@ -1299,11 +1319,6 @@
         "tabs": {
           "local": "ローカル",
           "providers": "プロバイダー"
-        },
-        "formattingModel": {
-          "description": "ここでモデルを追加します。使用するモデルは 音声入力 › フォーマット で選択します。",
-          "change": "変更",
-          "none": "なし"
         },
         "local": {
           "description": "モデルをダウンロードすると、このコンピューター上で音声入力を整形できます。",

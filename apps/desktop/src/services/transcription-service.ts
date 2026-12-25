@@ -43,10 +43,12 @@ import type {
 import { loadDictationContext } from "./transcription/load-dictation-context";
 import {
   accumulateTranscriptionResult,
+  canWriteDraft,
   findLocalFormattingModel,
+  findLocalLanguageModelInUse,
   formattingProviderFactory,
   type FormattingProviderFactory,
-  hasDraftLanguageModel,
+  isModelDraft,
   mergeDetectedLanguage,
   prepareTranscriptText,
 } from "./transcription/prepare-transcript-text";
@@ -154,9 +156,10 @@ export type ResolvedStreamingSession = {
   };
 };
 
-// Settings that decide whether the local formatting model should be loaded.
+// Settings that decide whether the local language model should be loaded.
 const LOCAL_LANGUAGE_MODEL_SETTING_EVENTS = [
   "formatter-config-changed",
+  "model-overrides-changed",
   "transcription-settings-changed",
 ] as const;
 
@@ -231,8 +234,8 @@ export class TranscriptionService {
 
   /**
    * Bring the local language model in line with the settings: apply the
-   * unload setting, free the model when formatting no longer uses it, and
-   * load it now when it is kept loaded ("always", which also covers startup).
+   * unload setting, free the model when formatting and Draft no longer use
+   * it, and load it now when it is kept loaded ("always", also at startup).
    * Runs at startup and whenever a setting it depends on changes.
    */
   private readonly applyLocalLanguageModelLoading = async (): Promise<void> => {
@@ -242,10 +245,13 @@ export class TranscriptionService {
           ?.localLanguageModelUnloadMinutes ??
         DEFAULT_LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES;
       this.localLlama.setIdleUnloadMinutes(minutes);
-      const model = await findLocalFormattingModel({
-        settingsService: this.settingsService,
-        modelService: this.modelService,
-      });
+      const model = await findLocalLanguageModelInUse(
+        {
+          settingsService: this.settingsService,
+          modelService: this.modelService,
+        },
+        isAmicalCloudSelectionValue(await this.modelService.getSelectedModel()),
+      );
       if (!model) {
         await this.localLlama.release();
       } else if (minutes === 0) {
@@ -342,13 +348,16 @@ export class TranscriptionService {
     return this.historyRetryInProgress;
   }
 
-  /** Whether a language model can write a Draft without Amical Cloud. */
-  hasDraftLanguageModel(): Promise<boolean> {
-    return hasDraftLanguageModel({
-      settingsService: this.settingsService,
-      modelService: this.modelService,
-      createFormattingProvider: this.createFormattingProvider,
-    });
+  /** Whether Amical Cloud or a language model can write a Draft. */
+  canWriteDraft(usesCloudSpeech: boolean): Promise<boolean> {
+    return canWriteDraft(
+      {
+        settingsService: this.settingsService,
+        modelService: this.modelService,
+        createFormattingProvider: this.createFormattingProvider,
+      },
+      usesCloudSpeech,
+    );
   }
 
   private buildTranscribeContextForSession(
@@ -360,6 +369,11 @@ export class TranscriptionService {
         ? session.transcriptionResults[session.transcriptionResults.length - 1]
         : undefined;
     const aggregatedTranscription = session.transcriptionResults.join("");
+    // Amical Cloud only transcribes a Draft that a language model writes.
+    const modelDraft = isModelDraft(
+      session.context,
+      session.providerSession.name === "amical-cloud",
+    );
 
     return {
       sessionId,
@@ -368,8 +382,9 @@ export class TranscriptionService {
       previousChunk,
       aggregatedTranscription: aggregatedTranscription || undefined,
       languages: session.context.languages,
-      formattingEnabled: session.context.cloudFormattingEnabled,
-      isInstruct: session.context.isInstruct,
+      formattingEnabled: session.context.cloudFormattingEnabled && !modelDraft,
+      isInstruct: session.context.isInstruct && !modelDraft,
+      rawTranscript: modelDraft,
     };
   }
 
@@ -854,6 +869,13 @@ export class TranscriptionService {
                 formatterConfig?.enabled &&
                 isAmicalCloudSelectionValue(formatterConfig.modelId)
               );
+              context.draftModelId = (yield* Effect.tryPromise({
+                try: () => service.settingsService.getModelOverrides(),
+                catch: toDependencyFailure,
+              })).draft;
+              if (!liveSession.canCompleteAdmittedWork()) {
+                return "";
+              }
 
               // Get accessibility context from NativeBridge
               context.accessibilityContext =
@@ -1132,6 +1154,7 @@ export class TranscriptionService {
         formatterConfig?.enabled &&
         isAmicalCloudSelectionValue(formatterConfig.modelId);
       const usedCloudProvider = session.providerSession.name === "amical-cloud";
+      const modelDraft = isModelDraft(session.context, usedCloudProvider);
 
       yield* withLock(
         service.transcriptionLock,
@@ -1147,7 +1170,9 @@ export class TranscriptionService {
                       session,
                     ),
                     formattingEnabled:
-                      shouldUseCloudFormatting && usedCloudProvider,
+                      shouldUseCloudFormatting &&
+                      usedCloudProvider &&
+                      !modelDraft,
                   },
                   liveSession.signal,
                 ),
@@ -1217,7 +1242,7 @@ export class TranscriptionService {
         ),
         formatting:
           prepared.formattingActivity ??
-          (usedCloudProvider && session.context.isInstruct
+          (session.context.isInstruct && !modelDraft
             ? transcriptionActivityModel("amical-cloud", true)
             : null),
       };

@@ -9,6 +9,7 @@ import { step, up } from "../main/runtime/layer-helpers";
 import { setApplicationLocale } from "../i18n/application-locale";
 import { logger as mainLogger } from "../main/logger";
 import { FormatterConfig } from "../types/formatter";
+import type { ModelOverrides } from "../types/model-overrides";
 import {
   getSettingsSection,
   updateSettingsSection,
@@ -201,6 +202,16 @@ export class SettingsService extends EventEmitter {
   async setFormatterConfig(config: FormatterConfig): Promise<void> {
     await updateSettingsSection("formatterConfig", config);
     this.emit("formatter-config-changed", config);
+  }
+
+  /** The features that use their own language model, not the default. */
+  async getModelOverrides(): Promise<ModelOverrides> {
+    return (await getSettingsSection("modelOverrides")) ?? {};
+  }
+
+  async setModelOverrides(overrides: ModelOverrides): Promise<void> {
+    await updateSettingsSection("modelOverrides", overrides);
+    this.emit("model-overrides-changed", overrides);
   }
 
   /**

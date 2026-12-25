@@ -17,6 +17,9 @@ export interface TranscribeContext {
   // When true the session sends the "instruct" preset (cloud generates content
   // from the spoken instruction instead of formatting the transcript).
   isInstruct?: boolean;
+  // Return the plain transcript, also when the open stream formats: a stream
+  // that opened with formatting on cannot turn it off.
+  rawTranscript?: boolean;
 }
 
 // Transcription input parameters

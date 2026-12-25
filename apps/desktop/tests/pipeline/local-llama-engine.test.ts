@@ -113,6 +113,21 @@ describe("LocalLlamaEngine", () => {
     ]);
   });
 
+  it("fails a Draft without output, keeps the text for formatting, and keeps the model loaded", async () => {
+    workerMocks.exec.mockImplementation(async (method) =>
+      method === "generate"
+        ? { text: "</output>", promptMs: 1, generateMs: 1 }
+        : 400,
+    );
+    const { format } = engine.formatter(model);
+
+    await expect(
+      format({ text: "write a reply", prompt: promptOf("instruct") }),
+    ).rejects.toThrow();
+    await expect(format(params)).resolves.toBe("hello world");
+    expect(workerMocks.terminate).not.toHaveBeenCalled();
+  });
+
   it("stops the worker after a failed call; the next call starts a new one", async () => {
     workerMocks.exec.mockRejectedValueOnce(new Error("model failed to load"));
 

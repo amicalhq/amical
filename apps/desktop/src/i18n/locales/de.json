@@ -348,7 +348,6 @@
         "viewUsage": "Nutzung anzeigen",
         "viewHistory": "Verlauf anzeigen",
         "settings": "Einstellungen",
-        "dictationSettings": "Diktat-Einstellungen",
         "aiModels": "KI-Modelle",
         "configureMicrophone": "Mikrofon konfigurieren",
         "upgradePlan": "Tarif upgraden",
@@ -440,7 +439,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "Entwurf erfordert ein Sprachmodell",
-          "description": "Wechsle zu Amical Cloud oder wähle in den Diktat-Einstellungen ein Formatierungsmodell, um Entwurf zu nutzen."
+          "description": "Wähle unter KI-Modelle ein Modell für Entwurf."
         }
       }
     }
@@ -896,9 +895,7 @@
           "signIn": "Erfordert Anmeldung",
           "notDownloaded": "Nicht heruntergeladen. Lade es unter KI-Modelle › Sprachmodelle herunter."
         },
-        "manageLanguageModels": "Sprachmodelle verwalten",
-        "modelLabel": "Formatierungsmodell",
-        "modelDescription": "Wähle das Modell, das zum Formatieren deiner Transkription verwendet wird.",
+        "usesDefaultModel": "Verwendet das Standard-Sprachmodell: {{model}}",
         "modelPlaceholder": "Modell auswählen...",
         "localGroup": "Auf diesem Computer",
         "requiresCloudSpeech": "Erfordert Amical Cloud-Transkription.",
@@ -906,9 +903,9 @@
         "signInCloud": "Melde dich an, um die Amical Cloud-Formatierung zu nutzen.",
         "signIn": "Anmelden",
         "cloudReadyFallback": "Amical Cloud-Formatierung wird verwendet. Wenn du das Spracherkennungsmodell wechselst, wird zum Formatieren {{model}} verwendet.",
-        "cloudReadyNoFallback": "Amical Cloud-Formatierung wird verwendet. Wenn du das Spracherkennungsmodell wechselst, wähle ein anderes Formatierungsmodell.",
+        "cloudReadyNoFallback": "Amical Cloud-Formatierung wird verwendet. Wenn du das Spracherkennungsmodell wechselst, wähle ein anderes Standard-Sprachmodell.",
         "noLanguageModels": "Formatierung wird nicht ausgeführt – kein Sprachmodell verfügbar.",
-        "noFormattingModel": "Formatierung wird nicht ausgeführt – wähle ein Formatierungsmodell.",
+        "noDefaultModel": "Formatierung wird nicht ausgeführt – wähle ein Standard-Sprachmodell.",
         "syncLanguageModels": "Sprachmodelle synchronisieren",
         "downloadLocalModel": "Lokales Modell herunterladen",
         "toast": {
@@ -1240,6 +1237,29 @@
           "syncFailed": "Modelle konnten nicht mit der Datenbank synchronisiert werden. Bitte versuche es erneut."
         }
       },
+      "defaults": {
+        "title": "Standardmodelle",
+        "description": "Das Modell, das jede Funktion verwendet.",
+        "change": "Ändern",
+        "none": "Keins",
+        "badge": "Standard",
+        "speech": {
+          "label": "Spracherkennung",
+          "description": "Wandelt deine Sprache in Text um."
+        },
+        "language": {
+          "label": "Standard-Sprachmodell",
+          "description": "Wird zum Formatieren verwendet."
+        },
+        "draft": {
+          "label": "Entwurf",
+          "description": "Das Modell, das deine Entwürfe schreibt.",
+          "useDefault": "Standard verwenden ({{model}})",
+          "noLanguageModels": "Entwurf wird nicht ausgeführt – kein Sprachmodell verfügbar.",
+          "noModel": "Entwurf wird nicht ausgeführt – wähle ein Modell.",
+          "saveFailed": "Das Modell für Entwurf konnte nicht gespeichert werden. Bitte versuche es erneut."
+        }
+      },
       "speech": {
         "loading": "Modelle werden geladen...",
         "availableModels": "Verfügbare Modelle",
@@ -1299,11 +1319,6 @@
         "tabs": {
           "local": "Lokal",
           "providers": "Anbieter"
-        },
-        "formattingModel": {
-          "description": "Füge hier Modelle hinzu. Unter Diktat › Formatierung wählst du, welches verwendet wird.",
-          "change": "Ändern",
-          "none": "Keins"
         },
         "local": {
           "description": "Lade ein Modell herunter, um deine Diktate auf diesem Computer zu formatieren.",

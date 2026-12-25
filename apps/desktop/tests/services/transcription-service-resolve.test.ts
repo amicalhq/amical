@@ -130,6 +130,7 @@ describe("TranscriptionService — lifecycle resolve", () => {
       } as unknown as VADService,
       {
         getFormatterConfig: vi.fn(async () => ({ enabled: false })),
+        getModelOverrides: vi.fn(async () => ({})),
       } as unknown as SettingsService,
       new Proxy({}, { get: () => vi.fn() }) as unknown as TelemetryService,
       {
@@ -200,8 +201,8 @@ describe("TranscriptionService — lifecycle resolve", () => {
     ).resolves.toBeNull();
   });
 
-  it("reports Amical Cloud transcription and instruct formatting metadata", async () => {
-    const cloud = TranscriptionService.createForTests(
+  const createCloudService = (modelOverrides: { draft?: string }) =>
+    TranscriptionService.createForTests(
       {
         getSelectedModel: vi.fn(async () => "amical-cloud"),
       } as unknown as ModelService,
@@ -217,6 +218,7 @@ describe("TranscriptionService — lifecycle resolve", () => {
           enabled: true,
           modelId: "amical-cloud",
         })),
+        getModelOverrides: vi.fn(async () => modelOverrides),
       } as unknown as SettingsService,
       new Proxy({}, { get: () => vi.fn() }) as unknown as TelemetryService,
       {
@@ -227,6 +229,9 @@ describe("TranscriptionService — lifecycle resolve", () => {
       null,
       null,
     );
+
+  it("reports Amical Cloud transcription and instruct formatting metadata", async () => {
+    const cloud = createCloudService({});
     vi.mocked(loadDictationContext).mockResolvedValue({
       ...dictationContext("cloud"),
       isInstruct: true,
@@ -259,6 +264,53 @@ describe("TranscriptionService — lifecycle resolve", () => {
     });
   });
 
+  it.each([
+    ["Draft model", { draft: "draft-key" }, false],
+    ["no Draft model", {}, true],
+  ])(
+    "asks Amical Cloud to write a Draft only without a Draft model: %s",
+    async (_name, modelOverrides, cloudWrites) => {
+      const cloud = createCloudService(modelOverrides);
+      cloud.beginStreamingSession("cloud");
+      const feed = (isInstruct: boolean) =>
+        cloud.processStreamingChunk({
+          sessionId: "cloud",
+          audioChunk: new Float32Array([0.5]),
+          isInstruct,
+        });
+      // The Draft chord comes after the stream opened as dictation.
+      await feed(false);
+      await feed(true);
+      await cloud.resolveStreamingSession({ sessionId: "cloud" });
+
+      const session = providerMocks.cloudProvider.sessions.get("cloud")!;
+      const draftRequest = {
+        formattingEnabled: cloudWrites,
+        isInstruct: cloudWrites,
+        rawTranscript: !cloudWrites,
+      };
+      expect(
+        session.transcribe.mock.calls.map(([call]) => call.context),
+      ).toEqual([
+        expect.objectContaining({
+          formattingEnabled: true,
+          isInstruct: false,
+          rawTranscript: false,
+        }),
+        expect.objectContaining(draftRequest),
+      ]);
+      expect(session.flush.mock.calls[0]?.[0]).toMatchObject(draftRequest);
+      expect(prepareTranscriptText).toHaveBeenCalledWith(
+        expect.objectContaining({
+          context: expect.objectContaining({
+            draftModelId: (modelOverrides as { draft?: string }).draft,
+          }),
+        }),
+        expect.anything(),
+      );
+    },
+  );
+
   it("returns null for never-fed and unknown sessions", async () => {
     service.beginStreamingSession("never-fed");
     await expect(
@@ -285,6 +337,7 @@ describe("TranscriptionService — lifecycle resolve", () => {
       vad as unknown as VADService,
       {
         getFormatterConfig: vi.fn(async () => ({ enabled: false })),
+        getModelOverrides: vi.fn(async () => ({})),
       } as unknown as SettingsService,
       new Proxy({}, { get: () => vi.fn() }) as unknown as TelemetryService,
       {

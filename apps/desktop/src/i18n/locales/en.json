@@ -345,7 +345,6 @@
         "viewUsage": "View Usage",
         "viewHistory": "View History",
         "settings": "Settings",
-        "dictationSettings": "Dictation Settings",
         "aiModels": "AI Models",
         "configureMicrophone": "Configure Microphone",
         "upgradePlan": "Upgrade plan",
@@ -437,7 +436,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "Draft needs a language model",
-          "description": "Switch to Amical Cloud, or choose a formatting model in Dictation settings, to use Draft."
+          "description": "Choose a model for Draft in AI Models."
         }
       }
     }
@@ -893,9 +892,7 @@
           "signIn": "Requires sign in",
           "notDownloaded": "Not downloaded. Download it in AI Models › Language."
         },
-        "manageLanguageModels": "Manage language models",
-        "modelLabel": "Formatting model",
-        "modelDescription": "Choose the model used to format your transcription.",
+        "usesDefaultModel": "Uses the default language model: {{model}}",
         "modelPlaceholder": "Select a model...",
         "localGroup": "On this computer",
         "requiresCloudSpeech": "Requires Amical Cloud transcription.",
@@ -903,9 +900,9 @@
         "signInCloud": "Sign in to use Amical Cloud formatting.",
         "signIn": "Sign in",
         "cloudReadyFallback": "Using Amical Cloud formatting. If you change the speech model, formatting uses {{model}}.",
-        "cloudReadyNoFallback": "Using Amical Cloud formatting. If you change the speech model, choose another formatting model.",
+        "cloudReadyNoFallback": "Using Amical Cloud formatting. If you change the speech model, choose another default language model.",
         "noLanguageModels": "Formatting won't run - no language model available.",
-        "noFormattingModel": "Formatting won't run - choose a formatting model.",
+        "noDefaultModel": "Formatting won't run - choose a default language model.",
         "syncLanguageModels": "Sync language models",
         "downloadLocalModel": "Download local model",
         "toast": {
@@ -1237,6 +1234,29 @@
           "syncFailed": "Failed to sync models to database. Please try again."
         }
       },
+      "defaults": {
+        "title": "Defaults",
+        "description": "The model that each feature uses.",
+        "change": "Change",
+        "none": "None",
+        "badge": "Default",
+        "speech": {
+          "label": "Speech",
+          "description": "Turns your speech into text."
+        },
+        "language": {
+          "label": "Default language model",
+          "description": "Used for formatting."
+        },
+        "draft": {
+          "label": "Draft",
+          "description": "The model that writes your Drafts.",
+          "useDefault": "Use default ({{model}})",
+          "noLanguageModels": "Draft won't run - no language model available.",
+          "noModel": "Draft won't run - choose a model.",
+          "saveFailed": "Failed to save the Draft model. Please try again."
+        }
+      },
       "speech": {
         "loading": "Loading models...",
         "availableModels": "Available Models",
@@ -1296,11 +1316,6 @@
         "tabs": {
           "local": "Local",
           "providers": "Providers"
-        },
-        "formattingModel": {
-          "description": "Add models here. Choose which one to use in Dictation › Formatting.",
-          "change": "Change",
-          "none": "None"
         },
         "local": {
           "description": "Download a model to format your dictations on this computer.",

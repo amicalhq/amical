@@ -338,7 +338,6 @@
         "viewUsage": "查看用量",
         "viewHistory": "查看历史记录",
         "settings": "设置",
-        "dictationSettings": "听写设置",
         "aiModels": "AI 模型",
         "configureMicrophone": "设置麦克风",
         "upgradePlan": "升级套餐",
@@ -430,7 +429,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "草稿功能需要语言模型",
-          "description": "要使用草稿功能，请切换到 Amical Cloud，或在听写设置中选择一个格式化模型。"
+          "description": "请在“AI 模型”中为草稿选择一个模型。"
         }
       }
     }
@@ -886,9 +885,7 @@
           "signIn": "需要登录",
           "notDownloaded": "尚未下载。请在“AI 模型 › 语言”中下载。"
         },
-        "manageLanguageModels": "管理语言模型",
-        "modelLabel": "格式化模型",
-        "modelDescription": "选择用于格式化转写内容的模型。",
+        "usesDefaultModel": "使用默认语言模型：{{model}}",
         "modelPlaceholder": "选择模型…",
         "localGroup": "在这台电脑上",
         "requiresCloudSpeech": "需要 Amical Cloud 转写。",
@@ -896,9 +893,9 @@
         "signInCloud": "登录以使用 Amical Cloud 格式化。",
         "signIn": "登录",
         "cloudReadyFallback": "正在使用 Amical Cloud 格式化。如果更换语音模型，格式化将改用 {{model}}。",
-        "cloudReadyNoFallback": "正在使用 Amical Cloud 格式化。如果更换语音模型，请另选一个格式化模型。",
+        "cloudReadyNoFallback": "正在使用 Amical Cloud 格式化。如果更换语音模型，请另选一个默认语言模型。",
         "noLanguageModels": "无法格式化：没有可用的语言模型。",
-        "noFormattingModel": "无法格式化：请选择一个格式化模型。",
+        "noDefaultModel": "无法格式化：请选择一个默认语言模型。",
         "syncLanguageModels": "同步语言模型",
         "downloadLocalModel": "下载本地模型",
         "toast": {
@@ -1230,6 +1227,29 @@
           "syncFailed": "无法将模型同步到数据库，请重试。"
         }
       },
+      "defaults": {
+        "title": "默认模型",
+        "description": "各项功能使用的模型。",
+        "change": "更改",
+        "none": "无",
+        "badge": "默认",
+        "speech": {
+          "label": "语音",
+          "description": "将你的语音转换为文字。"
+        },
+        "language": {
+          "label": "默认语言模型",
+          "description": "用于格式化。"
+        },
+        "draft": {
+          "label": "草稿",
+          "description": "用于撰写草稿的模型。",
+          "useDefault": "使用默认模型（{{model}}）",
+          "noLanguageModels": "无法使用草稿功能：没有可用的语言模型。",
+          "noModel": "无法使用草稿功能：请选择一个模型。",
+          "saveFailed": "无法保存草稿模型，请重试。"
+        }
+      },
       "speech": {
         "loading": "正在加载模型…",
         "availableModels": "可用模型",
@@ -1289,11 +1309,6 @@
         "tabs": {
           "local": "本地",
           "providers": "提供商"
-        },
-        "formattingModel": {
-          "description": "在此添加模型。在“听写 › 格式化”中选择要使用的模型。",
-          "change": "更改",
-          "none": "无"
         },
         "local": {
           "description": "下载一个模型，在这台电脑上格式化你的听写内容。",

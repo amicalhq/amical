@@ -29,10 +29,10 @@ import { LocalLanguageModelMemorySetting } from "./local-language-model-memory-s
 const PROVIDER_LABEL = getProviderDisplayName(PROVIDER_TYPES.localLlama);
 
 export default function LocalLanguageModels({
-  formattingModelId,
+  defaultModelId,
 }: {
-  /** Selection key of the formatting model, to mark its row. */
-  formattingModelId: string;
+  /** Selection key of the default language model, to mark its row. */
+  defaultModelId: string;
 }) {
   const { t } = useTranslation();
   const utils = api.useUtils();
@@ -45,7 +45,7 @@ export default function LocalLanguageModels({
 
   const refreshModels = () => {
     utils.models.getModels.invalidate({ type: "language" });
-    // A download can pick the formatting model.
+    // A download can pick the default language model.
     utils.settings.getFormatterConfig.invalidate();
   };
   const modelActions = useLocalModelActions(refreshModels);
@@ -87,21 +87,21 @@ export default function LocalLanguageModels({
             <TableBody>
               {(availableQuery.data ?? []).map((model) => {
                 const isDownloaded = downloaded.has(model.id);
-                const isFormattingModel =
+                const isDefaultModel =
                   isDownloaded &&
                   getLocalLanguageModelSelectionKey(model.id) ===
-                    formattingModelId;
+                    defaultModelId;
                 return (
                   <TableRow key={model.id}>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <span className="font-semibold">{model.name}</span>
-                        {isFormattingModel && (
+                        {isDefaultModel && (
                           <Badge
                             variant="secondary"
                             className="text-[10px] px-1.5 py-0"
                           >
-                            {t("settings.dictation.formatting.modelLabel")}
+                            {t("settings.aiModels.defaults.badge")}
                           </Badge>
                         )}
                       </div>

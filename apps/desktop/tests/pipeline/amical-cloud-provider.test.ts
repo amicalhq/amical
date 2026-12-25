@@ -433,6 +433,28 @@ describe("AmicalCloudProvider", () => {
         detectedLanguage: "en",
       });
     });
+
+    it("returns the plain transcript on request, also from a stream that formats", async () => {
+      const provider = openCloudSessionWithTransport("grpc");
+      await provider.transcribe({
+        audioData: audioFrame(),
+        speechProbability: 1,
+        context: baseContext({ formattingEnabled: true }),
+      });
+      const finalization = provider.flush(
+        baseContext({ formattingEnabled: false, rawTranscript: true }),
+      );
+      await flush();
+      settleGrpcOk("reply yes", "Reply: yes.");
+
+      await expect(finalization).resolves.toMatchObject({ text: "reply yes" });
+      const skillsUpdates = decodedGrpcWrites().filter(
+        (write) => write.skillsUpdate,
+      );
+      expect(skillsUpdates.at(-1)?.skillsUpdate?.resolvedSkills ?? []).toEqual(
+        [],
+      );
+    });
   });
 
   describe("gRPC live session updates", () => {

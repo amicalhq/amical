@@ -14,6 +14,8 @@ export interface DictationContext {
   accessibilityContext: GetAccessibilityContextResult | null;
   cloudFormattingEnabled: boolean;
   isInstruct: boolean;
+  /** The own language model of Draft, read once when the session starts. */
+  draftModelId?: string;
 }
 
 export interface StreamingSessionUpdate {

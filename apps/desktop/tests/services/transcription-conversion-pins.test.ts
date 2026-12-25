@@ -178,6 +178,7 @@ describe("TranscriptionService — conversion pins", () => {
     };
     const settingsService = {
       getFormatterConfig: vi.fn(async () => ({ enabled: false })),
+      getModelOverrides: vi.fn(async () => ({})),
     };
     const telemetryService = new Proxy({}, { get: () => vi.fn() });
     processVadFrame = vi.fn(async () => ({

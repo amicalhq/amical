@@ -3,6 +3,7 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import SpeechTab from "./tabs/SpeechTab";
 import LanguageTab from "./tabs/LanguageTab";
+import DefaultsCard from "./components/defaults-card";
 import { useNavigate, getRouteApi } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
@@ -16,6 +17,7 @@ export default function AIModelsSettingsPage() {
   return (
     <div>
       <h1 className="text-xl font-bold mb-6">{t("settings.aiModels.title")}</h1>
+      <DefaultsCard />
       <Tabs
         value={tab}
         onValueChange={(newTab) => {

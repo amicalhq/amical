@@ -1,5 +1,5 @@
+import path from "node:path";
 import { Mutex } from "async-mutex";
-import { extractFormattedText } from "@amical/dictation-common-utils";
 import type { GenerateResult } from "@amical/llama-wrapper";
 import type {
   FormatParams,
@@ -14,6 +14,7 @@ import {
   SimpleForkWrapper,
   type WorkerFailureHandler,
 } from "../../utils/simple-fork-wrapper";
+import { readReply } from "./read-reply";
 // Same GPU policy as local transcription (same ggml Metal backend).
 import { resolveLocalGpuDecision } from "../../utils/local-gpu-policy";
 import {
@@ -69,8 +70,13 @@ export class LocalLlamaEngine {
   formatter(model: LocalLlamaModel): FormattingProvider {
     return {
       name: "local-llama",
-      format: (params) =>
-        this.withModel(model, (worker) => this.format(worker, model, params)),
+      format: async (params) => {
+        const reply = await this.withModel(model, (worker) =>
+          this.generateReply(worker, model, params),
+        );
+        // Outside withModel: a bad reply is no reason to stop the worker.
+        return readReply(reply, params, path.basename(model.path));
+      },
     };
   }
 
@@ -115,7 +121,7 @@ export class LocalLlamaEngine {
     });
   }
 
-  private async format(
+  private async generateReply(
     worker: SimpleForkWrapper,
     model: LocalLlamaModel,
     params: FormatParams,
@@ -144,20 +150,7 @@ export class LocalLlamaEngine {
       stopReason: result.stopReason,
     });
 
-    const extraction = extractFormattedText(
-      LOCAL_LLAMA_PREFILL + result.text,
-      params.text,
-    );
-    if (extraction.usedFallback) {
-      logger.pipeline.warn(
-        {
-          reason: extraction.reason,
-          rawResponseLength: result.text.length,
-        },
-        "Formatting XML extraction failed, returning original text",
-      );
-    }
-    return extraction.text;
+    return LOCAL_LLAMA_PREFILL + result.text;
   }
 
   /** Starts the worker if needed; the worker skips loading the same model. */

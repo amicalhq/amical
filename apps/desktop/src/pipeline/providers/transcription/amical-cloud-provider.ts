@@ -439,7 +439,10 @@ class AmicalCloudSession implements TranscriptionProviderSession {
 
       if (transport === "grpc") {
         return yield* this.withHttpFallbackEffect(
-          this.grpcTransport.flushGrpcEffect(enableFormatting),
+          this.grpcTransport.flushGrpcEffect(
+            enableFormatting,
+            context.rawTranscript ?? false,
+          ),
           () => this.httpTransport.flushEffect(enableFormatting),
           "flush",
         );

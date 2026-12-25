@@ -39,14 +39,14 @@ import {
 interface SyncedModelsListProps {
   modelType: "language" | "embedding";
   title?: string;
-  /** Selection key of the formatting model, to mark its row. */
-  formattingModelId: string;
+  /** Selection key of the default language model, to mark its row. */
+  defaultModelId: string;
 }
 
 export default function SyncedModelsList({
   modelType,
   title,
-  formattingModelId,
+  defaultModelId,
 }: SyncedModelsListProps) {
   const { t } = useTranslation();
   const resolvedTitle = title ?? t("settings.aiModels.syncedModels.title");
@@ -66,6 +66,7 @@ export default function SyncedModelsList({
     api.models.removeProviderModel.useMutation({
       onSuccess: () => {
         utils.models.getSyncedProviderModels.invalidate();
+        utils.models.getModels.invalidate();
         toast.success(t("settings.aiModels.syncedModels.toast.removed"));
       },
       onError: (error) => {
@@ -161,12 +162,12 @@ export default function SyncedModelsList({
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
                           {model.name}
-                          {selectionKey === formattingModelId && (
+                          {selectionKey === defaultModelId && (
                             <Badge
                               variant="secondary"
                               className="text-[10px] px-1.5 py-0"
                             >
-                              {t("settings.dictation.formatting.modelLabel")}
+                              {t("settings.aiModels.defaults.badge")}
                             </Badge>
                           )}
                         </div>

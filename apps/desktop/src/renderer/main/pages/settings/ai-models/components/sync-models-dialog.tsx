@@ -87,6 +87,7 @@ export default function SyncModelsDialog({
     api.models.syncProviderModelsToDatabase.useMutation({
       onSuccess: () => {
         utils.models.getSyncedProviderModels.invalidate();
+        utils.models.getModels.invalidate();
         utils.models.getDefaultEmbeddingModel.invalidate();
         toast.success(t("settings.aiModels.syncDialog.toast.synced"));
       },

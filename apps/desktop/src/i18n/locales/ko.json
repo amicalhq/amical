@@ -348,7 +348,6 @@
         "viewUsage": "사용량 보기",
         "viewHistory": "기록 보기",
         "settings": "설정",
-        "dictationSettings": "받아쓰기 설정",
         "aiModels": "AI 모델",
         "configureMicrophone": "마이크 설정",
         "upgradePlan": "요금제 업그레이드",
@@ -440,7 +439,7 @@
         },
         "draftRequiresLanguageModel": {
           "title": "초안 기능에는 언어 모델이 필요합니다",
-          "description": "초안을 사용하려면 Amical Cloud로 전환하거나 받아쓰기 설정에서 문장 정리 모델을 선택하세요."
+          "description": "AI 모델에서 초안에 사용할 모델을 선택하세요."
         }
       }
     }
@@ -896,9 +895,7 @@
           "signIn": "로그인이 필요합니다",
           "notDownloaded": "다운로드되지 않았습니다. AI 모델 › 언어에서 다운로드하세요."
         },
-        "manageLanguageModels": "언어 모델 관리",
-        "modelLabel": "문장 정리 모델",
-        "modelDescription": "받아쓴 문장을 정리할 모델을 선택하세요.",
+        "usesDefaultModel": "기본 언어 모델 사용: {{model}}",
         "modelPlaceholder": "모델 선택...",
         "localGroup": "이 컴퓨터",
         "requiresCloudSpeech": "Amical Cloud 음성 인식이 필요합니다.",
@@ -906,9 +903,9 @@
         "signInCloud": "Amical Cloud의 문장 정리 기능을 사용하려면 로그인하세요.",
         "signIn": "로그인",
         "cloudReadyFallback": "Amical Cloud의 문장 정리 기능을 사용 중입니다. 음성 모델을 변경하면 문장 정리에 다음 모델을 사용합니다: {{model}}",
-        "cloudReadyNoFallback": "Amical Cloud의 문장 정리 기능을 사용 중입니다. 음성 모델을 변경하면 다른 문장 정리 모델을 선택하세요.",
+        "cloudReadyNoFallback": "Amical Cloud의 문장 정리 기능을 사용 중입니다. 음성 모델을 변경하면 다른 기본 언어 모델을 선택하세요.",
         "noLanguageModels": "사용 가능한 언어 모델이 없어 문장 정리 기능을 사용할 수 없습니다.",
-        "noFormattingModel": "문장 정리 모델을 선택해야 문장 정리 기능을 사용할 수 있습니다.",
+        "noDefaultModel": "기본 언어 모델을 선택해야 문장 정리 기능을 사용할 수 있습니다.",
         "syncLanguageModels": "언어 모델 동기화",
         "downloadLocalModel": "로컬 모델 다운로드",
         "toast": {
@@ -1240,6 +1237,29 @@
           "syncFailed": "모델을 데이터베이스에 동기화하지 못했습니다. 다시 시도해 주세요."
         }
       },
+      "defaults": {
+        "title": "기본 모델",
+        "description": "각 기능에서 사용하는 모델입니다.",
+        "change": "변경",
+        "none": "없음",
+        "badge": "기본",
+        "speech": {
+          "label": "음성",
+          "description": "음성을 텍스트로 변환합니다."
+        },
+        "language": {
+          "label": "기본 언어 모델",
+          "description": "문장 정리에 사용됩니다."
+        },
+        "draft": {
+          "label": "초안",
+          "description": "초안을 작성하는 모델입니다.",
+          "useDefault": "기본 모델 사용 ({{model}})",
+          "noLanguageModels": "사용 가능한 언어 모델이 없어 초안 기능을 사용할 수 없습니다.",
+          "noModel": "모델을 선택해야 초안 기능을 사용할 수 있습니다.",
+          "saveFailed": "초안 모델 저장에 실패했습니다. 다시 시도해 주세요."
+        }
+      },
       "speech": {
         "loading": "모델을 불러오는 중...",
         "availableModels": "사용 가능한 모델",
@@ -1299,11 +1319,6 @@
         "tabs": {
           "local": "로컬",
           "providers": "제공업체"
-        },
-        "formattingModel": {
-          "description": "여기에서 모델을 추가하세요. 사용할 모델은 받아쓰기 › 문장 정리에서 선택합니다.",
-          "change": "변경",
-          "none": "없음"
         },
         "local": {
           "description": "모델을 다운로드하면 이 컴퓨터에서 받아쓴 내용을 정리할 수 있습니다.",

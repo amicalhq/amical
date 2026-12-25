@@ -10,6 +10,10 @@ import {
 } from "../../constants/models";
 import type { AppSettingsData, Model } from "../../db/schema";
 import type { ValidationResult } from "../../types/providers";
+import {
+  MODEL_OVERRIDE_USE_CASES,
+  type ModelOverrides,
+} from "../../types/model-overrides";
 import { isLocalModelSupported } from "../../utils/os-version";
 import {
   REMOTE_PROVIDERS,
@@ -221,6 +225,27 @@ export const modelsRouter = createRouter({
       // Notify transcription service about model change (fire-and-forget to avoid blocking UI)
       await ctx.services.transcriptionService.handleModelChange();
 
+      return true;
+    }),
+
+  // Features that use their own language model instead of the default
+  getModelOverrides: procedure.query(
+    async ({ ctx }): Promise<ModelOverrides> =>
+      ctx.services.settingsService.getModelOverrides(),
+  ),
+
+  setModelOverride: procedure
+    .input(
+      z.object({
+        useCase: z.enum(MODEL_OVERRIDE_USE_CASES),
+        modelId: z.string().nullable(),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      await ctx.services.modelService.setModelOverride(
+        input.useCase,
+        input.modelId,
+      );
       return true;
     }),
 

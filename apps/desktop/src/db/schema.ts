@@ -15,6 +15,7 @@ import type { RemoteConfig } from "@/types/remote-config";
 import type { HistoryRetentionPeriod } from "../constants/history-retention";
 import type { LocalLanguageModelUnloadMinutes } from "../constants/models";
 import type { DictationActivity } from "../types/activity";
+import type { ModelOverrides } from "../types/model-overrides";
 import type { ReceivedPayload, SentPayload } from "./settings-sync/types";
 import {
   SETTINGS_SYNC_COLLECTIONS,
@@ -346,6 +347,9 @@ export interface AppSettingsData {
     modelId?: string; // Selection key "<providerInstanceId>::<type>::<id>" or legacy raw model ID
     fallbackModelId?: string; // Last non-cloud formatting selection key or legacy raw model ID
   };
+  /** formatterConfig.modelId is the default language model; a feature with
+   * an entry here uses its own. */
+  modelOverrides?: ModelOverrides;
   ui?: {
     theme: "light" | "dark" | "system";
     locale?: string;

@@ -86,6 +86,7 @@ export class AmicalCloudGrpcTransport {
 
   flushGrpcEffect(
     enableFormatting: boolean,
+    rawTranscript: boolean,
   ): CloudProviderEffect<TranscriptionOutput> {
     return Effect.gen({ self: this }, function* () {
       yield* this.markGrpcFlushStageEffect();
@@ -99,7 +100,9 @@ export class AmicalCloudGrpcTransport {
 
       return yield* this.finalizeGrpcStreamEffect(enableFormatting).pipe(
         Effect.map((result) => ({
-          text: result.formattedTranscript || result.rawTranscript,
+          text: rawTranscript
+            ? result.rawTranscript
+            : result.formattedTranscript || result.rawTranscript,
           detectedLanguage: result.language,
         })),
         Effect.ensuring(this.clearGrpcAudioStateEffect()),

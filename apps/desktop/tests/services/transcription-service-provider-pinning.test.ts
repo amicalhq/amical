@@ -197,6 +197,7 @@ describe("TranscriptionService — provider session pinning", () => {
     };
     const settingsService = {
       getFormatterConfig: vi.fn(async () => ({ enabled: false })),
+      getModelOverrides: vi.fn(async () => ({})),
       on: vi.fn(),
       off: vi.fn(),
     };

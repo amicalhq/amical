@@ -1,8 +1,8 @@
-import { extractFormattedText } from "@amical/dictation-common-utils";
 import { FormattingProvider, FormatParams } from "../../core/pipeline-types";
 import { logger } from "../../../main/logger";
 import { normalizeOllamaUrl } from "../../../utils/provider-utils";
 import { getUserAgent } from "../../../utils/http-client";
+import { readReply } from "./read-reply";
 
 export class OllamaFormatter implements FormattingProvider {
   readonly name = "ollama";
@@ -66,29 +66,15 @@ export class OllamaFormatter implements FormattingProvider {
         rawResponse: aiResponse,
       });
 
-      // Extract formatted text from XML tags, with original input as fallback
-      const extraction = extractFormattedText(aiResponse, text);
-
-      if (extraction.usedFallback) {
-        logger.pipeline.warn(
-          {
-            model: this.model,
-            reason: extraction.reason,
-            rawResponseLength: aiResponse.length,
-          },
-          "Formatting XML extraction failed, returning original text",
-        );
-      }
+      const formatted = readReply(aiResponse, params, this.model);
 
       logger.pipeline.debug("Formatting LLM parsed response", {
         provider: this.name,
         original: text,
-        formatted: extraction.text,
-        usedFallback: extraction.usedFallback,
-        fallbackReason: extraction.reason,
+        formatted,
       });
 
-      return extraction.text;
+      return formatted;
     } catch (error) {
       logger.pipeline.error("Formatting failed:", error);
       throw error;

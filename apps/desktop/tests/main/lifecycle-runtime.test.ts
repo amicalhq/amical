@@ -65,7 +65,8 @@ function makeHarness(options?: {
   hasModel?: boolean;
   retryInProgress?: boolean;
   draftChord?: () => boolean;
-  hasDraftLanguageModel?: boolean;
+  /** Whether something can write a Draft; default: with cloud speech. */
+  canWriteDraft?: boolean | Promise<boolean>;
   sessionWork?: SessionWork;
   /** Helper verdict for pasteText; refusals resolve { success: false }. */
   pasteConfirms?: boolean;
@@ -122,7 +123,8 @@ function makeHarness(options?: {
     getSpeechModel:
       options?.getSpeechModel ??
       (async () => ((options?.hasModel ?? true) ? "amical-cloud" : null)),
-    hasDraftLanguageModel: async () => options?.hasDraftLanguageModel ?? false,
+    canWriteDraft: async (usesCloudSpeech) =>
+      options?.canWriteDraft ?? usesCloudSpeech,
     isDraftChordActive: options?.draftChord ?? (() => false),
     setDraftInputActive: () => undefined,
     audioFilePathFor: (session) => `/audio/${session}.wav`,
@@ -492,11 +494,44 @@ describe("recording lifecycle runtime", () => {
     ]);
   });
 
+  it("starts a dictation without waiting for the Draft lookup, and uses its answer later", async () => {
+    let found!: (canWrite: boolean) => void;
+    let draftChord = false;
+    const h = makeHarness({
+      draftChord: () => draftChord,
+      canWriteDraft: new Promise((resolve) => (found = resolve)),
+    });
+    const session = await h.startToRecording();
+    draftChord = true;
+    await h.lifecycle.handleAudioChunk(session, h.frames(0.5), false);
+    await settle();
+    expect(h.lifecycle.getSnapshot().metadata?.isDraft).not.toBe(true);
+
+    found(true);
+    await settle();
+    await h.lifecycle.handleAudioChunk(session, h.frames(0.5), false);
+    expect(h.lifecycle.getSnapshot().metadata?.isDraft).toBe(true);
+    expect(h.notifications).toEqual([]);
+  });
+
+  it("refuses a Draft with Amical Cloud speech when its own model cannot run", async () => {
+    const h = makeHarness({ draftChord: () => true, canWriteDraft: false });
+    h.lifecycle.setPttLevel(true);
+    await settle();
+
+    expect(h.service.beginStreamingSession).not.toHaveBeenCalled();
+    expect(h.notifications).toEqual([
+      expect.objectContaining({
+        errorCode: ErrorCodes.DRAFT_REQUIRES_LANGUAGE_MODEL,
+      }),
+    ]);
+  });
+
   it("starts a Draft on a language model without Amical Cloud", async () => {
     const h = makeHarness({
       draftChord: () => true,
       getSpeechModel: async () => "whisper-base",
-      hasDraftLanguageModel: true,
+      canWriteDraft: true,
     });
     await h.startToRecording();
 
@@ -509,7 +544,7 @@ describe("recording lifecycle runtime", () => {
     const h = makeHarness({
       draftChord: () => draftChord,
       getSpeechModel: async () => "whisper-base",
-      hasDraftLanguageModel: true,
+      canWriteDraft: true,
     });
     const session = await h.startToRecording();
     draftChord = true;

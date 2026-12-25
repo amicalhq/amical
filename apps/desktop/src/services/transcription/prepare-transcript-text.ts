@@ -68,24 +68,26 @@ export interface PreparedTranscriptText {
   formattingActivity?: ActivityModel;
 }
 
-type FormatterModelDependencies = Pick<
+type LanguageModelDependencies = Pick<
   PrepareTranscriptTextDependencies,
   "settingsService" | "modelService"
 >;
 
 /**
- * The language model a formatter selection points to. Shared by formatting,
- * Draft and prewarm, so all pick the same model. When formatting uses Amical
- * Cloud, a Draft without Amical Cloud uses the last other formatting model,
- * as switching back from Amical Cloud does.
+ * The language model of a feature: its own model (override), or else the
+ * default language model. When the default is Amical Cloud, this is the last
+ * other default, as switching back from Amical Cloud does.
  */
-async function resolveFormatterLanguageModel(
-  dependencies: FormatterModelDependencies,
+async function resolveLanguageModel(
+  dependencies: LanguageModelDependencies,
   formatterConfig: FormatterConfig | null,
+  override?: string,
 ): Promise<{ modelId?: string; model?: Model }> {
-  const modelId = isAmicalCloudSelectionValue(formatterConfig?.modelId)
-    ? formatterConfig?.fallbackModelId
-    : formatterConfig?.modelId;
+  const modelId =
+    override ??
+    (isAmicalCloudSelectionValue(formatterConfig?.modelId)
+      ? formatterConfig?.fallbackModelId
+      : formatterConfig?.modelId);
   if (!modelId) {
     return {};
   }
@@ -99,7 +101,10 @@ async function resolveFormatterLanguageModel(
   };
 }
 
-function localLlamaModelFor(model: Model): LocalLlamaModel | null {
+function localLlamaModelFor(model: Model | undefined): LocalLlamaModel | null {
+  if (model?.providerType !== PROVIDER_TYPES.localLlama) {
+    return null;
+  }
   const chatFormat = findAvailableLanguageModel(model.id)?.chatFormat;
   return model.localPath && chatFormat
     ? { path: model.localPath, chatFormat }
@@ -108,7 +113,7 @@ function localLlamaModelFor(model: Model): LocalLlamaModel | null {
 
 /** The downloaded local model that formatting will use, if any. */
 export async function findLocalFormattingModel(
-  dependencies: FormatterModelDependencies,
+  dependencies: LanguageModelDependencies,
 ): Promise<LocalLlamaModel | null> {
   const formatterConfig =
     await dependencies.settingsService.getFormatterConfig();
@@ -118,27 +123,72 @@ export async function findLocalFormattingModel(
   ) {
     return null;
   }
-  const { model } = await resolveFormatterLanguageModel(
-    dependencies,
-    formatterConfig,
+  const { model } = await resolveLanguageModel(dependencies, formatterConfig);
+  return localLlamaModelFor(model);
+}
+
+/** The downloaded local model that formatting or Draft will use, if any. */
+export async function findLocalLanguageModelInUse(
+  dependencies: LanguageModelDependencies,
+  usesCloudSpeech: boolean,
+): Promise<LocalLlamaModel | null> {
+  return (
+    (await findLocalFormattingModel(dependencies)) ??
+    localLlamaModelFor(
+      (await resolveDraftWriter(dependencies, usesCloudSpeech)).model,
+    )
   );
-  return model?.providerType === PROVIDER_TYPES.localLlama
-    ? localLlamaModelFor(model)
-    : null;
 }
 
 /**
- * Whether a Draft can run without Amical Cloud: a language model is set,
- * whether formatting is on or off, and its formatter can be made (a local
- * model is downloaded, a provider has its settings).
+ * Whether the session is a Draft that a language model writes. If Amical
+ * Cloud transcribes, it also writes the Draft, unless Draft has its own model.
  */
-export async function hasDraftLanguageModel(
-  dependencies: PrepareTranscriptTextDependencies,
-): Promise<boolean> {
-  const { model } = await resolveFormatterLanguageModel(
+export function isModelDraft(
+  {
+    isInstruct,
+    draftModelId,
+  }: Pick<DictationContext, "isInstruct" | "draftModelId">,
+  usedCloudProvider: boolean,
+): boolean {
+  return isInstruct && (!usedCloudProvider || draftModelId !== undefined);
+}
+
+/** What will write the next Draft: Amical Cloud, or a language model if any. */
+async function resolveDraftWriter(
+  dependencies: LanguageModelDependencies,
+  usesCloudSpeech: boolean,
+): Promise<{ byCloud: boolean; model?: Model }> {
+  const { draft } = await dependencies.settingsService.getModelOverrides();
+  if (
+    !isModelDraft({ isInstruct: true, draftModelId: draft }, usesCloudSpeech)
+  ) {
+    return { byCloud: true };
+  }
+  const { model } = await resolveLanguageModel(
     dependencies,
     await dependencies.settingsService.getFormatterConfig(),
+    draft,
   );
+  return { byCloud: false, model };
+}
+
+/**
+ * Whether a Draft can be written: by Amical Cloud, or by a language model
+ * whose formatter can be made (a local model is downloaded, a provider has
+ * its settings), whether formatting is on or off.
+ */
+export async function canWriteDraft(
+  dependencies: PrepareTranscriptTextDependencies,
+  usesCloudSpeech: boolean,
+): Promise<boolean> {
+  const { byCloud, model } = await resolveDraftWriter(
+    dependencies,
+    usesCloudSpeech,
+  );
+  if (byCloud) {
+    return true;
+  }
   return (
     model !== undefined &&
     (await dependencies.createFormattingProvider(
@@ -166,6 +216,7 @@ export function formattingProviderFactory(
   };
 }
 
+/** A failed Draft throws: the spoken instruction is not a Draft. */
 async function formatWithProvider(
   provider: FormattingProvider,
   text: string,
@@ -191,6 +242,9 @@ async function formatWithProvider(
 
     return { text: formattedText, duration };
   } catch (error) {
+    if (isDraft) {
+      throw error;
+    }
     logger.transcription.error("Formatting failed, using unformatted text", {
       error,
     });
@@ -210,17 +264,20 @@ export async function prepareTranscriptText(
 
   const formatterConfig =
     await dependencies.settingsService.getFormatterConfig();
-  // Amical Cloud writes its Drafts. Without it, the language model writes the
-  // Draft from the transcribed instruction, also with formatting off.
-  const localDraft = input.context.isInstruct && !input.usedCloudProvider;
+  // A language model writes the Draft from the transcribed instruction, also
+  // with formatting off. A Draft that Amical Cloud wrote is finished text.
+  const { isInstruct, draftModelId } = input.context;
+  const modelDraft = isModelDraft(input.context, input.usedCloudProvider);
+  // Amical Cloud fits its own text to the cursor, not what a model made of it.
+  let fitToCursor = !input.usedCloudProvider;
 
-  if (!localDraft && !formatterConfig?.enabled) {
+  if (!modelDraft && !formatterConfig?.enabled) {
     logger.transcription.debug("Formatting skipped: disabled in config");
   } else if (!hasTextToFormat(text)) {
     logger.transcription.debug("Formatting skipped: empty transcription");
   } else if (
-    !localDraft &&
-    isAmicalCloudSelectionValue(formatterConfig?.modelId)
+    !modelDraft &&
+    (isInstruct || isAmicalCloudSelectionValue(formatterConfig?.modelId))
   ) {
     if (!input.usedCloudProvider) {
       logger.transcription.warn(
@@ -235,9 +292,10 @@ export async function prepareTranscriptText(
       );
     }
   } else {
-    const { modelId, model } = await resolveFormatterLanguageModel(
+    const { modelId, model } = await resolveLanguageModel(
       dependencies,
       formatterConfig,
+      modelDraft ? draftModelId : undefined,
     );
     if (!modelId) {
       logger.transcription.debug("Formatting skipped: no formatting model");
@@ -270,18 +328,19 @@ export async function prepareTranscriptText(
           logger.transcription.info("Starting formatting", {
             provider: model.provider,
             model: model.id,
-            draft: localDraft,
+            draft: modelDraft,
           });
           const result = await formatWithProvider(
             provider,
             text,
             input.context,
-            localDraft,
+            modelDraft,
           );
           if (result) {
             text = result.text;
             formattingDuration = result.duration;
             formattingUsed = true;
+            fitToCursor = true;
             formattingModel = getModelSelectionKey(
               model.providerInstanceId,
               model.type,
@@ -315,6 +374,9 @@ export async function prepareTranscriptText(
         });
       }
     }
+    if (modelDraft && !formattingUsed) {
+      throw new Error("No language model available to write the Draft");
+    }
   }
 
   const language = singleRequestedLanguage(input.context.languages);
@@ -322,7 +384,7 @@ export async function prepareTranscriptText(
   const cursor = cursorText(input.context.accessibilityContext);
   // Fit the text to the cursor (case, end punctuation, edge spacing) before
   // the replacements, as Amical Cloud does on the server for its text.
-  if (!input.usedCloudProvider) {
+  if (fitToCursor) {
     text = formatForInsertion({
       text,
       ...cursor,
@@ -345,7 +407,7 @@ export async function prepareTranscriptText(
         newLength: text.length,
       });
       // A replacement at an edge changes what the edge spacing must be.
-      if (!input.usedCloudProvider) {
+      if (fitToCursor) {
         text = normalizeTranscriptionBoundaries(
           text,
           cursor.beforeText,

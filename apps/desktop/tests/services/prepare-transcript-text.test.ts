@@ -4,9 +4,10 @@ import type { ModelService } from "../../src/services/model-service";
 import type { SettingsService } from "../../src/services/settings-service";
 import {
   accumulateTranscriptionResult,
+  canWriteDraft,
   findLocalFormattingModel,
+  findLocalLanguageModelInUse,
   formattingProviderFactory,
-  hasDraftLanguageModel,
   mergeDetectedLanguage,
   prepareTranscriptText,
   type PrepareTranscriptTextDependencies,
@@ -79,6 +80,7 @@ function createDependencies(options?: {
     modelId?: string;
     fallbackModelId?: string;
   } | null;
+  modelOverrides?: { draft?: string };
   models?: Awaited<
     ReturnType<
       Pick<ModelService, "getSyncedProviderModels">["getSyncedProviderModels"]
@@ -92,6 +94,7 @@ function createDependencies(options?: {
     getFormatterConfig: vi.fn(
       async () => options?.formatterConfig ?? { enabled: false },
     ),
+    getModelOverrides: vi.fn(async () => options?.modelOverrides ?? {}),
     getOpenAICompatibleConfig: vi.fn(async () =>
       options?.openAICompatibleBaseURL
         ? { apiKey: "test-key", baseURL: options.openAICompatibleBaseURL }
@@ -567,10 +570,179 @@ describe("Draft without Amical Cloud", () => {
     ];
     for (const [options, expected] of cases) {
       await expect(
-        hasDraftLanguageModel(createDependencies(options)),
+        canWriteDraft(createDependencies(options), false),
       ).resolves.toBe(expected);
     }
   });
+
+  it("fails when the language model fails, instead of returning the instruction", async () => {
+    const draft = (
+      createFormattingProvider: PrepareTranscriptTextDependencies["createFormattingProvider"],
+      models = [createFormatterModel()],
+    ) =>
+      prepareTranscriptText(
+        {
+          text: "write a draft",
+          usedCloudProvider: false,
+          context: createContext({ isInstruct: true }),
+        },
+        createDependencies({
+          formatterConfig: { enabled: true, modelId: "formatter-model" },
+          models,
+          createFormattingProvider,
+        }),
+      );
+    const format = vi.fn(async () => {
+      throw new Error("model unavailable");
+    });
+
+    await expect(draft(async () => ({ name: "fake", format }))).rejects.toThrow(
+      "model unavailable",
+    );
+    await expect(draft(async () => null)).rejects.toThrow();
+    await expect(draft(async () => null, [])).rejects.toThrow();
+  });
+});
+
+describe("Draft with its own model", () => {
+  const draftModel = createFormatterModel({ id: "draft-model" });
+  const draftKey = "system-openrouter::language::draft-model";
+  const continuesSentence = {
+    context: { textSelection: { preSelectionText: "I think that" } },
+  } as DictationContext["accessibilityContext"];
+
+  it.each([false, true])(
+    "writes the Draft with that model and fits it to the cursor (cloud speech: %s)",
+    async (usedCloudProvider) => {
+      const createFormattingProvider = vi.fn(async () => ({
+        name: "fake",
+        format: vi.fn(async () => "We should ship it."),
+      }));
+      const result = await prepareTranscriptText(
+        {
+          text: "say that we should ship",
+          usedCloudProvider,
+          context: createContext({
+            isInstruct: true,
+            draftModelId: draftKey,
+            accessibilityContext: continuesSentence,
+          }),
+        },
+        createDependencies({
+          formatterConfig: {
+            enabled: true,
+            modelId: usedCloudProvider ? "amical-cloud" : "formatter-model",
+          },
+          models: [createFormatterModel(), draftModel],
+          createFormattingProvider,
+        }),
+      );
+
+      expect(createFormattingProvider).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({ id: "draft-model" }),
+      );
+      expect(result).toMatchObject({
+        text: " we should ship it. ",
+        formattingModel: draftKey,
+      });
+    },
+  );
+
+  it("does not format a Draft that Amical Cloud wrote", async () => {
+    const createFormattingProvider = vi.fn();
+    const result = await prepareTranscriptText(
+      {
+        text: "Finished Draft.",
+        usedCloudProvider: true,
+        context: createContext({ isInstruct: true }),
+      },
+      createDependencies({
+        formatterConfig: { enabled: true, modelId: "formatter-model" },
+        models: [createFormatterModel()],
+        createFormattingProvider,
+      }),
+    );
+
+    expect(createFormattingProvider).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      text: "Finished Draft.",
+      formattingModel: getSpeechModelSelectionKey("amical-cloud"),
+    });
+  });
+
+  it("formats dictation with the default model, not with the Draft model", async () => {
+    const createFormattingProvider = vi.fn(async () => ({
+      name: "fake",
+      format: vi.fn(async () => "Formatted."),
+    }));
+    await prepareTranscriptText(
+      {
+        text: "formatted",
+        usedCloudProvider: false,
+        context: createContext({ draftModelId: draftKey }),
+      },
+      createDependencies({
+        formatterConfig: { enabled: true, modelId: "formatter-model" },
+        models: [createFormatterModel(), draftModel],
+        createFormattingProvider,
+      }),
+    );
+
+    expect(createFormattingProvider).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ id: "formatter-model" }),
+    );
+  });
+
+  it("needs a model that can run, also with Amical Cloud speech", async () => {
+    const can = (modelOverrides: { draft?: string }, makes: boolean) =>
+      canWriteDraft(
+        createDependencies({
+          modelOverrides,
+          models: [draftModel],
+          createFormattingProvider: async () =>
+            makes ? { name: "fake", format: vi.fn() } : null,
+        }),
+        true,
+      );
+
+    await expect(can({}, false)).resolves.toBe(true);
+    await expect(can({ draft: draftKey }, true)).resolves.toBe(true);
+    await expect(can({ draft: draftKey }, false)).resolves.toBe(false);
+  });
+});
+
+it("fits text that a language model formatted to the cursor, also with Amical Cloud speech", async () => {
+  const run = async (format: () => Promise<string>) =>
+    (
+      await prepareTranscriptText(
+        {
+          text: " we should ship it. ",
+          usedCloudProvider: true,
+          context: createContext({
+            accessibilityContext: {
+              context: { textSelection: { preSelectionText: "I think that" } },
+            } as DictationContext["accessibilityContext"],
+          }),
+        },
+        createDependencies({
+          formatterConfig: { enabled: true, modelId: "formatter-model" },
+          models: [createFormatterModel()],
+          createFormattingProvider: async () => ({ name: "fake", format }),
+        }),
+      )
+    ).text;
+
+  await expect(run(async () => "We should ship it.")).resolves.toBe(
+    " we should ship it. ",
+  );
+  // A failed formatter keeps the text that Amical Cloud fitted.
+  await expect(
+    run(async () => {
+      throw new Error("unavailable");
+    }),
+  ).resolves.toBe(" we should ship it. ");
 });
 
 describe("findLocalFormattingModel", () => {
@@ -603,6 +775,44 @@ describe("findLocalFormattingModel", () => {
         ),
       ).resolves.toBeNull();
     }
+  });
+});
+
+describe("findLocalLanguageModelInUse", () => {
+  const find = (
+    options: Parameters<typeof createDependencies>[0],
+    usesCloudSpeech: boolean,
+  ) =>
+    findLocalLanguageModelInUse(
+      createDependencies({ models: [localModel], ...options }),
+      usesCloudSpeech,
+    );
+  const cloudDefault = {
+    enabled: true,
+    modelId: getSpeechModelSelectionKey("amical-cloud"),
+    fallbackModelId: localKey,
+  };
+
+  it("includes the model that writes the Draft", async () => {
+    const formattingOff = { enabled: false, modelId: localKey };
+    await expect(
+      find({ formatterConfig: formattingOff }, false),
+    ).resolves.not.toBeNull();
+    await expect(
+      find(
+        {
+          formatterConfig: cloudDefault,
+          modelOverrides: { draft: localKey },
+        },
+        true,
+      ),
+    ).resolves.not.toBeNull();
+  });
+
+  it("finds nothing when Amical Cloud writes the Draft and formats", async () => {
+    await expect(
+      find({ formatterConfig: cloudDefault }, true),
+    ).resolves.toBeNull();
   });
 });
 

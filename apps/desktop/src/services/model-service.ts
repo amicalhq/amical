@@ -39,6 +39,10 @@ import {
 } from "../types/providers";
 import { SettingsService } from "./settings-service";
 import type { FormatterConfig } from "../types/formatter";
+import {
+  MODEL_OVERRIDE_USE_CASES,
+  type ModelOverrideUseCase,
+} from "../types/model-overrides";
 import { runAuthEffect, type AuthService } from "./auth-service";
 import { logger } from "../main/logger";
 import { Effect, Layer } from "effect";
@@ -431,7 +435,7 @@ class ModelService extends EventEmitter {
 
       // Validate all default models after sync
       await this.validateAndClearInvalidDefaults();
-      await this.validateAndNormalizeFormatterConfigSelections();
+      await this.validateLanguageModelSelections();
 
       // Setup auth event listeners
       this.setupAuthEventListeners();
@@ -890,7 +894,7 @@ class ModelService extends EventEmitter {
 
     // Validate all default models after deletion
     await this.validateAndClearInvalidDefaults();
-    await this.validateAndNormalizeFormatterConfigSelections();
+    await this.validateLanguageModelSelections();
 
     // After the checks, so that listeners read the new defaults.
     this.emit("model-deleted", modelId);
@@ -1482,7 +1486,7 @@ class ModelService extends EventEmitter {
 
     // Validate default models after sync
     await this.validateAndClearInvalidDefaults();
-    await this.validateAndNormalizeFormatterConfigSelections();
+    await this.validateLanguageModelSelections();
   }
 
   /**
@@ -1504,7 +1508,7 @@ class ModelService extends EventEmitter {
       model.id,
     );
     await this.validateAndClearInvalidDefaults();
-    await this.validateAndNormalizeFormatterConfigSelections();
+    await this.validateLanguageModelSelections();
   }
 
   /**
@@ -1518,7 +1522,7 @@ class ModelService extends EventEmitter {
 
     // Validate default models after removal
     await this.validateAndClearInvalidDefaults();
-    await this.validateAndNormalizeFormatterConfigSelections();
+    await this.validateLanguageModelSelections();
   }
 
   // ============================================
@@ -1607,11 +1611,66 @@ class ModelService extends EventEmitter {
     });
   }
 
-  private async validateAndNormalizeFormatterConfigSelections(): Promise<void> {
+  private async validateLanguageModelSelections(): Promise<void> {
     const languageModels = (await getAllModels()).filter(
       (model) => model.type === "language",
     );
     await this.normalizeFormatterConfigSelections(languageModels);
+    await this.clearRemovedModelOverrides(languageModels);
+  }
+
+  /** A feature whose own model was removed goes back to having none. */
+  private async clearRemovedModelOverrides(
+    languageModels: DBModel[],
+  ): Promise<void> {
+    const overrides = await this.settingsService.getModelOverrides();
+    for (const useCase of MODEL_OVERRIDE_USE_CASES) {
+      const selection = overrides[useCase];
+      if (
+        selection &&
+        !resolveStoredModelSelectionValue(languageModels, selection, "language")
+      ) {
+        await this.writeModelOverride(useCase, null, "auto-after-deletion");
+      }
+    }
+  }
+
+  /** Set the own language model of a feature; null = it has none. */
+  async setModelOverride(
+    useCase: ModelOverrideUseCase,
+    selection: string | null,
+  ): Promise<void> {
+    if (
+      selection !== null &&
+      !resolveStoredModelSelectionValue(
+        await this.getSyncedProviderModels(),
+        selection,
+        "language",
+      )
+    ) {
+      throw new Error(`Language model not found: ${selection}`);
+    }
+    await this.writeModelOverride(useCase, selection, "manual");
+  }
+
+  private async writeModelOverride(
+    useCase: ModelOverrideUseCase,
+    selection: string | null,
+    reason: "manual" | "auto-after-deletion",
+  ): Promise<void> {
+    const { [useCase]: previous, ...others } =
+      await this.settingsService.getModelOverrides();
+    await this.settingsService.setModelOverrides(
+      selection === null ? others : { ...others, [useCase]: selection },
+    );
+    // Open settings pages refresh the models in use on this event.
+    this.emit(
+      "selection-changed",
+      previous ?? null,
+      selection,
+      reason,
+      "language",
+    );
   }
 
   private async normalizeFormatterConfigSelections(
