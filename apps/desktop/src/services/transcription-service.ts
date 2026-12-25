@@ -19,6 +19,7 @@ import { logger } from "../main/logger";
 import { reportWorkerFailure } from "../main/telemetry/worker-failure";
 import type { WorkerFailureHandler } from "../pipeline/utils/simple-fork-wrapper";
 import { VADService } from "./vad-service";
+import { noteSpeechModel } from "./meeting-notes/speech-model";
 import { NOTE_VAD_BATCH_FRAMES } from "./meeting-notes/window-planner";
 import { isLocalModelSupported } from "../utils/os-version";
 import { Mutex } from "async-mutex";
@@ -1350,11 +1351,11 @@ export class TranscriptionService {
 
   /**
    * The local speech model that decodes a window of a meeting recording now:
-   * the selected one, else the best one on the device. Null = none.
+   * the selected one. Null = the user has to select or download one.
    */
   async noteSpeechModelId(): Promise<string | null> {
-    if (!isLocalModelSupported()) return null;
-    return (await this.modelService.getBestAvailableModel())?.id ?? null;
+    const model = await noteSpeechModel(this.modelService);
+    return model.status === "local" ? model.id : null;
   }
 
   /**
@@ -1371,14 +1372,18 @@ export class TranscriptionService {
   }
 
   /**
-   * The language model that writes a meeting summary now: the one that
-   * formatting and Draft use. Nothing is downloaded for it.
+   * The language model that writes a meeting summary now: the default
+   * language model. Nothing is downloaded for it.
    */
   async noteLanguageModel(): Promise<NoteLanguageModel> {
     const { settingsService, modelService } = this;
+    const config = await settingsService.getFormatterConfig();
+    if (isAmicalCloudSelectionValue(config?.modelId)) {
+      return { status: "amical_cloud_selected" };
+    }
     const { modelId, model } = await resolveLanguageModel(
       { settingsService, modelService },
-      await settingsService.getFormatterConfig(),
+      config,
     );
     const local = model?.providerType === PROVIDER_TYPES.localLlama;
     if ((!model || local) && !isLocalModelSupported()) {
@@ -1392,7 +1397,7 @@ export class TranscriptionService {
         status: "ready",
         client: {
           modelId,
-          local: true,
+          provider: null,
           generate: async (request) => {
             const result = await this.localLlama.generate(localModel, request);
             return {
@@ -1416,7 +1421,7 @@ export class TranscriptionService {
       status: "ready",
       client: {
         modelId,
-        local: false,
+        provider: model.provider,
         generate,
       },
     };

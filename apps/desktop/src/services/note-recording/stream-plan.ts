@@ -13,6 +13,9 @@ const MAX_BATCH_MS = 1000;
 const MAX_BATCH_BYTES = 16 * 1024;
 const BATCH_OVERHEAD_BYTES = 32;
 const CHUNK_OVERHEAD_BYTES = 4;
+// The server finishes a line of text after up to 20 s of speech, so its text can
+// be this far behind without a gap.
+const MIN_TEXT_GAP_MS = 30_000;
 
 export interface StreamPlanTimings {
   /** Sent audio without progress for this long: the stream is dead. */
@@ -89,6 +92,9 @@ export class StreamPlan {
   private endSent: boolean;
   private endSaved: boolean;
 
+  /** The audio before this stream that gets no live text; null = none. */
+  readonly textGap: { fromMs: number; toMs: number } | null;
+
   private current: BackfillWindow | null = null;
   private backfillSent = 0;
   private backfillReceived = 0;
@@ -148,6 +154,30 @@ export class StreamPlan {
         receipts: new Map(),
       };
     });
+
+    // Live text goes on at the start of the live audio, or has ended. Only audio
+    // without text on every track counts: the server moves the position of a
+    // silent track rarely.
+    const from = Math.max(
+      ...tracks.map(
+        (track) =>
+          status.tracks.find((entry) => entry.track === track)
+            ?.transcribedUntilSeq ?? 0,
+      ),
+    );
+    const to = Math.min(
+      ...this.tracks.map(
+        ({ track, live }) =>
+          live?.start ?? Math.min(this.captured(track), maxEndSeq),
+      ),
+    );
+    // The capture ended before the first stream: nothing was ever live.
+    const neverLive = !hasLive && files.negotiated === null;
+    const gapMs = (to - from) * this.packetMs;
+    this.textGap =
+      gapMs >= MIN_TEXT_GAP_MS || (neverLive && gapMs > 0)
+        ? { fromMs: from * this.packetMs, toMs: to * this.packetMs }
+        : null;
   }
 
   onEvent(event: NoteEvent, now: number): void {

@@ -100,6 +100,10 @@ export const meetingNotesRouter = createRouter({
           emit.next({
             noteId,
             recordings: noteTranscriptStore.forNote(noteId),
+            recording: noteRecordingService?.noteState(noteId) ?? {
+              notices: [],
+              uploads: {},
+            },
             summary,
           });
         };

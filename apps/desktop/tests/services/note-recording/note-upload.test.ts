@@ -293,6 +293,26 @@ describe("note upload", () => {
     expect([...new Set(windows)]).toEqual([0, 1, 2, 3]);
   });
 
+  it("reports the audio that came too late for live text", async () => {
+    await setup({ liveCatchupMs: 2000 });
+    const late = harness.record();
+    await late.capture(40_000);
+    late.startUpload();
+    await until(() => harness.textGaps.length === 1, "gap");
+    expect(harness.textGaps).toEqual([{ fromMs: 0, toMs: 38_000 }]);
+    await finish(late);
+
+    // The capture ended before the first stream: nothing gets text, also when
+    // the recording is short.
+    const offline = harness.record(testSpec(undefined, "rec_offline"));
+    await offline.capture(5000);
+    offline.endCapture();
+    const toMs = offline.files.captureEndBytes! / 32;
+    offline.startUpload();
+    await until(() => harness.textGaps.length === 2, "second gap");
+    expect(harness.textGaps.slice(1)).toEqual([{ fromMs: 0, toMs }]);
+  });
+
   it("drop during catch-up: the next stream continues where text ended", async () => {
     const server = await setup();
     const recording = harness.record();

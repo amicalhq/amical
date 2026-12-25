@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
 import {
   Copy,
   Languages,
@@ -38,27 +37,26 @@ import type { NoteSummaryState } from "@/services/meeting-notes/generation-servi
 import { clockMs } from "@/services/meeting-notes/recording-clock";
 import { AUTO_LANGUAGE } from "@/services/meeting-notes/summary-prompt";
 import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
+import type { NoteRecordingState } from "@/services/note-recording/recording-notices";
 import { NoteEditor } from "./note-editor";
+import { NoteNotice } from "./note-notice";
 import { ProgressCard } from "./progress-card";
+import {
+  CancelButton,
+  summaryProblem,
+  SummaryProblemNotice,
+  type SummaryActions,
+  type SummaryProblem,
+} from "./summary-problem";
+import { hasOutcome, isCapturing, isTranscribing } from "./transcript-lines";
 
 type Recording = MeetingNoteState["recordings"][number];
 type Generation = NonNullable<NoteSummaryState["generation"]>;
-type Failure = NonNullable<NoteSummaryState["failed"]>;
-
-const isCapturing = ({ recording }: Recording) =>
-  recording.audioState === "capturing";
-
-// The failures of a local run that have a text of their own.
-const FAILURE_TEXTS = {
-  context_overflow: "contextOverflow",
-  model_failed: "modelFailed",
-  provider_failed: "providerFailed",
-  no_language_model: "noLanguageModel",
-} as const;
 
 type SummaryTabProps = {
   noteId: string;
   recordings: Recording[];
+  uploads: NoteRecordingState["uploads"];
   summary: NoteSummaryState;
 };
 
@@ -92,19 +90,28 @@ export function SummaryTab(props: SummaryTabProps) {
       failed && retry.mutate({ generationId: failed.id, replacesRevision }),
     busy: request.isPending || retry.isPending,
   };
-  return summary.view ? (
-    <SummaryView {...props} view={summary.view} actions={actions} />
+  const problem = summaryProblem(props.recordings, props.uploads, summary);
+  if (summary.view) {
+    return (
+      <SummaryView
+        {...props}
+        view={summary.view}
+        problem={problem}
+        actions={actions}
+      />
+    );
+  }
+  return problem ? (
+    <div className="px-4 pt-2">
+      <SummaryProblemNotice
+        problem={problem}
+        actions={actions}
+        onRetry={() => actions.retry()}
+      />
+    </div>
   ) : (
     <SummaryPlaceholder {...props} actions={actions} />
   );
-}
-
-interface SummaryActions {
-  canWrite: boolean;
-  write: (language: string, replacesRevision?: number) => void;
-  cancel?: () => void;
-  retry: (replacesRevision?: number) => void;
-  busy: boolean;
 }
 
 /** The text of the step that a run is at. */
@@ -116,32 +123,20 @@ function useRunTitle() {
       : t("settings.notes.meeting.summary.progress.writing");
 }
 
-function useFailureText() {
-  const { t, i18n } = useTranslation();
-  return ({ code, text }: Failure) =>
-    // The server wrote it in the language that the app had then.
-    text?.locale === i18n.language
-      ? text.message
-      : t(
-          `settings.notes.meeting.summary.failed.${
-            FAILURE_TEXTS[code as keyof typeof FAILURE_TEXTS] ?? "default"
-          }`,
-        );
-}
-
 function SummaryView({
   noteId,
   summary,
   view,
+  problem,
   actions,
 }: SummaryTabProps & {
   view: NonNullable<NoteSummaryState["view"]>;
+  problem: SummaryProblem | null;
   actions: SummaryActions;
 }) {
   const { t } = useTranslation();
   const runTitle = useRunTitle();
-  const failureText = useFailureText();
-  const { generation, failed } = summary;
+  const { generation } = summary;
   // What waits for "Replace your edits?".
   const [replacing, setReplacing] = useState<(() => void) | null>(null);
   const deleteView = api.meetingNotes.deleteView.useMutation();
@@ -164,27 +159,25 @@ function SummaryView({
   return (
     <div className="pb-8">
       <div className="space-y-2 px-4 pt-2">
-        {generation && (
-          <Banner
-            text={
-              locked
-                ? `${runTitle(generation)} ${t("settings.notes.meeting.summary.locked")}`
-                : runTitle(generation)
-            }
-            busy
-          >
-            <Button variant="outline" size="sm" onClick={actions.cancel}>
-              {t("settings.notes.meeting.summary.cancel")}
-            </Button>
-          </Banner>
-        )}
-        {!generation && failed && (
-          <Banner text={failureText(failed)} alert>
-            <RetryButton
-              actions={actions}
-              onClick={() => replace(actions.retry)}
-            />
-          </Banner>
+        {problem ? (
+          <SummaryProblemNotice
+            problem={problem}
+            hasSummary
+            actions={actions}
+            onRetry={() => replace(actions.retry)}
+          />
+        ) : (
+          generation && (
+            <NoteNotice
+              tone="busy"
+              title={runTitle(generation)}
+              description={
+                locked ? t("settings.notes.meeting.summary.locked") : undefined
+              }
+            >
+              <CancelButton actions={actions} />
+            </NoteNotice>
+          )
         )}
         <div className="flex items-center justify-end gap-1">
           <Button variant="ghost" size="sm" onClick={() => void copy()}>
@@ -289,83 +282,19 @@ function SummaryView({
   );
 }
 
-/** "Try again" on a run that failed, where a summary can be written. */
-function RetryButton({
-  actions,
-  onClick,
-}: {
-  actions: SummaryActions;
-  onClick: () => void;
-}) {
-  const { t } = useTranslation();
-  if (!actions.canWrite) return null;
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={actions.busy}
-      onClick={onClick}
-    >
-      {t("settings.notes.meeting.transcript.tryAgain")}
-    </Button>
-  );
-}
-
-/** One line over the summary, with its actions. */
-function Banner({
-  text,
-  busy,
-  alert,
-  children,
-}: {
-  text: string;
-  /** Work goes on. */
-  busy?: boolean;
-  alert?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      role={alert ? "alert" : "status"}
-      className="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2"
-    >
-      {busy && (
-        <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-foreground" />
-      )}
-      <p className="min-w-0 flex-1 text-sm text-muted-foreground">{text}</p>
-      <div className="flex shrink-0 items-center gap-1">{children}</div>
-    </div>
-  );
-}
-
 /** What shows in place of a summary that is not there. */
 function SummaryPlaceholder({
   recordings,
   summary,
   actions,
 }: SummaryTabProps & { actions: SummaryActions }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const runTitle = useRunTitle();
-  const failureText = useFailureText();
   const stop = api.noteRecording.stop.useMutation();
-  const { generation, failed, producer } = summary;
+  const { generation, producer } = summary;
 
   const capturing = recordings.some(isCapturing);
-  const state = (item: Recording) => item.transcript?.state;
-  // A local recording whose transcript this device makes now, or next.
-  const transcribing = recordings.find(
-    (item) =>
-      item.recording.processing === "local" &&
-      item.recording.audioState === "on_device" &&
-      (item.transcript === null || state(item) === "running"),
-  );
-  const waitingModel = recordings.find(
-    (item) => state(item) === "waiting_model",
-  );
-  const outcome = (value: string) =>
-    recordings.some(
-      (item) => state(item) === "final" && item.transcript?.outcome === value,
-    );
+  const transcribing = recordings.find(isTranscribing);
   const writeButton = actions.canWrite && (
     <Button
       variant="outline"
@@ -377,10 +306,7 @@ function SummaryPlaceholder({
     </Button>
   );
   const noSpeech = (
-    <Placeholder
-      title={t("settings.notes.meeting.summary.noSpeech.title")}
-      description={t("settings.notes.meeting.summary.noSpeech.description")}
-    />
+    <Placeholder title={t("settings.notes.meeting.transcript.noSpeech")} />
   );
 
   if (generation && generation.state !== "waiting_transcript") {
@@ -395,10 +321,7 @@ function SummaryPlaceholder({
   }
   if (capturing) {
     return (
-      <Placeholder
-        title={t("settings.notes.meeting.summary.recording.title")}
-        description={t("settings.notes.meeting.summary.recording.description")}
-      >
+      <Placeholder title={t("settings.notes.meeting.summary.recording.title")}>
         <Button
           variant="outline"
           size="sm"
@@ -426,68 +349,6 @@ function SummaryPlaceholder({
       />
     );
   }
-  if (failed) {
-    return (
-      <Placeholder title={failureText(failed)} alert>
-        <RetryButton actions={actions} onClick={() => actions.retry()} />
-      </Placeholder>
-    );
-  }
-  if (waitingModel) {
-    const { audioDeleteAfterMs } = waitingModel.recording;
-    const date =
-      audioDeleteAfterMs !== null &&
-      new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
-        audioDeleteAfterMs,
-      );
-    return (
-      <Placeholder
-        title={t("settings.notes.meeting.summary.waitingSpeechModel")}
-        description={
-          date
-            ? t("settings.notes.meeting.transcript.audioDeletedOn", { date })
-            : undefined
-        }
-      >
-        <Link to="/settings/ai-models" search={{ tab: "speech" }}>
-          <Button variant="outline" size="sm">
-            {t("settings.notes.meeting.transcript.speechSettings")}
-          </Button>
-        </Link>
-      </Placeholder>
-    );
-  }
-  if (!producer.ok && producer.reason === "no_language_model") {
-    return (
-      <Placeholder
-        title={t("settings.notes.meeting.summary.noLanguageModel.title")}
-        description={t(
-          "settings.notes.meeting.summary.noLanguageModel.description",
-        )}
-      >
-        <Link to="/settings/ai-models" search={{ tab: "language" }}>
-          <Button variant="outline" size="sm">
-            {t("settings.notes.meeting.summary.noLanguageModel.settings")}
-          </Button>
-        </Link>
-      </Placeholder>
-    );
-  }
-  if (!producer.ok && producer.reason === "local_models_unsupported") {
-    return (
-      <Placeholder
-        title={t("settings.notes.meeting.summary.localUnsupported")}
-      />
-    );
-  }
-  if (!producer.ok && producer.reason === "signed_out") {
-    return (
-      <Placeholder
-        title={t("settings.notes.meeting.summary.emptyTitle")}
-        description={t("settings.notes.meeting.summary.emptyDescription")}
-      />
-    );
-  }
   if (producer.ok && producer.producer === "cloud") {
     // The automatic summary starts when the server has all audio.
     const uploading = recordings.some(
@@ -505,42 +366,29 @@ function SummaryPlaceholder({
       </Placeholder>
     );
   }
-  if (outcome("ok")) {
+  if (recordings.some(hasOutcome("ok"))) {
     return (
       <Placeholder title={t("settings.notes.meeting.summary.emptyTitle")}>
         {writeButton}
       </Placeholder>
     );
   }
-  if (outcome("no_speech")) return noSpeech;
-  return (
-    <Placeholder
-      title={t("settings.notes.meeting.summary.emptyTitle")}
-      description={
-        recordings.some((item) => state(item) === "failed")
-          ? t("settings.notes.meeting.transcript.failed")
-          : undefined
-      }
-    />
-  );
+  if (recordings.some(hasOutcome("no_speech"))) return noSpeech;
+  return <Placeholder title={t("settings.notes.meeting.summary.emptyTitle")} />;
 }
 
+/** An empty tab where nothing is wrong. A problem gets a NoteNotice. */
 function Placeholder({
   title,
   description,
-  alert,
   children,
 }: {
   title: string;
   description?: string;
-  alert?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div
-      role={alert ? "alert" : undefined}
-      className="mx-4 mt-2 space-y-3 rounded-lg border border-dashed p-6 text-center"
-    >
+    <div className="mx-4 mt-2 space-y-3 rounded-lg border border-dashed p-6 text-center">
       <p className="text-sm">{title}</p>
       {description && (
         <p className="text-xs text-muted-foreground">{description}</p>

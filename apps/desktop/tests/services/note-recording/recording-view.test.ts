@@ -15,6 +15,7 @@ const capture = (state: CaptureStatus["state"]): CaptureStatus => ({
     { track: "mic", level: 0.2, capturedMs: 4000 },
     { track: "system", level: 0.1, capturedMs: 3900 },
   ],
+  leftMs: 60_000,
 });
 const upload = (state: NoteUploadStatus["state"]): NoteUploadStatus => ({
   state,

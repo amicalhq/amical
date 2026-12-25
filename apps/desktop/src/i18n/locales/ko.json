@@ -1057,7 +1057,38 @@
       "meeting": {
         "recordMeeting": "회의 녹음",
         "record": "녹음",
-        "recordFailed": "녹음을 시작하지 못했습니다: {{message}}",
+        "openSettings": "설정 열기",
+        "signIn": "로그인",
+        "start": {
+          "failed": "녹음을 시작하지 못했습니다",
+          "noteFull": "이 메모가 가득 찼습니다",
+          "noteFullDescription": "메모 하나에는 최대 4시간까지 녹음할 수 있습니다.",
+          "recordInNewNote": "새 메모에 녹음",
+          "diskFull": "녹음할 디스크 공간이 부족합니다",
+          "diskFullDescription": "공간을 확보한 뒤 다시 시도하세요.",
+          "microphoneDenied": "Amical의 마이크 접근을 허용한 뒤 다시 시도하세요.",
+          "alreadyRecording": "다른 녹음이 진행 중입니다.",
+          "noteMissing": "이 메모를 더 이상 사용할 수 없습니다.",
+          "notAvailable": "이 기기에서는 녹음할 수 없습니다.",
+          "tryAgain": "다시 시도하세요.",
+          "speechModelNotDownloaded": "녹음하려면 {{model}}을(를) 다운로드하세요",
+          "speechModelNotSelected": "녹음하려면 음성 모델을 선택하세요",
+          "localModelsUnsupported": "이 Mac에서 스크립트를 만들려면 macOS 15 이상이 필요합니다"
+        },
+        "notice": {
+          "noSystemAudio": "Amical이 통화 상대의 소리를 들을 수 없습니다",
+          "noSystemAudioDescription": "시스템 오디오를 켠 다음 녹음을 중지하고 다시 시작하세요.",
+          "systemAudioUnsupported": "다른 사람의 소리를 녹음하려면 macOS 14.2 이상이 필요합니다.",
+          "silentMicrophone": "마이크에서 소리가 들어오지 않습니다",
+          "silentMicrophoneDescription": "말하고 있다면 어떤 마이크가 선택되어 있는지, 음소거 상태인지 확인하세요.",
+          "microphoneSettings": "마이크 설정",
+          "stopsIn": "{{time}} 후에 녹음이 중지됩니다",
+          "diskFull": "디스크가 가득 차서 녹음이 중지되었습니다",
+          "diskFullDescription": "그때까지의 녹음은 저장되어 있습니다. 다시 녹음하려면 공간을 확보하세요.",
+          "writeFailed": "녹음이 중지되었습니다",
+          "writeFailedDescription": "Amical이 오디오를 더 저장하지 못했습니다. 그때까지의 녹음은 저장되어 있습니다.",
+          "close": "닫기"
+        },
         "tabs": {
           "summary": "요약",
           "transcript": "스크립트",
@@ -1065,23 +1096,21 @@
         },
         "summary": {
           "emptyTitle": "아직 요약이 없습니다",
-          "emptyDescription": "요약은 아직 사용할 수 없습니다.",
           "recording": {
-            "title": "녹음 중…",
-            "description": "요약은 녹음이 끝난 뒤에 작성됩니다."
+            "title": "녹음 중…"
           },
           "progress": {
             "step": "{{steps}}단계 중 {{step}}단계",
-            "leave": "이 페이지를 떠나도 됩니다. 요약이 준비되면 여기에 표시됩니다.",
+            "leave": "이 페이지를 떠나도 됩니다.",
             "steps": {
               "transcript": "스크립트 만들기",
               "summary": "요약 작성"
             },
             "writing": "요약을 작성하는 중…",
-            "waitingTranscript": "스크립트가 준비되면 요약이 작성됩니다."
+            "waitingTranscript": "스크립트를 기다리는 중…"
           },
           "cancel": "취소",
-          "locked": "완료되면 요약을 편집할 수 있습니다.",
+          "locked": "요약이 준비되면 편집할 수 있습니다.",
           "copy": "복사",
           "copied": "요약을 복사했습니다",
           "menu": "요약 작업",
@@ -1092,43 +1121,53 @@
           "write": "요약 작성",
           "replace": {
             "title": "편집한 내용을 바꿀까요?",
-            "description": "새 요약이 현재 텍스트를 대체합니다. 편집한 내용은 되돌릴 수 없습니다.",
+            "description": "새 요약이 현재 텍스트를 대체합니다. 이 작업은 되돌릴 수 없습니다.",
             "confirm": "바꾸기"
           },
-          "noSpeech": {
-            "title": "이 녹음에는 또렷한 음성이 없습니다.",
-            "description": "요약할 내용이 없습니다."
-          },
           "failed": {
-            "default": "요약을 작성하지 못했습니다.",
-            "contextOverflow": "요약을 작성하지 못했습니다. 회의가 이 언어 모델에 너무 깁니다. 컨텍스트 창이 더 큰 모델을 선택하세요.",
-            "modelFailed": "요약을 작성하지 못했습니다. 언어 모델이 오류로 중단되었습니다.",
-            "providerFailed": "요약을 작성하지 못했습니다. 언어 모델 제공업체에서 오류가 발생했습니다.",
-            "noLanguageModel": "요약을 작성하지 못했습니다. 설정된 언어 모델이 없습니다."
+            "default": "요약을 작성하지 못했습니다",
+            "contextOverflow": "이 회의는 선택한 언어 모델에 너무 깁니다",
+            "contextOverflowDescription": "더 긴 텍스트를 처리할 수 있는 모델을 사용해 보세요.",
+            "modelFailedDescription": "언어 모델에서 오류가 발생했습니다.",
+            "providerFailedDescription": "{{provider}}에서 오류가 발생했습니다: {{message}}",
+            "noLanguageModelDescription": "먼저 언어 모델을 선택하세요."
           },
-          "waitingSpeechModel": "설정된 음성 모델이 없습니다. 음성 모델을 설정하면 스크립트와 요약이 만들어집니다.",
-          "uploading": "녹음이 업로드되면 요약이 작성됩니다.",
+          "problem": {
+            "signIn": "요약을 받으려면 다시 로그인하세요",
+            "recordingSaved": "녹음은 저장되어 있습니다.",
+            "waiting": "다시 연결되기를 기다리는 중",
+            "uploadRefused": "이 녹음을 업로드하지 못했습니다",
+            "uploadRefusedDescription": "녹음은 이 기기에 저장되어 있습니다.",
+            "otherModel": "이 메모를 요약하려면 다른 모델을 선택하세요",
+            "otherModelDescription": "Amical Cloud는 이 기기에서 스크립트로 만든 녹음을 요약할 수 없습니다.",
+            "chooseModel": "모델 선택",
+            "missingRecording": "이 요약에는 {{time}} 녹음이 빠져 있습니다",
+            "missingRecordingDescription": "스크립트를 만들지 못했습니다."
+          },
+          "waitingSpeechModel": "스크립트와 요약을 받으려면 온디바이스 음성 모델을 선택하세요",
+          "uploading": "녹음을 업로드하는 중…",
           "noLanguageModel": {
-            "title": "설정된 언어 모델이 없습니다.",
-            "description": "스크립트가 준비되었습니다. 언어 모델을 설정하면 요약이 작성됩니다.",
+            "title": "요약을 받으려면 언어 모델을 선택하세요",
             "settings": "언어 모델 설정"
           },
-          "localUnsupported": "요약에는 언어 모델이 필요합니다. 온디바이스 모델은 macOS 15 이상이 필요합니다.",
-          "actionFailed": "작업하지 못했습니다: {{message}}"
+          "localUnsupported": "온디바이스 모델은 macOS 15 이상이 필요합니다.",
+          "actionFailed": "문제가 발생했습니다. {{message}}"
         },
         "transcript": {
           "recording": "녹음 중",
-          "waitingForText": "대화가 시작되면 여기에 텍스트가 표시됩니다.",
-          "notAvailable": "스크립트는 아직 사용할 수 없습니다.",
-          "making": "스크립트를 만드는 중... {{percent}}%",
-          "dictationSlow": "스크립트를 만드는 동안 받아쓰기가 느려질 수 있습니다.",
-          "waitingModel": "설정된 음성 모델이 없습니다.",
+          "waitingForText": "대화가 시작되면 여기에 스크립트가 표시됩니다.",
+          "notAvailable": "아직 스크립트가 없습니다.",
+          "making": "스크립트를 만드는 중… {{percent}}%",
+          "dictationSlow": "완료될 때까지 받아쓰기가 느려질 수 있습니다.",
+          "waitingModel": "이 녹음의 스크립트를 만들려면 온디바이스 음성 모델을 선택하세요",
           "speechSettings": "음성 설정",
-          "failed": "스크립트를 만들지 못했습니다.",
-          "audioMissing": "이 녹음의 오디오가 이 기기에 없습니다.",
+          "failed": "이 녹음의 스크립트를 만들지 못했습니다",
+          "audioMissing": "이 녹음의 오디오를 열지 못했습니다",
           "tryAgain": "다시 시도",
           "noSpeech": "이 녹음에서 음성을 찾지 못했습니다.",
-          "audioDeletedOn": "오디오는 {{date}}에 삭제됩니다."
+          "audioDeletedOn": "오디오는 {{date}}에 삭제됩니다.",
+          "gap": "오프라인 상태여서 약 {{duration}} 분량은 스크립트로 만들지 못했습니다.",
+          "offline": "오프라인 상태여서 이 녹음의 스크립트를 만들지 못했습니다"
         }
       }
     },

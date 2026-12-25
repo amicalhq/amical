@@ -142,24 +142,14 @@
         "cloud": {
           "name": "雲端",
           "tag": "完整的 Amical 體驗",
-          "bullets": [
-            "最準確的轉錄",
-            "內建 AI 格式化",
-            "無需下載或設定"
-          ],
+          "bullets": ["最準確的轉錄", "內建 AI 格式化", "無需下載或設定"],
           "caveat": "需要網路連線和免費帳戶"
         },
         "local": {
           "name": "本機",
           "tag": "私密且離線",
-          "bullets": [
-            "完全在您的裝置上運作",
-            "無需帳戶"
-          ],
-          "caveats": [
-            "速度與準確度取決於您的硬體",
-            "一次性下載"
-          ],
+          "bullets": ["完全在您的裝置上運作", "無需帳戶"],
+          "caveats": ["速度與準確度取決於您的硬體", "一次性下載"],
           "caveatLead": "AI 格式化需要額外設定"
         }
       },
@@ -1057,7 +1047,38 @@
       "meeting": {
         "recordMeeting": "錄製會議",
         "record": "錄音",
-        "recordFailed": "無法開始錄音：{{message}}",
+        "openSettings": "開啟設定",
+        "signIn": "登入",
+        "start": {
+          "failed": "無法開始錄音",
+          "noteFull": "這則筆記已滿",
+          "noteFullDescription": "一則筆記最多可錄音 4 小時。",
+          "recordInNewNote": "在新筆記中錄音",
+          "diskFull": "磁碟空間不足，無法錄音",
+          "diskFullDescription": "請清出一些空間後再試一次。",
+          "microphoneDenied": "請允許 Amical 使用麥克風，然後再試一次。",
+          "alreadyRecording": "另一段錄音正在進行。",
+          "noteMissing": "這則筆記已無法使用。",
+          "notAvailable": "這部裝置無法錄音。",
+          "tryAgain": "請再試一次。",
+          "speechModelNotDownloaded": "下載 {{model}} 後即可開始錄音",
+          "speechModelNotSelected": "選擇語音模型後即可開始錄音",
+          "localModelsUnsupported": "在這部 Mac 上轉為逐字稿需要 macOS 15 或以上版本"
+        },
+        "notice": {
+          "noSystemAudio": "Amical 聽不到通話中其他人的聲音",
+          "noSystemAudioDescription": "請開啟系統音訊，然後停止並重新開始錄音。",
+          "systemAudioUnsupported": "錄製其他人的聲音需要 macOS 14.2 或以上版本。",
+          "silentMicrophone": "麥克風沒有聲音",
+          "silentMicrophoneDescription": "如果你正在說話，請確認選取的是哪個麥克風，以及是否已靜音。",
+          "microphoneSettings": "麥克風設定",
+          "stopsIn": "錄音將在 {{time}} 後停止",
+          "diskFull": "磁碟已滿，錄音已停止",
+          "diskFullDescription": "在此之前的內容都已儲存。清出一些空間後即可再次錄音。",
+          "writeFailed": "錄音已停止",
+          "writeFailedDescription": "Amical 無法繼續儲存音訊。在此之前的內容都已儲存。",
+          "close": "關閉"
+        },
         "tabs": {
           "summary": "摘要",
           "transcript": "逐字稿",
@@ -1065,23 +1086,21 @@
         },
         "summary": {
           "emptyTitle": "尚無摘要",
-          "emptyDescription": "摘要尚未提供。",
           "recording": {
-            "title": "錄音中…",
-            "description": "錄音結束後會撰寫摘要。"
+            "title": "錄音中…"
           },
           "progress": {
             "step": "步驟 {{step}}/{{steps}}",
-            "leave": "你可以離開此頁面。摘要完成後會顯示在這裡。",
+            "leave": "你可以離開此頁面。",
             "steps": {
               "transcript": "製作逐字稿",
               "summary": "撰寫摘要"
             },
             "writing": "正在撰寫摘要…",
-            "waitingTranscript": "逐字稿完成後會撰寫摘要。"
+            "waitingTranscript": "正在等待逐字稿…"
           },
           "cancel": "取消",
-          "locked": "完成後即可編輯摘要。",
+          "locked": "摘要完成後即可編輯。",
           "copy": "複製",
           "copied": "已複製摘要",
           "menu": "摘要動作",
@@ -1092,43 +1111,53 @@
           "write": "撰寫摘要",
           "replace": {
             "title": "要取代你的編輯內容嗎？",
-            "description": "新的摘要會取代目前的文字。你的編輯內容無法復原。",
+            "description": "新的摘要會取代你的文字，而且無法復原。",
             "confirm": "取代"
           },
-          "noSpeech": {
-            "title": "這段錄音中沒有清楚的語音。",
-            "description": "沒有可以摘要的內容。"
-          },
           "failed": {
-            "default": "無法撰寫摘要。",
-            "contextOverflow": "無法撰寫摘要。會議內容對此語言模型來說太長。請選擇上下文視窗較大的模型。",
-            "modelFailed": "無法撰寫摘要。語言模型因錯誤而停止。",
-            "providerFailed": "無法撰寫摘要。語言模型的供應商回傳錯誤。",
-            "noLanguageModel": "無法撰寫摘要。尚未設定語言模型。"
+            "default": "無法撰寫摘要",
+            "contextOverflow": "這場會議對所選語言模型來說太長",
+            "contextOverflowDescription": "請試試能處理更多文字的模型。",
+            "modelFailedDescription": "語言模型回傳錯誤。",
+            "providerFailedDescription": "{{provider}} 回傳錯誤：{{message}}",
+            "noLanguageModelDescription": "請先選擇語言模型。"
           },
-          "waitingSpeechModel": "尚未設定語音模型。設定後就會製作逐字稿和摘要。",
-          "uploading": "錄音上傳完成後會撰寫摘要。",
+          "problem": {
+            "signIn": "重新登入即可取得摘要",
+            "recordingSaved": "你的錄音已儲存。",
+            "waiting": "正在等待重新連線",
+            "uploadRefused": "無法上傳這段錄音",
+            "uploadRefusedDescription": "錄音仍儲存在這部裝置上。",
+            "otherModel": "請選擇其他模型來為這則筆記產生摘要",
+            "otherModelDescription": "Amical Cloud 無法為在這部裝置上轉為逐字稿的錄音產生摘要。",
+            "chooseModel": "選擇模型",
+            "missingRecording": "這份摘要缺少 {{time}} 的錄音",
+            "missingRecordingDescription": "無法轉為逐字稿。"
+          },
+          "waitingSpeechModel": "選擇裝置端語音模型後即可取得逐字稿和摘要",
+          "uploading": "正在上傳錄音…",
           "noLanguageModel": {
-            "title": "尚未設定語言模型。",
-            "description": "逐字稿已完成。設定語言模型後就會撰寫摘要。",
+            "title": "選擇語言模型後即可取得摘要",
             "settings": "語言模型設定"
           },
-          "localUnsupported": "摘要需要語言模型。裝置端模型需要 macOS 15 或以上版本。",
-          "actionFailed": "操作失敗：{{message}}"
+          "localUnsupported": "裝置端模型需要 macOS 15 或以上版本。",
+          "actionFailed": "發生問題。{{message}}"
         },
         "transcript": {
           "recording": "錄音中",
-          "waitingForText": "有人說話時，文字會顯示在這裡。",
-          "notAvailable": "逐字稿尚未提供。",
-          "making": "正在製作逐字稿... {{percent}}%",
-          "dictationSlow": "製作逐字稿期間，聽寫速度可能會變慢。",
-          "waitingModel": "尚未設定語音模型。",
+          "waitingForText": "有人說話時，逐字稿會顯示在這裡。",
+          "notAvailable": "尚無逐字稿。",
+          "making": "正在製作逐字稿… {{percent}}%",
+          "dictationSlow": "完成之前，聽寫速度可能會變慢。",
+          "waitingModel": "選擇裝置端語音模型後即可為這段錄音製作逐字稿",
           "speechSettings": "語音設定",
-          "failed": "無法製作逐字稿。",
-          "audioMissing": "這段錄音的音訊不在這部裝置上。",
+          "failed": "無法為這段錄音製作逐字稿",
+          "audioMissing": "無法開啟這段錄音的音訊",
           "tryAgain": "重試",
           "noSpeech": "這段錄音中找不到語音。",
-          "audioDeletedOn": "音訊將於 {{date}} 刪除。"
+          "audioDeletedOn": "音訊將於 {{date}} 刪除。",
+          "gap": "由於你處於離線狀態，約 {{duration}} 的內容沒有逐字稿。",
+          "offline": "由於你處於離線狀態，這段錄音沒有逐字稿"
         }
       }
     },

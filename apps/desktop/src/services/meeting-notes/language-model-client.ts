@@ -22,8 +22,8 @@ export interface GenerateResult {
 export interface LanguageModelClient {
   /** The selection key of the model. */
   readonly modelId: string;
-  /** The model runs on this device, not at a provider. */
-  readonly local: boolean;
+  /** The name of the provider; null = the model runs on this device. */
+  readonly provider: string | null;
   /** Throws when the prompt does not fit the context; it is never cut. */
   generate(request: GenerateRequest): Promise<GenerateResult>;
 }
@@ -32,6 +32,8 @@ export interface LanguageModelClient {
 export type NoteLanguageModel =
   | { status: "ready"; client: LanguageModelClient }
   | { status: "no_language_model" }
+  /** Amical Cloud is selected; it does not read text of this device. */
+  | { status: "amical_cloud_selected" }
   | { status: "local_models_unsupported" };
 
 /** The text and the summary do not fit the context of the model. */

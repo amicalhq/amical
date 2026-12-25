@@ -38,6 +38,8 @@ export interface CloudResultProducerOptions {
 export class CloudResultProducer implements NoteResultProducer {
   readonly mode = "cloud";
   private readonly runs = new Map<string, AbortController>();
+  /** The runs whose last request got no answer. */
+  private readonly waiting = new Set<string>();
 
   constructor(private readonly options: CloudResultProducerOptions) {}
 
@@ -56,6 +58,7 @@ export class CloudResultProducer implements NoteResultProducer {
       })
       .finally(() => {
         this.runs.delete(generationId);
+        this.waiting.delete(generationId);
         this.options.report(generationId);
       });
   }
@@ -70,6 +73,10 @@ export class CloudResultProducer implements NoteResultProducer {
 
   isRunning(generationId: string): boolean {
     return this.runs.has(generationId);
+  }
+
+  isWaiting(generationId: string): boolean {
+    return this.waiting.has(generationId);
   }
 
   close(): void {
@@ -105,6 +112,10 @@ export class CloudResultProducer implements NoteResultProducer {
           endGeneration(generationId, "failed", { errorCode: "refused" });
           return;
         case "retry":
+          if (!this.waiting.has(generationId)) {
+            this.waiting.add(generationId);
+            report(generationId);
+          }
           retryMs = Math.min(retryMs * 2, timings.maxRetryMs);
           break;
         case "run": {
@@ -135,6 +146,7 @@ export class CloudResultProducer implements NoteResultProducer {
             return;
           }
           // Running, or a state that this version does not know.
+          if (this.waiting.delete(generationId)) report(generationId);
           retryMs = timings.firstRetryMs;
           waitMs = timings.runningMs;
         }

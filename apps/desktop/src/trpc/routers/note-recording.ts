@@ -3,12 +3,11 @@ import { observable } from "@trpc/server/observable";
 import { app } from "electron";
 import { Effect } from "effect";
 import { z } from "zod";
-import { settleExit } from "@/types/errors";
 import NotesService from "@/services/notes-service";
 import {
   NOTE_RECORDING_CHANGE_EVENTS,
-  type NoteRecordingFailed,
   type NoteRecordingRef,
+  type StartFailure,
 } from "@/services/note-recording/service";
 import { createRouter, procedure } from "../trpc";
 import type { Context } from "../context";
@@ -17,8 +16,14 @@ import type { Context } from "../context";
 const getDevService = (ctx: Context) =>
   app.isPackaged ? null : ctx.services.noteRecordingService;
 
-const run = async (effect: Effect.Effect<void, NoteRecordingFailed>) =>
-  settleExit(await Effect.runPromiseExit(effect));
+type StartResult =
+  | { noteId: string; failure: null }
+  | { noteId: null; failure: StartFailure };
+
+const notStarted = (failure: StartFailure): StartResult => ({
+  noteId: null,
+  failure,
+});
 
 export const noteRecordingRouter = createRouter({
   status: procedure.query(({ ctx }) => getDevService(ctx)?.status() ?? null),
@@ -30,16 +35,38 @@ export const noteRecordingRouter = createRouter({
   // Without a note id, records into a new note.
   start: procedure
     .input(z.object({ noteId: SyncIdSchema.optional() }).optional())
-    .mutation(async ({ ctx, input }) => {
+    .mutation(async ({ ctx, input }): Promise<StartResult> => {
       const service = ctx.services.noteRecordingService;
-      if (!service?.isLocalEnabled()) {
-        throw new Error("Note recording is not available.");
-      }
+      if (!service?.isLocalEnabled())
+        return notStarted({ reason: "not_available" });
       const noteId =
         input?.noteId ?? (await NotesService.getInstance().createNote({})).id;
-      await run(service.start(noteId));
-      return { noteId };
+      return Effect.runPromise(
+        service.start(noteId).pipe(
+          Effect.as<StartResult>({ noteId, failure: null }),
+          Effect.catchTag("NoteRecordingFailed", ({ failure }) =>
+            Effect.succeed(notStarted(failure)),
+          ),
+        ),
+      );
     }),
+
+  // The user closed a notice about the recording of a note.
+  closeNotice: procedure
+    .input(
+      z.object({
+        noteId: SyncIdSchema,
+        kind: z.enum([
+          "no_system_audio",
+          "silent_microphone",
+          "time_left",
+          "stopped",
+        ]),
+      }),
+    )
+    .mutation(({ ctx, input: { noteId, kind } }) =>
+      ctx.services.noteRecordingService?.closeNotice(noteId, kind),
+    ),
 
   // The recording whose capture runs: now, then after each change.
   onChange: procedure.subscription(({ ctx }) =>
@@ -71,6 +98,6 @@ export const noteRecordingRouter = createRouter({
     ctx.services.noteRecordingService?.resume(),
   ),
   stop: procedure.mutation(({ ctx }) =>
-    run(ctx.services.noteRecordingService?.stop() ?? Effect.void),
+    Effect.runPromise(ctx.services.noteRecordingService?.stop() ?? Effect.void),
   ),
 });

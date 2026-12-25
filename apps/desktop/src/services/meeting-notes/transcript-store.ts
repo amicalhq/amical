@@ -22,6 +22,7 @@ import {
   RecordingFiles,
   type PauseMark,
 } from "../note-recording/recording-files";
+import type { NoteRecordingState } from "../note-recording/recording-notices";
 import type { TranscriptSegment } from "../note-recording/wire";
 import type { NoteSummaryState } from "./generation-service";
 
@@ -50,9 +51,12 @@ export interface NoteRecordingTranscript {
     | "tracks"
     | "audioState"
     | "audioDeleteAfterMs"
+    | "summarizedAtMs"
   > & {
     /** The pauses of the capture, for the clock time of a segment. */
     pauses: PauseMark[];
+    /** The parts of a cloud recording that got no text, in order. */
+    textGaps: NonNullable<NoteRecording["textGaps"]>;
   };
   transcript:
     | (Pick<
@@ -76,6 +80,8 @@ export interface NoteRecordingTranscript {
 export interface MeetingNoteState {
   noteId: string;
   recordings: NoteRecordingTranscript[];
+  /** What the recording service knows of them now. */
+  recording: NoteRecordingState;
   summary: NoteSummaryState;
 }
 
@@ -136,6 +142,7 @@ export class NoteTranscriptStore extends EventEmitter<NoteTranscriptStoreEvents>
         tracks,
         audioState,
         audioDeleteAfterMs,
+        summarizedAtMs,
       } = recording;
       return {
         recording: {
@@ -146,11 +153,13 @@ export class NoteTranscriptStore extends EventEmitter<NoteTranscriptStoreEvents>
           tracks,
           audioState,
           audioDeleteAfterMs,
+          summarizedAtMs,
           // The row gets the pauses when the capture ends.
           pauses:
             audioState === "capturing"
               ? this.pauseMarks(id)
               : (recording.pauses ?? []),
+          textGaps: recording.textGaps ?? [],
         },
         transcript: this.shownTranscript(
           recording,

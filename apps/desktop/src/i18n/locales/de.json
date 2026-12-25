@@ -152,10 +152,7 @@
         "local": {
           "name": "Lokal",
           "tag": "Privat und offline",
-          "bullets": [
-            "Läuft komplett auf deinem Gerät",
-            "Kein Konto nötig"
-          ],
+          "bullets": ["Läuft komplett auf deinem Gerät", "Kein Konto nötig"],
           "caveats": [
             "Geschwindigkeit und Genauigkeit hängen von deiner Hardware ab",
             "Einmaliger Download"
@@ -1057,7 +1054,38 @@
       "meeting": {
         "recordMeeting": "Meeting aufnehmen",
         "record": "Aufnehmen",
-        "recordFailed": "Aufnahme konnte nicht gestartet werden: {{message}}",
+        "openSettings": "Einstellungen öffnen",
+        "signIn": "Anmelden",
+        "start": {
+          "failed": "Aufnahme konnte nicht gestartet werden",
+          "noteFull": "Diese Notiz ist voll",
+          "noteFullDescription": "Eine Notiz fasst bis zu 4 Stunden Aufnahme.",
+          "recordInNewNote": "In neuer Notiz aufnehmen",
+          "diskFull": "Nicht genug Speicherplatz für die Aufnahme",
+          "diskFullDescription": "Gib Speicherplatz frei und versuche es erneut.",
+          "microphoneDenied": "Erlaube Amical den Zugriff auf das Mikrofon und versuche es erneut.",
+          "alreadyRecording": "Es läuft bereits eine andere Aufnahme.",
+          "noteMissing": "Diese Notiz ist nicht mehr verfügbar.",
+          "notAvailable": "Auf diesem Gerät sind keine Aufnahmen möglich.",
+          "tryAgain": "Bitte versuche es erneut.",
+          "speechModelNotDownloaded": "Lade {{model}} herunter, um aufzunehmen",
+          "speechModelNotSelected": "Wähle ein Spracherkennungsmodell, um aufzunehmen",
+          "localModelsUnsupported": "Für die Transkription auf diesem Mac ist macOS 15 oder neuer nötig"
+        },
+        "notice": {
+          "noSystemAudio": "Amical hört die anderen in deinem Gespräch nicht",
+          "noSystemAudioDescription": "Aktiviere das Systemaudio und starte die Aufnahme dann neu.",
+          "systemAudioUnsupported": "Um andere aufzunehmen, ist macOS 14.2 oder neuer nötig.",
+          "silentMicrophone": "Kein Ton von deinem Mikrofon",
+          "silentMicrophoneDescription": "Falls du sprichst, prüfe, welches Mikrofon ausgewählt ist und ob es stummgeschaltet ist.",
+          "microphoneSettings": "Mikrofoneinstellungen",
+          "stopsIn": "Aufnahme endet in {{time}}",
+          "diskFull": "Aufnahme beendet, weil der Speicher voll ist",
+          "diskFullDescription": "Alles bis dahin ist gespeichert. Gib Speicherplatz frei, um wieder aufzunehmen.",
+          "writeFailed": "Aufnahme beendet",
+          "writeFailedDescription": "Amical konnte kein weiteres Audio speichern. Alles bis dahin ist gespeichert.",
+          "close": "Schließen"
+        },
         "tabs": {
           "summary": "Zusammenfassung",
           "transcript": "Transkript",
@@ -1065,20 +1093,18 @@
         },
         "summary": {
           "emptyTitle": "Noch keine Zusammenfassung",
-          "emptyDescription": "Zusammenfassungen sind noch nicht verfügbar.",
           "recording": {
-            "title": "Aufnahme läuft…",
-            "description": "Die Zusammenfassung wird nach der Aufnahme geschrieben."
+            "title": "Aufnahme läuft…"
           },
           "progress": {
             "step": "Schritt {{step}} von {{steps}}",
-            "leave": "Du kannst diese Seite verlassen. Die Zusammenfassung erscheint hier, sobald sie fertig ist.",
+            "leave": "Du kannst diese Seite verlassen.",
             "steps": {
-              "transcript": "Transkript erstellen",
+              "transcript": "Transkribieren",
               "summary": "Zusammenfassung schreiben"
             },
             "writing": "Zusammenfassung wird geschrieben…",
-            "waitingTranscript": "Die Zusammenfassung wird geschrieben, sobald das Transkript fertig ist."
+            "waitingTranscript": "Warten auf das Transkript…"
           },
           "cancel": "Abbrechen",
           "locked": "Du kannst die Zusammenfassung bearbeiten, sobald sie fertig ist.",
@@ -1092,43 +1118,53 @@
           "write": "Zusammenfassung schreiben",
           "replace": {
             "title": "Deine Änderungen ersetzen?",
-            "description": "Die neue Zusammenfassung ersetzt den Text. Deine Änderungen lassen sich nicht wiederherstellen.",
+            "description": "Die neue Zusammenfassung ersetzt deinen Text. Das lässt sich nicht rückgängig machen.",
             "confirm": "Ersetzen"
           },
-          "noSpeech": {
-            "title": "Keine deutliche Sprache in dieser Aufnahme.",
-            "description": "Es gibt nichts zusammenzufassen."
-          },
           "failed": {
-            "default": "Die Zusammenfassung konnte nicht geschrieben werden.",
-            "contextOverflow": "Die Zusammenfassung konnte nicht geschrieben werden. Das Meeting ist zu lang für dieses Sprachmodell. Wähle ein Modell mit einem größeren Kontextfenster.",
-            "modelFailed": "Die Zusammenfassung konnte nicht geschrieben werden. Das Sprachmodell wurde mit einem Fehler beendet.",
-            "providerFailed": "Die Zusammenfassung konnte nicht geschrieben werden. Der Anbieter des Sprachmodells hat einen Fehler gemeldet.",
-            "noLanguageModel": "Die Zusammenfassung konnte nicht geschrieben werden. Es ist kein Sprachmodell eingerichtet."
+            "default": "Zusammenfassung konnte nicht geschrieben werden",
+            "contextOverflow": "Dieses Meeting ist zu lang für das ausgewählte Sprachmodell",
+            "contextOverflowDescription": "Versuche es mit einem Modell, das mehr Text verarbeiten kann.",
+            "modelFailedDescription": "Das Sprachmodell hat einen Fehler gemeldet.",
+            "providerFailedDescription": "{{provider}} hat einen Fehler gemeldet: {{message}}",
+            "noLanguageModelDescription": "Wähle zuerst ein Sprachmodell."
           },
-          "waitingSpeechModel": "Es ist kein Spracherkennungsmodell eingerichtet. Transkript und Zusammenfassung werden erstellt, sobald du eines einrichtest.",
-          "uploading": "Die Zusammenfassung wird geschrieben, sobald die Aufnahme hochgeladen ist.",
+          "problem": {
+            "signIn": "Melde dich wieder an, um deine Zusammenfassung zu erhalten",
+            "recordingSaved": "Deine Aufnahme ist gespeichert.",
+            "waiting": "Warten auf Verbindung",
+            "uploadRefused": "Diese Aufnahme konnte nicht hochgeladen werden",
+            "uploadRefusedDescription": "Sie ist weiterhin auf diesem Gerät gespeichert.",
+            "otherModel": "Wähle ein anderes Modell, um diese Notiz zusammenzufassen",
+            "otherModelDescription": "Amical Cloud kann keine Aufnahmen zusammenfassen, die auf diesem Gerät transkribiert wurden.",
+            "chooseModel": "Modell wählen",
+            "missingRecording": "In dieser Zusammenfassung fehlt die Aufnahme von {{time}}",
+            "missingRecordingDescription": "Sie konnte nicht transkribiert werden."
+          },
+          "waitingSpeechModel": "Wähle ein On-Device-Modell für die Spracherkennung, um Transkript und Zusammenfassung zu erhalten",
+          "uploading": "Deine Aufnahme wird hochgeladen…",
           "noLanguageModel": {
-            "title": "Es ist kein Sprachmodell eingerichtet.",
-            "description": "Das Transkript ist fertig. Die Zusammenfassung wird geschrieben, sobald du ein Sprachmodell einrichtest.",
+            "title": "Wähle ein Sprachmodell, um deine Zusammenfassung zu erhalten",
             "settings": "Einstellungen für Sprachmodelle"
           },
-          "localUnsupported": "Für eine Zusammenfassung wird ein Sprachmodell benötigt. On-Device-Modelle erfordern macOS 15 oder neuer.",
-          "actionFailed": "Das hat nicht funktioniert: {{message}}"
+          "localUnsupported": "On-Device-Modelle benötigen macOS 15 oder neuer.",
+          "actionFailed": "Etwas ist schiefgelaufen. {{message}}"
         },
         "transcript": {
           "recording": "Aufnahme läuft",
-          "waitingForText": "Der Text erscheint hier, sobald jemand spricht.",
-          "notAvailable": "Das Transkript ist noch nicht verfügbar.",
-          "making": "Transkript wird erstellt... {{percent}} %",
-          "dictationSlow": "Das Diktieren kann langsamer sein, solange das Transkript erstellt wird.",
-          "waitingModel": "Es ist kein Spracherkennungsmodell eingerichtet.",
+          "waitingForText": "Das Transkript erscheint hier, sobald jemand spricht.",
+          "notAvailable": "Noch kein Transkript.",
+          "making": "Transkript wird erstellt… {{percent}} %",
+          "dictationSlow": "Bis das fertig ist, kann das Diktieren langsamer sein.",
+          "waitingModel": "Wähle ein On-Device-Modell für die Spracherkennung, um diese Aufnahme zu transkribieren",
           "speechSettings": "Einstellungen für Spracherkennung",
-          "failed": "Das Transkript konnte nicht erstellt werden.",
-          "audioMissing": "Das Audio dieser Aufnahme ist nicht auf diesem Gerät.",
+          "failed": "Diese Aufnahme konnte nicht transkribiert werden",
+          "audioMissing": "Das Audio dieser Aufnahme konnte nicht geöffnet werden",
           "tryAgain": "Erneut versuchen",
           "noSpeech": "In dieser Aufnahme wurde keine Sprache gefunden.",
-          "audioDeletedOn": "Das Audio wird am {{date}} gelöscht."
+          "audioDeletedOn": "Das Audio wird am {{date}} gelöscht.",
+          "gap": "Etwa {{duration}} wurden nicht transkribiert, weil du offline warst.",
+          "offline": "Du warst offline, daher wurde diese Aufnahme nicht transkribiert"
         }
       }
     },

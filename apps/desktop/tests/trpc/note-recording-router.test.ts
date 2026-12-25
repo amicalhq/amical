@@ -48,6 +48,7 @@ describe("noteRecordingRouter", () => {
     expect(await caller.availability()).toEqual({ available: true });
     expect(await caller.start({ noteId: NOTE_ID })).toEqual({
       noteId: NOTE_ID,
+      failure: null,
     });
     expect(service.start).toHaveBeenCalledWith(NOTE_ID);
   });
@@ -55,9 +56,10 @@ describe("noteRecordingRouter", () => {
   it("refuses to start where local recording is off", async () => {
     const { service, caller } = makeCaller(false);
     expect(await caller.availability()).toEqual({ available: false });
-    await expect(caller.start({ noteId: NOTE_ID })).rejects.toThrow(
-      "not available",
-    );
+    expect(await caller.start({ noteId: NOTE_ID })).toEqual({
+      noteId: null,
+      failure: { reason: "not_available" },
+    });
     expect(service.start).not.toHaveBeenCalled();
   });
 
@@ -65,7 +67,7 @@ describe("noteRecordingRouter", () => {
     const { service, caller } = makeCaller();
     const { noteId } = await caller.start();
     expect(service.start).toHaveBeenCalledWith(noteId);
-    expect(await NotesService.getInstance().getNote(noteId)).toMatchObject({
+    expect(await NotesService.getInstance().getNote(noteId!)).toMatchObject({
       title: "",
     });
   });

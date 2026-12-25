@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
+import { RecordingNotices } from "./recording-notices";
 import { SummaryTab } from "./summary-tab";
 import { TranscriptTab } from "./transcript-tab";
 
@@ -41,6 +42,9 @@ export function NoteTabs({ noteId, state, children }: NoteTabsProps) {
       value={meeting ? tab : "notes"}
       onValueChange={(value) => setTab(value as NoteTab)}
     >
+      {state && (
+        <RecordingNotices noteId={noteId} notices={state.recording.notices} />
+      )}
       {meeting && (
         <TabsList className="ml-4">
           <TabsTrigger value="summary">
@@ -60,6 +64,7 @@ export function NoteTabs({ noteId, state, children }: NoteTabsProps) {
             <SummaryTab
               noteId={noteId}
               recordings={recordings}
+              uploads={state.recording.uploads}
               summary={state.summary}
             />
           </TabsContent>

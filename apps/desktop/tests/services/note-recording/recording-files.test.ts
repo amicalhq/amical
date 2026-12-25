@@ -52,6 +52,18 @@ describe("recording files", () => {
     expect(system.subarray(100).every((byte) => byte === 0)).toBe(true);
   });
 
+  it("opens audio whose capture end could not be saved, without a write", () => {
+    const files = create();
+    files.append("mic", testPcm(700, 3));
+    files.close();
+    const saved = path.join(files.dir, "recording.json");
+    const before = fs.readFileSync(saved, "utf8");
+    const opened = RecordingFiles.open(root, files.recordingId);
+    expect(opened.captureEndBytes).toBe(2 * ALIGNED);
+    expect(fs.readFileSync(saved, "utf8")).toBe(before);
+    opened.close();
+  });
+
   it("loads what an earlier run left and ends its capture", () => {
     const files = create();
     const pcm = testPcm(700, 3);

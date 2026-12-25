@@ -55,7 +55,7 @@ describe("local result producer", () => {
       status: "ready",
       client: {
         modelId: "model-a",
-        local: true,
+        provider: null,
         generate: (request) =>
           new Promise<GenerateResult>((resolve) => {
             calls.push({
@@ -199,14 +199,14 @@ describe("local result producer", () => {
       ),
     ];
     for (const [error, errorCode] of [
-      [new Error("503"), "provider_failed"] as const,
+      [new Error("No credit"), "provider_failed"] as const,
       ...tooLong.map((error) => [error, "context_overflow"] as const),
     ]) {
       model = {
         status: "ready",
         client: {
           modelId: "provider-model",
-          local: false,
+          provider: "OpenRouter",
           generate: async () => {
             throw error;
           },
@@ -218,6 +218,11 @@ describe("local result producer", () => {
         expect(getNoteGeneration(id)).toMatchObject({
           state: "failed",
           errorCode,
+          // The user sees what the provider answered.
+          errorText:
+            errorCode === "provider_failed"
+              ? { provider: "OpenRouter", message: "No credit" }
+              : null,
         }),
       );
     }

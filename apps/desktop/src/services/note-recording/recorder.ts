@@ -3,9 +3,11 @@ import { logger } from "../../main/logger";
 import { CaptureFailed, type OpenCapture } from "./capture-process";
 import type { AudioFrame } from "./packet-protocol";
 import type { RecordingFiles } from "./recording-files";
+import type { RecordingNotice, StopReason } from "./recording-notices";
 import { RecordingTimeline } from "./timeline";
 import {
   errorMessage,
+  isDiskFull,
   tracksForMode,
   type CaptureMode,
   type NoteTrack,
@@ -14,6 +16,12 @@ import {
 const TICK_MS = 100;
 const ANCHOR_TIMEOUT_MS = 10_000;
 const RESTART_DELAY_MS = 1000;
+/** The user hears of a microphone that gave no sound for this long. */
+const SILENT_MICROPHONE_MS = 2 * 60_000;
+/** -70 dBFS: less than the noise of a microphone that works. */
+const SILENT_PEAK = 10 ** (-70 / 20);
+/** The user hears that the note is almost full this long before the end. */
+const TIME_LEFT_MS = 15 * 60_000;
 
 export type CaptureState =
   | "starting"
@@ -26,6 +34,8 @@ export interface CaptureStatus {
   state: CaptureState;
   error: string | null;
   tracks: { track: NoteTrack; level: number; capturedMs: number }[];
+  /** The audio that still fits; a pause takes nothing of it. */
+  leftMs: number;
 }
 
 export interface NoteRecorderOptions {
@@ -35,7 +45,10 @@ export interface NoteRecorderOptions {
   openCapture: OpenCapture;
   /** Makes the files when the first capture session gives audio time 0. */
   createFiles: (startedAtUnixMs: number) => RecordingFiles;
+  /** notices() gives another answer now. */
+  onNotices: () => void;
   restartDelayMs?: number;
+  silentMicrophoneMs?: number;
 }
 
 /**
@@ -46,6 +59,11 @@ export interface NoteRecorderOptions {
 export class NoteRecorder {
   private state: CaptureState = "starting";
   private error: string | null = null;
+  /** Why the capture could not write its files. */
+  private writeError: unknown = null;
+  private silentTicks = 0;
+  private silentMicrophone = false;
+  private almostFull = false;
   private desired: "recording" | "paused" | "stopped" = "recording";
   private desiredChanged = Deferred.makeUnsafe<void>();
   private timeline: RecordingTimeline | null = null;
@@ -115,7 +133,27 @@ export class NoteRecorder {
         level: this.levels.get(track) ?? 0,
         capturedMs: this.timeline?.positionMs(track) ?? 0,
       })),
+      leftMs: this.leftMs(),
     };
+  }
+
+  private leftMs(): number {
+    return this.timeline?.leftMs() ?? this.options.maxMs;
+  }
+
+  /** What the user is to know while the capture runs. */
+  notices(): RecordingNotice[] {
+    const { silentMicrophone, almostFull } = this;
+    return [
+      ...(silentMicrophone ? [{ kind: "silent_microphone" } as const] : []),
+      ...(almostFull ? [{ kind: "time_left" } as const] : []),
+    ];
+  }
+
+  /** Set when the capture ended because its audio could not be written. */
+  get stopReason(): StopReason | null {
+    if (this.writeError === null) return null;
+    return isDiskFull(this.writeError) ? "disk_full" : "write_failed";
   }
 
   private run(): Effect.Effect<void> {
@@ -227,6 +265,13 @@ export class NoteRecorder {
   }
 
   private onFrame(frame: AudioFrame): void {
+    // The raw microphone: the echo cancellation can make a quiet room silent.
+    if (
+      frame.source === "mic_raw" &&
+      frame.samples.some((sample) => Math.abs(sample) > SILENT_PEAK)
+    ) {
+      this.silentTicks = 0;
+    }
     const track = trackForSource(frame, this.options.mode);
     if (!track) return;
     let peak = this.peaks.get(track) ?? 0;
@@ -245,6 +290,7 @@ export class NoteRecorder {
           this.timeline?.tick(time - lastTick);
           lastTick = time;
           this.updateLevels();
+          this.updateNotices();
           this.flush();
           if (this.timeline?.isFull()) this.setDesired("stopped");
         }, TICK_MS);
@@ -260,6 +306,22 @@ export class NoteRecorder {
       this.levels.set(track, Math.max(this.peaks.get(track) ?? 0, decayed));
     }
     this.peaks.clear();
+  }
+
+  private updateNotices(): void {
+    const { silentMicrophoneMs = SILENT_MICROPHONE_MS } = this.options;
+    this.silentTicks += 1;
+    const silentMicrophone = this.silentTicks * TICK_MS > silentMicrophoneMs;
+    const almostFull = this.leftMs() <= TIME_LEFT_MS;
+    if (
+      silentMicrophone === this.silentMicrophone &&
+      almostFull === this.almostFull
+    ) {
+      return;
+    }
+    this.silentMicrophone = silentMicrophone;
+    this.almostFull = almostFull;
+    this.options.onNotices();
   }
 
   private flush(): void {
@@ -281,7 +343,7 @@ export class NoteRecorder {
       const message = this.error ?? "Recording was stopped";
       Deferred.doneUnsafe(
         this.started,
-        Effect.fail(new CaptureFailed({ message })),
+        Effect.fail(new CaptureFailed({ message, cause: this.writeError })),
       );
       return;
     }
@@ -293,6 +355,7 @@ export class NoteRecorder {
   private stopWithError(message: string, error: unknown): void {
     logger.noteRecording.error(message, { error });
     this.error = errorMessage(error);
+    this.writeError = error;
     this.setDesired("stopped");
   }
 

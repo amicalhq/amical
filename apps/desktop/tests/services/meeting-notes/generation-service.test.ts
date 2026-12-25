@@ -57,6 +57,9 @@ class FakeProducer implements NoteResultProducer {
   isRunning(generationId: string): boolean {
     return this.runs.includes(generationId);
   }
+  isWaiting(): boolean {
+    return false;
+  }
   close(): void {}
 
   fail(generationId: string): void {

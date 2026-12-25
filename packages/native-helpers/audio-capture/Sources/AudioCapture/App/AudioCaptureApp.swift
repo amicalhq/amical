@@ -3,9 +3,16 @@ import Darwin
 
 // Production executable entrypoint for the native audio-capture helper.
 
+// Exit codes of --check-system-audio-permission; the app reads them.
+private let unsupportedOSVersionExitCode: Int32 = 4
+
 @main
 struct AudioCaptureApp {
     static func main() {
+        if CommandLine.arguments.contains(SystemAudioPermission.statusArgument) {
+            exit((SystemAudioPermission.status() ?? .granted).rawValue)
+        }
+
         let coordinator: CaptureCoordinator
         let checkSystemAudioPermission: Bool
         let readsMicrophoneCommands: Bool
@@ -54,12 +61,22 @@ struct AudioCaptureApp {
 
         Task { @MainActor in
             do {
+                let status = checkSystemAudioPermission ? SystemAudioPermission.status() : nil
+                if #available(macOS 14.2, *), status == .denied {
+                    exit(SystemAudioPermission.Status.denied.rawValue)
+                }
                 try await coordinator.start()
                 if checkSystemAudioPermission {
+                    // The first capture makes macOS ask, so it runs until the answer.
+                    let answer = status == .notAsked ? try await SystemAudioPermission.answer() : status
                     await coordinator.stop()
-                    exit(0)
+                    exit((answer ?? .granted).rawValue)
                 }
                 Logger.info("Capture binary ready")
+            } catch CaptureError.unsupportedSystemAudioOSVersion {
+                Logger.error("System audio needs a newer macOS version")
+                await coordinator.stop()
+                exit(unsupportedOSVersionExitCode)
             } catch {
                 Logger.error("Audio capture initialization failed")
                 await coordinator.stop()

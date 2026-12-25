@@ -36,6 +36,7 @@ export const TEST_TIMINGS: NoteUploadTimings = {
   openWaitMaxMs: 200,
   statusPollMs: 40,
   invalidRequestWaitMs: 500,
+  noteWaitMs: 100,
   failureWaitMs: 50,
   tickMs: 10,
 };
@@ -113,6 +114,8 @@ export class Harness {
   token: string | null = "token-1";
   /** The server has every note, unless a test says otherwise. */
   noteOnServer: NoteOnServer = () => Effect.void;
+  /** The parts without live text that the uploads found, in call order. */
+  readonly textGaps: { fromMs: number; toMs: number }[] = [];
   /** The recordings whose audio the server has, in call order. */
   readonly audioSent: string[] = [];
 
@@ -135,6 +138,8 @@ export class Harness {
       noteOnServer: (...args) => this.noteOnServer(...args),
       onAudioSent: (recordingId) => this.audioSent.push(recordingId),
       onMaxMs: () => undefined,
+      onTextGap: (gap) => this.textGaps.push(gap),
+      onProgress: () => undefined,
       client: () => ({
         endpoint: `http://127.0.0.1:${this.proxy.port}`,
         userAgent: "test-agent",

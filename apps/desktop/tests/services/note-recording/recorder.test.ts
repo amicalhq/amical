@@ -28,14 +28,16 @@ describe("note recorder", () => {
   const make = (mode: CaptureMode = "dual") =>
     new NoteRecorder({
       mode,
-      maxMs: 60_000,
+      maxMs: 60 * 60_000,
       openCapture: capture.open,
       createFiles: (startedAtUnixMs) =>
         RecordingFiles.create(root, cloudMode(), {
           ...testSpec(tracksForMode(mode)),
           startedAtUnixMs,
         }),
+      onNotices: () => undefined,
       restartDelayMs: 50,
+      silentMicrophoneMs: 300,
     });
 
   /** Starts and anchors the first session. */
@@ -57,6 +59,19 @@ describe("note recorder", () => {
     for (const sample of samples(files, track)) if (sample > 8000) count += 1;
     return count / 16;
   };
+
+  it("tells of a microphone without sound until sound comes back", async () => {
+    const recorder = make("mic");
+    await start(recorder);
+    expect(recorder.notices()).toEqual([]);
+    // Less than the noise of a microphone that works.
+    capture.last.emit(300, 0.0001);
+    await until(() => recorder.notices().length === 1, "notice");
+    expect(recorder.notices()).toEqual([{ kind: "silent_microphone" }]);
+    capture.last.emit(100);
+    await until(() => recorder.notices().length === 0, "no notice");
+    await stop(recorder);
+  });
 
   it("records the processed microphone and the system audio", async () => {
     const recorder = make();

@@ -14,6 +14,7 @@ export type GenerationProducer = "local" | "cloud";
 /** Of a local run. Open text in the row; the UI has a text for each of these. */
 export type GenerationErrorCode =
   | "no_language_model"
+  | "amical_cloud_selected"
   | "local_models_unsupported"
   | "model_failed"
   | "context_overflow"

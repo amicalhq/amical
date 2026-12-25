@@ -1,0 +1,1 @@
+ALTER TABLE `note_recordings` ADD `text_gaps` text;

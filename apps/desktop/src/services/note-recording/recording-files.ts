@@ -93,10 +93,16 @@ export class RecordingFiles {
     return new RecordingFiles(dir, metadata);
   }
 
-  /** One recording that an earlier run left. Throws when it is not there. */
+  /** One recording whose capture has ended. Throws when it is not there. */
   static open(root: string, recordingId: string): RecordingFiles {
     const dir = path.join(root, recordingId);
-    return new RecordingFiles(dir, readMetadata(dir));
+    const files = new RecordingFiles(dir, readMetadata(dir));
+    // Not saved, for example after a crash or on a full disk.
+    if (files.captureEndBytes === null) {
+      const captureEndBytes = files.padTracks();
+      files.metadata = { ...files.metadata, captureEndBytes };
+    }
+    return files;
   }
 
   /** The pauses of a recording; none when its folder is not there. */
@@ -114,9 +120,7 @@ export class RecordingFiles {
     return fs.readdirSync(root).flatMap((name) => {
       const dir = path.join(root, name);
       try {
-        const files = new RecordingFiles(dir, readMetadata(dir));
-        if (files.captureEndBytes === null) files.endCapture();
-        return [files];
+        return [RecordingFiles.open(root, name)];
       } catch (error) {
         // The folder stays: only the server's answer deletes audio.
         logger.noteRecording.error("Cannot load note recording", {
@@ -204,6 +208,11 @@ export class RecordingFiles {
    * of packets. After a crash the files can have any length.
    */
   endCapture(): void {
+    this.update({ captureEndBytes: this.padTracks() });
+  }
+
+  /** Gives the length of the tracks. */
+  private padTracks(): number {
     const longest = Math.max(
       ...[...this.tracks.values()].map(({ bytes }) => bytes),
     );
@@ -212,7 +221,7 @@ export class RecordingFiles {
       if (file.bytes < end) fs.ftruncateSync(file.fd, end);
       file.bytes = end;
     }
-    this.update({ captureEndBytes: end });
+    return end;
   }
 
   saveNegotiated(negotiated: RecordingMetadata["negotiated"]): void {

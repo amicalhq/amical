@@ -9,6 +9,7 @@ import {
   type NoteStreamCall,
 } from "./note-stream-client";
 import type { RecordingFiles } from "./recording-files";
+import type { RecordingUpload } from "./recording-notices";
 import { StreamPlan, type StreamAction } from "./stream-plan";
 import { PCM_BYTES_PER_MS, type NoteTrack } from "./types";
 import type { UploadGate } from "./upload-gate";
@@ -31,6 +32,8 @@ export const NOTE_UPLOAD_TIMINGS = {
   openWaitMaxMs: 60_000,
   statusPollMs: 60_000,
   invalidRequestWaitMs: 60 * 60_000,
+  // A new note is on the server before this, when there is a connection.
+  noteWaitMs: 10_000,
   // After a failure in the app itself, for example a file that cannot be read.
   failureWaitMs: 60_000,
   // How often a stream looks for new captured audio.
@@ -64,6 +67,10 @@ export interface NoteUploadDeps {
   readonly onAudioSent: (recordingId: string) => void;
   /** The most audio that the server takes of this recording, at each open. */
   readonly onMaxMs: (maxMs: number) => void;
+  /** Audio that reached the server too late for live text. */
+  readonly onTextGap: (gap: NonNullable<StreamPlan["textGap"]>) => void;
+  /** progress() can give another answer now. */
+  readonly onProgress: () => void;
   readonly auth: NoteUploadAuth;
   readonly gate: UploadGate;
   readonly timings: NoteUploadTimings;
@@ -111,7 +118,9 @@ const now = () => performance.now();
 
 /** Brings one recording to the server; one stream at a time. */
 export class NoteUpload {
-  private state: NoteUploadState = "idle";
+  private currentState: NoteUploadState = "idle";
+  /** The server did not answer; until a stream opens. */
+  private unreachable = false;
   private plan: StreamPlan | null = null;
   private liveReceivedMs = 0;
   private readonly segments = new Map<number, TranscriptSegment>();
@@ -122,6 +131,29 @@ export class NoteUpload {
     private readonly files: RecordingFiles,
     private readonly deps: NoteUploadDeps,
   ) {}
+
+  private get state(): NoteUploadState {
+    return this.currentState;
+  }
+
+  private set state(state: NoteUploadState) {
+    this.currentState = state;
+    // Set after each attempt that failed.
+    if (state === "waiting to open" || state === "failed") {
+      this.unreachable = true;
+    } else if (state === "open" || state === "waiting for the final audio") {
+      this.unreachable = false;
+    }
+    // After the end of the run, its result says more.
+    if (state !== "idle") this.deps.onProgress();
+  }
+
+  /** For the user, while the upload runs. */
+  progress(): Exclude<RecordingUpload, "sign_in"> {
+    if (this.state === "note cannot sync" || this.state === "invalid request")
+      return "refused";
+    return this.unreachable ? "waiting" : "sending";
+  }
 
   /** Runs until nothing is left to do. Interrupt it to cancel its stream. */
   run(): Effect.Effect<NoteUploadResult> {
@@ -255,8 +287,12 @@ export class NoteUpload {
 
   private waitForNote(): Effect.Effect<void> {
     const { noteId } = this.files.spec;
+    const startedAt = now();
     this.state = "waiting for the note";
     return this.deps.noteOnServer(noteId, this.files.userId!, (blocked) => {
+      // The sync does not say why a note is not there yet.
+      if (now() - startedAt > this.deps.timings.noteWaitMs)
+        this.unreachable = true;
       this.state = blocked ? "note cannot sync" : "waiting for the note";
     });
   }
@@ -440,14 +476,15 @@ export class NoteUpload {
     opened: StreamOpened,
     status: NonNullable<StreamOpened["status"]>,
   ): StreamPlan {
+    this.deps.onMaxMs(opened.maxEndSeq * status.packetMs);
+    this.plan = new StreamPlan(status, opened, this.files, this.deps.timings);
     if (!this.files.negotiated) {
       this.files.saveNegotiated({
         packetDurationMs: status.packetMs,
         windowPackets: status.windowPackets,
       });
     }
-    this.deps.onMaxMs(opened.maxEndSeq * status.packetMs);
-    this.plan = new StreamPlan(status, opened, this.files, this.deps.timings);
+    if (this.plan.textGap) this.deps.onTextGap(this.plan.textGap);
     this.state = "open";
     return this.plan;
   }

@@ -1,4 +1,5 @@
 import type { NoteTranscriptSegment } from "@/db/schema";
+import type { NoteRecordingTranscript } from "@/services/meeting-notes/transcript-store";
 import type { NoteRecordingView } from "@/services/note-recording/recording-view";
 import type { NoteTrack } from "@/services/note-recording/types";
 
@@ -15,6 +16,35 @@ export interface TranscriptLine {
   text: string;
   /** Still changes while the person speaks. */
   partial: boolean;
+}
+
+export const isCapturing = ({ recording }: NoteRecordingTranscript) =>
+  recording.audioState === "capturing";
+
+/** This device makes the transcript of the recording now, or next. */
+export const isTranscribing = ({
+  recording,
+  transcript,
+}: NoteRecordingTranscript) =>
+  recording.processing === "local" &&
+  recording.audioState === "on_device" &&
+  (transcript === null || transcript.state === "running");
+
+/** The transcript is final, with this outcome. */
+export const hasOutcome =
+  (outcome: string) =>
+  ({ transcript }: NoteRecordingTranscript) =>
+    transcript?.state === "final" && transcript.outcome === outcome;
+
+/** No audio of this recording got text, because the app was offline. */
+export function wasOffline({
+  recording,
+}: Pick<NoteRecordingTranscript, "recording">): boolean {
+  const { textGaps, durationMs } = recording;
+  return (
+    durationMs !== null &&
+    textGaps.some(({ fromMs, toMs }) => fromMs === 0 && toMs >= durationMs)
+  );
 }
 
 /**

@@ -122,6 +122,12 @@ export class RecordingTimeline {
     return this.lanes.some((lane) => lane.position >= this.maxSamples);
   }
 
+  /** The audio that still fits. */
+  leftMs(): number {
+    const longest = Math.max(...this.lanes.map(({ position }) => position));
+    return Math.max(0, this.maxSamples - longest) / SAMPLES_PER_MS;
+  }
+
   positionMs(track: NoteTrack): number {
     return this.lane(track).position / SAMPLES_PER_MS;
   }

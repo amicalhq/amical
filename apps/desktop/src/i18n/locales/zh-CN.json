@@ -1047,7 +1047,38 @@
       "meeting": {
         "recordMeeting": "录制会议",
         "record": "录音",
-        "recordFailed": "无法开始录音：{{message}}",
+        "openSettings": "打开设置",
+        "signIn": "登录",
+        "start": {
+          "failed": "无法开始录音",
+          "noteFull": "这条笔记已满",
+          "noteFullDescription": "一条笔记最多可录音 4 小时。",
+          "recordInNewNote": "在新笔记中录音",
+          "diskFull": "磁盘空间不足，无法录音",
+          "diskFullDescription": "请清理一些空间后重试。",
+          "microphoneDenied": "请允许 Amical 使用麦克风，然后重试。",
+          "alreadyRecording": "另一段录音正在进行。",
+          "noteMissing": "这条笔记已不可用。",
+          "notAvailable": "此设备无法录音。",
+          "tryAgain": "请重试。",
+          "speechModelNotDownloaded": "下载 {{model}} 后即可开始录音",
+          "speechModelNotSelected": "选择语音模型后即可开始录音",
+          "localModelsUnsupported": "在这台 Mac 上转写需要 macOS 15 或更高版本"
+        },
+        "notice": {
+          "noSystemAudio": "Amical 听不到通话中其他人的声音",
+          "noSystemAudioDescription": "请开启系统音频，然后停止并重新开始录音。",
+          "systemAudioUnsupported": "录制其他人的声音需要 macOS 14.2 或更高版本。",
+          "silentMicrophone": "麦克风没有声音",
+          "silentMicrophoneDescription": "如果你正在说话，请检查选择的是哪个麦克风，以及是否已静音。",
+          "microphoneSettings": "麦克风设置",
+          "stopsIn": "录音将在 {{time}} 后停止",
+          "diskFull": "磁盘已满，录音已停止",
+          "diskFullDescription": "此前的内容均已保存。清理一些空间后即可再次录音。",
+          "writeFailed": "录音已停止",
+          "writeFailedDescription": "Amical 无法继续保存音频。此前的内容均已保存。",
+          "close": "关闭"
+        },
         "tabs": {
           "summary": "摘要",
           "transcript": "转写",
@@ -1055,20 +1086,18 @@
         },
         "summary": {
           "emptyTitle": "暂无摘要",
-          "emptyDescription": "摘要功能尚未提供。",
           "recording": {
-            "title": "正在录音…",
-            "description": "录音结束后会撰写摘要。"
+            "title": "正在录音…"
           },
           "progress": {
             "step": "第 {{step}} 步，共 {{steps}} 步",
-            "leave": "你可以离开此页面。摘要完成后会显示在这里。",
+            "leave": "你可以离开此页面。",
             "steps": {
-              "transcript": "生成转写内容",
+              "transcript": "转写",
               "summary": "撰写摘要"
             },
             "writing": "正在撰写摘要…",
-            "waitingTranscript": "转写完成后会撰写摘要。"
+            "waitingTranscript": "正在等待转写完成…"
           },
           "cancel": "取消",
           "locked": "摘要完成后即可编辑。",
@@ -1082,43 +1111,53 @@
           "write": "撰写摘要",
           "replace": {
             "title": "要替换你的编辑内容吗？",
-            "description": "新摘要会替换当前文本。你的编辑内容将无法恢复。",
+            "description": "新摘要会替换你的文本，且无法撤销。",
             "confirm": "替换"
           },
-          "noSpeech": {
-            "title": "这段录音中没有清晰的语音。",
-            "description": "没有可以生成摘要的内容。"
-          },
           "failed": {
-            "default": "无法撰写摘要。",
-            "contextOverflow": "无法撰写摘要。会议内容对此语言模型来说过长。请选择上下文窗口更大的模型。",
-            "modelFailed": "无法撰写摘要。语言模型因出错而停止。",
-            "providerFailed": "无法撰写摘要。语言模型的提供商返回了错误。",
-            "noLanguageModel": "无法撰写摘要。尚未设置语言模型。"
+            "default": "无法撰写摘要",
+            "contextOverflow": "这场会议对所选语言模型来说过长",
+            "contextOverflowDescription": "请尝试能处理更多文字的模型。",
+            "modelFailedDescription": "语言模型返回了错误。",
+            "providerFailedDescription": "{{provider}} 返回了错误：{{message}}",
+            "noLanguageModelDescription": "请先选择语言模型。"
           },
-          "waitingSpeechModel": "尚未设置语音模型。设置后会生成转写内容和摘要。",
-          "uploading": "录音上传完成后会撰写摘要。",
+          "problem": {
+            "signIn": "重新登录即可获取摘要",
+            "recordingSaved": "你的录音已保存。",
+            "waiting": "正在等待重新连接",
+            "uploadRefused": "无法上传这段录音",
+            "uploadRefusedDescription": "录音仍保存在此设备上。",
+            "otherModel": "请选择其他模型来为这条笔记生成摘要",
+            "otherModelDescription": "Amical Cloud 无法为在此设备上转写的录音生成摘要。",
+            "chooseModel": "选择模型",
+            "missingRecording": "此摘要缺少 {{time}} 的录音",
+            "missingRecordingDescription": "无法转写该录音。"
+          },
+          "waitingSpeechModel": "选择设备端语音模型后即可获得转写和摘要",
+          "uploading": "正在上传录音…",
           "noLanguageModel": {
-            "title": "尚未设置语言模型。",
-            "description": "转写已完成。设置语言模型后会撰写摘要。",
+            "title": "选择语言模型后即可获取摘要",
             "settings": "语言模型设置"
           },
-          "localUnsupported": "摘要需要语言模型。设备端模型需要 macOS 15 或更高版本。",
-          "actionFailed": "操作失败：{{message}}"
+          "localUnsupported": "设备端模型需要 macOS 15 或更高版本。",
+          "actionFailed": "出了点问题。{{message}}"
         },
         "transcript": {
           "recording": "正在录音",
-          "waitingForText": "有人说话时，文字会显示在这里。",
-          "notAvailable": "转写内容尚不可用。",
-          "making": "正在生成转写内容… {{percent}}%",
-          "dictationSlow": "生成转写内容期间，听写速度可能会变慢。",
-          "waitingModel": "尚未设置语音模型。",
+          "waitingForText": "有人说话时，转写内容会显示在这里。",
+          "notAvailable": "暂无转写内容。",
+          "making": "正在转写… {{percent}}%",
+          "dictationSlow": "完成之前，听写速度可能会变慢。",
+          "waitingModel": "选择设备端语音模型后即可转写这段录音",
           "speechSettings": "语音设置",
-          "failed": "无法生成转写内容。",
-          "audioMissing": "这段录音的音频不在此设备上。",
+          "failed": "无法转写这段录音",
+          "audioMissing": "无法打开这段录音的音频",
           "tryAgain": "重试",
           "noSpeech": "这段录音中没有找到语音。",
-          "audioDeletedOn": "音频将于 {{date}} 删除。"
+          "audioDeletedOn": "音频将于 {{date}} 删除。",
+          "gap": "由于你处于离线状态，约 {{duration}} 的内容未转写。",
+          "offline": "由于你处于离线状态，这段录音未转写"
         }
       }
     },

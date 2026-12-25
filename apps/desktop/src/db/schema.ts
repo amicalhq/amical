@@ -559,6 +559,11 @@ export const noteRecordings = sqliteTable(
     pauses: text("pauses", { mode: "json" }).$type<
       { atMs: number; pausedMs: number }[]
     >(),
+    // Cloud recording: the audio that got no live text, because it reached the
+    // server too late. On the recording timeline.
+    textGaps: text("text_gaps", { mode: "json" }).$type<
+      { fromMs: number; toMs: number }[]
+    >(),
     // Set when a summary run that had this recording in its inputs ended.
     // Null with a final transcript = the note needs a summary run.
     summarizedAtMs: integer("summarized_at_ms"),
@@ -596,6 +601,11 @@ export const noteViews = sqliteTable(
   },
   (table) => [index("note_views_note_id_idx").on(table.noteId)],
 );
+
+export interface ProviderErrorMessage {
+  provider: string;
+  message: string;
+}
 
 /** What a summary run reads: the transcripts, each at one rev. */
 export interface NoteGenerationInputs {
@@ -636,10 +646,11 @@ export const noteGenerations = sqliteTable(
     createdAtMs: integer("created_at_ms").notNull(),
     completedAtMs: integer("completed_at_ms"),
     errorCode: text("error_code"),
-    // Cloud run: the text of the error for the user, in one language.
+    // Cloud run: the text of the error for the user, in one language. Local run
+    // with a model of a provider: what the provider answered.
     errorText: text("error_text", {
       mode: "json",
-    }).$type<ApiLocalizedErrorMessage>(),
+    }).$type<ApiLocalizedErrorMessage | ProviderErrorMessage>(),
     // When this device wrote the result into the view.
     appliedAtMs: integer("applied_at_ms"),
   },

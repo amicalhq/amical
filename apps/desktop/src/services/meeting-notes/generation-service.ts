@@ -14,7 +14,6 @@ import {
   updateOpenGeneration,
   type GenerationProducer,
 } from "../../db/note-generations";
-import { listNoteRecordings } from "../../db/note-recordings";
 import {
   applyGenerationResult,
   deleteNoteView,
@@ -79,12 +78,16 @@ export interface NoteSummaryState {
   generation:
     | (Pick<NoteGeneration, "id" | "trigger" | "state"> & {
         startedAtMs: number;
+        /** The server does not answer; the run goes on when it does. */
+        waiting: boolean;
       })
     | null;
   /** The newest run failed, and no other run came after it. */
   failed: ReturnType<typeof failure> | null;
   /** The newest run found no text in the recordings, for example silence. */
   empty: boolean;
+  /** No run has read a recording that has text here, or that the server has. */
+  unread: boolean;
   producer: ProducerChoice;
 }
 
@@ -260,12 +263,14 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
    * are. Cloud when every recording goes to the server; one local recording
    * makes the note local, and the local run reads all text that is here.
    */
-  chooseProducer(noteId: string): ProducerChoice {
+  chooseProducer(
+    noteId: string,
+    recordings = this.options.transcripts.forNote(noteId),
+  ): ProducerChoice {
     const no = (reason: Extract<ProducerChoice, { ok: false }>["reason"]) => ({
       ok: false as const,
       reason,
     });
-    const recordings = this.options.transcripts.forNote(noteId);
     if (recordings.length === 0) {
       return no(
         getNoteView(summaryViewId(noteId))
@@ -425,6 +430,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
 
   stateForNote(noteId: string): NoteSummaryState {
     const view = getNoteView(summaryViewId(noteId));
+    const recordings = this.options.transcripts.forNote(noteId);
     const generations = listNoteGenerations(noteId);
     const open = generations.findLast(isOpenGeneration) ?? null;
     const newest = generations.at(-1);
@@ -442,10 +448,14 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
         trigger: open.trigger,
         state: open.state,
         startedAtMs: open.createdAtMs,
+        waiting: this.producerOf(open).isWaiting(open.id),
       },
       failed: newest?.state === "failed" ? failure(newest) : null,
       empty: newest?.state === "empty",
-      producer: this.chooseProducer(noteId),
+      unread: recordings.some(
+        (item) => hasUnreadText(item) || isUnreadOnServer(item),
+      ),
+      producer: this.chooseProducer(noteId, recordings),
     };
   }
 
@@ -461,10 +471,10 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       if (this.apply(row)) changed = true;
     }
 
-    const choice = this.chooseProducer(noteId);
+    const recordings = this.options.transcripts.forNote(noteId);
+    const choice = this.chooseProducer(noteId, recordings);
     // With no speech in any transcript, the open runs still go on or end.
     if (!choice.ok && choice.reason !== "no_transcript") return changed;
-    const recordings = this.options.transcripts.forNote(noteId);
     const open = generations.filter(isOpenGeneration);
     for (const row of open) {
       const producer = this.producerOf(row);
@@ -483,19 +493,10 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
     }
     if (!choice.ok || open.length > 0) return changed;
     if (choice.producer === "cloud") {
-      return this.startCloudAutoRun(noteId) || changed;
+      return this.startCloudAutoRun(noteId, recordings) || changed;
     }
 
-    // A recording with a transcript that no run has read yet.
-    const summarized = new Set(
-      listNoteRecordings(noteId)
-        .filter(({ summarizedAtMs }) => summarizedAtMs !== null)
-        .map(({ id }) => id),
-    );
-    const needsSummary = recordings.some(
-      (item) => hasSpeech(item) && !summarized.has(item.recording.id),
-    );
-    if (!needsSummary) return changed;
+    if (!recordings.some(hasUnreadText)) return changed;
     const viewId = summaryViewId(noteId);
     if (userChangeOf(viewId) !== null) return changed;
     const id = insertRun(noteId, {
@@ -550,17 +551,17 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
    * for an edited or deleted summary: the server keeps that summary, and the
    * result brings the title. True when a run started.
    */
-  private startCloudAutoRun(noteId: string): boolean {
-    const next = listNoteRecordings(noteId).find(
-      (recording) =>
-        isAudioOnServer(recording) && recording.summarizedAtMs === null,
-    );
+  private startCloudAutoRun(
+    noteId: string,
+    recordings: NoteRecordingTranscript[],
+  ): boolean {
+    const next = recordings.find(isUnreadOnServer);
     if (!next) return false;
     const id = insertRun(noteId, {
       producer: "cloud",
       trigger: "auto",
       language: getNoteView(summaryViewId(noteId))?.language ?? AUTO_LANGUAGE,
-      inputs: { transcripts: [{ recordingId: next.id, rev: 0 }] },
+      inputs: { transcripts: [{ recordingId: next.recording.id, rev: 0 }] },
       state: "queued",
     });
     this.producers.cloud.run(id);
@@ -643,6 +644,14 @@ const isAudioOnServer = ({
 /** The transcript is final and has speech. */
 const hasSpeech = ({ transcript }: NoteRecordingTranscript) =>
   transcript?.state === "final" && transcript.outcome === "ok";
+
+/** Its transcript here has text that no run has read yet. */
+const hasUnreadText = (item: NoteRecordingTranscript) =>
+  item.recording.summarizedAtMs === null && hasSpeech(item);
+
+/** The server has it, and no run has read it yet. */
+const isUnreadOnServer = ({ recording }: NoteRecordingTranscript) =>
+  recording.summarizedAtMs === null && isAudioOnServer(recording);
 
 /** This device still makes, or will make, the transcript of the recording. */
 const transcriptComes = (item: NoteRecordingTranscript) =>

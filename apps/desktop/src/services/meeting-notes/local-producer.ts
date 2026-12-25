@@ -6,7 +6,7 @@ import {
   type GenerationErrorCode,
 } from "../../db/note-generations";
 import { getNoteById } from "../../db/notes";
-import type { NoteGeneration } from "../../db/schema";
+import type { NoteGeneration, ProviderErrorMessage } from "../../db/schema";
 import { logger } from "../../main/logger";
 import type { TranscriptionService } from "../transcription-service";
 import { isContextOverflow } from "./language-model-client";
@@ -61,6 +61,10 @@ export class LocalResultProducer implements NoteResultProducer {
 
   isRunning(generationId: string): boolean {
     return this.runs.has(generationId);
+  }
+
+  isWaiting(): boolean {
+    return false;
   }
 
   close(): void {
@@ -128,19 +132,24 @@ export class LocalResultProducer implements NoteResultProducer {
         ...log,
         error,
       });
-      this.fail(
-        generationId,
-        isContextOverflow(error)
-          ? "context_overflow"
-          : client.local
-            ? "model_failed"
-            : "provider_failed",
-      );
+      const { provider } = client;
+      if (isContextOverflow(error)) {
+        this.fail(generationId, "context_overflow");
+      } else if (provider === null) {
+        this.fail(generationId, "model_failed");
+      } else {
+        const { message } = error as Error;
+        this.fail(generationId, "provider_failed", { provider, message });
+      }
     }
   }
 
-  private fail(generationId: string, errorCode: GenerationErrorCode): void {
-    endGeneration(generationId, "failed", { errorCode });
+  private fail(
+    generationId: string,
+    errorCode: GenerationErrorCode,
+    errorText?: ProviderErrorMessage,
+  ): void {
+    endGeneration(generationId, "failed", { errorCode, errorText });
   }
 
   /** The text of the transcripts that the run reads, recording by recording. */

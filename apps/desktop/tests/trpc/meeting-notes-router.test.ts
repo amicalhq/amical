@@ -27,6 +27,7 @@ describe("meetingNotesRouter", () => {
       run: () => {},
       cancel: () => {},
       isRunning: () => false,
+      isWaiting: () => false,
       close: () => {},
     };
     generations = new NoteGenerationService({
@@ -102,7 +103,13 @@ describe("meetingNotesRouter", () => {
   });
 
   it("gives the state of a note now, then after each change of that note", async () => {
-    const recordingService = new EventEmitter();
+    const recording = {
+      notices: [{ kind: "silent_microphone" }],
+      uploads: {},
+    };
+    const recordingService = Object.assign(new EventEmitter(), {
+      noteState: () => recording,
+    });
     const other = (await createNote({ title: "Other" })).id;
     const states: MeetingNoteState[] = [];
     const subscription = (
@@ -112,6 +119,7 @@ describe("meetingNotesRouter", () => {
       {
         noteId,
         recordings: [],
+        recording,
         summary: generations.stateForNote(noteId),
       },
     ]);

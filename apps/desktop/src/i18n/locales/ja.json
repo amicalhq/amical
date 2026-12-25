@@ -152,10 +152,7 @@
         "local": {
           "name": "ローカル",
           "tag": "プライベート＆オフライン",
-          "bullets": [
-            "すべてデバイス上で動作",
-            "アカウント不要"
-          ],
+          "bullets": ["すべてデバイス上で動作", "アカウント不要"],
           "caveats": [
             "速度と精度はハードウェアに依存します",
             "初回のみダウンロードが必要"
@@ -1057,7 +1054,38 @@
       "meeting": {
         "recordMeeting": "会議を録音",
         "record": "録音",
-        "recordFailed": "録音の開始に失敗しました: {{message}}",
+        "openSettings": "設定を開く",
+        "signIn": "ログイン",
+        "start": {
+          "failed": "録音を開始できませんでした",
+          "noteFull": "このノートはいっぱいです",
+          "noteFullDescription": "1つのノートに録音できるのは最大4時間です。",
+          "recordInNewNote": "新しいノートで録音",
+          "diskFull": "録音に必要なディスク容量がありません",
+          "diskFullDescription": "空き容量を増やして、もう一度お試しください。",
+          "microphoneDenied": "Amicalにマイクへのアクセスを許可して、もう一度お試しください。",
+          "alreadyRecording": "別の録音が進行中です。",
+          "noteMissing": "このノートは利用できなくなりました。",
+          "notAvailable": "このデバイスでは録音できません。",
+          "tryAgain": "もう一度お試しください。",
+          "speechModelNotDownloaded": "録音するには{{model}}をダウンロードしてください",
+          "speechModelNotSelected": "録音するには音声モデルを選択してください",
+          "localModelsUnsupported": "このMacでの文字起こしにはmacOS 15以降が必要です"
+        },
+        "notice": {
+          "noSystemAudio": "通話相手の音声がAmicalに届いていません",
+          "noSystemAudioDescription": "システムオーディオをオンにしてから、録音を停止してもう一度開始してください。",
+          "systemAudioUnsupported": "相手の音声の録音にはmacOS 14.2以降が必要です。",
+          "silentMicrophone": "マイクから音が入っていません",
+          "silentMicrophoneDescription": "話している場合は、選択中のマイクとミュートの状態を確認してください。",
+          "microphoneSettings": "マイクの設定",
+          "stopsIn": "録音はあと{{time}}で停止します",
+          "diskFull": "ディスクの空き容量がなくなり、録音が停止しました",
+          "diskFullDescription": "それまでの録音は保存されています。もう一度録音するには、空き容量を増やしてください。",
+          "writeFailed": "録音が停止しました",
+          "writeFailedDescription": "Amicalは音声をこれ以上保存できませんでした。それまでの録音は保存されています。",
+          "close": "閉じる"
+        },
         "tabs": {
           "summary": "要約",
           "transcript": "文字起こし",
@@ -1065,23 +1093,21 @@
         },
         "summary": {
           "emptyTitle": "要約はまだありません",
-          "emptyDescription": "要約はまだ利用できません。",
           "recording": {
-            "title": "録音中…",
-            "description": "要約は録音の終了後に作成されます。"
+            "title": "録音中…"
           },
           "progress": {
             "step": "ステップ {{step}}/{{steps}}",
-            "leave": "このページを離れても大丈夫です。要約は準備ができるとここに表示されます。",
+            "leave": "このページを離れても大丈夫です。",
             "steps": {
-              "transcript": "文字起こしの作成",
+              "transcript": "文字起こし",
               "summary": "要約の作成"
             },
             "writing": "要約を作成中…",
-            "waitingTranscript": "文字起こしが完了すると要約が作成されます。"
+            "waitingTranscript": "文字起こしを待っています…"
           },
           "cancel": "キャンセル",
-          "locked": "完了すると要約を編集できます。",
+          "locked": "要約は完成後に編集できます。",
           "copy": "コピー",
           "copied": "要約をコピーしました",
           "menu": "要約の操作",
@@ -1092,43 +1118,53 @@
           "write": "要約を作成",
           "replace": {
             "title": "編集内容を置き換えますか？",
-            "description": "新しい要約で現在のテキストが置き換えられます。編集内容は元に戻せません。",
+            "description": "新しい要約で現在のテキストが置き換えられます。この操作は取り消せません。",
             "confirm": "置き換える"
           },
-          "noSpeech": {
-            "title": "この録音にははっきりした音声がありません。",
-            "description": "要約する内容がありません。"
-          },
           "failed": {
-            "default": "要約を作成できませんでした。",
-            "contextOverflow": "要約を作成できませんでした。会議がこの言語モデルには長すぎます。コンテキストウィンドウがより大きいモデルを選択してください。",
-            "modelFailed": "要約を作成できませんでした。言語モデルがエラーで停止しました。",
-            "providerFailed": "要約を作成できませんでした。言語モデルのプロバイダーからエラーが返されました。",
-            "noLanguageModel": "要約を作成できませんでした。言語モデルが設定されていません。"
+            "default": "要約を作成できませんでした",
+            "contextOverflow": "この会議は選択中の言語モデルには長すぎます",
+            "contextOverflowDescription": "より長いテキストを扱えるモデルをお試しください。",
+            "modelFailedDescription": "言語モデルからエラーが返されました。",
+            "providerFailedDescription": "{{provider}}からエラーが返されました：{{message}}",
+            "noLanguageModelDescription": "先に言語モデルを選択してください。"
           },
-          "waitingSpeechModel": "音声モデルが設定されていません。設定すると、文字起こしと要約が作成されます。",
-          "uploading": "録音のアップロードが完了すると要約が作成されます。",
+          "problem": {
+            "signIn": "要約を受け取るには、もう一度ログインしてください",
+            "recordingSaved": "録音は保存されています。",
+            "waiting": "再接続を待っています",
+            "uploadRefused": "この録音をアップロードできませんでした",
+            "uploadRefusedDescription": "録音はこのデバイスに保存されています。",
+            "otherModel": "このノートを要約するには別のモデルを選択してください",
+            "otherModelDescription": "Amical Cloudでは、このデバイスで文字起こしした録音を要約できません。",
+            "chooseModel": "モデルを選択",
+            "missingRecording": "この要約には{{time}}の録音が含まれていません",
+            "missingRecordingDescription": "文字起こしできませんでした。"
+          },
+          "waitingSpeechModel": "文字起こしと要約を作成するにはオンデバイスの音声モデルを選択してください",
+          "uploading": "録音をアップロード中…",
           "noLanguageModel": {
-            "title": "言語モデルが設定されていません。",
-            "description": "文字起こしは完了しています。言語モデルを設定すると要約が作成されます。",
+            "title": "要約を作成するには言語モデルを選択してください",
             "settings": "言語モデルの設定"
           },
-          "localUnsupported": "要約には言語モデルが必要です。オンデバイスモデルにはmacOS 15以降が必要です。",
-          "actionFailed": "操作できませんでした：{{message}}"
+          "localUnsupported": "オンデバイスモデルにはmacOS 15以降が必要です。",
+          "actionFailed": "問題が発生しました。{{message}}"
         },
         "transcript": {
           "recording": "録音中",
-          "waitingForText": "話し始めると、ここにテキストが表示されます。",
-          "notAvailable": "文字起こしはまだ利用できません。",
-          "making": "文字起こしを作成中... {{percent}}%",
-          "dictationSlow": "文字起こしの作成中は、ディクテーションが遅くなることがあります。",
-          "waitingModel": "音声モデルが設定されていません。",
+          "waitingForText": "話し始めると、ここに文字起こしが表示されます。",
+          "notAvailable": "文字起こしはまだありません。",
+          "making": "文字起こし中… {{percent}}%",
+          "dictationSlow": "完了するまで、ディクテーションが遅くなることがあります。",
+          "waitingModel": "この録音を文字起こしするにはオンデバイスの音声モデルを選択してください",
           "speechSettings": "音声の設定",
-          "failed": "文字起こしを作成できませんでした。",
-          "audioMissing": "この録音の音声はこのデバイスにありません。",
+          "failed": "この録音を文字起こしできませんでした",
+          "audioMissing": "この録音の音声を開けませんでした",
           "tryAgain": "再試行",
           "noSpeech": "この録音には音声が見つかりませんでした。",
-          "audioDeletedOn": "音声は{{date}}に削除されます。"
+          "audioDeletedOn": "音声は{{date}}に削除されます。",
+          "gap": "オフラインだったため、約{{duration}}の音声は文字起こしされていません。",
+          "offline": "オフラインだったため、この録音は文字起こしされていません"
         }
       }
     },

@@ -1,14 +1,15 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { api, trpcClient } from "@/trpc/react";
 import type { NoteTranscriptSegment } from "@/db/schema";
 import { clockMs } from "@/services/meeting-notes/recording-clock";
 import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
 import { VIEW_POLL_MS } from "@/services/note-recording/recording-view";
-import { transcriptLines, type LiveText } from "./transcript-lines";
+import { NoteNotice } from "./note-notice";
+import { AppSettingsButton } from "./notice-actions";
+import { RetryTranscriptButton, useAudioDeletedOn } from "./summary-problem";
+import { transcriptLines, wasOffline, type LiveText } from "./transcript-lines";
 
 type Recording = MeetingNoteState["recordings"][number];
 
@@ -45,6 +46,7 @@ function RecordingTranscript({ item }: { item: Recording }) {
   // One track can hold several voices, so it gets no speaker label.
   const labelled = recording.tracks.length > 1;
   const capturing = recording.audioState === "capturing";
+  const { textGaps } = recording;
   // The transcript of a local recording is made on this device, after capture.
   const local = recording.processing === "local" && !capturing;
   const clock = useMemo(
@@ -68,6 +70,19 @@ function RecordingTranscript({ item }: { item: Recording }) {
       return time;
     });
   }, [lines, clock, recording.startedAtMs, pausesKey]);
+  const offline = lines.length === 0 && wasOffline(item);
+  // The lines, and the parts without text at their places.
+  const rows = [
+    ...lines.map((line, index) => ({
+      atMs: line.startMs,
+      line,
+      time: times[index]!,
+    })),
+    ...textGaps.map(({ fromMs, toMs }) => ({
+      atMs: fromMs,
+      lengthMs: toMs - fromMs,
+    })),
+  ].sort((a, b) => a.atMs - b.atMs);
   const speakers = {
     mic: t("noteRecording.you"),
     system: t("noteRecording.others"),
@@ -95,7 +110,7 @@ function RecordingTranscript({ item }: { item: Recording }) {
       {local ? (
         <LocalTranscriptState item={item} />
       ) : (
-        lines.length === 0 && (
+        rows.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {capturing && recording.processing === "cloud"
               ? t("settings.notes.meeting.transcript.waitingForText")
@@ -103,104 +118,93 @@ function RecordingTranscript({ item }: { item: Recording }) {
           </p>
         )
       )}
-      {lines.map((line, index) => (
-        <SegmentRow
-          key={line.key}
-          time={times[index]!}
-          speaker={labelled ? speakers[line.track] : null}
-          text={line.text}
-          partial={line.partial}
+      {offline ? (
+        <NoteNotice
+          tone="warning"
+          title={t("settings.notes.meeting.transcript.offline")}
         />
-      ))}
+      ) : (
+        rows.map((row) =>
+          "line" in row ? (
+            <SegmentRow
+              key={row.line.key}
+              time={row.time}
+              speaker={labelled ? speakers[row.line.track] : null}
+              text={row.line.text}
+              partial={row.line.partial}
+            />
+          ) : (
+            <p
+              key={`gap-${row.atMs}`}
+              className="text-sm text-muted-foreground italic"
+            >
+              {t("settings.notes.meeting.transcript.gap", {
+                duration: formatDuration(row.lengthMs, i18n.language),
+              })}
+            </p>
+          ),
+        )
+      )}
     </section>
   );
 }
 
 /** Where the transcript of a local recording is, when that needs a line. */
 function LocalTranscriptState({ item }: { item: Recording }) {
-  const { t, i18n } = useTranslation();
-  const retry = api.meetingNotes.transcript.retry.useMutation();
+  const { t } = useTranslation();
+  const audioDeletedOn = useAudioDeletedOn();
   const { recording } = item;
   // No transcript row yet = no state.
   const transcript: Partial<NonNullable<Recording["transcript"]>> =
     item.transcript ?? {};
   const { state, outcome, errorCode, progress, dictationSlow } = transcript;
-  const onDevice = recording.audioState === "on_device";
 
-  const lines: { key: string; text: string; action?: React.ReactNode }[] = [];
-  if (state === "running") {
-    const percent = Math.floor((progress ?? 0) * 100);
-    lines.push({
-      key: "making",
-      text: t("settings.notes.meeting.transcript.making", { percent }),
-    });
-    if (dictationSlow) {
-      lines.push({
-        key: "slow",
-        text: t("settings.notes.meeting.transcript.dictationSlow"),
-      });
-    }
-  } else if (state === "waiting_model") {
-    lines.push({
-      key: "model",
-      text: t("settings.notes.meeting.transcript.waitingModel"),
-      action: (
-        <Link to="/settings/ai-models" search={{ tab: "speech" }}>
-          <Button variant="outline" size="sm">
-            {t("settings.notes.meeting.transcript.speechSettings")}
-          </Button>
-        </Link>
-      ),
-    });
-  } else if (state === "failed") {
-    lines.push({
-      key: "failed",
-      text:
-        errorCode === "audio_missing"
-          ? t("settings.notes.meeting.transcript.audioMissing")
-          : t("settings.notes.meeting.transcript.failed"),
-      action: onDevice && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={retry.isPending}
-          onClick={() => retry.mutate({ recordingId: recording.id })}
-        >
-          {t("settings.notes.meeting.transcript.tryAgain")}
-        </Button>
-      ),
-    });
-  } else if (state === "final" && outcome === "no_speech") {
-    lines.push({
-      key: "outcome",
-      text: t("settings.notes.meeting.transcript.noSpeech"),
-    });
-  } else if (state === undefined) {
-    lines.push({
-      key: "none",
-      text: t("settings.notes.meeting.transcript.notAvailable"),
-    });
-  }
   // A run that ends moves the date, so it shows only while no run goes on.
   const waiting = state !== "final" && state !== "running";
-  if (waiting && onDevice && recording.audioDeleteAfterMs !== null) {
-    const date = new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "medium",
-    }).format(recording.audioDeleteAfterMs);
-    lines.push({
-      key: "audio",
-      text: t("settings.notes.meeting.transcript.audioDeletedOn", { date }),
-    });
+  const keptUntil = waiting ? audioDeletedOn(recording) : undefined;
+  if (state === "waiting_model") {
+    return (
+      <NoteNotice
+        tone="warning"
+        title={t("settings.notes.meeting.transcript.waitingModel")}
+        description={keptUntil}
+      >
+        <AppSettingsButton page="speechModels" />
+      </NoteNotice>
+    );
+  }
+  if (state === "failed") {
+    return (
+      <NoteNotice
+        tone="error"
+        title={
+          errorCode === "audio_missing"
+            ? t("settings.notes.meeting.transcript.audioMissing")
+            : t("settings.notes.meeting.transcript.failed")
+        }
+        description={keptUntil}
+      >
+        <RetryTranscriptButton recording={recording} />
+      </NoteNotice>
+    );
   }
 
-  return lines.map(({ key, text, action }) => (
-    <div
-      key={key}
-      className="flex min-w-0 items-center gap-3 text-sm text-muted-foreground"
-    >
-      <p className="min-w-0">{text}</p>
-      {action}
-    </div>
+  const lines: string[] = [];
+  if (state === "running") {
+    const percent = Math.floor((progress ?? 0) * 100);
+    lines.push(t("settings.notes.meeting.transcript.making", { percent }));
+    if (dictationSlow)
+      lines.push(t("settings.notes.meeting.transcript.dictationSlow"));
+  } else if (state === "final" && outcome === "no_speech") {
+    lines.push(t("settings.notes.meeting.transcript.noSpeech"));
+  } else if (state === undefined) {
+    lines.push(t("settings.notes.meeting.transcript.notAvailable"));
+  }
+  if (keptUntil) lines.push(keptUntil);
+  return lines.map((text) => (
+    <p key={text} className="text-sm text-muted-foreground">
+      {text}
+    </p>
   ));
 }
 

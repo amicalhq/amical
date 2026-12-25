@@ -26,6 +26,7 @@ import {
   pauseSyncSession,
 } from "../../../src/db/sync";
 import type { RecordingMode } from "../../../src/services/meeting-notes/recording-mode";
+import type { NoteSpeechModel } from "../../../src/services/meeting-notes/speech-model";
 import { NoteTranscriptStore } from "../../../src/services/meeting-notes/transcript-store";
 import NotesService from "../../../src/services/notes-service";
 import { RecordingFiles } from "../../../src/services/note-recording/recording-files";
@@ -34,7 +35,10 @@ import {
   type NoteRecordingRef,
   type NoteRecordingServiceOptions,
 } from "../../../src/services/note-recording/service";
-import type { NoteTrack } from "../../../src/services/note-recording/types";
+import {
+  MAX_NOTE_RECORDING_MS,
+  type NoteTrack,
+} from "../../../src/services/note-recording/types";
 import { createTestDatabase, type TestDatabase } from "../../helpers/test-db";
 import { setTestDatabase } from "../../setup";
 import { FakeCapture } from "./fake-capture";
@@ -52,13 +56,15 @@ import {
 const ALICE = "alice";
 const BOB = "bob";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const CLOUD: NoteSpeechModel = { status: "cloud" };
+const LOCAL: NoteSpeechModel = { status: "local", id: "model-a" };
 
 describe("note recording service", () => {
   let database: TestDatabase;
   let harness: Harness;
   let capture: FakeCapture;
   let enabled: boolean;
-  let cloudSpeech: boolean;
+  let speechModel: NoteSpeechModel;
   let transcripts: NoteTranscriptStore;
   const services: NoteRecordingService[] = [];
 
@@ -69,7 +75,7 @@ describe("note recording service", () => {
     harness = await Harness.start();
     capture = new FakeCapture();
     enabled = true;
-    cloudSpeech = true;
+    speechModel = CLOUD;
     transcripts = new NoteTranscriptStore();
   });
   afterEach(async () => {
@@ -86,7 +92,7 @@ describe("note recording service", () => {
     const service = new NoteRecordingService({
       isLocalEnabled: () => enabled,
       isCloudEnabled: () => enabled,
-      cloudSpeechSelected: Effect.sync(() => cloudSpeech),
+      speechModel: Effect.sync(() => speechModel),
       // Each user has an own token, so the server sees who calls.
       auth: {
         token: (userId) => Effect.succeed(`token-${userId}`),
@@ -96,7 +102,7 @@ describe("note recording service", () => {
       client,
       timings,
       hints: Effect.succeed({ languages: ["en"], vocabulary: ["word"] }),
-      chooseMode: Effect.succeed("dual"),
+      askPermissions: Effect.succeed("on"),
       openCapture: capture.open,
       transcript: transcripts,
       noteOnServer,
@@ -230,7 +236,7 @@ describe("note recording service", () => {
     "with a local speech model, $state: a local recording that never uploads",
     async ({ signedIn, owner }) => {
       if (owner) await setAccount(owner, signedIn !== null);
-      cloudSpeech = false;
+      speechModel = LOCAL;
       const service = makeService();
       service.setUser(signedIn);
       const noteId = await newNote();
@@ -516,7 +522,7 @@ describe("note recording service", () => {
   });
 
   it("all recordings of a note together have at most 4 h, also without a server", async () => {
-    cloudSpeech = false;
+    speechModel = LOCAL;
     const service = makeService();
     const noteId = await newNote();
     const earlier = (id: string, durationMs: number, audioState: string) =>
@@ -538,7 +544,7 @@ describe("note recording service", () => {
 
     const { length } = capture.sessions;
     const failure = await Effect.runPromise(Effect.flip(service.start(noteId)));
-    expect(failure.message).toMatch("4 hours");
+    expect(failure.failure).toEqual({ reason: "note_full" });
     expect(capture.sessions).toHaveLength(length);
     // Another note has its own 4 h.
     await start(service);
@@ -607,24 +613,134 @@ describe("note recording service", () => {
     ).toBe(true);
   });
 
+  const startFailure = async (service: NoteRecordingService, noteId: string) =>
+    (await Effect.runPromise(Effect.flip(service.start(noteId)))).failure;
+
   it("needs the feature, a note, and one recording at a time", async () => {
+    speechModel = LOCAL;
     const service = makeService();
-    const failure = (noteId: string) =>
-      Effect.runPromise(Effect.flip(service.start(noteId)));
-    expect((await failure("nt_missing")).message).toBe(
-      "The note does not exist.",
-    );
+    expect(await startFailure(service, "nt_missing")).toEqual({
+      reason: "note_missing",
+    });
     expect(capture.sessions).toEqual([]);
     const noteId = await newNote();
     await start(service, noteId);
-    expect((await failure(noteId)).message).toBe(
-      "A recording is already running.",
-    );
+    expect(await startFailure(service, noteId)).toEqual({
+      reason: "already_recording",
+    });
     await stop(service);
     enabled = false;
-    expect((await failure(noteId)).message).toBe(
-      "Note recording is not available.",
-    );
+    expect(await startFailure(service, noteId)).toEqual({
+      reason: "not_available",
+    });
+  });
+
+  it("does not start when the selected speech model cannot be used, and uses no other one", async () => {
+    const service = makeService();
+    const noteId = await newNote();
+    for (const [model, failure] of [
+      // Nobody is signed in.
+      [CLOUD, { reason: "speech_model_not_selected" }],
+      [{ status: "not_selected" }, { reason: "speech_model_not_selected" }],
+      [
+        { status: "not_downloaded", name: "Model A" },
+        { reason: "speech_model_not_downloaded", model: "Model A" },
+      ],
+      [
+        { status: "local_models_unsupported" },
+        { reason: "local_models_unsupported" },
+      ],
+    ] as const) {
+      speechModel = model;
+      expect(await startFailure(service, noteId)).toEqual(failure);
+    }
+    expect(capture.sessions).toEqual([]);
+    expect(rows()).toEqual([]);
+  });
+
+  it("says for the whole recording that the others are not in it", async () => {
+    speechModel = LOCAL;
+    const service = makeService({ askPermissions: Effect.succeed("denied") });
+    const noteId = await newNote();
+    await start(service, noteId);
+    const { notices } = service.noteState(noteId);
+    expect(notices).toEqual([{ kind: "no_system_audio", supported: true }]);
+    expect(service.noteState(await newNote()).notices).toEqual([]);
+    await stop(service);
+    expect(service.noteState(noteId).notices).toEqual([]);
+  });
+
+  it("counts down to the end of a note in its last minutes, until the user closes it", async () => {
+    speechModel = LOCAL;
+    const service = makeService();
+    const noteId = await newNote();
+    await database.db.insert(noteRecordings).values({
+      id: "rec_earlier",
+      noteId,
+      processing: "local",
+      startedAtMs: 1,
+      durationMs: MAX_NOTE_RECORDING_MS - 14 * 60_000 - 480,
+      tracks: ["mic"],
+      audioState: "deleted",
+    });
+    await start(service, noteId);
+    const notices = () => service.noteState(noteId).notices;
+    await until(() => notices().length === 1, "notice");
+    expect(notices()).toEqual([{ kind: "time_left" }]);
+    const leftMs = () => service.view()!.leftMs;
+    expect(leftMs()).toBeLessThanOrEqual(14 * 60_000 + 480);
+    capture.last.emit(2000);
+    await until(() => leftMs() <= 14 * 60_000 - 1000, "less time");
+    service.pause();
+    await until(() => service.view()?.phase === "paused", "pause");
+    const held = leftMs();
+    await sleep(300);
+    expect(leftMs()).toBe(held);
+    service.closeNotice(noteId, "time_left");
+    expect(notices()).toEqual([]);
+  });
+
+  it("a full disk ends the recording, and the note says it until the next one", async () => {
+    speechModel = LOCAL;
+    const service = makeService();
+    const noteId = await newNote();
+    const recordingId = await start(service, noteId);
+    capture.last.emit(1000);
+    await until(() => readTracks(recordingId).get("mic")!.length > 0, "audio");
+    const full = vi
+      .spyOn(RecordingFiles.prototype, "append")
+      .mockImplementation(() => {
+        throw Object.assign(new Error("no space"), { code: "ENOSPC" });
+      });
+    onTestFinished(() => full.mockRestore());
+    capture.last.emit(1000);
+    await until(() => service.current() === null, "capture end");
+    // The audio until then stays.
+    expect(row(recordingId)?.durationMs).toBeGreaterThanOrEqual(960);
+    const stopped = [{ kind: "stopped", reason: "disk_full" }];
+    expect(service.noteState(noteId).notices).toEqual(stopped);
+    full.mockRestore();
+    await start(service, noteId);
+    expect(service.noteState(noteId).notices).toEqual([]);
+  });
+
+  it("tells where the upload of a recording is", async () => {
+    const service = makeService();
+    service.setUser(ALICE);
+    const noteId = await newNote();
+    const recordingId = await start(service, noteId);
+    const upload = () => service.noteState(noteId).uploads[recordingId];
+    capture.last.emit(1000);
+    await until(() => harness.server.streams.length === 1, "stream");
+    expect(upload()).toBe("sending");
+    harness.proxy.refuse = true;
+    harness.server.lastStream.fail(grpcStatus.UNAVAILABLE);
+    await until(() => upload() === "waiting", "waiting");
+    await stop(service);
+    service.setUser(null);
+    expect(upload()).toBe("sign_in");
+    service.setUser(ALICE);
+    expect(upload()).toBe("waiting");
   });
 
   it("a start that fails leaves nothing behind, also no new empty note", async () => {
@@ -637,7 +753,7 @@ describe("note recording service", () => {
     capture.last.crash();
     expect(await started).toMatchObject({
       _tag: "NoteRecordingFailed",
-      message: "crashed",
+      failure: { reason: "capture_failed" },
     });
     expect(service.status()).toEqual({
       recordingId: null,
@@ -673,7 +789,7 @@ describe("note recording service", () => {
   });
 
   it("tells listeners about a recording and gives its view", async () => {
-    const service = makeService({ chooseMode: Effect.succeed("mic") });
+    const service = makeService({ askPermissions: Effect.succeed("denied") });
     service.setUser(ALICE);
     const changes: unknown[] = [];
     service.on("recording-started", (recording) =>
@@ -730,13 +846,13 @@ describe("note recording service", () => {
     service.on("recording-removed", (recording) => removed.push(recording));
 
     const noteId = await newNote();
-    cloudSpeech = false;
+    speechModel = LOCAL;
     const kept = await start(service, await newNote());
     await stop(service);
     const local = await start(service, noteId);
     capture.last.emit(500);
     await stop(service);
-    cloudSpeech = true;
+    speechModel = CLOUD;
     const cloud = await start(service, noteId);
     capture.last.emit(1000);
     await until(() => server.streams.length === 1, "stream");
@@ -799,7 +915,7 @@ describe("note recording service", () => {
       await stop(service);
       const cloud = await start(service, noteId);
       await stop(service);
-      cloudSpeech = false;
+      speechModel = LOCAL;
       const local = await start(service, noteId);
       capture.last.emit(500);
 

@@ -96,9 +96,7 @@ describe("TranscriptionService: windows of a meeting recording", () => {
     };
     const client = {
       modelId: "model",
-      local: true,
-      context: "small" as const,
-      countTokens: vi.fn(async () => 10),
+      provider: null,
       generate: vi.fn(async () => result),
     };
     const request = { system: "rules", user: "text", maxOutputTokens: 100 };

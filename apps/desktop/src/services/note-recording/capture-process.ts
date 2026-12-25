@@ -14,9 +14,13 @@ import { errorMessage, type CaptureMode } from "./types";
 // SIGTERM, then this grace, then SIGKILL.
 const TERMINATION_GRACE = Duration.millis(1500);
 
-/** The helper could not start, sent a bad packet, or exited on its own. */
+/**
+ * The helper could not start, sent a bad packet, or exited on its own; or the
+ * files of the recording could not be made (the cause).
+ */
 export class CaptureFailed extends Data.TaggedError("CaptureFailed")<{
   readonly message: string;
+  readonly cause?: unknown;
 }> {}
 
 export interface CaptureHandlers {

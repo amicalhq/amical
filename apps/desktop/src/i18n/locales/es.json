@@ -1057,7 +1057,38 @@
       "meeting": {
         "recordMeeting": "Grabar reunión",
         "record": "Grabar",
-        "recordFailed": "No se pudo iniciar la grabación: {{message}}",
+        "openSettings": "Abrir configuración",
+        "signIn": "Iniciar sesión",
+        "start": {
+          "failed": "No se pudo iniciar la grabación",
+          "noteFull": "Esta nota está llena",
+          "noteFullDescription": "Una nota admite hasta 4 horas de grabación.",
+          "recordInNewNote": "Grabar en una nota nueva",
+          "diskFull": "No hay espacio en disco para grabar",
+          "diskFullDescription": "Libera espacio e inténtalo de nuevo.",
+          "microphoneDenied": "Permite que Amical use el micrófono e inténtalo de nuevo.",
+          "alreadyRecording": "Ya hay otra grabación en curso.",
+          "noteMissing": "Esta nota ya no está disponible.",
+          "notAvailable": "La grabación no está disponible en este dispositivo.",
+          "tryAgain": "Inténtalo de nuevo.",
+          "speechModelNotDownloaded": "Descarga {{model}} para empezar a grabar",
+          "speechModelNotSelected": "Elige un modelo de voz para empezar a grabar",
+          "localModelsUnsupported": "Para transcribir en este Mac se necesita macOS 15 o posterior"
+        },
+        "notice": {
+          "noSystemAudio": "Amical no oye a los demás en tu llamada",
+          "noSystemAudioDescription": "Activa el audio del sistema y luego detén la grabación y vuelve a iniciarla.",
+          "systemAudioUnsupported": "Para grabar a los demás se necesita macOS 14.2 o posterior.",
+          "silentMicrophone": "Tu micrófono no emite sonido",
+          "silentMicrophoneDescription": "Si estás hablando, comprueba qué micrófono está seleccionado y si está silenciado.",
+          "microphoneSettings": "Configuración del micrófono",
+          "stopsIn": "La grabación se detendrá en {{time}}",
+          "diskFull": "La grabación se detuvo porque el disco está lleno",
+          "diskFullDescription": "Todo hasta ese momento está guardado. Libera espacio para volver a grabar.",
+          "writeFailed": "La grabación se detuvo",
+          "writeFailedDescription": "Amical no pudo guardar más audio. Todo hasta ese momento está guardado.",
+          "close": "Cerrar"
+        },
         "tabs": {
           "summary": "Resumen",
           "transcript": "Transcripción",
@@ -1065,20 +1096,18 @@
         },
         "summary": {
           "emptyTitle": "Aún no hay resumen",
-          "emptyDescription": "Los resúmenes aún no están disponibles.",
           "recording": {
-            "title": "Grabando…",
-            "description": "El resumen se escribe después de la grabación."
+            "title": "Grabando…"
           },
           "progress": {
             "step": "Paso {{step}} de {{steps}}",
-            "leave": "Puedes salir de esta página. El resumen aparecerá aquí cuando esté listo.",
+            "leave": "Puedes salir de esta página.",
             "steps": {
-              "transcript": "Crear la transcripción",
+              "transcript": "Transcribir",
               "summary": "Escribir el resumen"
             },
             "writing": "Escribiendo el resumen…",
-            "waitingTranscript": "El resumen se escribe cuando la transcripción esté lista."
+            "waitingTranscript": "Esperando la transcripción…"
           },
           "cancel": "Cancelar",
           "locked": "Podrás editar el resumen cuando esté listo.",
@@ -1092,43 +1121,53 @@
           "write": "Escribir resumen",
           "replace": {
             "title": "¿Reemplazar tus cambios?",
-            "description": "El resumen nuevo reemplaza el texto. No podrás recuperar tus cambios.",
+            "description": "El resumen nuevo reemplazará tu texto. Esta acción no se puede deshacer.",
             "confirm": "Reemplazar"
           },
-          "noSpeech": {
-            "title": "No hay voz clara en esta grabación.",
-            "description": "No hay nada que resumir."
-          },
           "failed": {
-            "default": "No se pudo escribir el resumen.",
-            "contextOverflow": "No se pudo escribir el resumen. La reunión es demasiado larga para este modelo de lenguaje. Elige un modelo con una ventana de contexto más grande.",
-            "modelFailed": "No se pudo escribir el resumen. El modelo de lenguaje se detuvo con un error.",
-            "providerFailed": "No se pudo escribir el resumen. El proveedor del modelo de lenguaje devolvió un error.",
-            "noLanguageModel": "No se pudo escribir el resumen. No hay ningún modelo de lenguaje configurado."
+            "default": "No se pudo escribir el resumen",
+            "contextOverflow": "Esta reunión es demasiado larga para el modelo de lenguaje seleccionado",
+            "contextOverflowDescription": "Prueba con un modelo que admita más texto.",
+            "modelFailedDescription": "El modelo de lenguaje devolvió un error.",
+            "providerFailedDescription": "{{provider}} devolvió un error: {{message}}",
+            "noLanguageModelDescription": "Elige primero un modelo de lenguaje."
           },
-          "waitingSpeechModel": "No hay ningún modelo de voz configurado. La transcripción y el resumen se crean cuando configures uno.",
-          "uploading": "El resumen se escribe cuando la grabación esté subida.",
+          "problem": {
+            "signIn": "Vuelve a iniciar sesión para obtener tu resumen",
+            "recordingSaved": "Tu grabación está guardada.",
+            "waiting": "Esperando a que vuelva la conexión",
+            "uploadRefused": "No se pudo subir esta grabación",
+            "uploadRefusedDescription": "Sigue guardada en este dispositivo.",
+            "otherModel": "Elige otro modelo para resumir esta nota",
+            "otherModelDescription": "Amical Cloud no puede resumir grabaciones transcritas en este dispositivo.",
+            "chooseModel": "Elegir modelo",
+            "missingRecording": "A este resumen le falta la grabación de las {{time}}",
+            "missingRecordingDescription": "No se pudo transcribir."
+          },
+          "waitingSpeechModel": "Elige un modelo de voz en el dispositivo para obtener la transcripción y el resumen",
+          "uploading": "Subiendo tu grabación…",
           "noLanguageModel": {
-            "title": "No hay ningún modelo de lenguaje configurado.",
-            "description": "La transcripción está lista. El resumen se escribe cuando configures un modelo de lenguaje.",
+            "title": "Elige un modelo de lenguaje para obtener tu resumen",
             "settings": "Configuración de modelos de lenguaje"
           },
-          "localUnsupported": "El resumen necesita un modelo de lenguaje. Los modelos en el dispositivo requieren macOS 15 o posterior.",
-          "actionFailed": "No funcionó: {{message}}"
+          "localUnsupported": "Los modelos en el dispositivo necesitan macOS 15 o posterior.",
+          "actionFailed": "Algo salió mal. {{message}}"
         },
         "transcript": {
           "recording": "Grabando",
-          "waitingForText": "El texto aparece aquí a medida que se habla.",
-          "notAvailable": "La transcripción aún no está disponible.",
-          "making": "Creando la transcripción... {{percent}} %",
-          "dictationSlow": "El dictado puede ir más lento mientras se crea la transcripción.",
-          "waitingModel": "No hay ningún modelo de voz configurado.",
+          "waitingForText": "La transcripción aparecerá aquí a medida que se hable.",
+          "notAvailable": "Aún no hay transcripción.",
+          "making": "Transcribiendo… {{percent}} %",
+          "dictationSlow": "El dictado puede ir más lento hasta que termine.",
+          "waitingModel": "Elige un modelo de voz en el dispositivo para transcribir esta grabación",
           "speechSettings": "Configuración de voz",
-          "failed": "No se pudo crear la transcripción.",
-          "audioMissing": "El audio de esta grabación no está en este dispositivo.",
+          "failed": "No se pudo transcribir esta grabación",
+          "audioMissing": "No se pudo abrir el audio de esta grabación",
           "tryAgain": "Intentar de nuevo",
           "noSpeech": "No se encontró voz en esta grabación.",
-          "audioDeletedOn": "El audio se elimina el {{date}}."
+          "audioDeletedOn": "El audio se eliminará el {{date}}.",
+          "gap": "No se transcribieron unos {{duration}} porque no tenías conexión.",
+          "offline": "No tenías conexión, así que esta grabación no se transcribió"
         }
       }
     },

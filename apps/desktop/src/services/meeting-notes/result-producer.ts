@@ -12,6 +12,8 @@ export interface NoteResultProducer {
   cancel(generationId: string): void;
   /** The run of this row goes on in this run of the app. */
   isRunning(generationId: string): boolean;
+  /** The server does not answer; the run asks again by itself. */
+  isWaiting(generationId: string): boolean;
   /** The app ends. An open run starts again in the next run of the app. */
   close(): void;
 }
@@ -26,6 +28,7 @@ export type ProducerChoice =
       reason:
         | "not_meeting_note"
         | "no_language_model"
+        | "amical_cloud_selected"
         | "local_models_unsupported"
         | "signed_out"
         | "no_transcript"

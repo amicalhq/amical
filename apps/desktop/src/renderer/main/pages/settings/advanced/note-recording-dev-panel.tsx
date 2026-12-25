@@ -13,7 +13,10 @@ export function NoteRecordingDevPanel() {
   const status = statusQuery.data;
   if (!status) return null;
 
-  const error = startMutation.error ?? stopMutation.error;
+  const error =
+    startMutation.error?.message ??
+    startMutation.data?.failure?.reason ??
+    stopMutation.error?.message;
   return (
     <div className="mt-6 space-y-2">
       <Button
@@ -28,10 +31,9 @@ export function NoteRecordingDevPanel() {
           : "Start note recording (dev)"}
       </Button>
       <pre className="min-w-0 whitespace-pre-wrap text-xs">
-        {[
-          ...(error ? [`error: ${error.message}`] : []),
-          ...describe(status),
-        ].join("\n")}
+        {[...(error ? [`error: ${error}`] : []), ...describe(status)].join(
+          "\n",
+        )}
       </pre>
     </div>
   );

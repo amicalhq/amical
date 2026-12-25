@@ -83,6 +83,29 @@ export function setNoteRecordingAudioState(
     .run();
 }
 
+/**
+ * Saves a part of a cloud recording that has no live text. A longer gap from
+ * the same place takes the place of the one before it. True when it is new.
+ */
+export function saveNoteRecordingTextGap(
+  id: string,
+  gap: NonNullable<NoteRecording["textGaps"]>[number],
+): boolean {
+  const gaps = getNoteRecording(id)?.textGaps ?? [];
+  if (
+    gaps.some(({ fromMs, toMs }) => fromMs === gap.fromMs && toMs >= gap.toMs)
+  )
+    return false;
+  const others = gaps.filter(({ fromMs }) => fromMs !== gap.fromMs);
+  return (
+    db
+      .update(noteRecordings)
+      .set({ textGaps: [...others, gap] })
+      .where(and(eq(noteRecordings.id, id), notRemoved))
+      .run().changes > 0
+  );
+}
+
 /** The server has all audio of a cloud recording; true when that is new. */
 export function markNoteRecordingSent(id: string): boolean {
   return (

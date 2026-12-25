@@ -176,6 +176,13 @@
       "when": 1798144950478,
       "tag": "0024_note_generation_error_text",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798196535320,
+      "tag": "0025_note_recording_text_gaps",
+      "breakpoints": true
     }
   ]
 }
