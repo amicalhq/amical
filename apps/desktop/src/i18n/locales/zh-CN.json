@@ -52,7 +52,8 @@
     "versionAvailable": "发现新版本 {{version}}。",
     "versionRequired": "需要更新到 {{version}} 版本。",
     "restartAndUpdate": "重启并更新",
-    "later": "稍后"
+    "later": "稍后",
+    "downloadUpdate": "下载更新"
   },
   "onboarding": {
     "app": {
@@ -237,6 +238,10 @@
         "cta": "按住 {{keys}} 并说话",
         "mockHeader": "笔记",
         "ghost": "回家路上买水、牛奶、面包和吐司。"
+      },
+      "widget": {
+        "subtitle": "点击屏幕底部的悬浮窗开始，说完后点击 ✓。",
+        "cta": "点击悬浮窗开始"
       }
     },
     "draft": {
@@ -284,6 +289,7 @@
     "completion": {
       "title": "一切就绪",
       "subtitle": "在任何地方按住快捷键即可开始。这些都可以在设置中更改。",
+      "widgetSubtitle": "点击悬浮窗即可开始听写。这些都可以在设置中更改。",
       "start": "开始使用 Amical",
       "summary": {
         "speechModel": "语音模型",
@@ -362,6 +368,10 @@
         "recordingAutoStopped": {
           "title": "听写已自动停止",
           "description": "已达到听写时长上限。如有需要，请开始新的听写。"
+        },
+        "copiedToClipboard": {
+          "title": "已复制到剪贴板",
+          "description": "按 Ctrl+V 即可粘贴。"
         },
         "vocabularyLearned": {
           "title": "已将 {{terms}} 添加到你的词汇表"
@@ -736,7 +746,8 @@
         "error": "更新出错，请重启后重试",
         "sidebarCta": "更新已就绪",
         "checkButton": "检查更新",
-        "restartButton": "重启并安装"
+        "restartButton": "重启并安装",
+        "downloadAvailable": "有新版本可用"
       },
       "currentVersion": "当前版本",
       "resources": {
@@ -917,7 +928,9 @@
         "pasteLastTranscriptUpdated": "“粘贴上一次转写”快捷键已更新",
         "newNoteUpdated": "“新建笔记”快捷键已更新",
         "draftModeUpdated": "草稿快捷键已更新",
-        "reset": "快捷键已恢复为默认设置"
+        "reset": "快捷键已恢复为默认设置",
+        "systemDialogClosed": "快捷键未更改：系统对话框已关闭",
+        "systemShortcutFailed": "系统未接受此快捷键，请尝试其他按键"
       },
       "pushToTalk": {
         "label": "按住说话",
@@ -953,7 +966,8 @@
         "conflictsWithSystem": "{{shortcut}} 与系统快捷键冲突",
         "addModifier": "请添加修饰键，例如 {{mod1}}、{{mod2}} 或 {{mod3}}",
         "duplicateModifierPairs": "不能同时使用左右两个 {{modifier}} 键",
-        "overlapsWithPushToTalk": "这与你的“按住说话”快捷键重叠，可能会导致问题"
+        "overlapsWithPushToTalk": "这与你的“按住说话”快捷键重叠，可能会导致问题",
+        "systemShortcutShape": "在此桌面环境中，快捷键必须恰好包含一个 Ctrl、Alt、Shift 或 Super 以外的按键，例如 F9 或 Ctrl+Alt+Space"
       },
       "input": {
         "pressKeys": "请按下按键…",
@@ -971,6 +985,10 @@
           "confirm": "重置",
           "cancel": "取消"
         }
+      },
+      "systemHold": {
+        "modifierChord": "在此桌面环境中，包含 Ctrl、Alt、Shift 或 Super 的快捷键按一次开始，再按一次停止。若要按住说话，请使用 F9 等单个按键。",
+        "tapOnly": "在此桌面环境中，此快捷键按一次开始，再按一次停止。"
       }
     },
     "notes": {
