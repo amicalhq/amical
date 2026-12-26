@@ -32,20 +32,6 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos
-            arch: arm64
-            # GitHub often has no free arm64 Mac and cancels the job after 15
-            # minutes. Pull requests stay on GitHub: they run outside code.
-            runner: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'blacksmith-6vcpu-macos-26' }}
-          - os: macos
-            arch: x64
-            runner: macos-15-intel
-          - os: windows
-            arch: x64
-            runner: windows-2025-vs2026
-          - os: windows
-            arch: arm64
-            runner: windows-11-vs2026-arm
           # Ubuntu 22.04 (glibc 2.35) is the oldest supported Linux, so what
           # builds here runs on every supported distribution.
           - os: linux
@@ -1049,6 +1035,7 @@ jobs:
       - name: Create preview release
         uses: softprops/action-gh-release@v3
         with:
+          draft: true
           prerelease: true
           tag_name: ${{ steps.preview.outputs.tag }}
           target_commitish: ${{ github.sha }}
