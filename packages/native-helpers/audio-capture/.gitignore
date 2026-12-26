@@ -5,6 +5,7 @@ Package.resolved
 
 # Built executables
 bin/
+obj/
 *.app/
 *.ipa
 

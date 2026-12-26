@@ -217,8 +217,12 @@ export class RecordingFiles {
       ...[...this.tracks.values()].map(({ bytes }) => bytes),
     );
     const end = Math.ceil(longest / ALIGNMENT_BYTES) * ALIGNMENT_BYTES;
-    for (const file of this.tracks.values()) {
-      if (file.bytes < end) fs.ftruncateSync(file.fd, end);
+    for (const [track, file] of this.tracks) {
+      // By path: Windows does not let a file that is open to append change its
+      // length.
+      if (file.bytes < end) {
+        fs.truncateSync(path.join(this.dir, `${track}.pcm`), end);
+      }
       file.bytes = end;
     }
     return end;

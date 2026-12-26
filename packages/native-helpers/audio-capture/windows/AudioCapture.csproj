@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- Removes the unused parts of .NET: about 18 MB, not 77 MB. NAudio stays
+         whole; it uses COM, which trimming turns off by default. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <DebugType>none</DebugType>
+    <AssemblyName>audio-capture</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Without ExcludeFromSingleFile, the second build leaves it out. -->
+    <Content Include="..\Vendor\WebRTC\windows\x64\webrtc_aec3.dll"
+      Link="webrtc_aec3.dll" CopyToOutputDirectory="PreserveNewest"
+      ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+</Project>

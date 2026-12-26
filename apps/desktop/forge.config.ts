@@ -668,6 +668,13 @@ const config: ForgeConfig = {
             "../../packages/native-helpers/audio-capture/Vendor/WebRTC/macOS/THIRD_PARTY_LICENSES.md",
           ]
         : []),
+      ...(process.platform === "win32"
+        ? [
+            "../../packages/native-helpers/audio-capture/bin/audio-capture.exe",
+            "../../packages/native-helpers/audio-capture/bin/webrtc_aec3.dll",
+            "../../packages/native-helpers/audio-capture/Vendor/WebRTC/windows/x64/THIRD_PARTY_LICENSES.md",
+          ]
+        : []),
       "./src/db/migrations",
       "./models",
       "./assets",

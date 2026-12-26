@@ -9,8 +9,8 @@
  * Nullability is honest at the tag level where reality is nullable:
  * - NativeBridgeTag is `NativeBridge | null` — the bridge only exists on
  *   macOS/Windows (service-manager platform gate).
- * - NoteRecordingServiceTag is `NoteRecordingService | null` — macOS only;
- *   MeetingNoticeServiceTag goes with it.
+ * - NoteRecordingServiceTag is `NoteRecordingService | null` — only on
+ *   macOS and Windows; MeetingNoticeServiceTag goes with it.
  * VADService and TranscriptionService stay non-null: their initialize()
  * catches its risky part (the onnxruntime load, the speech model preload)
  * and the service degrades internally.

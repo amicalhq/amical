@@ -1,17 +1,24 @@
+import { isWindows } from "@/utils/platform";
+
 /** The pages of the system settings that a message about a note opens. */
 export const SYSTEM_SETTINGS = {
   microphoneAccess: {
     label: "settings.notes.meeting.openSettings",
-    url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+    url: isWindows()
+      ? "ms-settings:privacy-microphone"
+      : "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
   },
+  // Windows has no permission for this.
   systemAudioAccess: {
     label: "settings.notes.meeting.openSettings",
     url: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture",
   },
-  // A recording uses the microphone that is selected in macOS.
+  // A recording uses the microphone that is selected in the system.
   soundInput: {
     label: "settings.notes.meeting.notice.microphoneSettings",
-    url: "x-apple.systempreferences:com.apple.preference.sound?input",
+    url: isWindows()
+      ? "ms-settings:sound"
+      : "x-apple.systempreferences:com.apple.preference.sound?input",
   },
 } as const;
 

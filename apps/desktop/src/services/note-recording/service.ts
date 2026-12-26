@@ -32,7 +32,7 @@ import {
 } from "../../main/runtime/tags";
 import { isDesktopNotesEnabled } from "../../main/utils/feature-flags";
 import { getAmicalClientInfo, getUserAgent } from "../../utils/http-client";
-import { isMacOS } from "../../utils/platform";
+import { isMacOS, isWindows } from "../../utils/platform";
 import {
   runAuthEffect,
   type AuthService,
@@ -230,7 +230,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   > = Layer.effect(
     NoteRecordingServiceTag,
     Effect.gen(function* () {
-      if (!isMacOS()) return null;
+      if (!isMacOS() && !isWindows()) return null;
       const authService = yield* AuthServiceTag;
       const settingsService = yield* SettingsServiceTag;
       const modelService = yield* ModelServiceTag;
@@ -843,6 +843,13 @@ export function makeNoteAuth(authService: AuthService): NoteUploadAuth {
 
 const askPermissions: Effect.Effect<SystemAudio, NoteRecordingFailed> =
   Effect.gen(function* () {
+    if (isWindows()) {
+      // Windows does not ask, and has no permission for the system audio.
+      const status = systemPreferences.getMediaAccessStatus("microphone");
+      return status === "denied" || status === "restricted"
+        ? yield* startFailed({ reason: "microphone_denied" })
+        : "on";
+    }
     const microphone = yield* Effect.promise(() =>
       systemPreferences.askForMediaAccess("microphone"),
     );

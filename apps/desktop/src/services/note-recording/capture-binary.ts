@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app } from "electron";
+import { isWindows } from "../../utils/platform";
 
-const BINARY_NAME = "audio-capture";
+const BINARY_NAME = isWindows() ? "audio-capture.exe" : "audio-capture";
 
 export function assertAudioCaptureBinaryExists(): string {
   const binaryPath = app.isPackaged

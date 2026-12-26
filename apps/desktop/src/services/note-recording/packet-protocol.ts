@@ -1,7 +1,7 @@
 /**
  * The wire format of the audio-capture helper: a 32-byte little-endian header
  * per packet on stdout, then the payload. A change on either side must land
- * here and in the helper's PacketWriter.
+ * here and in the PacketWriter of both helpers (Swift and C#).
  *
  *   [0]  u8   version          (must be 1)
  *   [1]  u8   source           (1 = mic_raw, 2 = system, 3 = mic_processed)

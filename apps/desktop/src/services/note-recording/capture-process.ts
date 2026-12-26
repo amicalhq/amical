@@ -3,6 +3,7 @@ import type { Readable, Writable } from "node:stream";
 import { Data, Deferred, Duration, Effect, type Scope } from "effect";
 import split2 from "split2";
 import { logger } from "../../main/logger";
+import { isWindows } from "../../utils/platform";
 import { assertAudioCaptureBinaryExists } from "./capture-binary";
 import {
   createPacketReader,
@@ -11,7 +12,7 @@ import {
 } from "./packet-protocol";
 import { errorMessage, type CaptureMode } from "./types";
 
-// SIGTERM, then this grace, then SIGKILL.
+// A stop that the helper can finish, then this grace, then a kill.
 const TERMINATION_GRACE = Duration.millis(1500);
 
 /**
@@ -94,10 +95,14 @@ export const openAudioCapture: OpenCapture = (mode, handlers) =>
     const release = (child: CaptureChild) =>
       Effect.gen(function* () {
         stopping = true;
+        // On Windows each signal kills at once; the helper there stops when its
+        // stdin ends.
+        const askToStop = () =>
+          isWindows() ? child.stdin.end() : child.kill("SIGTERM");
         // Bounded: a child that hangs in a driver call never exits.
-        for (const signal of ["SIGTERM", "SIGKILL"] as const) {
+        for (const stop of [askToStop, () => child.kill("SIGKILL")]) {
           if (yield* Deferred.isDone(closed)) return;
-          child.kill(signal);
+          stop();
           yield* Deferred.await(closed).pipe(
             Effect.timeoutOption(TERMINATION_GRACE),
           );
@@ -110,7 +115,7 @@ export const openAudioCapture: OpenCapture = (mode, handlers) =>
           const child = spawn(
             assertAudioCaptureBinaryExists(),
             ["--mode", mode],
-            { stdio: ["pipe", "pipe", "pipe"] },
+            { stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
           );
           child.stdin.on("error", () => undefined);
           child.stdout.on("data", onStdout);

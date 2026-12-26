@@ -2,7 +2,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Effect, Exit, Scope } from "effect";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const binary = vi.hoisted(() => ({ path: "" }));
 vi.mock("../../../src/services/note-recording/capture-binary", () => ({
@@ -33,11 +41,14 @@ process.stderr.write(
 process.stdout.write(packet(0.1));
 if (behaviour === "bad-packet") process.stdout.write(packet(0.1, 9));
 if (behaviour === "exit") setTimeout(() => process.exit(3), 50);
-process.on("SIGTERM", () => {
+const stop = () => {
   if (behaviour === "hang") return;
   const tail = Buffer.concat(Array.from({ length: 200 }, () => packet(0.9)));
   process.stdout.write(tail, () => process.exit(0));
-});
+};
+// On Windows a signal does not let the helper write its tail.
+if (behaviour === "windows") process.stdin.on("end", stop).resume();
+else process.on("SIGTERM", stop);
 setInterval(() => undefined, 1000);
 `;
 
@@ -53,6 +64,10 @@ describe("audio capture process", () => {
   });
   afterAll(() => {
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   const open = async (behaviour: string) => {
@@ -85,6 +100,14 @@ describe("audio capture process", () => {
     expect(capture.anchors()).toBe(1);
     expect(capture.frames).toHaveLength(201);
     expect(capture.frames[200]!.samples[0]).toBeCloseTo(0.9);
+  });
+
+  it("stops the helper on Windows without a signal", async () => {
+    vi.spyOn(process, "platform", "get").mockReturnValue("win32");
+    const capture = await open("windows");
+    await until(() => capture.frames.length === 1, "frame");
+    await capture.close();
+    expect(capture.frames).toHaveLength(201);
   });
 
   it("fails when the helper exits on its own", async () => {
