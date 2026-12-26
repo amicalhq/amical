@@ -13,12 +13,6 @@ const revisionInput = z.number().int().positive().optional();
 
 export const meetingNotesRouter = createRouter({
   transcript: createRouter({
-    forNote: procedure
-      .input(z.object({ noteId: SyncIdSchema }))
-      .query(({ ctx, input }) =>
-        ctx.services.noteTranscriptStore.forNote(input.noteId),
-      ),
-
     segments: procedure
       .input(
         z.object({

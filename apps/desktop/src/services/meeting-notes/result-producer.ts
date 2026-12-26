@@ -5,7 +5,6 @@ import type { GenerationProducer } from "../../db/note-generations";
  * never makes a transcript and never writes a view.
  */
 export interface NoteResultProducer {
-  readonly mode: GenerationProducer;
   /** Starts the run of this row. Same id twice = one run. */
   run(generationId: string): void;
   /** Stops the run and drops its result. The row becomes "cancelled". */

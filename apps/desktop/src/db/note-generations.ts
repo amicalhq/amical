@@ -36,12 +36,9 @@ const openWhere = (id: string) =>
     inArray(noteGenerations.state, OPEN_GENERATION_STATES),
   );
 
-export function getNoteGeneration(
-  id: string,
-  database: SyncDatabase = db,
-): NoteGeneration | null {
+export function getNoteGeneration(id: string): NoteGeneration | null {
   return (
-    database
+    db
       .select()
       .from(noteGenerations)
       .where(and(eq(noteGenerations.id, id), ownedWhere()))
@@ -146,13 +143,9 @@ export function updateOpenGeneration(
   id: string,
   patch: Partial<Pick<NoteGeneration, "state" | "inputs" | "modelId">>,
 ): boolean {
-  const changed = db
-    .update(noteGenerations)
-    .set(patch)
-    .where(openWhere(id))
-    .returning({ id: noteGenerations.id })
-    .all();
-  return changed.length > 0;
+  return (
+    db.update(noteGenerations).set(patch).where(openWhere(id)).run().changes > 0
+  );
 }
 
 /** A cloud result that this device has handled: it has the title. */

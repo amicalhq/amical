@@ -79,7 +79,6 @@ export interface LocalTranscriptRun {
   shouldStop: () => boolean;
   /** After each step that is saved; slow = dictation can wait for a decode. */
   onStep: (slow: boolean) => void;
-  busyWaitMs?: number;
 }
 
 export type LocalTranscriptRunResult =
@@ -272,7 +271,7 @@ class LocalTranscriber {
         ),
       );
       if (scores === "busy") {
-        await sleep(this.options.busyWaitMs ?? BUSY_WAIT_MS);
+        await sleep(BUSY_WAIT_MS);
       } else {
         probabilities.push(...scores);
       }

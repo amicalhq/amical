@@ -6,6 +6,7 @@ import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { toast } from "sonner";
 import { BILLING_RETURN_PATH } from "@/constants/web-app";
+import { APP_SETTINGS } from "@/renderer/main/pages/notes/components/settings-pages";
 import { api } from "@/trpc/react";
 import type {
   AskError,
@@ -260,11 +261,10 @@ function AnswerError({
       {(code === "too_long" || code === "cut_short") && (
         // Ask uses the default language model, which is chosen there.
         <Link
-          to="/settings/ai-models"
-          search={{ tab: "language" }}
+          {...APP_SETTINGS.selectLanguageModel.link}
           className="font-medium underline underline-offset-2"
         >
-          {t("settings.notes.meeting.summary.problem.chooseModel")}
+          {t(APP_SETTINGS.selectLanguageModel.label)}
         </Link>
       )}
       {code === "QUOTA_EXCEEDED" ? (
@@ -294,7 +294,8 @@ interface AskMessageProps {
   onOpenNote: (noteId: string) => void;
 }
 
-export function AskMessage({
+// Memo: each part of an answer renders the chat again.
+export const AskMessage = memo(function AskMessage({
   message,
   isLast,
   busy,
@@ -375,4 +376,4 @@ export function AskMessage({
       )}
     </div>
   );
-}
+});

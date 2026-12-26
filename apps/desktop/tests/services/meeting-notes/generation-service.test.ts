@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   endGeneration,
   listNoteGenerations,
-  type GenerationProducer,
 } from "../../../src/db/note-generations";
 import { writeViewRow } from "../../../src/db/note-view-rows";
 import { getNoteView, summaryViewId } from "../../../src/db/note-views";
@@ -42,10 +41,7 @@ class FakeProducer implements NoteResultProducer {
   readonly runs: string[] = [];
   readonly cancels: string[] = [];
 
-  constructor(
-    readonly mode: GenerationProducer,
-    private readonly report: ReportGeneration,
-  ) {}
+  constructor(private readonly report: ReportGeneration) {}
 
   run(generationId: string): void {
     this.runs.push(generationId);
@@ -111,8 +107,8 @@ describe("note generation service", () => {
       languageModelStatus: async () => languageModel,
       isSignedIn: () => signedIn,
       producers: (report) => {
-        local = new FakeProducer("local", report);
-        cloud = new FakeProducer("cloud", report);
+        local = new FakeProducer(report);
+        cloud = new FakeProducer(report);
         return { local, cloud };
       },
       viewBodyChanged,

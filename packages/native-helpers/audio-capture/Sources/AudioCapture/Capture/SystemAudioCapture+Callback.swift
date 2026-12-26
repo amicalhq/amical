@@ -58,50 +58,52 @@ extension SystemAudioCapture {
             }
             : nil
 
-        var callbackTraceMetadata: [String: Any] = [
-            "inputBytes": inputBytes,
-            "inputBufferCount": inputBufferCount,
-            "outputBytes": outputBytes,
-            "outputBufferCount": outputBufferCount,
-            "selectedSource": selectedSource
-        ]
-        if let value = now?.pointee.mHostTime {
-            callbackTraceMetadata["nowHostTime"] = Int64(value)
-        }
-        if let value = inputHostTime {
-            callbackTraceMetadata["inputHostTime"] = Int64(value)
-        }
-        if let value = outputHostTime {
-            callbackTraceMetadata["outputHostTime"] = Int64(value)
-        }
-        if let value = fallbackHostTime {
-            callbackTraceMetadata["fallbackHostTime"] = Int64(value)
-        }
-        if let value = nowSampleTime {
-            callbackTraceMetadata["nowSampleTime"] = value
-        }
-        if let value = inputSampleTime {
-            callbackTraceMetadata["inputSampleTime"] = value
-        }
-        if let value = outputSampleTime {
-            callbackTraceMetadata["outputSampleTime"] = value
-        }
-        if let selectedInputBuffer {
-            callbackTraceMetadata["selectedInputBufferIndex"] = selectedInputBuffer.index
-            callbackTraceMetadata["selectedInputChannels"] = Int(selectedInputBuffer.format.channelCount)
-            callbackTraceMetadata["selectedInputInterleaved"] = selectedInputBuffer.format.isInterleaved
-        }
-        if let selectedAggregateMicrophoneBuffer {
-            callbackTraceMetadata["selectedAggregateMicBufferIndex"] = selectedAggregateMicrophoneBuffer.index
-            callbackTraceMetadata["selectedAggregateMicChannels"] = Int(selectedAggregateMicrophoneBuffer.format.channelCount)
-            callbackTraceMetadata["selectedAggregateMicInterleaved"] = selectedAggregateMicrophoneBuffer.format.isInterleaved
-        }
-        callbackTraceMetadata["callbackSequence"] = Int64(callbackSequence)
+        if let traceWriter {
+            var callbackTraceMetadata: [String: Any] = [
+                "inputBytes": inputBytes,
+                "inputBufferCount": inputBufferCount,
+                "outputBytes": outputBytes,
+                "outputBufferCount": outputBufferCount,
+                "selectedSource": selectedSource
+            ]
+            if let value = now?.pointee.mHostTime {
+                callbackTraceMetadata["nowHostTime"] = Int64(value)
+            }
+            if let value = inputHostTime {
+                callbackTraceMetadata["inputHostTime"] = Int64(value)
+            }
+            if let value = outputHostTime {
+                callbackTraceMetadata["outputHostTime"] = Int64(value)
+            }
+            if let value = fallbackHostTime {
+                callbackTraceMetadata["fallbackHostTime"] = Int64(value)
+            }
+            if let value = nowSampleTime {
+                callbackTraceMetadata["nowSampleTime"] = value
+            }
+            if let value = inputSampleTime {
+                callbackTraceMetadata["inputSampleTime"] = value
+            }
+            if let value = outputSampleTime {
+                callbackTraceMetadata["outputSampleTime"] = value
+            }
+            if let selectedInputBuffer {
+                callbackTraceMetadata["selectedInputBufferIndex"] = selectedInputBuffer.index
+                callbackTraceMetadata["selectedInputChannels"] = Int(selectedInputBuffer.format.channelCount)
+                callbackTraceMetadata["selectedInputInterleaved"] = selectedInputBuffer.format.isInterleaved
+            }
+            if let selectedAggregateMicrophoneBuffer {
+                callbackTraceMetadata["selectedAggregateMicBufferIndex"] = selectedAggregateMicrophoneBuffer.index
+                callbackTraceMetadata["selectedAggregateMicChannels"] = Int(selectedAggregateMicrophoneBuffer.format.channelCount)
+                callbackTraceMetadata["selectedAggregateMicInterleaved"] = selectedAggregateMicrophoneBuffer.format.isInterleaved
+            }
+            callbackTraceMetadata["callbackSequence"] = Int64(callbackSequence)
 
-        traceWriter?.record(
-            event: "system_audio_callback",
-            metadata: callbackTraceMetadata
-        )
+            traceWriter.record(
+                event: "system_audio_callback",
+                metadata: callbackTraceMetadata
+            )
+        }
 
         traceCallbackBuffers(
             scope: "input",

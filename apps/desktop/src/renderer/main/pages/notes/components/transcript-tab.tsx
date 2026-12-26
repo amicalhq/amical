@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { api, trpcClient } from "@/trpc/react";
 import type { NoteTranscriptSegment } from "@/db/schema";
 import { clockMs } from "@/services/meeting-notes/recording-clock";
-import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
+import type { NoteRecordingTranscript as Recording } from "@/services/meeting-notes/transcript-store";
 import { VIEW_POLL_MS } from "@/services/note-recording/recording-view";
 import { NoteNotice } from "./note-notice";
 import { AppSettingsButton } from "./notice-actions";
@@ -28,8 +28,6 @@ import {
   wasOffline,
   type LiveText,
 } from "./transcript-lines";
-
-type Recording = MeetingNoteState["recordings"][number];
 
 const PAGE_SIZE = 500;
 

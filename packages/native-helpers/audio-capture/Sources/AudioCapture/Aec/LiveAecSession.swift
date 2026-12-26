@@ -24,7 +24,6 @@ struct MicrophoneFrameWaitRun {
 
 final class NativeTimedDualAecSession {
     static let defaultMicrophoneHoldbackMs = 300
-    static let defaultRenderWaitTimeoutMs = 300
 
     let frameSampleCount: Int
     let traceWriter: CaptureTraceWriter?

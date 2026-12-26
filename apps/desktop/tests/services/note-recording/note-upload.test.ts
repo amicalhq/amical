@@ -850,9 +850,7 @@ describe("note upload", () => {
       grpcStatus.INTERNAL,
       grpcStatus.DATA_LOSS,
     ]) {
-      const { length } = server.streams;
       await recording.capture(400, 20);
-      await until(() => server.streams.length > length - 1, "stream");
       await until(
         () => recording.upload.status().state === "open",
         "open stream",

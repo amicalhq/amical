@@ -20,7 +20,7 @@ const state = vi.hoisted(() => ({
   utils: {
     notes: {
       getNotes: { invalidate: vi.fn() },
-      getNoteById: { invalidate: vi.fn(), fetch: vi.fn() },
+      getNoteById: { invalidate: vi.fn() },
     },
     settings: { getPreferences: { fetch: vi.fn() } },
   },
@@ -120,9 +120,6 @@ beforeEach(() => {
     icon: null,
     remoteVersion: 1,
   };
-  state.utils.notes.getNoteById.fetch.mockImplementation(
-    async () => state.note,
-  );
   window.electronAPI = {
     on: () => () => {},
     notes: {

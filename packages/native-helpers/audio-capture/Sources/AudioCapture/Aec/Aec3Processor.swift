@@ -57,25 +57,6 @@ final class Aec3Processor {
         return Array(output.prefix(writtenSamples))
     }
 
-    // Process any leftover sub-frame capture samples still buffered in the engine.
-    func flushCaptureRemainder() -> [Float]? {
-        guard let handle else { return nil }
-
-        var output = Array(repeating: Float.zero, count: FixedFrameAecProcessor.frameSize)
-        let writtenSamples = output.withUnsafeMutableBufferPointer { outputBuffer in
-            Int(
-                webrtc_aec3_flush_capture(
-                    handle,
-                    outputBuffer.baseAddress,
-                    Int32(outputBuffer.count)
-                )
-            )
-        }
-
-        guard writtenSamples > 0 else { return nil }
-        return Array(output.prefix(writtenSamples))
-    }
-
     // Reinitialize the adaptive filter, discarding all learned echo state.
     func reset() {
         guard let handle else { return }
@@ -105,10 +86,6 @@ final class FixedFrameAecProcessor {
 
     func processCapture(_ samples: [Float]) -> [Float] {
         processor.processCapture(samples)
-    }
-
-    func flushCaptureRemainder() -> [Float]? {
-        processor.flushCaptureRemainder()
     }
 
     func reset() {

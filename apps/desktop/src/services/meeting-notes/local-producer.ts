@@ -26,7 +26,6 @@ export interface LocalResultProducerOptions {
 
 /** Writes the summary with the language model that is set on this device. */
 export class LocalResultProducer implements NoteResultProducer {
-  readonly mode = "local";
   /** Ends a call to a provider at once; the result of a local call is dropped. */
   private readonly runs = new Map<string, AbortController>();
 

@@ -45,7 +45,6 @@ export interface NoteTranscriptionServiceOptions {
   store: Pick<NoteTranscriptStore, "localStepSaved" | "localStateChanged">;
   /** The folder of the recordings. */
   rootDir: string;
-  busyWaitMs?: number;
 }
 
 interface Job {
@@ -214,7 +213,7 @@ export class NoteTranscriptionService {
   }
 
   private async run(job: Job): Promise<void> {
-    const { engine, store, rootDir, busyWaitMs } = this.options;
+    const { engine, store, rootDir } = this.options;
     const { recordingId, noteId } = job;
     // Also true after a sign-out: the recording of another owner is not seen.
     const shouldStop = () => job.stopped || !transcribable(recordingId);
@@ -234,7 +233,6 @@ export class NoteTranscriptionService {
       shouldStop,
       onStep: (dictationSlow) =>
         store.localStepSaved({ noteId, recordingId, dictationSlow }),
-      busyWaitMs,
     });
     if (result === "stopped" || shouldStop()) return;
     if (result === "waiting_model") {

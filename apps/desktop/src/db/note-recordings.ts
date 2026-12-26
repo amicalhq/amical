@@ -188,11 +188,11 @@ export function allNoteRecordings(): NoteRecording[] {
   return db.select().from(noteRecordings).all();
 }
 
-/** Deletes rows with their transcripts; returns the ids. */
+/** Deletes rows with their transcripts. */
 function deleteRecordingsWhere(
   database: SyncDatabase,
   where: SQL | undefined,
-): string[] {
+): void {
   const ids = database
     .delete(noteRecordings)
     .where(where)
@@ -200,7 +200,6 @@ function deleteRecordingsWhere(
     .all()
     .map(({ id }) => id);
   deleteTranscriptsOfRecordings(database, ids);
-  return ids;
 }
 
 /**

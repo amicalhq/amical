@@ -36,7 +36,7 @@ import { supportedLocales } from "@/i18n/shared";
 import type { NoteSummaryState } from "@/services/meeting-notes/generation-service";
 import { clockMs } from "@/services/meeting-notes/recording-clock";
 import { AUTO_LANGUAGE } from "@/services/meeting-notes/summary-prompt";
-import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
+import type { NoteRecordingTranscript as Recording } from "@/services/meeting-notes/transcript-store";
 import type { NoteRecordingState } from "@/services/note-recording/recording-notices";
 import { NoteEditor } from "./note-editor";
 import { NoteNotice } from "./note-notice";
@@ -51,7 +51,6 @@ import {
 import { TabPlaceholder } from "./tab-placeholder";
 import { hasOutcome, isCapturing, isTranscribing } from "./transcript-lines";
 
-type Recording = MeetingNoteState["recordings"][number];
 type Generation = NonNullable<NoteSummaryState["generation"]>;
 
 type SummaryTabProps = {

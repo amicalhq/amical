@@ -36,7 +36,6 @@ export interface CloudResultProducerOptions {
  * keeps its text and title. A run of a signed-out user waits for the sign-in.
  */
 export class CloudResultProducer implements NoteResultProducer {
-  readonly mode = "cloud";
   private readonly runs = new Map<string, AbortController>();
   /** The runs whose last request got no answer. */
   private readonly waiting = new Set<string>();

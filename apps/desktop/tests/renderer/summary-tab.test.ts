@@ -22,7 +22,6 @@ vi.mock("@/trpc/react", () => {
         transcript: { retry: mutation },
       },
       auth: { login: mutation },
-      noteRecording: { stop: mutation },
     },
   };
 });

@@ -27,15 +27,13 @@ extension NativeTimedDualAecSession {
             let microphoneFrame = extractSamples(
                 from: microphoneSegments,
                 startSampleIndex: frameStart,
-                frameLength: frameSampleCount,
-                fillSilence: true
-            ) ?? Array(repeating: .zero, count: frameSampleCount)
+                frameLength: frameSampleCount
+            )
             let renderFrame = extractSamples(
                 from: renderSegments,
                 startSampleIndex: frameStart,
-                frameLength: frameSampleCount,
-                fillSilence: true
-            ) ?? Array(repeating: .zero, count: frameSampleCount)
+                frameLength: frameSampleCount
+            )
 
             drainSystemPackets(through: frameStart + Int64(frameSampleCount), outputs: &outputs)
             aecProcessor.ingestRender(renderFrame)
@@ -50,26 +48,6 @@ extension NativeTimedDualAecSession {
             pruneMicrophoneSegments(before: nextMicrophoneFrameStart ?? frameStart)
             pruneRenderSegments()
         }
-    }
-
-    // Emit mic_raw and mic_processed as identical passthrough — no AEC3 involved.
-    func emitMicrophoneFramePassthrough(
-        startSampleIndex: Int64,
-        captureSamples: [Float],
-        outputs: inout [NativeTimedSessionOutputChunk]
-    ) {
-        guard !captureSamples.isEmpty else { return }
-
-        outputs.append(makeOutputChunk(
-            source: .micRaw,
-            startSampleIndex: startSampleIndex,
-            samples: captureSamples
-        ))
-        outputs.append(makeOutputChunk(
-            source: .micProcessed,
-            startSampleIndex: startSampleIndex,
-            samples: captureSamples
-        ))
     }
 
     // Emit mic_raw (passthrough) and mic_processed (echo-cancelled) output chunks for one frame.
@@ -229,15 +207,10 @@ extension NativeTimedDualAecSession {
     func extractSamples(
         from segments: [AudioSegment],
         startSampleIndex: Int64,
-        frameLength: Int,
-        fillSilence: Bool
-    ) -> [Float]? {
-        guard frameLength > 0 else { return [] }
-
+        frameLength: Int
+    ) -> [Float] {
         let endSampleIndex = startSampleIndex + Int64(frameLength)
         var output = Array(repeating: Float.zero, count: frameLength)
-        var coverageCursor = startSampleIndex
-        var wroteSamples = false
 
         for segment in segments {
             if segment.endSampleIndex <= startSampleIndex {
@@ -251,10 +224,6 @@ extension NativeTimedDualAecSession {
             let overlapEnd = min(endSampleIndex, segment.endSampleIndex)
             guard overlapEnd > overlapStart else { continue }
 
-            if !fillSilence && overlapStart > coverageCursor {
-                return nil
-            }
-
             let sourceOffset = Int(overlapStart - segment.startSampleIndex)
             let destinationOffset = Int(overlapStart - startSampleIndex)
             let sampleCount = Int(overlapEnd - overlapStart)
@@ -262,16 +231,9 @@ extension NativeTimedDualAecSession {
                 destinationOffset..<(destinationOffset + sampleCount),
                 with: segment.samples[sourceOffset..<(sourceOffset + sampleCount)]
             )
-
-            coverageCursor = overlapEnd
-            wroteSamples = true
         }
 
-        if !fillSilence && coverageCursor < endSampleIndex {
-            return nil
-        }
-
-        return wroteSamples || fillSilence ? output : nil
+        return output
     }
 
     // Discard microphone segment data that has already been processed.

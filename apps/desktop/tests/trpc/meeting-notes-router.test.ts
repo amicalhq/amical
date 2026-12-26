@@ -76,18 +76,10 @@ describe("meetingNotesRouter", () => {
     text: `line ${transcriptSeq}`,
   });
 
-  it("answers with the transcripts of a note and with pages of their text", async () => {
+  it("answers with pages of the text of a transcript", async () => {
     const caller = makeCaller();
-    expect(await caller.transcript.forNote({ noteId })).toEqual([]);
-
     addRecording("rec_a");
     for (const seq of [1, 2, 3]) store.writeLiveSegment("rec_a", segment(seq));
-    expect(await caller.transcript.forNote({ noteId })).toMatchObject([
-      {
-        recording: { id: "rec_a", audioState: "capturing" },
-        transcript: { rev: 0, state: "running", lastSeq: 3 },
-      },
-    ]);
     const page = await caller.transcript.segments({
       recordingId: "rec_a",
       rev: 0,
@@ -132,13 +124,17 @@ describe("meetingNotesRouter", () => {
     });
     expect(states).toHaveLength(2);
     expect(states[1]!.recordings).toMatchObject([
-      { recording: { id: "rec_a" }, transcript: null },
+      { recording: { id: "rec_a", audioState: "capturing" }, transcript: null },
     ]);
 
     // Live text: the new transcript, then its text.
     store.writeLiveSegment("rec_a", segment(1));
     expect(states).toHaveLength(4);
-    expect(states[3]!.recordings[0]!.transcript).toMatchObject({ lastSeq: 1 });
+    expect(states[3]!.recordings[0]!.transcript).toMatchObject({
+      rev: 0,
+      state: "running",
+      lastSeq: 1,
+    });
 
     // Another note changes nothing here.
     addRecording("rec_b", other);

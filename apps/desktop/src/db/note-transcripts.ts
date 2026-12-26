@@ -40,13 +40,13 @@ export function upsertLiveTranscriptSegment(
   const { seq, track, startMs, text } = segment;
   return db.transaction((tx) => {
     const updatedAtMs = Date.now();
-    const created = tx
-      .insert(noteTranscripts)
-      .values({ ...key, origin: "cloud_live", state: "running", updatedAtMs })
-      .onConflictDoNothing()
-      .returning({ rev: noteTranscripts.rev })
-      .all();
-    if (created.length === 0) {
+    const created =
+      tx
+        .insert(noteTranscripts)
+        .values({ ...key, origin: "cloud_live", state: "running", updatedAtMs })
+        .onConflictDoNothing()
+        .run().changes > 0;
+    if (!created) {
       tx.update(noteTranscripts)
         .set({ updatedAtMs })
         .where(transcriptWhere(recordingId, LIVE_TRANSCRIPT_REV))
@@ -63,13 +63,17 @@ export function upsertLiveTranscriptSegment(
         set: { track, startMs, text },
       })
       .run();
-    return created.length > 0;
+    return created;
   });
 }
 
 /** The highest seq of a transcript; 0 when it has no segment. */
-export function lastTranscriptSeq(recordingId: string, rev: number): number {
-  const row = db
+export function lastTranscriptSeq(
+  recordingId: string,
+  rev: number,
+  database: SyncDatabase = db,
+): number {
+  const row = database
     .select({ seq: max(noteTranscriptSegments.seq) })
     .from(noteTranscriptSegments)
     .where(segmentsWhere(recordingId, rev))
@@ -152,19 +156,19 @@ export function setLocalTranscriptState(
   state: LocalTranscriptState,
   errorCode: LocalTranscriptError | null = null,
 ): boolean {
-  const changed = db
-    .update(noteTranscripts)
-    .set({ state, errorCode, updatedAtMs: Date.now() })
-    .where(
-      and(
-        transcriptWhere(recordingId, LOCAL_TRANSCRIPT_REV),
-        ne(noteTranscripts.state, "final"),
-        ne(noteTranscripts.state, state),
-      ),
-    )
-    .returning({ rev: noteTranscripts.rev })
-    .all();
-  return changed.length > 0;
+  return (
+    db
+      .update(noteTranscripts)
+      .set({ state, errorCode, updatedAtMs: Date.now() })
+      .where(
+        and(
+          transcriptWhere(recordingId, LOCAL_TRANSCRIPT_REV),
+          ne(noteTranscripts.state, "final"),
+          ne(noteTranscripts.state, state),
+        ),
+      )
+      .run().changes > 0
+  );
 }
 
 /**
@@ -198,13 +202,9 @@ export function saveLocalTranscriptStep(
       .where(where)
       .run();
     if (segment) {
-      const last = tx
-        .select({ seq: max(noteTranscriptSegments.seq) })
-        .from(noteTranscriptSegments)
-        .where(segmentsWhere(recordingId, LOCAL_TRANSCRIPT_REV))
-        .get();
+      const seq = lastTranscriptSeq(recordingId, LOCAL_TRANSCRIPT_REV, tx) + 1;
       tx.insert(noteTranscriptSegments)
-        .values({ ...key, seq: (last?.seq ?? 0) + 1, ...segment })
+        .values({ ...key, seq, ...segment })
         .run();
     }
     return true;
@@ -236,7 +236,7 @@ export function finishLocalTranscript(
   audioDeleteAfterMs: number,
 ): boolean {
   return db.transaction((tx) => {
-    const updated = tx
+    const { changes } = tx
       .update(noteTranscripts)
       .set({ state: "final", ...result, updatedAtMs: Date.now() })
       .where(
@@ -245,9 +245,8 @@ export function finishLocalTranscript(
           eq(noteTranscripts.state, "running"),
         ),
       )
-      .returning({ rev: noteTranscripts.rev })
-      .all();
-    if (updated.length === 0) return false;
+      .run();
+    if (changes === 0) return false;
     tx.update(noteRecordings)
       .set({ audioDeleteAfterMs })
       .where(eq(noteRecordings.id, recordingId))

@@ -5,7 +5,6 @@ import Foundation
 final class PacketWriter {
     private let output = FileHandle.standardOutput
     private let lock = NSLock()
-    private let startedAt = DispatchTime.now().uptimeNanoseconds
     private let traceWriter: CaptureTraceWriter?
     private var sequences: [CaptureSource: UInt32] = [
         .micRaw: 0,
@@ -22,15 +21,12 @@ final class PacketWriter {
         samples: [Float],
         sampleRate: UInt32 = 48_000,
         channels: UInt8 = 1,
-        timestampMs: UInt64? = nil,
-        sampleStartIndex: Int64? = nil
+        timestampMs: UInt64,
+        sampleStartIndex: Int64
     ) {
         guard !samples.isEmpty else { return }
 
-        let resolvedTimestampMs =
-            timestampMs ??
-            UInt64((DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000)
-        let resolvedSampleStartIndex = sampleStartIndex.map { max(Int64(0), $0) } ?? 0
+        let resolvedSampleStartIndex = max(Int64(0), sampleStartIndex)
         let clampedSampleStartIndex = UInt32(
             min(UInt64(UInt32.max), UInt64(resolvedSampleStartIndex))
         )
@@ -50,7 +46,7 @@ final class PacketWriter {
         writeUInt32(&header, sampleRate, at: 4)
         writeUInt32(&header, sequenceNum, at: 8)
         writeUInt32(&header, durationMs, at: 12)
-        writeUInt64(&header, resolvedTimestampMs, at: 16)
+        writeUInt64(&header, timestampMs, at: 16)
         writeUInt32(&header, UInt32(payload.count), at: 24)
         writeUInt32(&header, clampedSampleStartIndex, at: 28)
 
@@ -66,7 +62,7 @@ final class PacketWriter {
             samples: samples,
             metadata: [
                 "source": captureSourceName(source),
-                "timestampMs": Int64(resolvedTimestampMs),
+                "timestampMs": Int64(timestampMs),
                 "sampleStartIndex": resolvedSampleStartIndex,
                 "durationMs": Int(durationMs),
                 "sequenceNum": Int(sequenceNum),

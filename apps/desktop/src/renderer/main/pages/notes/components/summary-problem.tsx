@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { api } from "@/trpc/react";
 import type { NoteSummaryState } from "@/services/meeting-notes/generation-service";
-import type { MeetingNoteState } from "@/services/meeting-notes/transcript-store";
+import type { NoteRecordingTranscript as Recording } from "@/services/meeting-notes/transcript-store";
 import type { NoteRecordingState } from "@/services/note-recording/recording-notices";
 import { NoteNotice } from "./note-notice";
 import { AppSettingsButton, SignInButton } from "./notice-actions";
@@ -13,7 +13,6 @@ import {
   wasOffline,
 } from "./transcript-lines";
 
-type Recording = MeetingNoteState["recordings"][number];
 type Failure = NonNullable<NoteSummaryState["failed"]>;
 
 /** Why the summary is not there, or is not complete. */
@@ -210,10 +209,16 @@ export function SummaryProblemNotice({
         </NoteNotice>
       );
     case "no_language_model":
+    case "local_models_unsupported":
       return (
         <NoteNotice
           tone="warning"
           title={t(`${summary}.noLanguageModel.title`)}
+          description={
+            problem.kind === "local_models_unsupported"
+              ? t(`${summary}.localUnsupported`)
+              : undefined
+          }
         >
           <AppSettingsButton page="languageModels" />
         </NoteNotice>
@@ -226,16 +231,6 @@ export function SummaryProblemNotice({
           description={t(`${summary}.problem.otherModelDescription`)}
         >
           <AppSettingsButton page="selectLanguageModel" />
-        </NoteNotice>
-      );
-    case "local_models_unsupported":
-      return (
-        <NoteNotice
-          tone="warning"
-          title={t(`${summary}.noLanguageModel.title`)}
-          description={t(`${summary}.localUnsupported`)}
-        >
-          <AppSettingsButton page="languageModels" />
         </NoteNotice>
       );
     case "transcript_failed":
