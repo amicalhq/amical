@@ -21,7 +21,12 @@ export async function checkSystemAudio(): Promise<SystemAudio> {
     await run(
       binaryPath,
       ["--mode", "system", "--check-system-audio-permission"],
-      { timeout: PROBE_TIMEOUT_MS, killSignal: "SIGKILL" },
+      {
+        timeout: PROBE_TIMEOUT_MS,
+        killSignal: "SIGKILL",
+        // The helper writes audio until the user has answered.
+        maxBuffer: Infinity,
+      },
     );
     return "on";
   } catch (error) {

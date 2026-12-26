@@ -23,4 +23,15 @@ describe("system audio permission", () => {
     vi.mocked(assertAudioCaptureBinaryExists).mockReturnValue(helper);
     expect(await checkSystemAudio()).toBe(expected);
   });
+
+  it("waits for the answer also when the helper has written much audio", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "system-audio-"));
+    onTestFinished(() => fs.rmSync(dir, { recursive: true }));
+    const helper = path.join(dir, "helper");
+    fs.writeFileSync(helper, "#!/bin/sh\nhead -c 2000000 /dev/zero\n", {
+      mode: 0o755,
+    });
+    vi.mocked(assertAudioCaptureBinaryExists).mockReturnValue(helper);
+    expect(await checkSystemAudio()).toBe("on");
+  });
 });
