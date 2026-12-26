@@ -241,18 +241,10 @@ extension NativeTimedDualAecSession {
         microphoneSegments = trimSegments(microphoneSegments, before: sampleIndex)
     }
 
-    // Free render data that falls before the earliest still-needed cursor (mic, system, or retention).
+    // Free render data that the microphone has passed; only its frames read it.
     func pruneRenderSegments() {
-        guard !renderSegments.isEmpty else { return }
-
-        let retentionBoundary = max(0, latestRenderSampleIndex - renderRetentionSamples)
-        let pendingMicrophoneBoundary = nextMicrophoneFrameStart ?? retentionBoundary
-        let pendingSystemPacketBoundary = nextSystemPacketFrameStart ?? retentionBoundary
-        let pruneBefore = min(
-            retentionBoundary,
-            min(pendingMicrophoneBoundary, pendingSystemPacketBoundary)
-        )
-        renderSegments = trimSegments(renderSegments, before: pruneBefore)
+        guard let nextMicrophoneFrameStart else { return }
+        renderSegments = trimSegments(renderSegments, before: nextMicrophoneFrameStart)
     }
 
     // Return a copy of segments with all data before sampleIndex removed.

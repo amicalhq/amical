@@ -8,14 +8,10 @@ struct TimedAudioChunk {
     let samples: [Float]
 }
 
-private struct TimelineMappingSegment {
+/// From this session position on, the raw position is this much later.
+private struct TimelineOffset {
     let sessionStartSampleIndex: Int64
-    let rawStartSampleIndex: Int64
-    let sampleCount: Int
-
-    var sessionEndSampleIndex: Int64 {
-        sessionStartSampleIndex + Int64(sampleCount)
-    }
+    let sampleCount: Int64
 }
 
 struct TimelineRegistration {
@@ -29,7 +25,8 @@ final class CollapsedSourceTimelineMapper {
     private let minimumGapToPreserve: Int64
     private var nextCollapsedStartSampleIndex: Int64?
     private var previousRawEndSampleIndex: Int64?
-    private var segments: [TimelineMappingSegment] = []
+    // One entry per change, not per chunk: a recording has over a million chunks.
+    private var offsets: [TimelineOffset] = []
 
     init(minimumGapToPreserve: Int64 = 1) {
         self.minimumGapToPreserve = max(0, minimumGapToPreserve)
@@ -52,13 +49,15 @@ final class CollapsedSourceTimelineMapper {
         }
         nextCollapsedStartSampleIndex = sessionStartSampleIndex + Int64(sampleCount)
         previousRawEndSampleIndex = rawStartSampleIndex + Int64(sampleCount)
-        segments.append(
-            TimelineMappingSegment(
-                sessionStartSampleIndex: sessionStartSampleIndex,
-                rawStartSampleIndex: rawStartSampleIndex,
-                sampleCount: sampleCount
+        let offset = rawStartSampleIndex - sessionStartSampleIndex
+        if offset != offsets.last?.sampleCount {
+            offsets.append(
+                TimelineOffset(
+                    sessionStartSampleIndex: sessionStartSampleIndex,
+                    sampleCount: offset
+                )
             )
-        )
+        }
         return TimelineRegistration(
             sessionStartSampleIndex: sessionStartSampleIndex,
             rawGapSampleCount: rawGapSampleCount,
@@ -70,29 +69,9 @@ final class CollapsedSourceTimelineMapper {
         lock.lock()
         defer { lock.unlock() }
 
-        var lastDelta: Int64 = 0
-        var hasSegment = false
-
-        for segment in segments {
-            if sessionStartSampleIndex < segment.sessionStartSampleIndex {
-                break
-            }
-
-            lastDelta = segment.rawStartSampleIndex - segment.sessionStartSampleIndex
-            hasSegment = true
-
-            if sessionStartSampleIndex < segment.sessionEndSampleIndex {
-                return
-                    segment.rawStartSampleIndex +
-                    (sessionStartSampleIndex - segment.sessionStartSampleIndex)
-            }
-        }
-
-        if hasSegment {
-            return sessionStartSampleIndex + lastDelta
-        }
-
-        return sessionStartSampleIndex
+        // From the end: the output is always close behind the input.
+        let offset = offsets.last { $0.sessionStartSampleIndex <= sessionStartSampleIndex }
+        return sessionStartSampleIndex + (offset?.sampleCount ?? 0)
     }
 
     func reset() {
@@ -101,7 +80,7 @@ final class CollapsedSourceTimelineMapper {
 
         nextCollapsedStartSampleIndex = nil
         previousRawEndSampleIndex = nil
-        segments.removeAll()
+        offsets.removeAll()
     }
 }
 

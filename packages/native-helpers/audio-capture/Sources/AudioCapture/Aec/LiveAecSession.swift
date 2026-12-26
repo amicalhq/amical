@@ -31,7 +31,6 @@ final class NativeTimedDualAecSession {
     let microphoneHoldbackSamples: Int64
     let renderWaitTimeoutMs: Int
     let renderWaitTimeoutNs: UInt64
-    let renderRetentionSamples = Int64(FixedFrameAecProcessor.sampleRate * 5)
     let aecProcessor = FixedFrameAecProcessor()
     var microphoneSegments: [AudioSegment] = []
     var renderSegments: [AudioSegment] = []
