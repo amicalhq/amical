@@ -9,6 +9,10 @@ import path from "node:path";
 import { logger } from "../logger";
 import type { SettingsService } from "../../services/settings-service";
 import { openExternalLinksInBrowser } from "./windows/external-links";
+import {
+  getMainWindowBounds,
+  trackMainWindowBounds,
+} from "./windows/main-window-bounds";
 import { NotesWindowController } from "./windows/notes-window-controller";
 import { EventEmitter } from "events";
 import { Effect, Layer } from "effect";
@@ -284,12 +288,9 @@ export class WindowManager extends EventEmitter {
     // Get theme colors before creating window
     const colors = await this.getThemeColors();
 
-    const primaryDisplay = screen.getPrimaryDisplay();
-    const windowHeight = Math.min(800, primaryDisplay.workAreaSize.height - 40);
-
+    const { mainWindow } = await this.settingsService.getUISettings();
     this.mainWindow = new BrowserWindow({
-      width: 1200,
-      height: windowHeight,
+      ...getMainWindowBounds(mainWindow),
       show: !inactive,
       frame: true,
       backgroundColor:
@@ -338,6 +339,7 @@ export class WindowManager extends EventEmitter {
       );
     }
 
+    trackMainWindowBounds(this.mainWindow, this.settingsService);
     this.mainWindow.on("close", () => {
       // "close" fires before destruction — the window is still live here.
       this.emit("window-closing", this.mainWindow!);

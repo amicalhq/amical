@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BrowserWindow } from "electron";
+import { type BrowserWindow, screen } from "electron";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
 import {
   SettingsServiceTag,
@@ -29,9 +29,13 @@ describe("WindowManager lifecycle events", () => {
 
   // The manager is only constructible through its Live layer (see
   // tests/README.md).
-  const buildManager = async () => {
+  const buildManager = async (mainWindow?: Electron.Rectangle) => {
     const settingsService = {
-      getUISettings: vi.fn(async () => ({ theme: "system", locale: "en" })),
+      getUISettings: vi.fn(async () => ({
+        theme: "system",
+        locale: "en",
+        mainWindow,
+      })),
       updateSettings: vi.fn(async () => undefined),
     } as unknown as SettingsService;
 
@@ -54,7 +58,7 @@ describe("WindowManager lifecycle events", () => {
     manager.on("window-closing", (window) =>
       closing.push({ window, destroyedAtEvent: window.isDestroyed() }),
     );
-    return { manager, created, closing };
+    return { manager, created, closing, settingsService };
   };
 
   const expectCloseThenRecreate = async (
@@ -73,6 +77,81 @@ describe("WindowManager lifecycle events", () => {
     expect(created).toHaveLength(2);
     expect(created[1]).not.toBe(created[0]);
   };
+
+  it("restores the main window on a display to the left of the primary", async () => {
+    const saved = { x: -1120, y: 80, width: 920, height: 630 };
+    vi.mocked(screen.getDisplayMatching).mockReturnValueOnce({
+      ...screen.getPrimaryDisplay(),
+      workArea: { x: -1280, y: 22, width: 1280, height: 778 },
+    });
+    const { manager, created } = await buildManager(saved);
+    await manager.createOrShowMainWindow();
+    expect(created[0].getBounds()).toEqual(saved);
+  });
+
+  it("keeps the whole window visible after a monitor is removed", async () => {
+    const { manager, created } = await buildManager({
+      x: 2600,
+      y: -100,
+      width: 960,
+      height: 1400,
+    });
+    await manager.createOrShowMainWindow();
+    expect(created[0].getBounds()).toEqual({
+      x: 960,
+      y: 0,
+      width: 960,
+      height: 1040,
+    });
+  });
+
+  it.each([0, NaN, 2 ** 32])(
+    "keeps the default size for an invalid width of %s",
+    async (width) => {
+      const { manager, created } = await buildManager({
+        x: 40,
+        y: 80,
+        width,
+        height: 720,
+      });
+      await manager.createOrShowMainWindow();
+      expect(created[0].getBounds()).toMatchObject({
+        width: 1200,
+        height: 800,
+      });
+    },
+  );
+
+  it("debounces changes and flushes the normal bounds before close", async () => {
+    const { manager, created, settingsService } = await buildManager();
+    await manager.createOrShowMainWindow();
+    const win = created[0];
+    const bounds = { x: 130, y: 90, width: 900, height: 660 };
+    vi.useFakeTimers();
+    try {
+      win.setBounds(bounds);
+      win.emit("move");
+      win.emit("resize");
+      expect(settingsService.updateSettings).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(settingsService.updateSettings).toHaveBeenCalledTimes(1);
+      expect(settingsService.updateSettings).toHaveBeenCalledWith({
+        ui: { theme: "system", locale: "en", mainWindow: bounds },
+      });
+
+      const normal = { ...bounds, x: 200 };
+      vi.spyOn(win, "getNormalBounds").mockReturnValue(normal);
+      win.emit("move");
+      win.close();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(settingsService.updateSettings).toHaveBeenCalledTimes(2);
+      expect(settingsService.updateSettings).toHaveBeenLastCalledWith({
+        ui: { theme: "system", locale: "en", mainWindow: normal },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("main window: created → closing (pre-destruction) → recreated", async () => {
     const { manager, created, closing } = await buildManager();
