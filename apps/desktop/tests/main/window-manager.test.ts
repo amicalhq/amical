@@ -6,6 +6,7 @@ import {
   WindowManagerTag,
 } from "../../src/main/runtime/tags";
 import { WindowManager } from "../../src/main/core/window-manager";
+import { getMainWindowBounds } from "../../src/main/core/windows/main-window-bounds";
 import type { SettingsService } from "../../src/services/settings-service";
 
 /**
@@ -36,7 +37,7 @@ describe("WindowManager lifecycle events", () => {
         locale: "en",
         mainWindow,
       })),
-      updateSettings: vi.fn(async () => undefined),
+      setUISettings: vi.fn(async () => undefined),
     } as unknown as SettingsService;
 
     const scope = Effect.runSync(Scope.make());
@@ -89,6 +90,14 @@ describe("WindowManager lifecycle events", () => {
     expect(created[0].getBounds()).toEqual(saved);
   });
 
+  it("uses outer dimensions for saved rectangles and content dimensions for defaults", () => {
+    expect(getMainWindowBounds().useContentSize).toBe(true);
+    expect(
+      getMainWindowBounds({ x: 120, y: 90, width: 960, height: 640 })
+        .useContentSize,
+    ).toBe(false);
+  });
+
   it("keeps the whole window visible after a monitor is removed", async () => {
     const { manager, created } = await buildManager({
       x: 2600,
@@ -132,11 +141,11 @@ describe("WindowManager lifecycle events", () => {
       win.setBounds(bounds);
       win.emit("move");
       win.emit("resize");
-      expect(settingsService.updateSettings).not.toHaveBeenCalled();
+      expect(settingsService.setUISettings).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(500);
-      expect(settingsService.updateSettings).toHaveBeenCalledTimes(1);
-      expect(settingsService.updateSettings).toHaveBeenCalledWith({
-        ui: { theme: "system", locale: "en", mainWindow: bounds },
+      expect(settingsService.setUISettings).toHaveBeenCalledTimes(1);
+      expect(settingsService.setUISettings).toHaveBeenCalledWith({
+        mainWindow: bounds,
       });
 
       const normal = { ...bounds, x: 200 };
@@ -144,9 +153,9 @@ describe("WindowManager lifecycle events", () => {
       win.emit("move");
       win.close();
       await vi.advanceTimersByTimeAsync(500);
-      expect(settingsService.updateSettings).toHaveBeenCalledTimes(2);
-      expect(settingsService.updateSettings).toHaveBeenLastCalledWith({
-        ui: { theme: "system", locale: "en", mainWindow: normal },
+      expect(settingsService.setUISettings).toHaveBeenCalledTimes(2);
+      expect(settingsService.setUISettings).toHaveBeenLastCalledWith({
+        mainWindow: normal,
       });
     } finally {
       vi.useRealTimers();

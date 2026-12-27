@@ -12,6 +12,7 @@ export function getMainWindowBounds(saved?: Electron.Rectangle) {
     saved.height <= 0
   ) {
     return {
+      useContentSize: true,
       width: 1200,
       height: Math.min(
         800,
@@ -25,6 +26,8 @@ export function getMainWindowBounds(saved?: Electron.Rectangle) {
   const width = Math.min(saved.width, area.width);
   const height = Math.min(saved.height, area.height);
   return {
+    // getNormalBounds includes the frame. Adding it again grows the window on each open.
+    useContentSize: false,
     x: Math.max(area.x, Math.min(saved.x, area.x + area.width - width)),
     y: Math.max(area.y, Math.min(saved.y, area.y + area.height - height)),
     width,
@@ -42,8 +45,7 @@ export function trackMainWindowBounds(
     try {
       // Capture before the first await: close is followed by destruction.
       const mainWindow = window.getNormalBounds();
-      const ui = await settings.getUISettings();
-      await settings.updateSettings({ ui: { ...ui, mainWindow } });
+      await settings.setUISettings({ mainWindow });
     } catch (error) {
       logger.main.warn("Failed to persist main window bounds", { error });
     }

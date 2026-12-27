@@ -200,13 +200,7 @@ export class NotesWindowController {
     };
 
     try {
-      const currentUISettings =
-        await this.options.settingsService.getUISettings();
-      const nextUISettings = {
-        ...currentUISettings,
-        notesWindow: layout,
-      };
-      await this.options.settingsService.updateSettings({ ui: nextUISettings });
+      await this.options.settingsService.setUISettings({ notesWindow: layout });
     } catch (error) {
       logger.main.warn("Failed to persist notes window bounds", { error });
     }

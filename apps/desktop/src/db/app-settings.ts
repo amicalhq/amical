@@ -223,15 +223,22 @@ async function readOrInitSettingsLocked(): Promise<AppSettingsData> {
 // IMPORTANT: When updating a section, always pass the complete section.
 // This function does NOT deep merge nested objects.
 export async function updateAppSettings(
-  newSettings: Partial<AppSettingsData>,
+  newSettings:
+    | Partial<AppSettingsData>
+    | ((current: Readonly<AppSettingsData>) => Partial<AppSettingsData>),
 ): Promise<AppSettingsData> {
   return serialized(async () => {
     const currentSettings = await readOrInitSettingsLocked();
+    // Derive section updates inside the queue so they see earlier writes.
+    const changes =
+      typeof newSettings === "function"
+        ? newSettings(currentSettings)
+        : newSettings;
 
     // Simple shallow merge - each top-level section is replaced entirely
     const mergedSettings: AppSettingsData = {
       ...currentSettings,
-      ...newSettings,
+      ...changes,
     };
 
     const now = new Date();

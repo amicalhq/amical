@@ -309,7 +309,6 @@ export class WindowManager extends EventEmitter {
             },
           }),
       trafficLightPosition: this.getTrafficLightPosition(),
-      useContentSize: true,
       webPreferences: {
         preload: path.join(__dirname, "preload.js"),
         nodeIntegration: false,
