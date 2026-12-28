@@ -26,8 +26,8 @@ import {
   type AppSettingsData,
 } from "./schema";
 import {
+  baseLanguageCode,
   dictationLanguageForLocale,
-  oneCodePerLanguage,
 } from "../constants/languages";
 import { isMacOS } from "../utils/platform";
 import { MAC_KEYCODES, WINDOWS_KEYCODES } from "../utils/keycodes";
@@ -78,23 +78,30 @@ export const getDefaultShortcuts = () => {
 
 // New installs get concrete dictation languages rather than auto-detect —
 // accuracy is better with a language constraint, and the onboarding language
-// step lets users adjust. English plus the OS language, when whisper supports
-// it and it isn't English; an English variant (e.g. en-GB) replaces English.
+// step lets users adjust. They are the OS languages that whisper supports, in
+// the user's order and one code per language, or English when it supports none.
 const defaultDictationSettings = (): AppSettingsData["dictation"] => {
+  const languages: string[] = [];
   try {
-    const locale =
-      app.getPreferredSystemLanguages()[0] ?? app.getSystemLocale();
-    const system = locale ? dictationLanguageForLocale(locale) : undefined;
-    if (system) {
-      return {
-        autoDetectEnabled: false,
-        languages: oneCodePerLanguage(["en", system]),
-      };
+    const preferred = app.getPreferredSystemLanguages();
+    for (const locale of preferred.length > 0
+      ? preferred
+      : [app.getSystemLocale()]) {
+      const code = dictationLanguageForLocale(locale);
+      if (
+        code &&
+        !languages.some((l) => baseLanguageCode(l) === baseLanguageCode(code))
+      ) {
+        languages.push(code);
+      }
     }
   } catch {
     // Locale APIs unavailable (e.g. before app ready); English-only is fine.
   }
-  return { autoDetectEnabled: false, languages: ["en"] };
+  return {
+    autoDetectEnabled: false,
+    languages: languages.length > 0 ? languages : ["en"],
+  };
 };
 
 // Default settings. Built per call rather than cached at module load — the

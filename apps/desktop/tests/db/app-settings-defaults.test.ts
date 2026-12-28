@@ -8,8 +8,8 @@ import {
 } from "../../src/db/app-settings";
 
 /**
- * First-run seeding of dictation defaults: concrete languages (English + the
- * OS language) with auto-detect off, so first dictations carry a language
+ * First-run seeding of dictation defaults: concrete languages (the OS
+ * languages) with auto-detect off, so first dictations carry a language
  * constraint. Existing installs are untouched — this only runs when no
  * settings row exists.
  */
@@ -25,7 +25,7 @@ describe("default settings seed", () => {
     await testDb.close();
   });
 
-  it("seeds English plus the OS language with auto-detect off", async () => {
+  it("seeds the OS languages in their order with auto-detect off", async () => {
     vi.mocked(app.getPreferredSystemLanguages).mockReturnValue([
       "hi-IN",
       "en-IN",
@@ -35,25 +35,38 @@ describe("default settings seed", () => {
 
     expect(settings.dictation).toEqual({
       autoDetectEnabled: false,
-      languages: ["en", "hi"],
+      languages: ["hi", "en"],
     });
     expect(settings.labs).toEqual({
       selfCorrection: false,
     });
   });
 
-  it("does not duplicate English when the OS language is English", async () => {
-    vi.mocked(app.getPreferredSystemLanguages).mockReturnValue(["en-US"]);
+  it("does not add English when the OS does not list it", async () => {
+    vi.mocked(app.getPreferredSystemLanguages).mockReturnValue(["de-DE"]);
 
     const settings = await getAppSettings();
 
     expect(settings.dictation).toEqual({
       autoDetectEnabled: false,
-      languages: ["en"],
+      languages: ["de"],
     });
   });
 
-  it("replaces English with the English variant of a regional OS locale", async () => {
+  it("keeps the first of two locales of one language, and skips unsupported ones", async () => {
+    vi.mocked(app.getPreferredSystemLanguages).mockReturnValue([
+      "en-US",
+      "en-GB",
+      "eo-001",
+      "fr-FR",
+    ]);
+
+    const settings = await getAppSettings();
+
+    expect(settings.dictation?.languages).toEqual(["en", "fr"]);
+  });
+
+  it("uses the English variant of a regional OS locale", async () => {
     vi.mocked(app.getPreferredSystemLanguages).mockReturnValue(["en-AU"]);
 
     const settings = await getAppSettings();
@@ -83,7 +96,7 @@ describe("default settings seed", () => {
     vi.mocked(app.getPreferredSystemLanguages).mockReturnValue(["ja-JP"]);
     const settings = await getAppSettings();
 
-    expect(settings.dictation?.languages).toEqual(["en", "fr"]);
+    expect(settings.dictation?.languages).toEqual(["fr"]);
   });
 
   it("seeds each default shortcut as one binding", async () => {
