@@ -686,7 +686,7 @@ describe("note recording service", () => {
     await start(service, noteId);
     const notices = () => service.noteState(noteId).notices;
     await until(() => notices().length === 1, "notice");
-    expect(notices()).toEqual([{ kind: "time_left" }]);
+    expect(notices()).toMatchObject([{ kind: "time_left" }]);
     const leftMs = () => service.view()!.timeLeftMs!;
     expect(leftMs()).toBeLessThanOrEqual(14 * 60_000 + 480);
     capture.last.emit(2000);
@@ -708,14 +708,20 @@ describe("note recording service", () => {
     const notices = () => service.noteState(noteId).notices;
     const problem = { kind: "system_audio_unavailable" } as const;
     capture.last.systemAudio("unavailable");
+    expect(service.view()?.problem).toBe(problem.kind);
+    // The user closed its card; the note keeps it.
+    service.closeCard(problem.kind);
+    expect(service.view()?.problem).toBeNull();
     expect(notices()).toEqual([problem]);
     service.closeNotice(noteId, problem.kind);
     expect(notices()).toEqual([]);
-    // The pill still shows it.
-    expect(service.view()?.problem).toBe(problem.kind);
     capture.last.systemAudio("ok");
     capture.last.systemAudio("unavailable");
     expect(notices()).toEqual([problem]);
+    expect(service.view()?.problem).toBe(problem.kind);
+    // The note has its own button, which also ends the sign on the pill.
+    service.closeNotice(noteId, problem.kind);
+    expect(service.view()?.problem).toBeNull();
   });
 
   it("a full disk ends the recording, and the note says it until the next one", async () => {

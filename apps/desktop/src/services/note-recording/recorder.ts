@@ -16,7 +16,7 @@ import {
 const TICK_MS = 100;
 const ANCHOR_TIMEOUT_MS = 10_000;
 const RESTART_DELAY_MS = 1000;
-/** The user hears of a microphone that gave no sound for this long. */
+/** The user hears of a microphone that recorded this long without any sound. */
 const SILENT_MICROPHONE_MS = 2 * 60_000;
 /** -70 dBFS: less than the noise of a microphone that works. */
 const SILENT_PEAK = 10 ** (-70 / 20);
@@ -34,8 +34,6 @@ export interface CaptureStatus {
   state: CaptureState;
   error: string | null;
   tracks: { track: NoteTrack; level: number; capturedMs: number }[];
-  /** The audio that still fits; a pause takes nothing of it. */
-  leftMs: number;
 }
 
 export interface NoteRecorderOptions {
@@ -61,7 +59,8 @@ export class NoteRecorder {
   private error: string | null = null;
   /** Why the capture could not write its files. */
   private writeError: unknown = null;
-  private silentTicks = 0;
+  /** It gave sound once, so it works. A later silence is most likely a mute. */
+  private microphoneHeard = false;
   private silentMicrophone = false;
   private almostFull = false;
   private systemAudio: SystemAudioState = "ok";
@@ -134,10 +133,10 @@ export class NoteRecorder {
         level: this.levels.get(track) ?? 0,
         capturedMs: this.timeline?.positionMs(track) ?? 0,
       })),
-      leftMs: this.leftMs(),
     };
   }
 
+  /** The audio that still fits; a pause takes nothing of it. */
   private leftMs(): number {
     return this.timeline?.leftMs() ?? this.options.maxMs;
   }
@@ -151,7 +150,9 @@ export class NoteRecorder {
         ? [{ kind: "system_audio_unavailable" } as const]
         : []),
       ...(silentMicrophone ? [{ kind: "silent_microphone" } as const] : []),
-      ...(almostFull ? [{ kind: "time_left" } as const] : []),
+      ...(almostFull
+        ? [{ kind: "time_left", leftMs: this.leftMs() } as const]
+        : []),
     ];
   }
 
@@ -274,10 +275,11 @@ export class NoteRecorder {
   private onFrame(frame: AudioFrame): void {
     // The raw microphone: the echo cancellation can make a quiet room silent.
     if (
+      !this.microphoneHeard &&
       frame.source === "mic_raw" &&
       frame.samples.some((sample) => Math.abs(sample) > SILENT_PEAK)
     ) {
-      this.silentTicks = 0;
+      this.microphoneHeard = true;
     }
     const track = trackForSource(frame, this.options.mode);
     if (!track) return;
@@ -324,8 +326,9 @@ export class NoteRecorder {
 
   private updateNotices(): void {
     const { silentMicrophoneMs = SILENT_MICROPHONE_MS } = this.options;
-    this.silentTicks += 1;
-    const silentMicrophone = this.silentTicks * TICK_MS > silentMicrophoneMs;
+    const silentMicrophone =
+      !this.microphoneHeard &&
+      (this.timeline?.positionMs("mic") ?? 0) > silentMicrophoneMs;
     const almostFull = this.leftMs() <= TIME_LEFT_MS;
     if (
       silentMicrophone === this.silentMicrophone &&

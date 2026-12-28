@@ -26,7 +26,7 @@ export interface NoteRecordingView {
   elapsedMs: number;
   /** The recorded time until the note is full; null while that is far. */
   timeLeftMs: number | null;
-  /** Audio that is missing now, also after the user closed its notice. */
+  /** Audio that is missing now, until the user closes its notice. */
   problem: AudioProblem["kind"] | null;
   tracks: { track: NoteTrack; level: number }[];
   /** False while no live text can come. Capture does not depend on it. */
@@ -47,6 +47,7 @@ export function noteRecordingView(
   capture: CaptureStatus | null,
   upload: NoteUploadStatus | null,
   notices: RecordingNotice[] = [],
+  isClosed: (kind: RecordingNotice["kind"]) => boolean = () => false,
 ): NoteRecordingView | null {
   const active = capture && capture.state !== "stopped" ? capture : null;
   const sending =
@@ -56,6 +57,10 @@ export function noteRecordingView(
     upload?.state === "open";
   if (!active && !sending) return null;
   const tracks = active?.tracks ?? [];
+  const problem = notices
+    .filter(isAudioProblem)
+    .find(({ kind }) => !isClosed(kind));
+  const timeLeft = notices.find((notice) => notice.kind === "time_left");
   return {
     recordingId,
     noteId,
@@ -66,11 +71,8 @@ export function noteRecordingView(
         ? active.state
         : "recording",
     elapsedMs: Math.max(0, ...tracks.map(({ capturedMs }) => capturedMs)),
-    timeLeftMs:
-      active && notices.some(({ kind }) => kind === "time_left")
-        ? active.leftMs
-        : null,
-    problem: (active && notices.find(isAudioProblem)?.kind) ?? null,
+    timeLeftMs: (active && timeLeft?.leftMs) ?? null,
+    problem: (active && problem?.kind) ?? null,
     tracks: tracks.map(({ track, level }) => ({ track, level })),
     live: upload?.state === "open",
     noteCannotSync: upload?.state === "note cannot sync",

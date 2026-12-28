@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   notices: (_notices: unknown) => {},
 }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ i18n: { language: "en" } }),
+}));
 vi.mock("@/renderer/widget/components/WidgetToast", () => ({
   WidgetToast: () => null,
 }));
@@ -78,4 +81,23 @@ it("keeps a notice while the review of a draft has its place", () => {
   rerender(idle);
   expect(mocks.toast.custom).toHaveBeenCalledTimes(2);
   expect(mocks.close).not.toHaveBeenCalled();
+});
+
+it("tells for a moment how many minutes a recording has left", () => {
+  renderHook(useMeetingNotices, { initialProps: idle });
+  act(() =>
+    mocks.notices([
+      {
+        id: "rec_a:time_left",
+        noteId: "nt_a",
+        kind: "time_left",
+        leftMs: 7.2 * 60_000,
+      },
+    ]),
+  );
+  const [render, { duration }] = mocks.toast.custom.mock.calls[0]!;
+  expect(duration).toBe(8000);
+  const { title, primaryAction } = render().props.children.props;
+  expect(title.params).toEqual({ time: "8 min" });
+  expect(primaryAction).toBeUndefined();
 });

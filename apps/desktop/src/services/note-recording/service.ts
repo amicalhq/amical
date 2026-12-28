@@ -207,8 +207,11 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     noteId: string;
     notice: Extract<RecordingNotice, { kind: "stopped" }>;
   } | null = null;
-  /** The notices of the recording that runs that the user closed. */
-  private readonly closedNotices = new Set<RecordingNotice["kind"]>();
+  /**
+   * Where the user closed the notices of the recording that runs. The pill has
+   * no sign for them; the note still shows those that were closed as a card.
+   */
+  private readonly closed = new Map<RecordingNotice["kind"], "card" | "note">();
   private userId: string | null = null;
   private loaded = false;
   private audioSweep: ReturnType<typeof setInterval> | null = null;
@@ -403,6 +406,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       active?.status() ?? null,
       this.entries.get(recordingId)?.upload.status() ?? null,
       active ? this.noticesOf(active) : [],
+      (kind) => this.closed.has(kind),
     );
   }
 
@@ -413,7 +417,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     if (recorder && this.current()?.noteId === noteId) {
       notices.push(
         ...this.noticesOf(recorder).filter(
-          ({ kind }) => !this.closedNotices.has(kind),
+          ({ kind }) => this.closed.get(kind) !== "note",
         ),
       );
     } else if (stopped?.noteId === noteId) {
@@ -441,14 +445,16 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     ];
   }
 
-  /**
-   * The user closed a notice; it does not come again for this recording, only
-   * when the system audio is lost again.
-   */
+  /** The user closed a notice in the note, until its problem ends. */
   closeNotice(noteId: string, kind: RecordingNotice["kind"]): void {
     if (kind === "stopped") this.stopped = null;
-    else this.closedNotices.add(kind);
+    else this.closed.set(kind, "note");
     this.emit("state-changed", { noteId });
+  }
+
+  /** The user closed its card. */
+  closeCard(kind: RecordingNotice["kind"]): void {
+    this.closed.set(kind, "card");
   }
 
   status(): NoteRecordingStatus {
@@ -542,17 +548,16 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
           return files;
         },
         onNotices: () => {
-          // System audio that is lost again is a new loss. A microphone can be
-          // silent again each time the user mutes it, so that stays closed.
-          const lost = "system_audio_unavailable";
-          if (!recorder.notices().some(({ kind }) => kind === lost))
-            this.closedNotices.delete(lost);
+          // A problem that ended and comes back is a new one.
+          const kinds = this.noticesOf(recorder).map(({ kind }) => kind);
+          for (const kind of this.closed.keys())
+            if (!kinds.includes(kind)) this.closed.delete(kind);
           this.emit("state-changed", { noteId });
         },
       });
       this.systemAudio = systemAudio;
       this.stopped = null;
-      this.closedNotices.clear();
+      this.closed.clear();
       this.recorder = recorder;
       const files = yield* recorder.start().pipe(
         Effect.tapCause(() =>

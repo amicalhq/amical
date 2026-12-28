@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   endGeneration,
   insertNoteGeneration,
@@ -17,13 +17,16 @@ describe("meeting notices of the widget", () => {
   let service: MeetingNoticeService;
   let noteId: string;
   let ofRecording: RecordingNotice[];
+  const closeCard = vi.fn();
 
   beforeEach(async () => {
     database = await createTestDatabase();
     setTestDatabase(database.db);
     noteId = (await createNote({ title: "Pricing" })).id;
     ofRecording = [];
+    closeCard.mockClear();
     service = new MeetingNoticeService({
+      closeCard,
       noteState: () => ({ notices: ofRecording, uploads: {} }),
     });
   });
@@ -63,32 +66,30 @@ describe("meeting notices of the widget", () => {
     service.recordingStarted({ recordingId: "rec_a", noteId });
     ofRecording = [
       { kind: "no_system_audio", supported: true },
-      { kind: "time_left" },
+      { kind: "time_left", leftMs: 900_000 },
     ];
-    expect(kinds()).toEqual(["no_system_audio"]);
-    service.close(service.notices()[0]!.id);
+    expect(kinds()).toEqual(["no_system_audio", "time_left"]);
+    for (const { id } of service.notices()) service.close(id);
     expect(kinds()).toEqual([]);
+    expect(closeCard).toHaveBeenCalledWith("no_system_audio");
     // The next recording has the same problem, and says so again.
     service.recordingStarted({ recordingId: "rec_b", noteId });
-    expect(kinds()).toEqual(["no_system_audio"]);
+    expect(kinds()).toEqual(["no_system_audio", "time_left"]);
   });
 
-  it("shows a closed notice again only when the system audio is lost again", () => {
+  it("shows a closed problem again when it ended and comes back", () => {
     service.recordingStarted({ recordingId: "rec_a", noteId });
     const change = (notices: RecordingNotice[]) => {
       ofRecording = notices;
       service.update();
     };
-    const both: RecordingNotice[] = [
-      { kind: "system_audio_unavailable" },
-      { kind: "silent_microphone" },
-    ];
-    change(both);
-    for (const { id } of service.notices()) service.close(id);
-    change(both);
+    const lost: RecordingNotice[] = [{ kind: "system_audio_unavailable" }];
+    change(lost);
+    service.close(service.notices()[0]!.id);
+    change(lost);
     expect(kinds()).toEqual([]);
     change([]);
-    change(both);
+    change(lost);
     expect(kinds()).toEqual(["system_audio_unavailable"]);
   });
 
@@ -104,8 +105,9 @@ describe("meeting notices of the widget", () => {
     ofRecording = [{ kind: "silent_microphone" }];
     service.update();
     service.noteHidden(noteId);
-    // The user saw it there.
+    // The user saw it there, and did not close it.
     expect(kinds()).toEqual([]);
+    expect(closeCard).not.toHaveBeenCalled();
   });
 
   it("tells once that the summary after a recording is ready", async () => {

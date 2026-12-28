@@ -37,10 +37,11 @@ it.each<[string, Partial<typeof idle>, ReturnType<typeof pillState>]>([
     "controls",
   ],
   ["a dictation without a recording", { dictation: "writing" }, "writing"],
+  ["the recording is being saved", { notePhase: "finishing" }, "finishing"],
   [
-    "the recording is being saved",
+    "the next recording can start then",
     { notePhase: "finishing", hovered: true },
-    "finishing",
+    "actions",
   ],
 ])("%s", (_name, input, expected) => {
   expect(pillState({ ...idle, ...input })).toBe(expected);

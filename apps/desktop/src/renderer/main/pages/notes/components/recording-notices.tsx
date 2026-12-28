@@ -57,8 +57,7 @@ function Notice({
       tone={tone}
       title={t(title)}
       description={t(description)}
-      // Without system audio for the whole recording, so without a close button.
-      onClose={notice.kind === "no_system_audio" ? undefined : onClose}
+      onClose={onClose}
     >
       {settings && <SystemSettingsButton page={settings} />}
     </NoteNotice>

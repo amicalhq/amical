@@ -8,9 +8,10 @@ export type RecordingNotice =
     }
   /** What the computer plays is not recorded now; the microphone is. */
   | { kind: "system_audio_unavailable" }
+  /** The microphone gave no sound since the start of the recording. */
   | { kind: "silent_microphone" }
   /** The note is almost full; timeLeftMs of the view counts down. */
-  | { kind: "time_left" }
+  | { kind: "time_left"; leftMs: number }
   /** The recording ended on its own. Its audio until then is on the disk. */
   | { kind: "stopped"; reason: StopReason };
 

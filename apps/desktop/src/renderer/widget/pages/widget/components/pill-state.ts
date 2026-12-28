@@ -56,7 +56,10 @@ export function pillState({
   canRecord: boolean;
 }): PillState {
   if (dictation === "talking") return "talking";
-  if (notePhase === "finishing") return "finishing";
+  if (notePhase === "finishing") {
+    // The next recording does not have to wait.
+    return canRecord && (hovered || noteStarts) ? "actions" : "finishing";
+  }
   if (notePhase) return hovered ? "controls" : "recording";
   if (dictation === "writing") return "writing";
   if (noteStarts) return "actions";

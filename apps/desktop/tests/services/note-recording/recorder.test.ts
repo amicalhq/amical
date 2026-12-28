@@ -77,16 +77,23 @@ describe("note recorder", () => {
     await stop(recorder);
   });
 
-  it("tells of a microphone without sound until sound comes back", async () => {
+  it("tells of a microphone without sound until its first sound", async () => {
     const recorder = make("mic");
     await start(recorder);
     expect(recorder.notices()).toEqual([]);
     // Less than the noise of a microphone that works.
-    capture.last.emit(300, 0.0001);
+    capture.last.emit(250, 0.0001);
+    await sleep(250);
+    expect(recorder.notices()).toEqual([]);
+    capture.last.emit(100, 0.0001);
     await until(() => recorder.notices().length === 1, "notice");
     expect(recorder.notices()).toEqual([{ kind: "silent_microphone" }]);
     capture.last.emit(100);
     await until(() => recorder.notices().length === 0, "no notice");
+    // Now it works; the user can mute it.
+    capture.last.emit(300, 0);
+    await sleep(600);
+    expect(recorder.notices()).toEqual([]);
     await stop(recorder);
   });
 

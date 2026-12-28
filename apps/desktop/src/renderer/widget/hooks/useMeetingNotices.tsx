@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { startFailureMessage } from "@/renderer/main/components/start-failure";
 import { recordingNoticeMessage } from "@/renderer/main/pages/notes/components/recording-notice-message";
@@ -11,9 +12,11 @@ import type { StartFailure } from "@/services/note-recording/service";
 import { api } from "@/trpc/react";
 import type { MeetingNotice } from "@/types/meeting-notice";
 import type { I18nText, LocalizedText } from "@/types/widget-notification";
+import { formatDuration } from "@/utils/format-elapsed";
 import { WidgetToast } from "../components/WidgetToast";
 
-const SUMMARY_READY_MS = 8_000;
+/** For a card that only informs. */
+const SHORT_CARD_MS = 8_000;
 const START_FAILURE_ID = "start-failure";
 
 const ICONS = {
@@ -51,6 +54,7 @@ export function useMeetingNotices({
   /** The review of a draft has the place; the cards wait. */
   hidden: boolean;
 }): { hasVisibleNotice: boolean } {
+  const { i18n } = useTranslation();
   const [notices, setNotices] = useState<MeetingNotice[]>([]);
   api.meetingNotes.onNotices.useSubscription(undefined, {
     onData: setNotices,
@@ -71,12 +75,10 @@ export function useMeetingNotices({
   const cardOf = (notice: MeetingNotice): Card => {
     const { id, noteId } = notice;
     const onClose = () => closeNotice.mutate({ id });
+    // The card goes when the window shows the note.
     const openNote = (label: I18nText["key"]) => ({
       label,
-      onClick: () => {
-        openNotesWindow.mutate({ noteId });
-        onClose();
-      },
+      onClick: () => openNotesWindow.mutate({ noteId }),
     });
     if ("noteTitle" in notice) {
       const ready = notice.kind === "summary_ready";
@@ -93,7 +95,24 @@ export function useMeetingNotices({
         button: openNote(
           ready ? "widget.notifications.action.view" : "noteRecording.openNote",
         ),
-        durationMs: ready ? SUMMARY_READY_MS : undefined,
+        durationMs: ready ? SHORT_CARD_MS : undefined,
+      };
+    }
+    if (notice.kind === "time_left") {
+      const minutesMs = Math.ceil(notice.leftMs / 60_000) * 60_000;
+      return {
+        id,
+        onClose,
+        icon: "warning",
+        title: {
+          key: "settings.notes.meeting.notice.stopsIn",
+          params: { time: formatDuration(minutesMs, i18n.language) },
+        },
+        description: {
+          key: "settings.notes.meeting.start.noteFullDescription",
+        },
+        // The pill counts down.
+        durationMs: SHORT_CARD_MS,
       };
     }
     const { tone, title, description, settings } =

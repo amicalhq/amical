@@ -18,6 +18,7 @@ import type { NoteTranscriptSegment } from "@/db/schema";
 import { clockMs } from "@/services/meeting-notes/recording-clock";
 import type { NoteRecordingTranscript as Recording } from "@/services/meeting-notes/transcript-store";
 import { VIEW_POLL_MS } from "@/services/note-recording/recording-view";
+import { formatDuration } from "@/utils/format-elapsed";
 import { NoteNotice } from "./note-notice";
 import { AppSettingsButton } from "./notice-actions";
 import { RetryTranscriptButton, useAudioDeletedOn } from "./summary-problem";
@@ -397,15 +398,4 @@ function useTranscriptSegments(
   }, [recordingId, rev, lastSeq]);
 
   return segments;
-}
-
-function formatDuration(ms: number, locale: string): string {
-  const minutes = Math.round(ms / 60_000);
-  const [value, unit] =
-    minutes > 0 ? [minutes, "minute"] : [Math.round(ms / 1000), "second"];
-  return new Intl.NumberFormat(locale, {
-    style: "unit",
-    unit,
-    unitDisplay: "short",
-  }).format(value);
 }

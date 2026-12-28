@@ -21,7 +21,6 @@ import {
   type NoteRecordingRef,
   type NoteRecordingService,
 } from "../note-recording/service";
-import { isAudioProblem } from "../note-recording/recording-notices";
 
 type SummaryNotice = Extract<MeetingNotice, { noteTitle: string }>;
 
@@ -42,7 +41,10 @@ export class MeetingNoticeService extends EventEmitter<{ changed: [] }> {
   private shownNoteId: string | null = null;
 
   constructor(
-    private readonly recordings: Pick<NoteRecordingService, "noteState">,
+    private readonly recordings: Pick<
+      NoteRecordingService,
+      "noteState" | "closeCard"
+    >,
   ) {
     super();
   }
@@ -96,7 +98,10 @@ export class MeetingNoticeService extends EventEmitter<{ changed: [] }> {
     return [...this.ofRecording(), ...this.summaries];
   }
 
+  /** The user closed it, or its time is over. */
   close(id: string): void {
+    const notice = this.ofRecording().find((shown) => shown.id === id);
+    if (notice) this.recordings.closeCard(notice.kind);
     this.closed.add(id);
     this.update();
   }
@@ -165,22 +170,22 @@ export class MeetingNoticeService extends EventEmitter<{ changed: [] }> {
   /** Tells the widget. What the user sees in the note window is closed. */
   update(): void {
     const all = this.all();
-    // System audio that is lost again is a new loss.
-    const lost = `${this.recording?.recordingId}:system_audio_unavailable`;
-    if (!all.some(({ id }) => id === lost)) this.closed.delete(lost);
+    // A problem that ended and comes back is a new one.
+    const ids = all.map(({ id }) => id);
+    for (const id of this.closed) if (!ids.includes(id)) this.closed.delete(id);
     for (const { id, noteId } of all)
       if (noteId === this.shownNoteId) this.closed.add(id);
     this.emit("changed");
   }
 
-  private ofRecording(): MeetingNotice[] {
+  private ofRecording(): Exclude<MeetingNotice, SummaryNotice>[] {
     if (!this.recording) return [];
     const { recordingId, noteId } = this.recording;
     return this.recordings.noteState(noteId).notices.flatMap((notice) =>
-      // The pill shows the time that is left.
-      isAudioProblem(notice) || notice.kind === "stopped"
-        ? [{ ...notice, id: `${recordingId}:${notice.kind}`, noteId }]
-        : [],
+      // A macOS version that can never record other apps gets no card.
+      notice.kind === "no_system_audio" && !notice.supported
+        ? []
+        : [{ ...notice, id: `${recordingId}:${notice.kind}`, noteId }],
     );
   }
 }
