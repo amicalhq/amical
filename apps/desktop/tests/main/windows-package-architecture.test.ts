@@ -46,13 +46,10 @@ function createPackage(arch: "x64" | "arm64") {
     "dxcompiler.dll",
     "dxil.dll",
     "onnxruntime.dll",
+    "audio-capture.exe",
+    "webrtc_aec3.dll",
   ]) {
     writeFileSync(join(packagePath, name), pe);
-  }
-  const x64Pe = Buffer.from(pe);
-  x64Pe.writeUInt16LE(0x8664, 68);
-  for (const name of ["audio-capture.exe", "webrtc_aec3.dll"]) {
-    writeFileSync(join(packagePath, name), x64Pe);
   }
   const sqliteDirectory = join(
     packagePath,
@@ -80,7 +77,7 @@ describe("Windows package architecture verification", () => {
   it.each(["x64", "arm64"] as const)(
     "accepts the SQLite 13 prebuild filename in a %s package",
     (arch) => {
-      expect(createPackage(arch).verify()).toContain(`binaries for ${arch}`);
+      expect(createPackage(arch).verify()).toContain(`binaries as ${arch}`);
     },
   );
 

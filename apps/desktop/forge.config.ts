@@ -672,7 +672,7 @@ const config: ForgeConfig = {
         ? [
             "../../packages/native-helpers/audio-capture/bin/audio-capture.exe",
             "../../packages/native-helpers/audio-capture/bin/webrtc_aec3.dll",
-            "../../packages/native-helpers/audio-capture/Vendor/WebRTC/windows/x64/THIRD_PARTY_LICENSES.md",
+            "../../packages/native-helpers/audio-capture/Vendor/WebRTC/windows/THIRD_PARTY_LICENSES.md",
           ]
         : []),
       "./src/db/migrations",

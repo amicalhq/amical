@@ -7,7 +7,7 @@
   "scripts": {
     "build": "turbo run build:native",
     "build:native": "swift build --configuration release && mkdir -p bin && rm -f bin/audio-capture && cp .build/release/AudioCapture bin/audio-capture",
-    "build:native:windows": "dotnet publish windows/AudioCapture.csproj -c Release -o bin",
+    "build:native:windows": "node -p \"'win-' + process.arch\" | xargs dotnet publish windows/AudioCapture.csproj -c Release -o bin -r",
     "clean": "rm -rf .build bin .turbo windows/bin windows/obj"
   },
   "files": [

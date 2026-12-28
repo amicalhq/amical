@@ -36,8 +36,6 @@ const requiredNames = new Set([
   "audio-capture.exe",
   "webrtc_aec3.dll",
 ]);
-// Windows 11 on ARM64 runs these too: the echo cancellation has no ARM64 build.
-const alwaysX64 = new Set(["audio-capture.exe", "webrtc_aec3.dll"]);
 
 const files: string[] = [];
 
@@ -102,13 +100,12 @@ for (const requiredName of requiredNames) {
     continue;
   }
 
-  const expected = alwaysX64.has(requiredName) ? "x64" : arch;
   for (const file of matches) {
     try {
       const actualMachine = readPeMachine(file);
-      if (actualMachine !== PE_MACHINE[expected]) {
+      if (actualMachine !== PE_MACHINE[arch]) {
         failures.push(
-          `${file}: expected ${expected} (0x${PE_MACHINE[expected].toString(16)}), ` +
+          `${file}: expected ${arch} (0x${PE_MACHINE[arch].toString(16)}), ` +
             `found PE machine 0x${actualMachine.toString(16)}`,
         );
       }
@@ -127,5 +124,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Verified ${files.length} packaged Windows binaries for ${arch}: ${packageRoot}`,
+  `Verified ${files.length} packaged Windows binaries as ${arch}: ${packageRoot}`,
 );
