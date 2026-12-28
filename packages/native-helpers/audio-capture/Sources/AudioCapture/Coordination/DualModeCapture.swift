@@ -17,6 +17,8 @@ final class DualModeCapture {
     private let initialMicrophoneBinding: InitialMicrophoneBinding
     private var microphoneBindingController: MicBindingController?
     private var systemAudioCapture: SystemAudioCapture?
+    private var systemAudioTask: Task<Void, Never>?
+    private var lastSystemSamplesAt = DispatchTime.now()
     private var microphoneIsLive = false
     private var microphoneSilenceEndSampleIndex: Int64 = 0
 
@@ -45,7 +47,7 @@ final class DualModeCapture {
         )
     }
 
-    func start() async throws {
+    func start() {
         let microphoneBindingController = MicBindingController(
             initialBinding: initialMicrophoneBinding,
             traceWriter: traceWriter,
@@ -64,16 +66,12 @@ final class DualModeCapture {
             debugArtifactsDirectory: debugArtifactsDirectory,
             traceWriter: traceWriter
         ) { [weak self] samples, hostTime in
-            self?.handleSystemSamples(samples, hostTime: hostTime)
-        }
-        do {
-            try await systemAudioCapture.start()
-        } catch {
-            microphoneBindingController.stop()
-            self.microphoneBindingController = nil
-            throw error
+            guard let self else { return }
+            self.processingQueue.async { self.lastSystemSamplesAt = .now() }
+            self.handleSystemSamples(samples, hostTime: hostTime)
         }
         self.systemAudioCapture = systemAudioCapture
+        systemAudioTask = Task { [weak self] in await self?.run(systemAudioCapture) }
 
         Logger.info(
             "Dual mode capture started: aec=\(timedSession.aecModeDescription) frameSize=\(FixedFrameAecProcessor.frameSize) renderHoldback=\(timedSession.microphoneHoldbackDescription) renderWaitTimeout=\(timedSession.renderWaitTimeoutDescription)"
@@ -82,6 +80,8 @@ final class DualModeCapture {
 
     func stop() async {
         microphoneBindingController?.stop()
+        systemAudioTask?.cancel()
+        await systemAudioTask?.value
         await systemAudioCapture?.stop()
         processingQueue.sync {
             emitOutputs(timedSession.finish())
@@ -92,6 +92,36 @@ final class DualModeCapture {
         Logger.info("Dual mode capture stopped")
     }
 
+    // The tap gives samples also while nothing plays. Without them it did not start or is dead, for
+    // example after a restart of the audio service of macOS. Then the track is silent, and a new tap
+    // is made until one works.
+    private func run(_ systemAudioCapture: SystemAudioCapture) async {
+        let interval = 2
+        var isAvailable = true
+        await startTap(of: systemAudioCapture)
+        while (try? await Task.sleep(for: .seconds(interval))) != nil {
+            let isAlive = processingQueue.sync { lastSystemSamplesAt + .seconds(interval) > .now() }
+            if isAlive != isAvailable {
+                isAvailable = isAlive
+                Logger.systemAudioEvent(isAvailable: isAvailable)
+            }
+            guard !isAlive else { continue }
+            // Silence up to now.
+            let silence = [Float](repeating: .zero, count: FixedFrameAecProcessor.frameSize)
+            handleSystemSamples(silence, hostTime: mach_absolute_time())
+            await systemAudioCapture.stop()
+            await startTap(of: systemAudioCapture)
+        }
+    }
+
+    private func startTap(of systemAudioCapture: SystemAudioCapture) async {
+        do {
+            try await systemAudioCapture.start()
+        } catch {
+            Logger.error("System audio capture did not start: \(error.localizedDescription)")
+        }
+    }
+
     func setMicrophone(uid: String, revision: Int) {
         microphoneBindingController?.setMicrophone(uid: uid, revision: revision)
     }
@@ -100,11 +130,8 @@ final class DualModeCapture {
         microphoneBindingController?.followDefault(revision: revision)
     }
 
-    private func handleMicrophoneSamples(_ samples: [Float], hostTime: UInt64?) -> Int {
-        let rawStartSampleIndex = microphoneTracker.resolveStartSampleIndex(
-            hostTime: hostTime,
-            sampleCount: samples.count
-        )
+    private func handleMicrophoneSamples(_ newSamples: [Float], hostTime: UInt64?) -> Int {
+        let (rawStartSampleIndex, samples) = microphoneTracker.place(newSamples, hostTime: hostTime)
         return processingQueue.sync {
             microphoneIsLive = true
             let trimmedSamples = min(
@@ -152,11 +179,8 @@ final class DualModeCapture {
         }
     }
 
-    private func handleSystemSamples(_ samples: [Float], hostTime: UInt64?) {
-        let rawStartSampleIndex = systemTracker.resolveStartSampleIndex(
-            hostTime: hostTime,
-            sampleCount: samples.count
-        )
+    private func handleSystemSamples(_ newSamples: [Float], hostTime: UInt64?) {
+        let (rawStartSampleIndex, samples) = systemTracker.place(newSamples, hostTime: hostTime)
         let timelineRegistration = systemTimelineMapper.registerChunk(
             rawStartSampleIndex: rawStartSampleIndex,
             sampleCount: samples.count

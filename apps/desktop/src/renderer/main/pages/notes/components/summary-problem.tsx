@@ -10,7 +10,7 @@ import {
   hasOutcome,
   isCapturing,
   isTranscribing,
-  wasOffline,
+  wasNotTranscribed,
 } from "./transcript-lines";
 
 type Failure = NonNullable<NoteSummaryState["failed"]>;
@@ -32,7 +32,7 @@ export type SummaryProblem =
       kind: "no_speech_model" | "transcript_failed";
       recording: Recording["recording"];
     }
-  | { kind: "offline" };
+  | { kind: "not_transcribed" };
 
 /** The first problem that the user can do something about, or null. */
 export function summaryProblem(
@@ -82,7 +82,8 @@ export function summaryProblem(
   const failedTranscript = withState("failed");
   if (failedTranscript)
     return { kind: "transcript_failed", recording: failedTranscript };
-  if (empty && recordings.some(wasOffline)) return { kind: "offline" };
+  if (empty && recordings.some(wasNotTranscribed))
+    return { kind: "not_transcribed" };
   return null;
 }
 
@@ -240,11 +241,11 @@ export function SummaryProblemNotice({
           hasSummary={hasSummary}
         />
       );
-    case "offline":
+    case "not_transcribed":
       return (
         <NoteNotice
           tone="warning"
-          title={t("settings.notes.meeting.transcript.offline")}
+          title={t("settings.notes.meeting.transcript.notTranscribed")}
         />
       );
   }

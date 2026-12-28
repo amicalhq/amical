@@ -1082,6 +1082,7 @@
           "noSystemAudio": "通話相手の音声がAmicalに届いていません",
           "noSystemAudioDescription": "システムオーディオをオンにしてから、録音を停止してもう一度開始してください。",
           "systemAudioUnsupported": "相手の音声の録音にはmacOS 14.2以降が必要です。",
+          "systemAudioLost": "マイクの録音は続いています。Amicalは再試行を続けています。",
           "silentMicrophone": "マイクから音が入っていません",
           "silentMicrophoneDescription": "話している場合は、選択中のマイクとミュートの状態を確認してください。",
           "microphoneSettings": "マイクの設定",
@@ -1168,8 +1169,8 @@
           "tryAgain": "再試行",
           "noSpeech": "この録音には音声が見つかりませんでした。",
           "audioDeletedOn": "音声は{{date}}に削除されます。",
-          "gap": "オフラインだったため、約{{duration}}の音声は文字起こしされていません。",
-          "offline": "オフラインだったため、この録音は文字起こしされていません"
+          "gap": "文字起こしには約{{duration}}の抜けがあります。",
+          "notTranscribed": "この録音は文字起こしされていません"
         }
       }
     },

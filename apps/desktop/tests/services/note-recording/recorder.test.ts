@@ -60,6 +60,23 @@ describe("note recorder", () => {
     return count / 16;
   };
 
+  it("tells of missing system audio until the helper or a new one has it", async () => {
+    const recorder = make("dual");
+    await start(recorder);
+    capture.last.systemAudio("unavailable");
+    expect(recorder.notices()).toEqual([{ kind: "system_audio_unavailable" }]);
+    // The other output devices are recorded.
+    capture.last.systemAudio("partial");
+    expect(recorder.notices()).toEqual([]);
+    capture.last.systemAudio("unavailable");
+    expect(recorder.notices()).toEqual([{ kind: "system_audio_unavailable" }]);
+    capture.last.crash();
+    await until(() => capture.sessions.length === 2, "session");
+    capture.last.anchor();
+    expect(recorder.notices()).toEqual([]);
+    await stop(recorder);
+  });
+
   it("tells of a microphone without sound until sound comes back", async () => {
     const recorder = make("mic");
     await start(recorder);

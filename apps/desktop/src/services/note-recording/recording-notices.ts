@@ -6,21 +6,27 @@ export type RecordingNotice =
       /** False on a macOS version that cannot record other apps. */
       supported: boolean;
     }
+  /** What the computer plays is not recorded now; the microphone is. */
+  | { kind: "system_audio_unavailable" }
   | { kind: "silent_microphone" }
   /** The note is almost full; timeLeftMs of the view counts down. */
   | { kind: "time_left" }
   /** The recording ended on its own. Its audio until then is on the disk. */
   | { kind: "stopped"; reason: StopReason };
 
-/** Audio is missing, and the user can do something about it. */
-export const isCorrectableProblem = (
-  notice: RecordingNotice,
-): notice is Extract<
+/** Audio is missing. */
+export type AudioProblem = Exclude<
   RecordingNotice,
-  { kind: "no_system_audio" | "silent_microphone" }
-> =>
-  notice.kind === "silent_microphone" ||
-  (notice.kind === "no_system_audio" && notice.supported);
+  { kind: "time_left" | "stopped" }
+>;
+
+/** Not on a macOS version that can never record other apps. */
+export const isAudioProblem = (
+  notice: RecordingNotice,
+): notice is AudioProblem =>
+  notice.kind === "no_system_audio"
+    ? notice.supported
+    : notice.kind !== "time_left" && notice.kind !== "stopped";
 
 export type StopReason = "disk_full" | "write_failed";
 

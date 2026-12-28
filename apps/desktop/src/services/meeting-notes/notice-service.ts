@@ -21,7 +21,7 @@ import {
   type NoteRecordingRef,
   type NoteRecordingService,
 } from "../note-recording/service";
-import { isCorrectableProblem } from "../note-recording/recording-notices";
+import { isAudioProblem } from "../note-recording/recording-notices";
 
 type SummaryNotice = Extract<MeetingNotice, { noteTitle: string }>;
 
@@ -88,9 +88,12 @@ export class MeetingNoticeService extends EventEmitter<{ changed: [] }> {
   );
 
   notices(): MeetingNotice[] {
-    return [...this.ofRecording(), ...this.summaries].filter(
-      ({ id }) => !this.closed.has(id),
-    );
+    return this.all().filter(({ id }) => !this.closed.has(id));
+  }
+
+  /** Also those that the user closed or saw. */
+  private all(): MeetingNotice[] {
+    return [...this.ofRecording(), ...this.summaries];
   }
 
   close(id: string): void {
@@ -161,7 +164,11 @@ export class MeetingNoticeService extends EventEmitter<{ changed: [] }> {
 
   /** Tells the widget. What the user sees in the note window is closed. */
   update(): void {
-    for (const { id, noteId } of this.notices())
+    const all = this.all();
+    // System audio that is lost again is a new loss.
+    const lost = `${this.recording?.recordingId}:system_audio_unavailable`;
+    if (!all.some(({ id }) => id === lost)) this.closed.delete(lost);
+    for (const { id, noteId } of all)
       if (noteId === this.shownNoteId) this.closed.add(id);
     this.emit("changed");
   }
@@ -171,7 +178,7 @@ export class MeetingNoticeService extends EventEmitter<{ changed: [] }> {
     const { recordingId, noteId } = this.recording;
     return this.recordings.noteState(noteId).notices.flatMap((notice) =>
       // The pill shows the time that is left.
-      isCorrectableProblem(notice) || notice.kind === "stopped"
+      isAudioProblem(notice) || notice.kind === "stopped"
         ? [{ ...notice, id: `${recordingId}:${notice.kind}`, noteId }]
         : [],
     );

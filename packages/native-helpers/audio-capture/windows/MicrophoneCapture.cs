@@ -15,11 +15,7 @@ internal sealed class MicrophoneCapture
     {
         DeviceId = device.ID;
         DeviceName = device.FriendlyName;
-        var client = device.AudioClient;
-        // Not mono for a stereo microphone: Windows then gives only the left
-        // channel.
-        var channels = Math.Min(client.MixFormat.Channels, 2);
-        reader = new(client, AudioClientStreamFlags.None, channels, onSamples, onFailed);
+        reader = new(device, onSamples, onFailed);
     }
 
     public string DeviceId { get; }

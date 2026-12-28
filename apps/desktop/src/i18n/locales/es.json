@@ -1085,6 +1085,7 @@
           "noSystemAudio": "Amical no oye a los demás en tu llamada",
           "noSystemAudioDescription": "Activa el audio del sistema y luego detén la grabación y vuelve a iniciarla.",
           "systemAudioUnsupported": "Para grabar a los demás se necesita macOS 14.2 o posterior.",
+          "systemAudioLost": "Se sigue grabando el audio del micrófono. Amical lo sigue intentando.",
           "silentMicrophone": "Tu micrófono no emite sonido",
           "silentMicrophoneDescription": "Si estás hablando, comprueba qué micrófono está seleccionado y si está silenciado.",
           "microphoneSettings": "Configuración del micrófono",
@@ -1171,8 +1172,8 @@
           "tryAgain": "Intentar de nuevo",
           "noSpeech": "No se encontró voz en esta grabación.",
           "audioDeletedOn": "El audio se eliminará el {{date}}.",
-          "gap": "No se transcribieron unos {{duration}} porque no tenías conexión.",
-          "offline": "No tenías conexión, así que esta grabación no se transcribió"
+          "gap": "En la transcripción falta un fragmento de aproximadamente {{duration}}.",
+          "notTranscribed": "Esta grabación no se transcribió"
         }
       }
     },

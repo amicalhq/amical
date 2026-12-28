@@ -10,8 +10,8 @@ internal sealed class LiveAecSession(PacketWriter writer)
     private const int MicrophoneHoldbackMs = 300;
     private const int MicrophoneHoldbackSamples = Aec3Processor.SampleRate * MicrophoneHoldbackMs / 1000;
     private const long RenderWaitTimeout = HostTime.PerSecond * MicrophoneHoldbackMs / 1000;
-    // The echo must come after its sound, but Windows can give the sound of the
-    // apps a time that is some 20 ms late. So the echo cancellation gets it early.
+    // The times of some devices put the echo a little before its sound, and then
+    // almost nothing of it is removed. So the echo cancellation gets the sound early.
     private const int RenderLeadSamples = Aec3Processor.SampleRate * 40 / 1000;
 
     private readonly Aec3Processor aecProcessor = new();

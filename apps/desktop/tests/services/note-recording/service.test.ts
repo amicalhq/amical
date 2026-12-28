@@ -700,6 +700,24 @@ describe("note recording service", () => {
     expect(notices()).toEqual([]);
   });
 
+  it("a closed notice of lost system audio shows again at the next loss", async () => {
+    speechModel = LOCAL;
+    const service = makeService();
+    const noteId = await newNote();
+    await start(service, noteId);
+    const notices = () => service.noteState(noteId).notices;
+    const problem = { kind: "system_audio_unavailable" } as const;
+    capture.last.systemAudio("unavailable");
+    expect(notices()).toEqual([problem]);
+    service.closeNotice(noteId, problem.kind);
+    expect(notices()).toEqual([]);
+    // The pill still shows it.
+    expect(service.view()?.problem).toBe(problem.kind);
+    capture.last.systemAudio("ok");
+    capture.last.systemAudio("unavailable");
+    expect(notices()).toEqual([problem]);
+  });
+
   it("a full disk ends the recording, and the note says it until the next one", async () => {
     speechModel = LOCAL;
     const service = makeService();

@@ -25,7 +25,7 @@ import { TabPlaceholder } from "./tab-placeholder";
 import {
   isCapturing,
   transcriptLines,
-  wasOffline,
+  wasNotTranscribed,
   type LiveText,
 } from "./transcript-lines";
 
@@ -86,7 +86,7 @@ function RecordingTranscript({ item }: { item: Recording }) {
       return time;
     });
   }, [lines, clock, recording.startedAtMs, pausesKey]);
-  const offline = lines.length === 0 && wasOffline(item);
+  const notTranscribed = lines.length === 0 && wasNotTranscribed(item);
   // The lines, and the parts without text at their places.
   const rows = [
     ...lines.map((line, index) => ({
@@ -137,10 +137,10 @@ function RecordingTranscript({ item }: { item: Recording }) {
           </p>
         )
       )}
-      {offline ? (
+      {notTranscribed ? (
         <NoteNotice
           tone="warning"
-          title={t("settings.notes.meeting.transcript.offline")}
+          title={t("settings.notes.meeting.transcript.notTranscribed")}
         />
       ) : (
         rows.map((row) =>

@@ -22,6 +22,12 @@ export function recordingNoticeMessage(
           : "settings.notes.meeting.notice.systemAudioUnsupported",
         settings: notice.supported ? "systemAudioAccess" : undefined,
       };
+    case "system_audio_unavailable":
+      return {
+        tone: "warning",
+        title: "settings.notes.meeting.notice.noSystemAudio",
+        description: "settings.notes.meeting.notice.systemAudioLost",
+      };
     case "silent_microphone":
       return {
         tone: "warning",

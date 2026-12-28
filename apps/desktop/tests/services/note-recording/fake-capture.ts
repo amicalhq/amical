@@ -4,7 +4,10 @@ import {
   type CaptureHandlers,
   type OpenCapture,
 } from "../../../src/services/note-recording/capture-process";
-import type { CapturedAudioSource } from "../../../src/services/note-recording/packet-protocol";
+import type {
+  CapturedAudioSource,
+  SystemAudioState,
+} from "../../../src/services/note-recording/packet-protocol";
 import type { CaptureMode } from "../../../src/services/note-recording/types";
 
 const FRAME = 480;
@@ -21,6 +24,10 @@ export class FakeCaptureSession {
 
   anchor(): void {
     this.handlers.onAnchor();
+  }
+
+  systemAudio(state: SystemAudioState): void {
+    this.handlers.onSystemAudio(state);
   }
 
   /** Gives 10 ms frames of all sources of the mode; the value is constant. */

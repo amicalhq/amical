@@ -103,9 +103,12 @@ export function useMeetingNotices({
       onClose,
       icon: tone,
       title: { key: title },
-      // Short: only this one says what to do.
+      // Short: only these two need more than their title, which is the same.
       description:
-        notice.kind === "no_system_audio" ? { key: description } : undefined,
+        notice.kind === "no_system_audio" ||
+        notice.kind === "system_audio_unavailable"
+          ? { key: description }
+          : undefined,
       button: settings
         ? openSystemSettings(settings)
         : openNote("noteRecording.openNote"),

@@ -112,6 +112,24 @@ func extractMonoSamples(
     return output
 }
 
+/// Resamples one chunk after the other. The part of a sample that is left over goes to the next chunk;
+/// else the audio gets a little shorter or longer with each one.
+struct ChunkResampler {
+    private var leftover = 0.0
+
+    mutating func resample(_ samples: [Float], from inputSampleRate: Double, to outputSampleRate: Double) -> [Float] {
+        let exactCount = Double(samples.count) * outputSampleRate / inputSampleRate + leftover
+        let count = exactCount.rounded()
+        leftover = exactCount - count
+        return resampleLinear(
+            samples: samples,
+            from: inputSampleRate,
+            to: outputSampleRate,
+            outputSampleCount: Int(count)
+        )
+    }
+}
+
 func resampleLinear(
     samples: [Float],
     from inputSampleRate: Double,

@@ -18,7 +18,10 @@ vi.mock("../../../src/services/note-recording/capture-binary", () => ({
 }));
 
 import { openAudioCapture } from "../../../src/services/note-recording/capture-process";
-import type { AudioFrame } from "../../../src/services/note-recording/packet-protocol";
+import type {
+  AudioFrame,
+  SystemAudioState,
+} from "../../../src/services/note-recording/packet-protocol";
 import { until } from "./harness";
 
 // A stand-in for the helper: never the real one, which needs a microphone.
@@ -39,6 +42,9 @@ process.stderr.write(
   JSON.stringify({ message: "Capture timeline anchored" }) + "\\n",
 );
 process.stdout.write(packet(0.1));
+if (behaviour === "system-audio") {
+  process.stderr.write('system-audio-event={"state":"unavailable"}\\n');
+}
 if (behaviour === "bad-packet") process.stdout.write(packet(0.1, 9));
 if (behaviour === "exit") setTimeout(() => process.exit(3), 50);
 const stop = () => {
@@ -74,6 +80,7 @@ describe("audio capture process", () => {
     vi.stubEnv("TEST_HELPER", behaviour);
     const scope = Effect.runSync(Scope.make());
     const frames: AudioFrame[] = [];
+    const systemAudio: SystemAudioState[] = [];
     let anchors = 0;
     const session = await Effect.runPromise(
       openAudioCapture("mic", {
@@ -83,10 +90,12 @@ describe("audio capture process", () => {
           anchors += 1;
         },
         onFrame: (frame) => frames.push(frame),
+        onSystemAudio: (state) => systemAudio.push(state),
       }).pipe(Scope.provide(scope)),
     );
     return {
       frames,
+      systemAudio,
       anchors: () => anchors,
       failure: () => Effect.runPromise(Effect.flip(session.awaitFailure)),
       close: () => Effect.runPromise(Scope.close(scope, Exit.void)),
@@ -108,6 +117,13 @@ describe("audio capture process", () => {
     await until(() => capture.frames.length === 1, "frame");
     await capture.close();
     expect(capture.frames).toHaveLength(201);
+  });
+
+  it("tells when the system audio is missing", async () => {
+    const capture = await open("system-audio");
+    await until(() => capture.systemAudio.length === 1, "state");
+    expect(capture.systemAudio).toEqual(["unavailable"]);
+    await capture.close();
   });
 
   it("fails when the helper exits on its own", async () => {

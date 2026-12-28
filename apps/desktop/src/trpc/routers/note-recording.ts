@@ -70,6 +70,7 @@ export const noteRecordingRouter = createRouter({
         noteId: SyncIdSchema,
         kind: z.enum([
           "no_system_audio",
+          "system_audio_unavailable",
           "silent_microphone",
           "time_left",
           "stopped",

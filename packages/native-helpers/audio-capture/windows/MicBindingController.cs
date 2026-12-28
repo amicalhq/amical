@@ -18,7 +18,6 @@ internal sealed class MicBindingController(
     private static readonly TimeSpan ActivationTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan StreamingTimeout = TimeSpan.FromSeconds(1);
     private static readonly int[] RetryDelaysSeconds = [1, 2, 5, 10];
-    private const int DeviceNotFound = unchecked((int)0x80070490); // E_NOTFOUND
 
     private readonly SerialQueue queue = new("microphone");
     private readonly MMDeviceEnumerator devices = new();
@@ -70,7 +69,7 @@ internal sealed class MicBindingController(
             }
             else
             {
-                EmitBindFailed(deviceId, "device-not-found", null, DeviceNotFound);
+                EmitBindFailed(deviceId, "device-not-found", null, Devices.NotFound);
                 BindDefault("autonomous-fallback");
             }
         });
@@ -299,17 +298,8 @@ internal sealed class MicBindingController(
     private bool HasMicrophone() =>
         devices.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active).Count > 0;
 
-    private MMDevice? FindDefaultDevice()
-    {
-        try
-        {
-            return devices.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Multimedia);
-        }
-        catch (Exception exception) when (exception.HResult == DeviceNotFound)
-        {
-            return null;
-        }
-    }
+    private MMDevice? FindDefaultDevice() =>
+        devices.FindDefault(DataFlow.Capture, Role.Multimedia);
 
     private MMDevice? FindActiveDevice(string? deviceId) =>
         devices

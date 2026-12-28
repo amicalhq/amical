@@ -18,21 +18,14 @@ internal static class Program
             return 1;
         }
 
-        var exitCode = new TaskCompletionSource<int>();
-        var capture = new DualModeCapture(
-            microphoneId,
-            exception =>
-            {
-                Logger.Error($"System audio capture stopped: {exception}");
-                exitCode.TrySetResult(1);
-            }
-        );
+        var capture = new DualModeCapture(microphoneId);
         capture.Start();
         // stdin ends when the app stops the recording, and also when the app is
         // gone. Windows has no signal that a process can handle for this.
-        new MicrophoneCommandReader(capture, () => exitCode.TrySetResult(0)).Start();
-        var result = exitCode.Task.Result;
+        var stopping = new ManualResetEventSlim();
+        new MicrophoneCommandReader(capture, stopping.Set).Start();
+        stopping.Wait();
         capture.Stop();
-        return result;
+        return 0;
     }
 }

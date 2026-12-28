@@ -25,6 +25,9 @@ struct MicrophoneFrameWaitRun {
 final class NativeTimedDualAecSession {
     static let defaultMicrophoneHoldbackMs = 300
 
+    // The times of some devices put the echo a little before its sound, and then almost nothing of it
+    // is removed. So the echo cancellation gets the sound early.
+    let renderLeadSamples = Int64(FixedFrameAecProcessor.sampleRate * 40 / 1000)
     let frameSampleCount: Int
     let traceWriter: CaptureTraceWriter?
     let microphoneHoldbackMs: Int

@@ -1082,6 +1082,7 @@
           "noSystemAudio": "Amical can't hear the others on your call",
           "noSystemAudioDescription": "Turn on system audio, then stop and start the recording again.",
           "systemAudioUnsupported": "Recording others needs macOS 14.2 or later.",
+          "systemAudioLost": "Your microphone is still being recorded. Amical keeps trying.",
           "silentMicrophone": "No sound from your microphone",
           "silentMicrophoneDescription": "If you're speaking, check which microphone is selected and whether it's muted.",
           "microphoneSettings": "Microphone settings",
@@ -1168,8 +1169,8 @@
           "tryAgain": "Try again",
           "noSpeech": "No speech found in this recording.",
           "audioDeletedOn": "The audio will be deleted on {{date}}.",
-          "gap": "About {{duration}} weren't transcribed because you were offline.",
-          "offline": "You were offline, so this recording wasn't transcribed"
+          "gap": "The transcript is missing about {{duration}}.",
+          "notTranscribed": "This recording wasn't transcribed"
         }
       }
     },

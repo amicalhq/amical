@@ -1082,6 +1082,7 @@
           "noSystemAudio": "Amical hört die anderen in deinem Gespräch nicht",
           "noSystemAudioDescription": "Aktiviere das Systemaudio und starte die Aufnahme dann neu.",
           "systemAudioUnsupported": "Um andere aufzunehmen, ist macOS 14.2 oder neuer nötig.",
+          "systemAudioLost": "Die Mikrofonaufnahme läuft weiter. Amical versucht es weiter.",
           "silentMicrophone": "Kein Ton von deinem Mikrofon",
           "silentMicrophoneDescription": "Falls du sprichst, prüfe, welches Mikrofon ausgewählt ist und ob es stummgeschaltet ist.",
           "microphoneSettings": "Mikrofoneinstellungen",
@@ -1168,8 +1169,8 @@
           "tryAgain": "Erneut versuchen",
           "noSpeech": "In dieser Aufnahme wurde keine Sprache gefunden.",
           "audioDeletedOn": "Das Audio wird am {{date}} gelöscht.",
-          "gap": "Etwa {{duration}} wurden nicht transkribiert, weil du offline warst.",
-          "offline": "Du warst offline, daher wurde diese Aufnahme nicht transkribiert"
+          "gap": "Ein Abschnitt von etwa {{duration}} fehlt im Transkript.",
+          "notTranscribed": "Diese Aufnahme wurde nicht transkribiert"
         }
       }
     },

@@ -1,7 +1,7 @@
 import { Deferred, Effect, Fiber } from "effect";
 import { logger } from "../../main/logger";
 import { CaptureFailed, type OpenCapture } from "./capture-process";
-import type { AudioFrame } from "./packet-protocol";
+import type { AudioFrame, SystemAudioState } from "./packet-protocol";
 import type { RecordingFiles } from "./recording-files";
 import type { RecordingNotice, StopReason } from "./recording-notices";
 import { RecordingTimeline } from "./timeline";
@@ -64,6 +64,7 @@ export class NoteRecorder {
   private silentTicks = 0;
   private silentMicrophone = false;
   private almostFull = false;
+  private systemAudio: SystemAudioState = "ok";
   private desired: "recording" | "paused" | "stopped" = "recording";
   private desiredChanged = Deferred.makeUnsafe<void>();
   private timeline: RecordingTimeline | null = null;
@@ -143,8 +144,12 @@ export class NoteRecorder {
 
   /** What the user is to know while the capture runs. */
   notices(): RecordingNotice[] {
-    const { silentMicrophone, almostFull } = this;
+    const { silentMicrophone, almostFull, systemAudio } = this;
     return [
+      // "partial" is only in the log: most of the time nothing is missing.
+      ...(systemAudio === "unavailable"
+        ? [{ kind: "system_audio_unavailable" } as const]
+        : []),
       ...(silentMicrophone ? [{ kind: "silent_microphone" } as const] : []),
       ...(almostFull ? [{ kind: "time_left" } as const] : []),
     ];
@@ -220,6 +225,7 @@ export class NoteRecorder {
           Deferred.doneUnsafe(anchored, Effect.void);
         },
         onFrame: (frame) => this.onFrame(frame),
+        onSystemAudio: (state) => this.setSystemAudio(state),
       });
       const noAnchor = Deferred.await(anchored).pipe(
         Effect.timeoutOrElse({
@@ -260,6 +266,7 @@ export class NoteRecorder {
       this.files.addPause({ atMs, pausedMs: Date.now() - startedAt });
     }
     this.timeline!.startSession();
+    this.setSystemAudio("ok");
     this.state = "recording";
     this.error = null;
   }
@@ -278,6 +285,13 @@ export class NoteRecorder {
     for (const sample of frame.samples) peak = Math.max(peak, Math.abs(sample));
     this.peaks.set(track, peak);
     this.timeline?.push(track, frame.sampleStartIndex, frame.samples);
+  }
+
+  private setSystemAudio(state: SystemAudioState): void {
+    if (state === this.systemAudio) return;
+    this.systemAudio = state;
+    logger.noteRecording.warn("System audio changed", { state });
+    this.options.onNotices();
   }
 
   /** Keeps the timeline and the files going while the effect runs. */

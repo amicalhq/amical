@@ -21,8 +21,17 @@ const PACKET_FORMAT_FLOAT32 = 1;
 
 // A log line of the helper on stderr.
 const TIMELINE_ANCHORED_MESSAGE = "Capture timeline anchored";
+// A line of the helper on stderr when the state of the system audio changes.
+const SYSTEM_AUDIO_EVENT = "system-audio-event=";
 
 export type CapturedAudioSource = "mic_raw" | "system" | "mic_processed";
+
+/** Whether the helper records what the computer plays; it starts with "ok". */
+export type SystemAudioState =
+  | "ok"
+  /** An output device cannot be recorded; the others are. */
+  | "partial"
+  | "unavailable";
 
 export interface AudioFrame {
   source: CapturedAudioSource;
@@ -104,6 +113,12 @@ const decodeSamples = (payload: Buffer): Float32Array =>
       payload.byteOffset + payload.byteLength,
     ),
   );
+
+/** Null when the line is something else. */
+export const systemAudioStateOf = (line: string): SystemAudioState | null =>
+  line.startsWith(SYSTEM_AUDIO_EVENT)
+    ? JSON.parse(line.slice(SYSTEM_AUDIO_EVENT.length)).state
+    : null;
 
 /** True for the line the helper logs when it sets sample index 0. */
 export const isTimelineAnchor = (line: string): boolean => {

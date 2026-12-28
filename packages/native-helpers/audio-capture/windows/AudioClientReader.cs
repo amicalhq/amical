@@ -4,14 +4,19 @@ using NAudio.Wave;
 
 namespace AudioCapture;
 
-/// <summary>Reads an audio client as 48 kHz mono; Windows converts the rate.</summary>
+/// <summary>
+/// Reads a microphone, or what an output device plays, as 48 kHz mono; Windows
+/// converts the rate.
+/// </summary>
 internal sealed class AudioClientReader
 {
-    // Windows keeps this much of a microphone while the thread does not run. Of the
-    // sound of the apps it keeps only 30 ms, whatever is asked.
+    // Windows keeps this much audio while the thread does not run.
     private const long BufferDuration = HostTime.PerSecond;
     private const int PollMs = 10;
+    // Some outputs give the time when the sound will be heard, not that of now.
+    private const long OutputLead = HostTime.PerSecond / 5;
 
+    private readonly bool isOutput;
     private readonly int channels;
     private readonly Action<float[], long> onSamples;
     private readonly ManualResetEvent stopping = new(false);
@@ -19,30 +24,39 @@ internal sealed class AudioClientReader
     private long? nextTime;
 
     /// <summary>
-    /// Starts the client. onSamples gets the audio and the time of its first
-    /// sample. onFailed is called when the reading ends on its own.
+    /// Starts to read. onSamples gets the audio and the time of its first sample.
+    /// onFailed is called when the reading ends on its own.
     /// </summary>
     public AudioClientReader(
-        AudioClient client,
-        AudioClientStreamFlags flags,
-        int channels,
+        MMDevice device,
         Action<float[], long> onSamples,
         Action<Exception> onFailed
     )
     {
-        this.channels = channels;
         this.onSamples = onSamples;
-        client.Initialize(
-            AudioClientShareMode.Shared,
-            flags
-                | AudioClientStreamFlags.AutoConvertPcm
-                | AudioClientStreamFlags.SrcDefaultQuality,
-            BufferDuration,
-            0,
-            WaveFormat.CreateIeeeFloatWaveFormat(Aec3Processor.SampleRate, channels),
-            Guid.Empty
-        );
-        client.Start();
+        isOutput = device.DataFlow == DataFlow.Render;
+        var client = device.AudioClient;
+        try
+        {
+            // Not mono for a stereo device: Windows then gives only the left channel.
+            channels = Math.Min(client.MixFormat.Channels, 2);
+            client.Initialize(
+                AudioClientShareMode.Shared,
+                (isOutput ? AudioClientStreamFlags.Loopback : AudioClientStreamFlags.None)
+                    | AudioClientStreamFlags.AutoConvertPcm
+                    | AudioClientStreamFlags.SrcDefaultQuality,
+                BufferDuration,
+                0,
+                WaveFormat.CreateIeeeFloatWaveFormat(Aec3Processor.SampleRate, channels),
+                Guid.Empty
+            );
+            client.Start();
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
         thread = new Thread(() =>
         {
             try
@@ -63,11 +77,13 @@ internal sealed class AudioClientReader
         })
         {
             IsBackground = true,
-            // For the 30 ms above, also when the PC is busy.
+            // The sound of an output is mixed soon, also when the PC is busy.
             Priority = ThreadPriority.Highest,
         };
         thread.Start();
     }
+
+    public bool IsReading => thread.IsAlive;
 
     /// <summary>Does not wait: the last audio can still come.</summary>
     public void Stop() => stopping.Set();
@@ -96,7 +112,8 @@ internal sealed class AudioClientReader
 
     /// <summary>
     /// The time that the device gives. Some drivers give none, or one that cannot
-    /// be right; then the audio follows the packet before it.
+    /// be right; then the audio follows the packet before it, if that can still be
+    /// used.
     /// </summary>
     private long StartTime(AudioClientBufferFlags flags, long counterTime, int frames)
     {
@@ -104,9 +121,13 @@ internal sealed class AudioClientReader
         var time = HostTime.FromPerformanceCounter(counterTime);
         var isUsable =
             !flags.HasFlag(AudioClientBufferFlags.TimestampError)
-            && time <= now
+            && time <= now + (isOutput ? OutputLead : 0)
             && time >= now - BufferDuration;
-        return isUsable ? time : nextTime ?? now - Duration(frames);
+        if (isUsable) return time;
+        var oldest = now - (isOutput ? SystemAudioCapture.MixDelay : BufferDuration);
+        return nextTime >= oldest && nextTime <= now + OutputLead
+            ? nextTime.Value
+            : now - Duration(frames);
     }
 
     private static long Duration(int frames) =>

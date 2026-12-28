@@ -157,7 +157,7 @@ describe("the problem that the Summary tab shows", () => {
       kind(recording("cloud", null, { audioState: "sent", ...offline }), {
         empty: true,
       }),
-    ).toBe("offline");
+    ).toBe("not_transcribed");
   });
 
   it("comes from the models and the transcript of a local recording", () => {

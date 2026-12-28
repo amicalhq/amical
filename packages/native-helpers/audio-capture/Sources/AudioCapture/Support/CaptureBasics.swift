@@ -49,6 +49,12 @@ enum CaptureError: Error, LocalizedError {
     }
 }
 
+/// The app sees that the helper ended, and starts a new one.
+func exitWithError(_ message: String) -> Never {
+    Logger.error(message)
+    exit(1)
+}
+
 final class Logger {
     static func info(_ message: String) {
         record("info", message)
@@ -66,6 +72,11 @@ final class Logger {
             return
         }
         write("mic-event=\(json)\n")
+    }
+
+    /// The app tells the user when system audio is missing.
+    static func systemAudioEvent(isAvailable: Bool) {
+        write("system-audio-event={\"state\":\"\(isAvailable ? "ok" : "unavailable")\"}\n")
     }
 
     private static func record(_ level: String, _ message: String) {

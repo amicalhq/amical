@@ -42,8 +42,8 @@ extension SystemAudioCapture {
             return
         }
 
-        let resampledSamples = resampleLinear(
-            samples: monoSamples,
+        let resampledSamples = resampler.resample(
+            monoSamples,
             from: sourceSampleRate,
             to: targetFormat.sampleRate
         )
@@ -103,19 +103,16 @@ extension SystemAudioCapture {
     }
 
     func appendTimedDebugSamples(
-        _ samples: [Float],
+        _ newSamples: [Float],
         hostTime: UInt64?,
         tracker: SourceSamplePositionTracker?,
         writer: DebugWavWriter?,
         endSampleIndex: inout Int64
     ) throws {
-        guard !samples.isEmpty else { return }
+        guard !newSamples.isEmpty else { return }
         guard let tracker, let writer else { return }
 
-        let startSampleIndex = tracker.resolveStartSampleIndex(
-            hostTime: hostTime,
-            sampleCount: samples.count
-        )
+        let (startSampleIndex, samples) = tracker.place(newSamples, hostTime: hostTime)
         let gapSamples = max(0, Int(startSampleIndex - endSampleIndex))
         if gapSamples > 0 {
             try writer.appendSilence(sampleCount: gapSamples)
@@ -146,7 +143,7 @@ extension SystemAudioCapture {
         endSampleIndex: inout Int64
     ) throws {
         guard let tracker, let writer else { return }
-        let stopSampleIndex = tracker.resolveStartSampleIndex(hostTime: hostTime, sampleCount: 0)
+        let stopSampleIndex = tracker.place([], hostTime: hostTime).startSampleIndex
         let trailingSilenceSamples = max(0, Int(stopSampleIndex - endSampleIndex))
         if trailingSilenceSamples > 0 {
             try writer.appendSilence(sampleCount: trailingSilenceSamples)

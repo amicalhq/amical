@@ -14,8 +14,7 @@ final class MicrophoneCapture {
     private let processingQueue = DispatchQueue(label: "ai.amical.audio-capture.microphone.processing")
     private var audioUnit: AudioUnit?
     private var sourceSampleRate = 48_000.0
-    private var processedSourceSampleCount: Int64 = 0
-    private var emittedOutputSampleCount: Int64 = 0
+    private var resampler = ChunkResampler()
     private var consecutiveRenderErrors = 0
     private var reportedTransientRenderError = false
     private var callbackSequence: UInt64 = 0
@@ -291,22 +290,7 @@ final class MicrophoneCapture {
         let timeFlags = Int(timeStamp.pointee.mFlags.rawValue)
         let traceWriter = self.traceWriter
         processingQueue.async { [self, onSamples] in
-            processedSourceSampleCount += Int64(samples.count)
-            let expectedOutputSampleCount = Int64(
-                (Double(processedSourceSampleCount) * 48_000 / sourceSampleRate)
-                    .rounded(.toNearestOrAwayFromZero)
-            )
-            let callbackOutputSampleCount = max(
-                0,
-                Int(expectedOutputSampleCount - emittedOutputSampleCount)
-            )
-            let normalizedSamples = resampleLinear(
-                samples: samples,
-                from: sourceSampleRate,
-                to: 48_000,
-                outputSampleCount: callbackOutputSampleCount
-            )
-            emittedOutputSampleCount += Int64(normalizedSamples.count)
+            let normalizedSamples = resampler.resample(samples, from: sourceSampleRate, to: 48_000)
             traceWriter?.recordSamples(
                 event: "mic_audio_unit_callback",
                 channel: "mic-audio-unit-raw",

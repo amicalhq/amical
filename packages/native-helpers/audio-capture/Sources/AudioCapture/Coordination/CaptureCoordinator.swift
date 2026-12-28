@@ -42,19 +42,21 @@ final class CaptureCoordinator {
 
     func start() async throws {
         let anchorHostTime = mach_absolute_time()
+        // First what can fail: the app starts the recording with the next line, and then repairs a
+        // failure with a new helper.
+        let dualModeCapture = mode != .dual ? nil : DualModeCapture(
+            writer: writer,
+            debugArtifactsDirectory: debugArtifactsDirectory,
+            aecRenderHoldbackMs: aecRenderHoldbackMs,
+            aecRenderWaitTimeoutMs: aecRenderWaitTimeoutMs,
+            traceWriter: traceWriter,
+            initialMicrophoneBinding: initialMicrophoneBinding,
+            anchorHostTime: anchorHostTime
+        )
         // The client maps sample index 0 to the time when it reads this line.
         Logger.info("Capture timeline anchored")
-        if mode == .dual {
-            let dualModeCapture = DualModeCapture(
-                writer: writer,
-                debugArtifactsDirectory: debugArtifactsDirectory,
-                aecRenderHoldbackMs: aecRenderHoldbackMs,
-                aecRenderWaitTimeoutMs: aecRenderWaitTimeoutMs,
-                traceWriter: traceWriter,
-                initialMicrophoneBinding: initialMicrophoneBinding,
-                anchorHostTime: anchorHostTime
-            )
-            try await dualModeCapture.start()
+        if let dualModeCapture {
+            dualModeCapture.start()
             register(dualModeCapture: dualModeCapture)
             applyPendingMicrophoneCommand()
             return
@@ -90,11 +92,8 @@ final class CaptureCoordinator {
             let systemAudioCapture = SystemAudioCapture(
                 debugArtifactsDirectory: debugArtifactsDirectory,
                 traceWriter: traceWriter
-            ) { [writer, traceWriter] samples, hostTime in
-                let startSampleIndex = tracker.resolveStartSampleIndex(
-                    hostTime: hostTime,
-                    sampleCount: samples.count
-                )
+            ) { [writer, traceWriter] newSamples, hostTime in
+                let (startSampleIndex, samples) = tracker.place(newSamples, hostTime: hostTime)
                 traceWriter?.record(
                     event: "system_tracker_resolve",
                     metadata: nonNilTraceFields([

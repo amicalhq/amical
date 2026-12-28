@@ -6,18 +6,20 @@ import Aec3Bridge
 final class Aec3Processor {
     private let sampleRate: Int
     private let channels: Int
-    private var handle: UnsafeMutableRawPointer?
+    private let handle: UnsafeMutableRawPointer
 
     // Allocate the native AEC3 engine handle.
     init(sampleRate: Int = 48_000, channels: Int = 1) {
         self.sampleRate = sampleRate
         self.channels = channels
-        self.handle = webrtc_aec3_create(Int32(sampleRate), Int32(channels))
+        guard let handle = webrtc_aec3_create(Int32(sampleRate), Int32(channels)) else {
+            exitWithError("Echo cancellation did not start")
+        }
+        self.handle = handle
     }
 
-    // Free the native AEC3 engine handle if one was created.
+    // Free the native AEC3 engine handle.
     deinit {
-        guard let handle else { return }
         webrtc_aec3_destroy(handle)
     }
 
@@ -28,7 +30,7 @@ final class Aec3Processor {
 
     // Feed render (speaker/system) audio so AEC3 can learn the echo path.
     func ingestRender(_ samples: [Float]) {
-        guard let handle, !samples.isEmpty else { return }
+        guard !samples.isEmpty else { return }
         _ = samples.withUnsafeBufferPointer { buffer in
             webrtc_aec3_ingest_render_samples(handle, buffer.baseAddress, Int32(buffer.count))
         }
@@ -36,7 +38,7 @@ final class Aec3Processor {
 
     // Run echo cancellation on capture (microphone) audio and return the cleaned signal.
     func processCapture(_ samples: [Float]) -> [Float] {
-        guard let handle, !samples.isEmpty else { return samples }
+        guard !samples.isEmpty else { return samples }
 
         var output = Array(repeating: Float.zero, count: samples.count)
         let writtenSamples = samples.withUnsafeBufferPointer { inputBuffer in
@@ -53,13 +55,14 @@ final class Aec3Processor {
             }
         }
 
-        guard writtenSamples > 0 else { return [] }
-        return Array(output.prefix(writtenSamples))
+        guard writtenSamples == samples.count else {
+            exitWithError("Echo cancellation gave \(writtenSamples) of \(samples.count) samples")
+        }
+        return output
     }
 
     // Reinitialize the adaptive filter, discarding all learned echo state.
     func reset() {
-        guard let handle else { return }
         webrtc_aec3_reset(handle)
     }
 }

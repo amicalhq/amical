@@ -73,6 +73,25 @@ describe("meeting notices of the widget", () => {
     expect(kinds()).toEqual(["no_system_audio"]);
   });
 
+  it("shows a closed notice again only when the system audio is lost again", () => {
+    service.recordingStarted({ recordingId: "rec_a", noteId });
+    const change = (notices: RecordingNotice[]) => {
+      ofRecording = notices;
+      service.update();
+    };
+    const both: RecordingNotice[] = [
+      { kind: "system_audio_unavailable" },
+      { kind: "silent_microphone" },
+    ];
+    change(both);
+    for (const { id } of service.notices()) service.close(id);
+    change(both);
+    expect(kinds()).toEqual([]);
+    change([]);
+    change(both);
+    expect(kinds()).toEqual(["system_audio_unavailable"]);
+  });
+
   it("says nothing about a macOS version that cannot record other apps", () => {
     service.recordingStarted({ recordingId: "rec_a", noteId });
     ofRecording = [{ kind: "no_system_audio", supported: false }];

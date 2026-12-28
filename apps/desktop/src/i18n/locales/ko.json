@@ -1085,6 +1085,7 @@
           "noSystemAudio": "Amical이 통화 상대의 소리를 들을 수 없습니다",
           "noSystemAudioDescription": "시스템 오디오를 켠 다음 녹음을 중지하고 다시 시작하세요.",
           "systemAudioUnsupported": "다른 사람의 소리를 녹음하려면 macOS 14.2 이상이 필요합니다.",
+          "systemAudioLost": "마이크 소리는 계속 녹음됩니다. Amical이 계속 다시 시도합니다.",
           "silentMicrophone": "마이크에서 소리가 들어오지 않습니다",
           "silentMicrophoneDescription": "말하고 있다면 어떤 마이크가 선택되어 있는지, 음소거 상태인지 확인하세요.",
           "microphoneSettings": "마이크 설정",
@@ -1171,8 +1172,8 @@
           "tryAgain": "다시 시도",
           "noSpeech": "이 녹음에서 음성을 찾지 못했습니다.",
           "audioDeletedOn": "오디오는 {{date}}에 삭제됩니다.",
-          "gap": "오프라인 상태여서 약 {{duration}} 분량은 스크립트로 만들지 못했습니다.",
-          "offline": "오프라인 상태여서 이 녹음의 스크립트를 만들지 못했습니다"
+          "gap": "스크립트에서 약 {{duration}} 분량이 빠져 있습니다.",
+          "notTranscribed": "이 녹음은 스크립트로 만들어지지 않았습니다"
         }
       }
     },

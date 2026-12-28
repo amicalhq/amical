@@ -8,7 +8,9 @@ import { assertAudioCaptureBinaryExists } from "./capture-binary";
 import {
   createPacketReader,
   isTimelineAnchor,
+  systemAudioStateOf,
   type AudioFrame,
+  type SystemAudioState,
 } from "./packet-protocol";
 import { errorMessage, type CaptureMode } from "./types";
 
@@ -28,6 +30,7 @@ export interface CaptureHandlers {
   /** Sample index 0 is now. Called before the first frame. */
   readonly onAnchor: () => void;
   readonly onFrame: (frame: AudioFrame) => void;
+  readonly onSystemAudio: (state: SystemAudioState) => void;
 }
 
 export interface CaptureSession {
@@ -89,6 +92,8 @@ export const openAudioCapture: OpenCapture = (mode, handlers) =>
 
     const onStderrLine = (line: string) => {
       if (isTimelineAnchor(line)) anchor();
+      const systemAudio = systemAudioStateOf(line);
+      if (systemAudio) handlers.onSystemAudio(systemAudio);
       logger.noteRecording.debug("Audio capture helper", { line });
     };
 

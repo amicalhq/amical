@@ -441,7 +441,10 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     ];
   }
 
-  /** The user closed a notice; it does not come again for this recording. */
+  /**
+   * The user closed a notice; it does not come again for this recording, only
+   * when the system audio is lost again.
+   */
   closeNotice(noteId: string, kind: RecordingNotice["kind"]): void {
     if (kind === "stopped") this.stopped = null;
     else this.closedNotices.add(kind);
@@ -538,7 +541,14 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
           }
           return files;
         },
-        onNotices: () => this.emit("state-changed", { noteId }),
+        onNotices: () => {
+          // System audio that is lost again is a new loss. A microphone can be
+          // silent again each time the user mutes it, so that stays closed.
+          const lost = "system_audio_unavailable";
+          if (!recorder.notices().some(({ kind }) => kind === lost))
+            this.closedNotices.delete(lost);
+          this.emit("state-changed", { noteId });
+        },
       });
       this.systemAudio = systemAudio;
       this.stopped = null;

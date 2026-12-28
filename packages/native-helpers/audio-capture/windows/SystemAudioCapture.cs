@@ -1,99 +1,160 @@
-using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
-using NAudio.CoreAudioApi.Interfaces;
-using NAudio.Wasapi.CoreAudioApi.Interfaces;
 
 namespace AudioCapture;
 
 /// <summary>
-/// Records the sound of all apps, on every output device, without this process.
-/// It gives silence while nothing plays.
+/// Records the sound of all apps: what each output device plays, added up. It
+/// gives silence while nothing plays, and goes on when an output is gone.
 /// </summary>
-internal sealed class SystemAudioCapture(
-    Action<float[], long> onSamples,
-    Action<Exception> onFailed
-)
+/// <remarks>
+/// Not with a loopback of the processes: there, Windows leaves out the sound that
+/// an app marks as communications, for example the voices of a call.
+/// </remarks>
+internal sealed class SystemAudioCapture(Action<float[], long> onSamples)
 {
-    private const string VirtualDevice = @"VAD\Process_Loopback";
-    private static readonly TimeSpan ActivationTimeout = TimeSpan.FromSeconds(5);
+    // An output gives its sound a little late. What comes later than this is lost.
+    public const long MixDelay = HostTime.PerSecond / 10;
+    private const int MixMs = 10;
+    // How soon it finds an output that is new, or that works again.
+    private const int ScanMs = 1000;
 
-    private AudioClientReader? reader;
+    private readonly ManualResetEvent stopping = new(false);
+    // By device id. Its lock is also for the audio of the outputs and mixedEnd.
+    private readonly Dictionary<string, Output> outputs = [];
+    private SharedAudioSampleClock clock = null!;
+    private Thread mixer = null!;
+    private long mixedEnd;
 
-    /// <summary>Fails on a Windows version before 10 2004.</summary>
-    public void Start() =>
-        // Not mono: Windows then gives only the left channel.
-        reader = new(Activate(), AudioClientStreamFlags.Loopback, 2, onSamples, onFailed);
+    /// <summary>
+    /// Does not wait for the outputs: to open one can take almost a second.
+    /// onSamples gets the audio and the sample index of its start.
+    /// </summary>
+    public void Start(SharedAudioSampleClock clock)
+    {
+        this.clock = clock;
+        mixer = StartThread("system audio", () =>
+        {
+            while (!stopping.WaitOne(MixMs)) Mix(HostTime.Now() - MixDelay);
+        });
+        StartThread("outputs", ScanOutputs);
+    }
 
     /// <summary>Waits until the last audio was given.</summary>
     public void Stop()
     {
-        reader?.Stop();
-        reader?.WaitForEnd();
+        stopping.Set();
+        mixer.Join();
+        List<Output> last;
+        lock (outputs) last = [.. outputs.Values];
+        foreach (var output in last) output.Reader.Stop();
+        foreach (var output in last) output.Reader.WaitForEnd();
+        Mix(HostTime.Now());
     }
 
-    private static unsafe AudioClient Activate()
+    private void Mix(long until)
     {
-        var parameters = new ActivationParameters
+        float[] mix;
+        var start = mixedEnd;
+        lock (outputs)
         {
-            ActivationType = 1, // AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK
-            TargetProcessId = Environment.ProcessId,
-            LoopbackMode = 1, // PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE
-        };
-        var variant = new PropVariant
-        {
-            vt = (short)VarEnum.VT_BLOB,
-            blobVal = new Blob
+            var end = clock.SampleIndex(until);
+            if (end <= start) return;
+            mix = new float[end - start];
+            foreach (var output in outputs.Values)
             {
-                Length = sizeof(ActivationParameters),
-                Data = (IntPtr)(&parameters),
-            },
-        };
-        var completion = new ActivationCompletion();
-        ActivateAudioInterfaceAsync(
-            VirtualDevice,
-            typeof(IAudioClient).GUID,
-            variant,
-            completion,
-            out var operation
-        );
-        if (!completion.Done.Wait(ActivationTimeout))
-        {
-            throw new TimeoutException("System audio capture did not start");
+                var samples = output.Audio.Read(start, mix.Length);
+                for (var i = 0; i < mix.Length; i++) mix[i] += samples[i];
+                output.Audio.RemoveBefore(end);
+            }
+            mixedEnd = end;
         }
-        operation.GetActivateResult(out var result, out var client);
-        Marshal.ThrowExceptionForHR(result);
-        return new AudioClient((IAudioClient)client);
+        onSamples(mix, start);
     }
 
-    [DllImport("mmdevapi.dll", PreserveSig = false)]
-    private static extern void ActivateAudioInterfaceAsync(
-        [MarshalAs(UnmanagedType.LPWStr)] string deviceInterfacePath,
-        in Guid interfaceId,
-        in PropVariant activationParameters,
-        IActivateAudioInterfaceCompletionHandler completionHandler,
-        out IActivateAudioInterfaceAsyncOperation operation
-    );
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ActivationParameters
+    private void ScanOutputs()
     {
-        public int ActivationType;
-        public int TargetProcessId;
-        public int LoopbackMode;
+        var devices = new MMDeviceEnumerator();
+        // Why an output is not recorded, until its reader has worked for one scan.
+        var failed = new Dictionary<string, string>();
+        var reported = "ok";
+        var previous = "ok";
+        do
+        {
+            var active = devices
+                .EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
+                .ToDictionary(device => device.ID);
+            foreach (var (id, output) in outputs.ToList())
+            {
+                if (active.ContainsKey(id) && output.Reader.IsReading)
+                {
+                    failed.Remove(id);
+                    continue;
+                }
+                failed[id] = "stopped";
+                output.Reader.Stop();
+                lock (outputs) outputs.Remove(id);
+            }
+            foreach (var id in failed.Keys.Except(active.Keys).ToList()) failed.Remove(id);
+            var workingCount = outputs.Count;
+            // First the outputs that a call plays on by default: each one takes a moment.
+            var call = devices.FindDefault(DataFlow.Render, Role.Communications)?.ID;
+            var other = devices.FindDefault(DataFlow.Render, Role.Multimedia)?.ID;
+            foreach (
+                var (id, device) in active.OrderByDescending(item =>
+                    item.Key == call || item.Key == other
+                )
+            )
+            {
+                if (outputs.ContainsKey(id)) continue;
+                try
+                {
+                    Open(id, device);
+                }
+                catch (Exception exception)
+                {
+                    failed[id] = exception.Message;
+                }
+            }
+
+            var state =
+                failed.Count == 0 ? "ok" : workingCount == 0 ? "unavailable" : "partial";
+            // Only when it stays: a device that comes or goes can fail for a moment.
+            if (state == previous && state != reported)
+            {
+                reported = state;
+                Logger.SystemAudioEvent(
+                    new()
+                    {
+                        ["state"] = state,
+                        ["failed"] = string.Join(", ", failed.Select(f => $"{f.Key}: {f.Value}")),
+                    }
+                );
+            }
+            previous = state;
+        } while (!stopping.WaitOne(ScanMs));
     }
 
-    // Windows calls it on another thread, so it has to be agile.
-    private sealed class ActivationCompletion
-        : IActivateAudioInterfaceCompletionHandler,
-            IAgileObject
+    private void Open(string id, MMDevice device)
     {
-        public ManualResetEventSlim Done { get; } = new();
-
-        public void ActivateCompleted(IActivateAudioInterfaceAsyncOperation operation) => Done.Set();
+        var audio = new SourceTimeline();
+        lock (outputs) audio.RemoveBefore(mixedEnd);
+        var reader = new AudioClientReader(
+            device,
+            (samples, time) =>
+            {
+                lock (outputs) audio.Append(clock.SampleIndex(time), samples);
+            },
+            exception => Logger.Error($"Output {id} stopped: {exception.Message}")
+        );
+        lock (outputs) outputs.Add(id, new(audio, reader));
     }
 
-    [ComImport]
-    [Guid("94EA2B94-E9CC-49E0-C0FF-EE64CA8F5B90")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IAgileObject;
+    private static Thread StartThread(string name, ThreadStart run)
+    {
+        var thread = new Thread(run) { IsBackground = true, Name = name };
+        thread.Start();
+        return thread;
+    }
+
+    private sealed record Output(SourceTimeline Audio, AudioClientReader Reader);
 }

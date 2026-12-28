@@ -36,8 +36,8 @@ export const hasOutcome =
   ({ transcript }: NoteRecordingTranscript) =>
     transcript?.state === "final" && transcript.outcome === outcome;
 
-/** No audio of this recording got text, because the app was offline. */
-export function wasOffline({
+/** No audio of this recording got text: it never had a live connection. */
+export function wasNotTranscribed({
   recording,
 }: Pick<NoteRecordingTranscript, "recording">): boolean {
   const { textGaps, durationMs } = recording;

@@ -126,21 +126,28 @@ final class SharedAudioSampleClock {
 }
 
 final class SourceSamplePositionTracker {
+    // The time of a chunk varies a little, and no two devices have exactly the same speed. Up to this
+    // difference the audio is joined; after it, a gap is kept or audio is dropped. Small steps, so
+    // that the echo stays removed.
+    private static let maximumDifference = Int64(FixedFrameAecProcessor.sampleRate * 5 / 1000)
+
     private let clock: SharedAudioSampleClock
     private let lock = NSLock()
-    private var nextFallbackSampleIndex: Int64 = 0
+    private var nextSampleIndex: Int64 = 0
 
     init(clock: SharedAudioSampleClock) {
         self.clock = clock
     }
 
-    func resolveStartSampleIndex(hostTime: UInt64?, sampleCount: Int) -> Int64 {
+    /// Gives the samples that are new, and where they start.
+    func place(_ samples: [Float], hostTime: UInt64?) -> (startSampleIndex: Int64, samples: [Float]) {
         lock.lock()
         defer { lock.unlock() }
 
-        let computedSampleIndex = hostTime.map { clock.sampleIndex(forHostTime: $0) }
-        let startSampleIndex = max(computedSampleIndex ?? nextFallbackSampleIndex, nextFallbackSampleIndex)
-        nextFallbackSampleIndex = startSampleIndex + Int64(sampleCount)
-        return startSampleIndex
+        let difference = hostTime.map { clock.sampleIndex(forHostTime: $0) - nextSampleIndex } ?? 0
+        let startSampleIndex = nextSampleIndex + (difference > Self.maximumDifference ? difference : 0)
+        let droppedCount = difference < -Self.maximumDifference ? min(Int(-difference), samples.count) : 0
+        nextSampleIndex = startSampleIndex + Int64(samples.count - droppedCount)
+        return (startSampleIndex, droppedCount == 0 ? samples : Array(samples.dropFirst(droppedCount)))
     }
 }

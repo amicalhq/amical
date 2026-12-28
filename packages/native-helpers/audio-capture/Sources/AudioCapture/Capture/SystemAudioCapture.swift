@@ -32,6 +32,7 @@ final class SystemAudioCapture {
     var preResampleDebugEndSampleIndex: Int64 = 0
     var postResampleDebugEndSampleIndex: Int64 = 0
     var callbackSequence: UInt64 = 0
+    var resampler = ChunkResampler()
 
     init(
         debugArtifactsDirectory: String? = nil,
@@ -68,8 +69,6 @@ final class SystemAudioCapture {
         self.tapID = tapID
         Logger.info("System audio capture setup: process tap created id=\(tapID)")
 
-        let outputDeviceUID = try getDefaultOutputDeviceUID()
-        Logger.info("System audio output device resolved")
         var inputDeviceUID: String?
         if captureAggregateInput {
             do {
@@ -80,10 +79,7 @@ final class SystemAudioCapture {
                 Logger.error("Failed to resolve system audio input device")
             }
         }
-        let aggregateDeviceDescription = makeAggregateDeviceDescription(
-            outputDeviceUID: outputDeviceUID,
-            inputDeviceUID: inputDeviceUID
-        )
+        let aggregateDeviceDescription = makeAggregateDeviceDescription(inputDeviceUID: inputDeviceUID)
 
         var aggregateDeviceID: AudioObjectID = kAudioObjectUnknown
         try coreAudioCheck(
@@ -189,7 +185,6 @@ final class SystemAudioCapture {
         var startTraceMetadata: [String: Any] = [
             "tapID": Int(tapID),
             "aggregateDeviceID": Int(aggregateDeviceID),
-            "outputDeviceUID": outputDeviceUID,
             "aggregateDeviceSampleRate": aggregateDeviceSampleRate
         ]
         if let inputDeviceUID {
@@ -328,30 +323,23 @@ final class SystemAudioCapture {
         }
     }
 
+    // Without an output device: the tap has the sound of all of them, and the capture would end or
+    // stop for a moment when that device goes or changes. Without auto start, which can wait for the
+    // first sound: then a tap that is dead looks the same as one that waits.
     @available(macOS 14.2, *)
-    fileprivate func makeAggregateDeviceDescription(
-        outputDeviceUID: String,
-        inputDeviceUID: String? = nil
-    ) -> [String: Any] {
-        var subDevices: [[String: Any]] = [
-            [kAudioSubDeviceUIDKey: outputDeviceUID]
+    fileprivate func makeAggregateDeviceDescription(inputDeviceUID: String? = nil) -> [String: Any] {
+        var description: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "System Audio Capture",
+            kAudioAggregateDeviceUIDKey: "ai.amical.audio-capture.aggregate.\(UUID().uuidString)",
+            kAudioAggregateDeviceIsPrivateKey: 1
         ]
-
         if let inputDeviceUID {
-            subDevices.append([
+            description[kAudioAggregateDeviceSubDeviceListKey] = [[
                 kAudioSubDeviceUIDKey: inputDeviceUID,
                 kAudioSubDeviceDriftCompensationKey: 1,
                 kAudioSubDeviceDriftCompensationQualityKey: kAudioAggregateDriftCompensationHighQuality
-            ])
+            ]]
         }
-
-        return [
-            kAudioAggregateDeviceNameKey: "System Audio Capture",
-            kAudioAggregateDeviceUIDKey: "ai.amical.audio-capture.aggregate.\(UUID().uuidString)",
-            kAudioAggregateDeviceIsPrivateKey: 1,
-            kAudioAggregateDeviceTapAutoStartKey: 1,
-            kAudioAggregateDeviceSubDeviceListKey: subDevices,
-            kAudioAggregateDeviceMainSubDeviceKey: outputDeviceUID
-        ]
+        return description
     }
 }

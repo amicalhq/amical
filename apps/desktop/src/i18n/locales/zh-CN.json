@@ -1075,6 +1075,7 @@
           "noSystemAudio": "Amical 听不到通话中其他人的声音",
           "noSystemAudioDescription": "请开启系统音频，然后停止并重新开始录音。",
           "systemAudioUnsupported": "录制其他人的声音需要 macOS 14.2 或更高版本。",
+          "systemAudioLost": "麦克风仍在录音。Amical 会继续重试。",
           "silentMicrophone": "麦克风没有声音",
           "silentMicrophoneDescription": "如果你正在说话，请检查选择的是哪个麦克风，以及是否已静音。",
           "microphoneSettings": "麦克风设置",
@@ -1161,8 +1162,8 @@
           "tryAgain": "重试",
           "noSpeech": "这段录音中没有找到语音。",
           "audioDeletedOn": "音频将于 {{date}} 删除。",
-          "gap": "由于你处于离线状态，约 {{duration}} 的内容未转写。",
-          "offline": "由于你处于离线状态，这段录音未转写"
+          "gap": "转写内容缺少约 {{duration}}。",
+          "notTranscribed": "这段录音未转写"
         }
       }
     },

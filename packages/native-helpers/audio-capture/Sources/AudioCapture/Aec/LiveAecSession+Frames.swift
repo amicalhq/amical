@@ -31,11 +31,10 @@ extension NativeTimedDualAecSession {
             )
             let renderFrame = extractSamples(
                 from: renderSegments,
-                startSampleIndex: frameStart,
+                startSampleIndex: frameStart + renderLeadSamples,
                 frameLength: frameSampleCount
             )
 
-            drainSystemPackets(through: frameStart + Int64(frameSampleCount), outputs: &outputs)
             aecProcessor.ingestRender(renderFrame)
             emitMicrophoneFrame(
                 startSampleIndex: frameStart,
@@ -64,26 +63,11 @@ extension NativeTimedDualAecSession {
             samples: captureSamples
         ))
 
-        let processedSamples = normalizedFrameLength(
-            aecProcessor.processCapture(captureSamples),
-            targetCount: captureSamples.count
-        )
         outputs.append(makeOutputChunk(
             source: .micProcessed,
             startSampleIndex: startSampleIndex,
-            samples: processedSamples
+            samples: aecProcessor.processCapture(captureSamples)
         ))
-    }
-
-    // Pad or truncate a sample array to exactly targetCount samples.
-    func normalizedFrameLength(_ samples: [Float], targetCount: Int) -> [Float] {
-        if samples.count == targetCount {
-            return samples
-        }
-        if samples.count > targetCount {
-            return Array(samples.prefix(targetCount))
-        }
-        return samples + Array(repeating: Float.zero, count: targetCount - samples.count)
     }
 
     // Dequeue complete 10 ms system-audio frames from the pending buffer and emit them as output.

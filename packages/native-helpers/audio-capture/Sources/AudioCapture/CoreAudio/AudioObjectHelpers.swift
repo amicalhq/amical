@@ -146,23 +146,6 @@ func getCurrentProcessObjectID() -> AudioObjectID? {
     return nil
 }
 
-func getDefaultOutputDeviceUID() throws -> String {
-    let outputDeviceID: AudioObjectID = try getAudioObjectProperty(
-        objectID: AudioObjectID(kAudioObjectSystemObject),
-        selector: kAudioHardwarePropertyDefaultOutputDevice,
-        type: AudioObjectID.self
-    )
-
-    guard outputDeviceID != kAudioObjectUnknown else {
-        throw CaptureError.unsupportedSystemAudioCapture
-    }
-
-    return try getAudioObjectStringProperty(
-        objectID: outputDeviceID,
-        selector: kAudioDevicePropertyDeviceUID
-    )
-}
-
 func getDefaultInputDeviceUID() throws -> String {
     let inputDeviceID: AudioObjectID = try getAudioObjectProperty(
         objectID: AudioObjectID(kAudioObjectSystemObject),
