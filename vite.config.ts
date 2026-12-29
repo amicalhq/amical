@@ -61,29 +61,9 @@ export default defineConfig({
         },
       },
       {
-        // Copied from shadcn/ui.
-        files: [
-          "apps/desktop/src/components/data-table.tsx",
-          "apps/desktop/src/components/ui/{carousel,sidebar}.tsx",
-        ],
-        rules: {
-          "react/incompatible-library": "off",
-          "react/purity": "off",
-          "react/set-state-in-effect": "off",
-        },
-      },
-      {
-        // Also copied, and not used by the app.
-        files: [
-          "apps/desktop/src/components/data-table.tsx",
-          "apps/desktop/src/components/ui/{calendar,chart,navigation-menu}.tsx",
-        ],
-        rules: {
-          "shadcn/no-inline-styles": "off",
-          "shadcn/no-raw-colors": "off",
-          "shadcn/no-restyle": "off",
-          "shadcn/no-unknown-classes": "off",
-        },
+        // Copied from shadcn/ui: a random width for the loading state.
+        files: ["apps/desktop/src/components/ui/sidebar.tsx"],
+        rules: { "react/purity": "off" },
       },
       {
         files: ["apps/desktop/tests/**"],

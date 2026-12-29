@@ -18,9 +18,6 @@ export interface ElectronAPI {
   platform: NodeJS.Platform;
 
   // Listeners remain the same (two-way to renderer)
-  onGlobalShortcut: (
-    callback: (data: { shortcut: string }) => void,
-  ) => (() => void) | void;
   onKeyEvent: (callback: (keyEvent: unknown) => void) => (() => void) | void;
   onForceStopMediaRecorder: (callback: () => void) => (() => void) | void;
 

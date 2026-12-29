@@ -7,26 +7,11 @@ import { exposeElectronTRPC } from "electron-trpc-experimental/preload";
 import { audioBridge } from "./preload-audio-bridge";
 import type { ElectronAPI } from "../types/electron-api";
 
-interface ShortcutData {
-  shortcut: string;
-  // you can add more properties if you send more data from main
-}
-
 const api: ElectronAPI = {
   // Platform information
   platform: process.platform,
 
   sendAudioChunk: audioBridge.sendAudioChunk,
-  // Switched to invoke/handle for request-response
-  onGlobalShortcut: (callback: (data: ShortcutData) => void) => {
-    const handler = (_event: IpcRendererEvent, data: ShortcutData) =>
-      callback(data);
-    ipcRenderer.on("global-shortcut-event", handler);
-    // Optional: Return a cleanup function to remove the listener
-    return () => {
-      ipcRenderer.removeListener("global-shortcut-event", handler);
-    };
-  },
   onKeyEvent: (callback: (keyEvent: unknown) => void) => {
     const handler = (_event: IpcRendererEvent, keyEvent: unknown) =>
       callback(keyEvent);
@@ -36,10 +21,6 @@ const api: ElectronAPI = {
     };
   },
   onForceStopMediaRecorder: audioBridge.onForceStopMediaRecorder,
-  // If you want a way to remove all listeners for this event from renderer:
-  // removeAllGlobalShortcutListeners: () => {
-  //   ipcRenderer.removeAllListeners('global-shortcut-event');
-  // }
 
   // Model Management API (moved to tRPC)
   // Transcription Database API (moved to tRPC)
