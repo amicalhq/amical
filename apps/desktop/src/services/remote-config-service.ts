@@ -174,7 +174,7 @@ const resolveRemoteConfig = (config: RemoteConfig): DesktopRemoteConfig => ({
     [DESKTOP_NOTES_FLAG]: false,
     [DESKTOP_STEREO_MIC_DOWNMIX_FLAG]: true,
     [DESKTOP_REFRESH_AUDIO_DEVICES_ON_START_FLAG]: false,
-    ...(config.flags ?? {}),
+    ...config.flags,
   },
 });
 

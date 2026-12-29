@@ -47,6 +47,9 @@ jobs:
           GGML_NATIVE: OFF
         run: pnpm install --frozen-lockfile
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Type check
         run: pnpm type:check
 

@@ -8,7 +8,6 @@ import { countWords } from "@utils/dictation-stats";
 
 describe("Transcriptions Service", () => {
   let testDb: TestDatabase;
-  let serviceManager: any;
   let trpcCaller: any;
   let cleanup: () => Promise<void>;
 
@@ -27,7 +26,6 @@ describe("Transcriptions Service", () => {
       setTestDatabase(testDb.db);
       await seedDatabase(testDb, "withTranscriptions");
       const result = await initializeTestServices(testDb);
-      serviceManager = result.serviceManager;
       trpcCaller = result.trpcCaller;
       cleanup = result.cleanup;
     });
@@ -77,7 +75,6 @@ describe("Transcriptions Service", () => {
       setTestDatabase(testDb.db);
       await seedDatabase(testDb, "withTranscriptions");
       const result = await initializeTestServices(testDb);
-      serviceManager = result.serviceManager;
       trpcCaller = result.trpcCaller;
       cleanup = result.cleanup;
     });
@@ -112,7 +109,6 @@ describe("Transcriptions Service", () => {
       setTestDatabase(testDb.db);
       await seedDatabase(testDb, "withTranscriptions");
       const result = await initializeTestServices(testDb);
-      serviceManager = result.serviceManager;
       trpcCaller = result.trpcCaller;
       cleanup = result.cleanup;
     });
@@ -144,7 +140,6 @@ describe("Transcriptions Service", () => {
       setTestDatabase(testDb.db);
       await seedDatabase(testDb, "withTranscriptions");
       const result = await initializeTestServices(testDb);
-      serviceManager = result.serviceManager;
       trpcCaller = result.trpcCaller;
       cleanup = result.cleanup;
     });
@@ -177,7 +172,6 @@ describe("Transcriptions Service", () => {
       setTestDatabase(testDb.db);
       await seedDatabase(testDb, "empty");
       const result = await initializeTestServices(testDb);
-      serviceManager = result.serviceManager;
       trpcCaller = result.trpcCaller;
       cleanup = result.cleanup;
     });
@@ -207,7 +201,6 @@ describe("Transcriptions Service", () => {
       setTestDatabase(testDb.db);
       await seedDatabase(testDb, "withTranscriptions");
       const result = await initializeTestServices(testDb);
-      serviceManager = result.serviceManager;
       trpcCaller = result.trpcCaller;
       cleanup = result.cleanup;
     });
@@ -235,7 +228,6 @@ describe("Transcriptions Service", () => {
       });
 
       const result = await initializeTestServices(testDb);
-      serviceManager = result.serviceManager;
       trpcCaller = result.trpcCaller;
       cleanup = result.cleanup;
     });

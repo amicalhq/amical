@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
 import {
   TelemetryServiceTag,
-  FeatureFlagServiceTag,
   PostHogClientTag,
   SettingsServiceTag,
   EarlyRefsTag,

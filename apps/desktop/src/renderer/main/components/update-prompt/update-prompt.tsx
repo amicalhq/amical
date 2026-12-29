@@ -19,7 +19,6 @@ export function UpdatePrompt() {
   const quitAndInstall = api.updater.quitAndInstall.useMutation();
   const dismiss = api.updater.dismissUpdatePrompt.useMutation();
 
-  // eslint-disable-next-line deprecation/deprecation
   api.updater.updatePrompt.useSubscription(undefined, {
     onData: (data) => setPrompt(data),
   });

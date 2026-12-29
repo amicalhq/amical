@@ -8,7 +8,6 @@ import { setPassThroughReason } from "@/renderer/widget/pass-through";
 import type { RendererSurface } from "./posthog";
 
 // Vite provides this built-in flag to renderer bundles.
-// eslint-disable-next-line turbo/no-undeclared-env-vars
 const SHOW_ERROR_DETAILS = import.meta.env.DEV;
 
 interface Props {

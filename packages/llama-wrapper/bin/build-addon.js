@@ -76,7 +76,7 @@ function resolveLibExecutable(env, arch) {
     for (const line of whereOutput) {
       addIfExists(line);
     }
-  } catch (err) {
+  } catch {
     // ignore when lib.exe is not on PATH; fall back to manual probing
   }
 
@@ -164,7 +164,7 @@ function resolveLibExecutable(env, arch) {
         for (const installPath of installPaths) {
           probeInstallDir(path.join(installPath, "VC"));
         }
-      } catch (err) {
+      } catch {
         // ignore when vswhere is unavailable or no matching VC tools are installed
       }
     }
@@ -206,7 +206,7 @@ function ensureWindowsNodeImportLib(buildVariantDir, arch, env) {
     headersPackageJson = require.resolve("node-api-headers/package.json", {
       paths: [pkgDir],
     });
-  } catch (err) {
+  } catch {
     throw new Error(
       "node-api-headers package not found; cannot generate node.lib on Windows",
     );

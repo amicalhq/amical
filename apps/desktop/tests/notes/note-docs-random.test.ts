@@ -241,7 +241,8 @@ class Device {
       const kind = random.below(100);
       if (!noteId || kind < 5) await this.create();
       else if (kind < 20) this.openEditor(noteId);
-      else if (kind < 60) editor ? this.edit(editor) : this.openEditor(noteId);
+      else if (kind < 60 && editor) this.edit(editor);
+      else if (kind < 60) this.openEditor(noteId);
       else if (kind < 75) editor?.flush();
       else if (kind < 82) editor?.destroy();
       else if (kind < 90) await this.changeTitle(noteId);

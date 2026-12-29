@@ -17,7 +17,7 @@ class FakeBrowserWindow extends EventEmitter {
   private _isFocused = false;
   private _isFullScreen = false;
 
-  constructor(options?: any) {
+  constructor(_options?: any) {
     super();
     this.id = Math.floor(Math.random() * 1000000);
 
@@ -40,11 +40,11 @@ class FakeBrowserWindow extends EventEmitter {
     };
   }
 
-  loadURL(url: string) {
+  loadURL(_url: string) {
     return Promise.resolve();
   }
 
-  loadFile(filePath: string) {
+  loadFile(_filePath: string) {
     return Promise.resolve();
   }
 
@@ -145,42 +145,42 @@ class FakeBrowserWindow extends EventEmitter {
     // Mock centering
   }
 
-  setResizable(resizable: boolean) {}
-  setMovable(movable: boolean) {}
-  setMinimizable(minimizable: boolean) {}
-  setMaximizable(maximizable: boolean) {}
-  setFullScreenable(fullscreenable: boolean) {}
-  setClosable(closable: boolean) {}
-  setAlwaysOnTop(flag: boolean, level?: string) {}
-  setVisibleOnAllWorkspaces(visible: boolean) {}
-  setHiddenInMissionControl(hidden: boolean) {}
-  setIgnoreMouseEvents(ignore: boolean) {}
-  setContentProtection(enable: boolean) {}
-  setFocusable(focusable: boolean) {}
-  setParentWindow(parent: any) {}
-  setTitle(title: string) {}
-  setTitleBarOverlay(options: any) {}
-  setOpacity(opacity: number) {}
-  setShape(rects: any[]) {}
-  setSkipTaskbar(skip: boolean) {}
-  setMenu(menu: any) {}
-  setAutoHideMenuBar(hide: boolean) {}
-  setMenuBarVisibility(visible: boolean) {}
-  setAspectRatio(aspectRatio: number) {}
-  setBackgroundColor(color: string) {}
-  setHasShadow(hasShadow: boolean) {}
-  setRepresentedFilename(filename: string) {}
-  setDocumentEdited(edited: boolean) {}
-  setIcon(icon: any) {}
-  setProgressBar(progress: number) {}
-  setOverlayIcon(overlay: any, description: string) {}
-  setThumbarButtons(buttons: any[]) {}
-  setThumbnailClip(region: any) {}
-  setThumbnailToolTip(toolTip: string) {}
-  setAppDetails(options: any) {}
-  setVibrancy(type: string) {}
-  setWindowButtonVisibility(visible: boolean) {}
-  setTrafficLightPosition(position: { x: number; y: number }) {}
+  setResizable(_resizable: boolean) {}
+  setMovable(_movable: boolean) {}
+  setMinimizable(_minimizable: boolean) {}
+  setMaximizable(_maximizable: boolean) {}
+  setFullScreenable(_fullscreenable: boolean) {}
+  setClosable(_closable: boolean) {}
+  setAlwaysOnTop(_flag: boolean, _level?: string) {}
+  setVisibleOnAllWorkspaces(_visible: boolean) {}
+  setHiddenInMissionControl(_hidden: boolean) {}
+  setIgnoreMouseEvents(_ignore: boolean) {}
+  setContentProtection(_enable: boolean) {}
+  setFocusable(_focusable: boolean) {}
+  setParentWindow(_parent: any) {}
+  setTitle(_title: string) {}
+  setTitleBarOverlay(_options: any) {}
+  setOpacity(_opacity: number) {}
+  setShape(_rects: any[]) {}
+  setSkipTaskbar(_skip: boolean) {}
+  setMenu(_menu: any) {}
+  setAutoHideMenuBar(_hide: boolean) {}
+  setMenuBarVisibility(_visible: boolean) {}
+  setAspectRatio(_aspectRatio: number) {}
+  setBackgroundColor(_color: string) {}
+  setHasShadow(_hasShadow: boolean) {}
+  setRepresentedFilename(_filename: string) {}
+  setDocumentEdited(_edited: boolean) {}
+  setIcon(_icon: any) {}
+  setProgressBar(_progress: number) {}
+  setOverlayIcon(_overlay: any, _description: string) {}
+  setThumbarButtons(_buttons: any[]) {}
+  setThumbnailClip(_region: any) {}
+  setThumbnailToolTip(_toolTip: string) {}
+  setAppDetails(_options: any) {}
+  setVibrancy(_type: string) {}
+  setWindowButtonVisibility(_visible: boolean) {}
+  setTrafficLightPosition(_position: { x: number; y: number }) {}
 
   // Mock methods that return values
   getTitle() {
@@ -203,7 +203,6 @@ const testUserDataPath = path.join(
   os.tmpdir(),
   `amical-test-${process.pid}-${Date.now()}`,
 );
-const testAppPath = process.cwd();
 
 // Mock app object
 const mockApp = {
@@ -338,13 +337,13 @@ const mockMenu = {
 
 // Mock Tray
 class FakeTray extends EventEmitter {
-  constructor(image: any) {
+  constructor(_image: any) {
     super();
   }
-  setToolTip(toolTip: string) {}
-  setTitle(title: string) {}
-  setImage(image: any) {}
-  setContextMenu(menu: any) {}
+  setToolTip(_toolTip: string) {}
+  setTitle(_title: string) {}
+  setImage(_image: any) {}
+  setContextMenu(_menu: any) {}
   destroy() {}
   isDestroyed() {
     return false;

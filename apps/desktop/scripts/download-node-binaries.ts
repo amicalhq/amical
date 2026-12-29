@@ -278,7 +278,7 @@ async function main() {
       try {
         await downloadNodeBinary(platform);
         success++;
-      } catch (error) {
+      } catch {
         failed++;
       }
     }

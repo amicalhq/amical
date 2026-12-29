@@ -669,11 +669,11 @@ describe("WhisperProvider sessions", () => {
   it.each([
     {
       reason: "after more than three seconds of silence",
-      probabilities: [1, ...new Array<number>(94).fill(0)],
+      probabilities: [1, ...Array.from({ length: 94 }, () => 0)],
     },
     {
       reason: "at the 30-second buffer cap",
-      probabilities: new Array<number>(938).fill(1),
+      probabilities: Array.from({ length: 938 }, () => 1),
     },
   ])("automatically transcribes $reason", async ({ probabilities }) => {
     const { provider } = createProvider();

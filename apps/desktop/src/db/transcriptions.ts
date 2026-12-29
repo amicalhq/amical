@@ -12,11 +12,7 @@ import {
   isNotNull,
 } from "drizzle-orm";
 import { db } from ".";
-import {
-  transcriptions,
-  type Transcription,
-  type NewTranscription,
-} from "./schema";
+import { transcriptions, type Transcription } from "./schema";
 import { notifyTranscriptionSettled } from "./transcription-events";
 import { incrementDictationStats } from "./dictation-stats";
 import { notifyDictationStatsChanged } from "./dictation-stats-events";
@@ -85,7 +81,7 @@ export async function enrichTranscriptionBySession(
       .where(eq(transcriptions.sessionId, sessionId));
     if (existing.length === 0) return false;
     meta = {
-      ...((existing[0].meta as Record<string, unknown> | null) ?? {}),
+      ...(existing[0].meta as Record<string, unknown> | null),
       ...metaPatch,
     };
   }
@@ -127,8 +123,8 @@ export async function stampTranscriptionDisposition(
     if (!row) return null;
 
     const meta = {
-      ...((row.meta as Record<string, unknown> | null) ?? {}),
-      ...(stamp.metaPatch ?? {}),
+      ...(row.meta as Record<string, unknown> | null),
+      ...stamp.metaPatch,
     };
     const settled = tx
       .update(transcriptions)
@@ -200,7 +196,7 @@ export async function insertSettledTranscription(options: {
         text: options.text ?? "",
         audioFile: options.audioFile ?? undefined,
         audioDurationMs: options.audioDurationMs,
-        meta: { sessionId: options.sessionId, ...(options.metaPatch ?? {}) },
+        meta: { sessionId: options.sessionId, ...options.metaPatch },
         timestamp: now,
         createdAt: now,
         updatedAt: now,

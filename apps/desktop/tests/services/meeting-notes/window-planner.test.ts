@@ -8,7 +8,9 @@ import {
 /** [speech, ms] parts in order, as one probability per frame. */
 const audio = (...parts: [speech: boolean, ms: number][]) =>
   parts.flatMap(([speech, ms]) =>
-    new Array<number>(Math.round(ms / FRAME_MS)).fill(speech ? 0.9 : 0.01),
+    Array.from({ length: Math.round(ms / FRAME_MS) }, () =>
+      speech ? 0.9 : 0.01,
+    ),
   );
 const SPEECH = true;
 const QUIET = false;

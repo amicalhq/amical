@@ -203,7 +203,7 @@ telemetry integrations, and replace its placeholder values before use.
 Workspace builds and typechecks use TypeScript 7.0.2. The `@typescript/native`
 dependency is an alias for the native compiler and provides `tsc`. The
 `typescript` dependency is an alias for Microsoft's TypeScript 6 compatibility
-package, which provides the compiler API used by ESLint and other tools. This
+package, which provides the compiler API that some tools use. This
 follows [Microsoft's side-by-side setup](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6-0).
 Run `pnpm exec tsc --version` to check the build compiler version.
 

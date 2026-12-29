@@ -48,17 +48,17 @@ export const mockWhisperWrapper = {
 
 // Mock keytar (credential storage)
 export const mockKeytar = {
-  getPassword: vi.fn((service: string, account: string) =>
+  getPassword: vi.fn((_service: string, _account: string) =>
     Promise.resolve(null),
   ),
-  setPassword: vi.fn((service: string, account: string, password: string) =>
+  setPassword: vi.fn((_service: string, _account: string, _password: string) =>
     Promise.resolve(),
   ),
-  deletePassword: vi.fn((service: string, account: string) =>
+  deletePassword: vi.fn((_service: string, _account: string) =>
     Promise.resolve(true),
   ),
-  findPassword: vi.fn((service: string) => Promise.resolve(null)),
-  findCredentials: vi.fn((service: string) => Promise.resolve([])),
+  findPassword: vi.fn((_service: string) => Promise.resolve(null)),
+  findCredentials: vi.fn((_service: string) => Promise.resolve([])),
 };
 
 // Mock native helper modules

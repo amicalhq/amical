@@ -765,28 +765,27 @@ export class TranscriptionService {
     chunkIndex: number,
   ): Effect.Effect<string, DictationError> {
     const { sessionId, audioChunk } = options;
-    const service = this;
 
-    return Effect.gen(function* () {
+    return Effect.gen({ self: this }, function* () {
       // Run VAD on the audio chunk
-      let speechProbability = service.vadService ? 0 : 1;
-      let isSpeaking = !service.vadService && audioChunk.length > 0;
+      let speechProbability = this.vadService ? 0 : 1;
+      let isSpeaking = !this.vadService && audioChunk.length > 0;
 
       if (
         audioChunk.length > 0 &&
-        !service.vadService &&
-        !service.loggedVadFallback
+        !this.vadService &&
+        !this.loggedVadFallback
       ) {
         logger.transcription.warn(
           "VAD unavailable; defaulting speechProbability to 1.0 for streaming chunks",
         );
-        service.loggedVadFallback = true;
+        this.loggedVadFallback = true;
       }
 
-      if (audioChunk.length > 0 && service.vadService) {
+      if (audioChunk.length > 0 && this.vadService) {
         const vadStartedAt = performance.now();
         const vadOutcome = yield* withTracedChunkLock(
-          service.vadLock,
+          this.vadLock,
           Effect.uninterruptible(
             Effect.suspend(() => {
               if (!liveSession.canCompleteAdmittedWork()) {
@@ -800,7 +799,7 @@ export class TranscriptionService {
               return Effect.tryPromise({
                 try: async () => {
                   const vadResult =
-                    await service.vadService!.processAudioFrame(audioChunk);
+                    await this.vadService!.processAudioFrame(audioChunk);
                   return {
                     probability: vadResult.probability,
                     isSpeaking: vadResult.isSpeaking,
@@ -836,7 +835,7 @@ export class TranscriptionService {
           "transcription.vad-lock-wait",
         );
         {
-          const stats = service.chunkStats.get(sessionId);
+          const stats = this.chunkStats.get(sessionId);
           if (stats) {
             const vadMs = performance.now() - vadStartedAt;
             stats.vadMsSum += vadMs;
@@ -860,9 +859,9 @@ export class TranscriptionService {
       }
 
       return yield* withTracedChunkLock(
-        service.transcriptionLock,
+        this.transcriptionLock,
         Effect.uninterruptible(
-          Effect.gen(function* () {
+          Effect.gen({ self: this }, function* () {
             if (!liveSession.canCompleteAdmittedWork()) {
               return "";
             }
@@ -874,7 +873,7 @@ export class TranscriptionService {
               const context = yield* Effect.tryPromise({
                 try: () =>
                   loadDictationContext({
-                    settingsService: service.settingsService,
+                    settingsService: this.settingsService,
                     sessionId,
                   }),
                 catch: toDependencyFailure,
@@ -883,7 +882,7 @@ export class TranscriptionService {
                 return "";
               }
               const formatterConfig = yield* Effect.tryPromise({
-                try: () => service.settingsService.getFormatterConfig(),
+                try: () => this.settingsService.getFormatterConfig(),
                 catch: toDependencyFailure,
               });
               if (!liveSession.canCompleteAdmittedWork()) {
@@ -894,7 +893,7 @@ export class TranscriptionService {
                 isAmicalCloudSelectionValue(formatterConfig.modelId)
               );
               context.draftModelId = (yield* Effect.tryPromise({
-                try: () => service.settingsService.getModelOverrides(),
+                try: () => this.settingsService.getModelOverrides(),
                 catch: toDependencyFailure,
               })).draft;
               if (!liveSession.canCompleteAdmittedWork()) {
@@ -903,16 +902,16 @@ export class TranscriptionService {
 
               // Get accessibility context from NativeBridge
               context.accessibilityContext =
-                service.nativeBridge?.getAccessibilityContext() ?? null;
+                this.nativeBridge?.getAccessibilityContext() ?? null;
 
               const selectedModelId = yield* Effect.tryPromise({
-                try: () => service.modelService.getSelectedModel(),
+                try: () => this.modelService.getSelectedModel(),
                 catch: toDependencyFailure,
               });
               if (!liveSession.canCompleteAdmittedWork()) {
                 return "";
               }
-              const engine = service.engineForSelectedModel(selectedModelId);
+              const engine = this.engineForSelectedModel(selectedModelId);
               // A sync throw inside gen is a defect whatever class it is, so
               // disposed variants must enter the failure channel through a
               // lift.
@@ -945,7 +944,7 @@ export class TranscriptionService {
               logger.transcription.info("Started streaming session", {
                 sessionId,
               });
-              const stats = service.chunkStats.get(sessionId);
+              const stats = this.chunkStats.get(sessionId);
               if (stats) {
                 stats.materializeMs = performance.now() - materializeStartedAt;
                 stats.modelId = session.speechModelId;
@@ -966,7 +965,7 @@ export class TranscriptionService {
                 session.providerSession.transcribe({
                   audioData: audioChunk,
                   speechProbability: speechProbability,
-                  context: service.buildTranscribeContextForSession(
+                  context: this.buildTranscribeContextForSession(
                     sessionId,
                     session,
                   ),
@@ -981,7 +980,7 @@ export class TranscriptionService {
               ),
             );
             {
-              const stats = service.chunkStats.get(sessionId);
+              const stats = this.chunkStats.get(sessionId);
               if (stats) {
                 const transcribeMs = performance.now() - transcribeStartedAt;
                 stats.transcribeMsSum += transcribeMs;
@@ -1146,7 +1145,6 @@ export class TranscriptionService {
     },
   ): Effect.Effect<ResolvedStreamingSession | null, DictationError> {
     const { sessionId } = options;
-    const service = this;
     // The latch may hold a variant (typed failure) or an out-of-band defect;
     // refine by value so a latched defect surfaces as a defect.
     const terminalGate = Effect.try({
@@ -1154,7 +1152,7 @@ export class TranscriptionService {
       catch: (error) => error,
     }).pipe(Effect.catch(failOrDie));
 
-    return Effect.gen(function* () {
+    return Effect.gen({ self: this }, function* () {
       yield* Effect.tryPromise({
         try: () => liveSession.drainAdmittedChunks(),
         catch: (error) => error,
@@ -1172,7 +1170,7 @@ export class TranscriptionService {
       session.finalizationStartedAt = performance.now();
 
       const formatterConfig = yield* Effect.tryPromise({
-        try: () => service.settingsService.getFormatterConfig(),
+        try: () => this.settingsService.getFormatterConfig(),
         catch: toDependencyFailure,
       });
       const shouldUseCloudFormatting =
@@ -1182,15 +1180,15 @@ export class TranscriptionService {
       const modelDraft = isModelDraft(session.context, usedCloudProvider);
 
       yield* withLock(
-        service.transcriptionLock,
+        this.transcriptionLock,
         Effect.uninterruptible(
-          Effect.gen(function* () {
+          Effect.gen({ self: this }, function* () {
             yield* terminalGate;
             const finalResult = yield* Effect.tryPromise({
               try: () =>
                 session.providerSession.flush(
                   {
-                    ...service.buildTranscribeContextForSession(
+                    ...this.buildTranscribeContextForSession(
                       sessionId,
                       session,
                     ),
@@ -1228,9 +1226,9 @@ export class TranscriptionService {
               detectedLanguage: session.detectedLanguage,
             },
             {
-              settingsService: service.settingsService,
-              modelService: service.modelService,
-              createFormattingProvider: service.createFormattingProvider,
+              settingsService: this.settingsService,
+              modelService: this.modelService,
+              createFormattingProvider: this.createFormattingProvider,
             },
           ),
         catch: toDependencyFailure,
@@ -1331,7 +1329,7 @@ export class TranscriptionService {
     frames: Float32Array[],
   ): Promise<number[]> {
     if (!this.vadService) {
-      return new Array(frames.length).fill(1);
+      return frames.map(() => 1);
     }
 
     return withLockPromise(this.vadLock, async () => {

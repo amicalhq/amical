@@ -75,6 +75,7 @@ const grpcMock = vi.hoisted(() => {
     close = vi.fn();
 
     constructor(target: string, credentials: unknown, options: unknown) {
+      // oxlint-disable-next-line typescript/no-this-alias -- The tests need the client that the code makes.
       lastClient = this;
       lastClientArgs = { target, credentials, options };
     }

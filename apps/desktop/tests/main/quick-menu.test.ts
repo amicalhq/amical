@@ -13,7 +13,7 @@ function submenuOf(item: MenuItemConstructorOptions) {
 }
 
 function clickRow(rows: MenuItemConstructorOptions[], label: string) {
-  (rows.find((row) => row.label === label)?.click as () => void)();
+  (rows.find((row) => row.label === label)!.click as () => void)();
 }
 
 describe("buildMicrophoneMenu", () => {

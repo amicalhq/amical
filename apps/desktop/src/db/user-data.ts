@@ -3,7 +3,6 @@ import { db } from ".";
 import {
   activityMaterializationState,
   activityOutbox,
-  appSettings,
   askChats,
   dailyStatsBackup,
   dictationStats,

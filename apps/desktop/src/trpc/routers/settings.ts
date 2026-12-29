@@ -366,7 +366,6 @@ export const settingsRouter = createRouter({
   // Recording settings subscription (e.g. preferred microphone changes).
   // Lets other windows such as the widget refresh their cached settings when
   // recording preferences change from anywhere in the app.
-  // eslint-disable-next-line deprecation/deprecation
   recordingSettingsUpdates: procedure.subscription(({ ctx }) => {
     return observable<AppSettingsData["recording"]>((emit) => {
       const settingsService = ctx.services.settingsService;
@@ -402,7 +401,6 @@ export const settingsRouter = createRouter({
 
   // Change trigger for getDictationSettings: the tray and widget menus can
   // change the languages while Settings is open. No initial emit.
-  // eslint-disable-next-line deprecation/deprecation
   dictationSettingsUpdates: procedure.subscription(({ ctx }) => {
     return observable<void>((emit) => {
       const settingsService = ctx.services.settingsService;
@@ -423,7 +421,6 @@ export const settingsRouter = createRouter({
   // Widget visibility preference, including its initial value. The widget
   // renderer combines this with its recording, draft, and toast state.
   // "Hide widget for 1 hour" reads as the preference being off.
-  // eslint-disable-next-line deprecation/deprecation
   widgetVisibilityPreference: procedure.subscription(({ ctx }) => {
     return observable<boolean>((emit) => {
       const settingsService = ctx.services.settingsService;

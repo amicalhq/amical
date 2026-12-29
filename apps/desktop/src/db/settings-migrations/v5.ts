@@ -6,7 +6,7 @@ export function migrateToV5(data: unknown): AppSettingsData {
   return {
     ...oldData,
     preferences: {
-      ...(oldData.preferences ?? {}),
+      ...oldData.preferences,
       muteSystemAudio: oldData.preferences?.muteSystemAudio ?? true,
     },
   };

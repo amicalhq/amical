@@ -222,12 +222,10 @@ describe("note transcription service", () => {
   });
 
   it("gives the outcome, and moves the date after which the audio is deleted", async () => {
-    const minute: Part[] = new Array<Part[]>(8)
-      .fill([
-        [SPEECH, 8000],
-        [QUIET, 960],
-      ])
-      .flat();
+    const minute: Part[] = Array.from({ length: 8 }, (): Part[] => [
+      [SPEECH, 8000],
+      [QUIET, 960],
+    ]).flat();
     record("rec_a", { mic: minute });
     expect(recording().audioDeleteAfterMs).toBeGreaterThan(
       Date.now() + 29 * DAY_MS,

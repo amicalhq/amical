@@ -35,8 +35,5 @@ coverage/
 # nyc test coverage
 .nyc_output
 
-# ESLint cache
-.eslintcache
-
 # Turbo cache
 .turbo/ 

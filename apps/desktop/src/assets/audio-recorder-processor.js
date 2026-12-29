@@ -35,7 +35,7 @@ class AudioRecorderProcessor extends AudioWorkletProcessor {
     });
   }
 
-  process(inputs, outputs, parameters) {
+  process(inputs, _outputs, _parameters) {
     if (!this.recording) return true;
     const input = inputs[0];
     if (!input || !input[0]) return true;

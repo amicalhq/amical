@@ -23,7 +23,7 @@ export const isReadOnlyDoc = (doc: Pick<NoteDoc, "format"> | undefined) =>
   !!doc && doc.format > NOTE_DOC_FORMAT;
 
 function writeNoteDoc(database: SyncDatabase, doc: NoteDoc): void {
-  const { noteId, ...values } = doc;
+  const { noteId: _noteId, ...values } = doc;
   database
     .insert(noteDocs)
     .values(doc)

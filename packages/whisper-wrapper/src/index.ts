@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 import { loadBinding } from "./loader";
 
 function applyMetalDefaults(): void {

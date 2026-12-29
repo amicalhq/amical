@@ -29,7 +29,7 @@ describe("extractSpeechFromVad", () => {
     const audioData = new Float32Array(
       DEFAULT_VAD_CONFIG.frameSize * frameCount,
     ).fill(0.5);
-    const vadProbs = new Array(frameCount).fill(1);
+    const vadProbs = Array.from({ length: frameCount }, () => 1);
 
     const result = extractSpeechFromVad(audioData, vadProbs, config);
 

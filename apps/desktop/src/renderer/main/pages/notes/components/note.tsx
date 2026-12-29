@@ -1,22 +1,8 @@
 import { useState } from "react";
-import {
-  Sparkles,
-  Share,
-  Mic,
-  MoreHorizontal,
-  Copy,
-  FileText,
-  FolderOpen,
-  Trash2,
-  Check,
-  Star,
-  FileTextIcon,
-  Loader2,
-} from "lucide-react";
+import { MoreHorizontal, Trash2, FileTextIcon, Loader2 } from "lucide-react";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Popover,
   PopoverContent,
@@ -39,31 +25,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTranslation } from "react-i18next";
 import { EditedTime } from "./edited-time";
 import { NoteRecordingRow } from "./note-recording-row";
-
-type InvitedUser = {
-  id: number;
-  name: string;
-  avatar?: string;
-  email: string;
-  access: string;
-  status: "active" | "invited";
-};
 
 export type NotePageUIProps = {
   noteId: string;
@@ -100,11 +65,6 @@ export default function Note({
 }: NotePageUIProps) {
   const { t } = useTranslation();
   // Local UI state
-  const [shareEmail, setShareEmail] = useState("");
-  const [accessLevel, setAccessLevel] = useState("can-read");
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [invitedUsers, setInvitedUsers] = useState<Array<InvitedUser>>([]);
-  const [starred, setStarred] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 

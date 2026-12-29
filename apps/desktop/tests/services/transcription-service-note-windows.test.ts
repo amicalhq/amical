@@ -58,7 +58,7 @@ describe("TranscriptionService: windows of a meeting recording", () => {
 
   it("scores a batch of frames from a clean VAD state", async () => {
     expect(await service.scoreNoteFrames(frames(120))).toEqual(
-      new Array(100).fill(0.7),
+      Array.from({ length: 100 }, () => 0.7),
     );
     expect(vad.reset).toHaveBeenCalledTimes(1);
   });

@@ -120,7 +120,6 @@ async function main() {
   console.log(`> Using model: ${modelPath}`);
   console.log(`> Using audio: ${audioPath}`);
 
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const binding = require(bindingPath);
 
   if (typeof binding.init !== "function" ||

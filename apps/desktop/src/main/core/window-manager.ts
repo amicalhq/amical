@@ -53,22 +53,14 @@ export class WindowManager extends EventEmitter {
   private readonly widgetEdgeInset = process.platform === "win32" ? 4 : 0;
 
   /**
-   * Get the correct traffic light position based on macOS version.
-   * macOS Tahoe (26+) has larger, redesigned traffic light buttons as part of
-   * the "Liquid Glass" design language that require a different y-offset.
-   * Electron does not handle this automatically - apps must detect OS version.
+   * Get the traffic light position. The y-offset fits the larger buttons of
+   * macOS Tahoe (26+).
    * See: https://github.com/microsoft/vscode/pull/280593
    */
   private getTrafficLightPosition(): { x: number; y: number } {
     if (process.platform !== "darwin") {
       return { x: 20, y: 16 }; // Not used on non-macOS, but return default
     }
-
-    // process.getSystemVersion() returns marketing version (e.g., "26.0.0")
-    // vs os.release() which returns Darwin kernel version (e.g., "25.1.0")
-    const systemVersion = process.getSystemVersion();
-    const majorVersion = parseInt(systemVersion.split(".")[0], 10);
-    const isTahoeOrLater = majorVersion >= 26;
 
     return { x: 16, y: 16 };
   }

@@ -78,12 +78,6 @@ export default function PreferencesSettingsPage() {
     });
   };
 
-  const handleMinimizeToTrayChange = (checked: boolean) => {
-    updatePreferencesMutation.mutate({
-      minimizeToTray: checked,
-    });
-  };
-
   const handleShowInDockChange = (checked: boolean) => {
     updatePreferencesMutation.mutate({
       showInDock: checked,
@@ -129,7 +123,6 @@ export default function PreferencesSettingsPage() {
 
   const showWidgetWhileInactive =
     preferencesQuery.data?.showWidgetWhileInactive ?? true;
-  const minimizeToTray = preferencesQuery.data?.minimizeToTray ?? false;
   const launchAtLogin = preferencesQuery.data?.launchAtLogin ?? true;
   const showInDock = preferencesQuery.data?.showInDock ?? true;
   const muteSystemAudio = preferencesQuery.data?.muteSystemAudio ?? true;

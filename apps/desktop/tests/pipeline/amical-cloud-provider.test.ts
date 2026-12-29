@@ -73,6 +73,7 @@ const grpcMock = vi.hoisted(() => {
   class FakeClient {
     close = vi.fn();
     constructor() {
+      // oxlint-disable-next-line typescript/no-this-alias -- The tests need the client that the provider makes.
       lastClient = this;
     }
     makeBidiStreamRequest = vi.fn(() => {
@@ -228,7 +229,6 @@ const openCloudSession = (
 };
 
 const constructEngineWithTransport = (transport: "grpc" | "http") => {
-  // eslint-disable-next-line turbo/no-undeclared-env-vars
   process.env.CLOUD_DICTATION_TRANSPORT = transport;
   return new AmicalCloudProvider(authMock.instance as unknown as AuthService);
 };
@@ -1143,11 +1143,11 @@ describe("AmicalCloudProvider", () => {
       expect(authMock.instance.refreshTokenIfNeeded).toHaveBeenCalledOnce();
       expect(authMock.instance.refreshTokenIfNeeded).toHaveBeenCalledWith(true);
       expect(
-        (fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>)
+        (fetchMock.mock.calls[0]![1]!.headers as Record<string, string>)
           .Authorization,
       ).toBe("Bearer stale-id-token");
       expect(
-        (fetchMock.mock.calls[1]?.[1]?.headers as Record<string, string>)
+        (fetchMock.mock.calls[1]![1]!.headers as Record<string, string>)
           .Authorization,
       ).toBe("Bearer fresh-id-token");
     });
@@ -2107,7 +2107,6 @@ describe("AmicalCloudProvider", () => {
     });
 
     it("cannot restore session state after cancellation during settings lookup", async () => {
-      // eslint-disable-next-line turbo/no-undeclared-env-vars
       process.env.CLOUD_DICTATION_TRANSPORT = "http";
       let resolveLabs!: (settings: { selfCorrection: boolean }) => void;
       const settingsService = {
@@ -2690,7 +2689,6 @@ describe("error characterization pins", () => {
 
   describe("provider exit settle (mixed cause integration)", () => {
     it("keeps a token-refresh finalizer defect when an HTTP 401 triggers refresh", async () => {
-      // eslint-disable-next-line turbo/no-undeclared-env-vars
       process.env.CLOUD_DICTATION_TRANSPORT = "http";
       const captureException = vi.fn();
       const session = openCloudSession(
@@ -2723,7 +2721,6 @@ describe("error characterization pins", () => {
     });
 
     it("does not hide a gRPC finalizer defect behind successful HTTP fallback", async () => {
-      // eslint-disable-next-line turbo/no-undeclared-env-vars
       process.env.CLOUD_DICTATION_TRANSPORT = "grpc";
       const captureException = vi.fn();
       const trackCloudGrpcFallback = vi.fn();

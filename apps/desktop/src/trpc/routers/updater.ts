@@ -36,7 +36,6 @@ export const updaterRouter = createRouter({
     app.quit();
   }),
   // Pushes the current pending update prompt (or null) to the renderer.
-  // eslint-disable-next-line deprecation/deprecation
   updatePrompt: procedure.subscription(({ ctx }) => {
     return observable<UpdatePrompt | null>((emit) => {
       const service = ctx.services.autoUpdaterService;

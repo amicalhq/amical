@@ -13,7 +13,6 @@
     "generate:swift": "tsx scripts/generate-swift-models.ts",
     "generate:csharp": "tsx scripts/generate-csharp-models.ts",
     "generate:all": "pnpm run generate:json-schemas && pnpm run generate:swift && pnpm run generate:csharp",
-    "lint": "eslint .",
     "type:check": "tsc --noEmit"
   },
   "keywords": [
@@ -24,10 +23,8 @@
   ],
   "license": "MIT",
   "devDependencies": {
-    "@amical/eslint-config": "workspace:*",
     "@amical/typescript-config": "workspace:*",
     "@typescript/native": "npm:typescript@7.0.2",
-    "eslint": "^9.39.5",
     "quicktype": "23.1.4",
     "tsx": "^4.19.4",
     "typescript": "npm:@typescript/typescript6@6.0.2"

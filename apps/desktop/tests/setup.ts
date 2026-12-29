@@ -133,23 +133,23 @@ vi.mock("@amical/whisper-wrapper", () => ({
 }));
 
 vi.mock("keytar", () => ({
-  getPassword: vi.fn(function (service: string, account: string) {
+  getPassword: vi.fn(function (_service: string, _account: string) {
     return Promise.resolve(null);
   }),
   setPassword: vi.fn(function (
-    service: string,
-    account: string,
-    password: string,
+    _service: string,
+    _account: string,
+    _password: string,
   ) {
     return Promise.resolve();
   }),
-  deletePassword: vi.fn(function (service: string, account: string) {
+  deletePassword: vi.fn(function (_service: string, _account: string) {
     return Promise.resolve(true);
   }),
-  findPassword: vi.fn(function (service: string) {
+  findPassword: vi.fn(function (_service: string) {
     return Promise.resolve(null);
   }),
-  findCredentials: vi.fn(function (service: string) {
+  findCredentials: vi.fn(function (_service: string) {
     return Promise.resolve([]);
   }),
 }));
