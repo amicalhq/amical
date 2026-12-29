@@ -19,7 +19,12 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "ignoreEffectWarningsInTscExitCode": true
+        "ignoreEffectSuggestionsInTscExitCode": false,
+        "diagnosticSeverity": {
+          "experimentalApiUsage": "off",
+          "lazyEffect": "off",
+          "unstableApiUsage": "off"
+        }
       }
     ],
     "paths": {

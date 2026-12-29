@@ -40,10 +40,7 @@ describe("telemetry runtime shell", () => {
     });
     try {
       await runPromise(
-        Effect.fail(new Error("boom")).pipe(
-          Effect.withSpan("probe.fail"),
-          Effect.ignore,
-        ),
+        Effect.fail("boom").pipe(Effect.withSpan("probe.fail"), Effect.ignore),
       );
     } finally {
       setSpanEndSink(() => {});

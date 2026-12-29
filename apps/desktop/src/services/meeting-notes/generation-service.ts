@@ -160,10 +160,13 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
       const transcripts = yield* NoteTranscriptStoreTag;
       const syncService = yield* SettingsSyncServiceTag;
       const appScope = yield* AppScopeTag;
+      const context = yield* Effect.context<never>();
       const notesService = NotesService.getInstance();
 
       const syncNow = () =>
-        Effect.runPromise(syncService.flush()).catch(() => syncService.wake());
+        Effect.runPromiseWith(context)(syncService.flush()).catch(() =>
+          syncService.wake(),
+        );
       const service = new NoteGenerationService({
         transcripts,
         languageModelStatus: async () =>

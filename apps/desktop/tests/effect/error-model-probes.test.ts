@@ -61,12 +61,9 @@ describe("error-model probes (effect semantics)", () => {
   });
 
   it("P5: try + failOrDie turns a thrown variant into a typed failure", async () => {
-    const lifted = Effect.try({
-      try: () => {
-        throw new QuotaExceeded({ message: "disposed" });
-      },
-      catch: (e) => e,
-    }).pipe(Effect.catch(failOrDie));
+    const lifted = Effect.try(() => {
+      throw new QuotaExceeded({ message: "disposed" });
+    }).pipe(Effect.catch(({ cause }) => failOrDie(cause)));
     const exit = await Effect.runPromiseExit(lifted);
     const failure = Exit.isFailure(exit)
       ? Cause.findErrorOption(exit.cause)
@@ -78,10 +75,9 @@ describe("error-model probes (effect semantics)", () => {
   });
 
   it("P5: failOrDie sends a non-variant rejection to the defect channel", async () => {
-    const lifted = Effect.tryPromise({
-      try: () => Promise.reject(new TypeError("bug")),
-      catch: (e) => e,
-    }).pipe(Effect.catch(failOrDie));
+    const lifted = Effect.tryPromise(() =>
+      Promise.reject(new TypeError("bug")),
+    ).pipe(Effect.catch(({ cause }) => failOrDie(cause)));
     const exit = await Effect.runPromiseExit(lifted);
     const cause = Exit.isFailure(exit) ? exit.cause : Cause.empty;
     expect(Option.isNone(Cause.findErrorOption(cause))).toBe(true);
@@ -92,6 +88,7 @@ describe("error-model probes (effect semantics)", () => {
     const failure = new QuotaExceeded({ message: "typed" });
     const finalizerBug = new RangeError("finalizer bug");
     const handler = vi.fn(() => Effect.succeed("handled"));
+    const mapper = vi.fn(() => "mapped");
     const mixed = Effect.fail(failure).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -104,7 +101,7 @@ describe("error-model probes (effect semantics)", () => {
     for (const effect of [
       mixed,
       mixed.pipe(Effect.catch(handler)),
-      mixed.pipe(Effect.mapError(handler)),
+      mixed.pipe(Effect.mapError(mapper)),
       Effect.result(mixed),
     ]) {
       const exit = await Effect.runPromiseExit<unknown, unknown>(effect);
@@ -113,6 +110,7 @@ describe("error-model probes (effect semantics)", () => {
       expect(defectsOf(cause)).toEqual([failure, finalizerBug]);
     }
     expect(handler).not.toHaveBeenCalled();
+    expect(mapper).not.toHaveBeenCalled();
   });
 
   it("P7: a sync throw of a tagged error inside Effect.gen is a defect, not a failure", async () => {

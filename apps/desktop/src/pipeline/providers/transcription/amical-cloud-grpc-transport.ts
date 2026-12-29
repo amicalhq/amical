@@ -123,10 +123,9 @@ export class AmicalCloudGrpcTransport {
       yield* this.sendGrpcSessionUpdatesEffect(stream, enableFormatting);
       yield* this.sendReadyGrpcPacketsEffect(true);
 
-      const result = yield* Effect.tryPromise({
-        try: () => stream.finalize(),
-        catch: (error) => error,
-      }).pipe(Effect.catch(cloudFailOrDie));
+      const result = yield* Effect.tryPromise(() => stream.finalize()).pipe(
+        Effect.catch(({ cause }) => cloudFailOrDie(cause)),
+      );
       yield* this.clearSuccessfulGrpcMirrorEffect(stream);
       return result;
     });
@@ -184,10 +183,9 @@ export class AmicalCloudGrpcTransport {
         labs: snapshot.enabledLabs,
       };
 
-      const stream = yield* Effect.try({
-        try: () => new CloudDictationGrpcStream(openOptions),
-        catch: (error) => error,
-      }).pipe(Effect.catch(cloudFailOrDie));
+      const stream = yield* Effect.try(
+        () => new CloudDictationGrpcStream(openOptions),
+      ).pipe(Effect.catch(({ cause }) => cloudFailOrDie(cause)));
       const selectedStream = yield* Ref.modify(this.state, (state) => {
         if (state.transportOverride === "http") {
           return [null, state] as const;
@@ -246,10 +244,9 @@ export class AmicalCloudGrpcTransport {
       );
 
       if (streamContext && nextContextKey !== sentContextKey) {
-        yield* Effect.tryPromise({
-          try: () => stream.sendContextUpdate(streamContext),
-          catch: (error) => error,
-        }).pipe(Effect.catch(cloudFailOrDie));
+        yield* Effect.tryPromise(() =>
+          stream.sendContextUpdate(streamContext),
+        ).pipe(Effect.catch(({ cause }) => cloudFailOrDie(cause)));
         yield* Ref.update(this.state, (state) => ({
           ...state,
           grpcSentContextKey: nextContextKey,
@@ -271,10 +268,9 @@ export class AmicalCloudGrpcTransport {
       );
 
       if (nextSkillsKey !== sentSkillsKey) {
-        yield* Effect.tryPromise({
-          try: () => stream.sendSkillsUpdate(resolvedSkills),
-          catch: (error) => error,
-        }).pipe(Effect.catch(cloudFailOrDie));
+        yield* Effect.tryPromise(() =>
+          stream.sendSkillsUpdate(resolvedSkills),
+        ).pipe(Effect.catch(({ cause }) => cloudFailOrDie(cause)));
         yield* Ref.update(this.state, (state) => ({
           ...state,
           grpcSentSkillsKey: nextSkillsKey,
@@ -367,10 +363,9 @@ export class AmicalCloudGrpcTransport {
           grpcNextSeq: state.grpcNextSeq + 1n,
         },
       ]);
-      yield* Effect.tryPromise({
-        try: () => stream.sendAudioBatch(seq, [packet]),
-        catch: (error) => error,
-      }).pipe(Effect.catch(cloudFailOrDie));
+      yield* Effect.tryPromise(() => stream.sendAudioBatch(seq, [packet])).pipe(
+        Effect.catch(({ cause }) => cloudFailOrDie(cause)),
+      );
     });
   }
 

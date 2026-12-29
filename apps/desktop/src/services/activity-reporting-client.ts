@@ -59,8 +59,8 @@ export class ActivityReportingClient {
         });
       }
 
-      const requestController = new AbortController();
       return yield* Effect.gen(function* () {
+        const abortSignal = yield* Effect.abortSignal;
         const url = yield* Effect.try({
           try: () => getCoreApiUrl("/apps/v1/me/activities"),
           catch: (cause) =>
@@ -78,7 +78,7 @@ export class ActivityReportingClient {
             fetch(url, {
               method: "POST",
               signal: AbortSignal.any([
-                requestController.signal,
+                abortSignal,
                 AbortSignal.timeout(30_000),
               ]),
               headers: {
@@ -115,9 +115,7 @@ export class ActivityReportingClient {
           fallbackMessage: `Activity reporting request failed with ${response.status}`,
           retryAfter: response.headers?.get("Retry-After") ?? undefined,
         });
-      }).pipe(
-        Effect.onInterrupt(() => Effect.sync(() => requestController.abort())),
-      );
+      }).pipe(Effect.scoped);
     });
   }
 }

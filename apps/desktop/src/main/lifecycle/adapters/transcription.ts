@@ -171,11 +171,8 @@ export function createTranscriptionAdapter(
       // app-level fire-and-forget — provider state, not session state.
       deps.sessionWork.forkDelivery(
         session,
-        Effect.tryPromise({
-          try: () => deps.service.resetVadForNewSession(),
-          catch: (error) => error,
-        }).pipe(
-          Effect.catch((error) =>
+        Effect.tryPromise(() => deps.service.resetVadForNewSession()).pipe(
+          Effect.catch(({ cause: error }) =>
             Effect.sync(() =>
               logger.transcription.warn("VAD reset failed", { error }),
             ),

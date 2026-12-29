@@ -992,7 +992,7 @@ describe("AmicalCloudProvider", () => {
       const provider = openCloudSessionWithTransport("http");
       mockFetchOnce({ status: 401, json: { error: {} } });
       authMock.instance.refreshTokenIfNeeded.mockReturnValueOnce(
-        EffectLib.fail(new Error("refresh failed")),
+        EffectLib.fail("refresh failed"),
       );
       await provider.transcribe({
         audioData: audioFrame(),

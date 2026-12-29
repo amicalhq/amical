@@ -1,5 +1,6 @@
 import { Cause, Deferred, Effect, Exit, Fiber, Option } from "effect";
 import { runFork, runPromise } from "../../main/runtime/telemetry-runtime";
+import { tryPromiseRaw } from "../../types/errors";
 import type {
   MaterializedTranscriptionSession,
   StreamingSessionUpdate,
@@ -101,9 +102,7 @@ export class LiveTranscriptionSession {
   }
 
   processChunk(work: () => Promise<string>): Promise<string> {
-    return this.processChunkEffect(
-      Effect.tryPromise({ try: work, catch: (error) => error }),
-    );
+    return this.processChunkEffect(tryPromiseRaw(work));
   }
 
   /**

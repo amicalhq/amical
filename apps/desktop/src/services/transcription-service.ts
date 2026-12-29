@@ -796,16 +796,13 @@ export class TranscriptionService {
               // result would throw as a defect that the degrade arm below
               // cannot catch, and one bad frame would kill the session instead
               // of degrading to assumed speech.
-              return Effect.tryPromise({
-                try: async () => {
-                  const vadResult =
-                    await this.vadService!.processAudioFrame(audioChunk);
-                  return {
-                    probability: vadResult.probability,
-                    isSpeaking: vadResult.isSpeaking,
-                  };
-                },
-                catch: (error) => error,
+              return Effect.tryPromise(async () => {
+                const vadResult =
+                  await this.vadService!.processAudioFrame(audioChunk);
+                return {
+                  probability: vadResult.probability,
+                  isSpeaking: vadResult.isSpeaking,
+                };
               }).pipe(
                 (work) =>
                   withTracedChunkWork(
@@ -814,7 +811,7 @@ export class TranscriptionService {
                     chunkIndex,
                     "transcription.vad-process",
                   ),
-                Effect.catch((error) => {
+                Effect.catch(({ cause: error }) => {
                   // A VAD error degrades this chunk exactly like a missing
                   // VAD degrades the whole session: assume speech instead of
                   // letting one bad frame fail the session terminally.
@@ -915,16 +912,14 @@ export class TranscriptionService {
               // A sync throw inside gen is a defect whatever class it is, so
               // disposed variants must enter the failure channel through a
               // lift.
-              const providerSession = yield* Effect.try({
-                try: () =>
-                  engine.openSession({
-                    sessionId,
-                    modelId: selectedModelId,
-                    onTerminalFailure: (error) =>
-                      liveSession.reportTerminalFailure(error),
-                  }),
-                catch: (error) => error,
-              }).pipe(Effect.catch(failOrDie));
+              const providerSession = yield* Effect.try(() =>
+                engine.openSession({
+                  sessionId,
+                  modelId: selectedModelId,
+                  onTerminalFailure: (error) =>
+                    liveSession.reportTerminalFailure(error),
+                }),
+              ).pipe(Effect.catch(({ cause }) => failOrDie(cause)));
 
               session = {
                 context,
@@ -960,24 +955,24 @@ export class TranscriptionService {
             }
             // Transcribe chunk (flush is done separately in finalizeSession)
             const transcribeStartedAt = performance.now();
-            const chunkResult = yield* Effect.tryPromise({
-              try: () =>
-                session.providerSession.transcribe({
-                  audioData: audioChunk,
-                  speechProbability: speechProbability,
-                  context: this.buildTranscribeContextForSession(
-                    sessionId,
-                    session,
-                  ),
-                }),
-              catch: (error) => error,
-            }).pipe(Effect.catch(failOrDie), (work) =>
-              withTracedChunkWork(
-                work,
-                sessionId,
-                chunkIndex,
-                "transcription.provider-transcribe",
-              ),
+            const chunkResult = yield* Effect.tryPromise(() =>
+              session.providerSession.transcribe({
+                audioData: audioChunk,
+                speechProbability: speechProbability,
+                context: this.buildTranscribeContextForSession(
+                  sessionId,
+                  session,
+                ),
+              }),
+            ).pipe(
+              Effect.catch(({ cause }) => failOrDie(cause)),
+              (work) =>
+                withTracedChunkWork(
+                  work,
+                  sessionId,
+                  chunkIndex,
+                  "transcription.provider-transcribe",
+                ),
             );
             {
               const stats = this.chunkStats.get(sessionId);
@@ -1147,17 +1142,13 @@ export class TranscriptionService {
     const { sessionId } = options;
     // The latch may hold a variant (typed failure) or an out-of-band defect;
     // refine by value so a latched defect surfaces as a defect.
-    const terminalGate = Effect.try({
-      try: () => liveSession.throwIfTerminalFailure(),
-      catch: (error) => error,
-    }).pipe(Effect.catch(failOrDie));
+    const terminalGate = Effect.try(() =>
+      liveSession.throwIfTerminalFailure(),
+    ).pipe(Effect.catch(({ cause }) => failOrDie(cause)));
 
     return Effect.gen({ self: this }, function* () {
-      yield* Effect.tryPromise({
-        try: () => liveSession.drainAdmittedChunks(),
-        catch: (error) => error,
-      }).pipe(
-        Effect.catch(failOrDie),
+      yield* Effect.tryPromise(() => liveSession.drainAdmittedChunks()).pipe(
+        Effect.catch(({ cause }) => failOrDie(cause)),
         Effect.withSpan("resolve.drain", { attributes: { sessionId } }),
       );
       const session = liveSession.materializedSession;
@@ -1184,23 +1175,18 @@ export class TranscriptionService {
         Effect.uninterruptible(
           Effect.gen({ self: this }, function* () {
             yield* terminalGate;
-            const finalResult = yield* Effect.tryPromise({
-              try: () =>
-                session.providerSession.flush(
-                  {
-                    ...this.buildTranscribeContextForSession(
-                      sessionId,
-                      session,
-                    ),
-                    formattingEnabled:
-                      shouldUseCloudFormatting &&
-                      usedCloudProvider &&
-                      !modelDraft,
-                  },
-                  liveSession.signal,
-                ),
-              catch: (error) => error,
-            }).pipe(Effect.catch(failOrDie));
+            const finalResult = yield* Effect.tryPromise(() =>
+              session.providerSession.flush(
+                {
+                  ...this.buildTranscribeContextForSession(sessionId, session),
+                  formattingEnabled:
+                    shouldUseCloudFormatting &&
+                    usedCloudProvider &&
+                    !modelDraft,
+                },
+                liveSession.signal,
+              ),
+            ).pipe(Effect.catch(({ cause }) => failOrDie(cause)));
             yield* terminalGate;
             session.detectedLanguage = mergeDetectedLanguage(
               session.detectedLanguage,

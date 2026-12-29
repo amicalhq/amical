@@ -34,6 +34,7 @@ import {
   isCloudError,
   settleExit,
 } from "../../../types/errors";
+import { cloudFailOrDie } from "./amical-cloud-provider-state";
 import { decodeWireFailure } from "./cloud-wire-decode";
 
 export interface GrpcStreamContext {
@@ -614,13 +615,9 @@ export class CloudDictationGrpcStream {
   private writeRequestNowEffect(message: Buffer): Effect.Effect<void, Error> {
     return Effect.gen({ self: this }, function* () {
       yield* this.ensureWritableEffect();
-      yield* Effect.try({
-        try: () => {
-          this.stream.write(message);
-        },
-        catch: (error) =>
-          error instanceof Error ? error : new Error(String(error)),
-      });
+      yield* Effect.try(() => {
+        this.stream.write(message);
+      }).pipe(Effect.catch(({ cause }) => cloudFailOrDie(cause)));
       yield* this.failIfTerminalErrorEffect();
     });
   }
@@ -792,11 +789,9 @@ export class CloudDictationGrpcStream {
     event: StreamTranscribeEventMessage,
   ): Effect.Effect<void, Error> {
     return Effect.gen({ self: this }, function* () {
-      const finalTranscript = yield* Effect.try({
-        try: () => finalTranscriptFromEvent(event),
-        catch: (error) =>
-          error instanceof Error ? error : new Error(String(error)),
-      });
+      const finalTranscript = yield* Effect.try(() =>
+        finalTranscriptFromEvent(event),
+      ).pipe(Effect.catch(({ cause }) => cloudFailOrDie(cause)));
 
       if (finalTranscript) {
         yield* Ref.update(this.stateRef, (state) => ({

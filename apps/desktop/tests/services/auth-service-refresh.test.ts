@@ -17,6 +17,7 @@ import {
   getSettingsSection,
   updateSettingsSection,
 } from "../../src/db/app-settings";
+import { SettingsSyncFlushFailed } from "../../src/services/settings-sync-errors";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
 
@@ -289,7 +290,9 @@ describe("AuthService refresh fencing", () => {
     );
     authService.registerBeforeLogoutHandler(() =>
       Effect.sync(() => order.push("second")).pipe(
-        Effect.andThen(Effect.fail(new Error("stop logout"))),
+        Effect.andThen(
+          Effect.fail(new SettingsSyncFlushFailed({ message: "stop logout" })),
+        ),
       ),
     );
     authService.registerBeforeLogoutHandler(() =>

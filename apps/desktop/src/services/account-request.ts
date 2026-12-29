@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { runAuthEffect, type AuthService } from "./auth-service";
 import { retryOnceAfterAuthenticationRequired } from "./auth-retry";
-import { settleExit } from "../types/errors";
+import { settleExit, tryPromiseRaw } from "../types/errors";
 import {
   AuthenticationRequired,
   decodeCloudHttpFailure,
@@ -72,14 +72,11 @@ export async function getAccountResource<A>(
 
   return Effect.runPromiseExit(
     retryOnceAfterAuthenticationRequired(
-      () => Effect.tryPromise({ try: request, catch: (cause) => cause }),
+      () => tryPromiseRaw(request),
       () =>
-        Effect.tryPromise({
-          try: async () => {
-            await ensureAccount();
-            await runAuthEffect(authService.refreshTokenIfNeeded(true));
-          },
-          catch: (cause) => cause,
+        tryPromiseRaw(async () => {
+          await ensureAccount();
+          await runAuthEffect(authService.refreshTokenIfNeeded(true));
         }),
     ),
   ).then(settleExit);

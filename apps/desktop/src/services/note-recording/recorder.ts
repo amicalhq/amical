@@ -200,9 +200,9 @@ export class NoteRecorder {
         });
         // The time until the restart is a dropout, so the timeline keeps going.
         yield* this.ticking(
-          Effect.raceFirst(
+          Effect.timeoutOption(
             changed,
-            Effect.sleep(this.options.restartDelayMs ?? RESTART_DELAY_MS),
+            this.options.restartDelayMs ?? RESTART_DELAY_MS,
           ),
         );
       }

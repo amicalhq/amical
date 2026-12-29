@@ -14,6 +14,7 @@ import { viewTextColumns } from "../helpers/note-docs";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
 import { AuthService } from "../../src/services/auth-service";
+import { SettingsSyncFlushFailed } from "../../src/services/settings-sync-errors";
 import {
   getLogoutStatus,
   logoutAndClearUserData,
@@ -108,7 +109,9 @@ describe("logout sync and restart", () => {
 
   it("reports unsynced changes after an upload failure without clearing data", async () => {
     const note = await createNote({ title: "Offline note" });
-    sync.mockReturnValue(Effect.fail(new Error("offline")));
+    sync.mockReturnValue(
+      Effect.fail(new SettingsSyncFlushFailed({ message: "offline" })),
+    );
     expect(await syncBeforeLogout(services)).toEqual({ synced: false });
     expect(testDb.db.select().from(schema.notes).get()?.id).toBe(note.id);
     expect((await getSettingsSection("auth"))?.isAuthenticated).toBe(true);

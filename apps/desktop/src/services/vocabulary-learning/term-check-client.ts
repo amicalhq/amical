@@ -91,8 +91,8 @@ export class VocabularyTermCheckClient {
         });
       }
 
-      const requestController = new AbortController();
       return yield* Effect.gen(function* () {
+        const abortSignal = yield* Effect.abortSignal;
         const url = yield* Effect.try({
           try: () => getCoreApiUrl("/apps/v1/vocabulary/classify"),
           catch: (cause) =>
@@ -110,7 +110,7 @@ export class VocabularyTermCheckClient {
             fetch(url, {
               method: "POST",
               signal: AbortSignal.any([
-                requestController.signal,
+                abortSignal,
                 AbortSignal.timeout(TERM_CHECK_TIMEOUT_MS),
               ]),
               headers: {
@@ -163,9 +163,7 @@ export class VocabularyTermCheckClient {
           fallbackMessage: `Vocabulary term check request failed with ${response.status}`,
           retryAfter: response.headers?.get("Retry-After") ?? undefined,
         });
-      }).pipe(
-        Effect.onInterrupt(() => Effect.sync(() => requestController.abort())),
-      );
+      }).pipe(Effect.scoped);
     });
   }
 }

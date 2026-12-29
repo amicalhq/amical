@@ -331,8 +331,8 @@ export class SettingsSyncClient {
         });
       }
 
-      const requestController = new AbortController();
       return yield* Effect.gen({ self: this }, function* () {
+        const abortSignal = yield* Effect.abortSignal;
         const url = yield* Effect.try({
           try: () => (typeof path === "string" ? getCoreApiUrl(path) : path),
           catch: (error) => this.contractFailure(operation, "request", error),
@@ -341,7 +341,7 @@ export class SettingsSyncClient {
           try: () =>
             fetch(url, {
               ...init,
-              signal: requestController.signal,
+              signal: abortSignal,
               headers: {
                 "User-Agent": getUserAgent(),
                 ...getAmicalClientHeaders(),
@@ -378,9 +378,7 @@ export class SettingsSyncClient {
           try: () => response.json(),
           catch: (error) => this.contractFailure(operation, "response", error),
         });
-      }).pipe(
-        Effect.onInterrupt(() => Effect.sync(() => requestController.abort())),
-      );
+      }).pipe(Effect.scoped);
     });
   }
 

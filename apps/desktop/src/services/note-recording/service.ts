@@ -241,6 +241,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       const transcript = yield* NoteTranscriptStoreTag;
       const syncService = yield* SettingsSyncServiceTag;
       const appScope = yield* AppScopeTag;
+      const context = yield* Effect.context<never>();
 
       const isLocalEnabled = () => isDesktopNotesEnabled(remoteConfigService);
       const service = new NoteRecordingService({
@@ -275,7 +276,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         service.setUser(state.userInfo?.sub ?? null);
       const onLoggedOut = () => service.setUser(null);
       const onNotesChanged = () => {
-        Effect.runFork(service.deleteRemovedRecordings());
+        Effect.runForkWith(context)(service.deleteRemovedRecordings());
       };
       authService.on("authenticated", onAuthenticated);
       authService.on("logged-out", onLoggedOut);
@@ -296,7 +297,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
         appScope,
         "Shutting down note recording service...",
         "noteRecordingService",
-        () => Effect.runPromise(service.shutdown()),
+        () => Effect.runPromiseWith(context)(service.shutdown()),
       );
       const state = yield* step(() =>
         runAuthEffect(authService.getAuthState()).catch(() => null),
@@ -483,19 +484,23 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
           if (entry.fiber) yield* Fiber.interrupt(entry.fiber);
           entry.files.close();
         }
-        try {
-          RecordingFiles.remove(this.options.rootDir, id);
-        } catch (error) {
-          logger.noteRecording.error("Cannot delete a recording", {
-            recordingId: id,
-            error,
-          });
-          continue;
-        }
-        deleteNoteRecording(id);
-        this.emit("recording-removed", { recordingId: id, noteId });
+        this.removeRecording(id, noteId);
       }
     });
+  }
+
+  private removeRecording(id: string, noteId: string): void {
+    try {
+      RecordingFiles.remove(this.options.rootDir, id);
+    } catch (error) {
+      logger.noteRecording.error("Cannot delete a recording", {
+        recordingId: id,
+        error,
+      });
+      return;
+    }
+    deleteNoteRecording(id);
+    this.emit("recording-removed", { recordingId: id, noteId });
   }
 
   /** Ends capture and uploads; the next run continues the uploads. */
@@ -513,6 +518,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     noteId: string,
   ): Effect.Effect<void, NoteRecordingFailed> {
     return Effect.gen({ self: this }, function* () {
+      const context = yield* Effect.context<never>();
       const notesService = NotesService.getInstance();
       if (!(yield* Effect.promise(() => notesService.getNote(noteId)))) {
         return yield* startFailed({ reason: "note_missing" });
@@ -584,7 +590,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       }
       this.emit("recording-started", recording);
       // Capture can also end on its own: the note is full, a full disk.
-      this.captureEnd = Effect.runFork(
+      this.captureEnd = Effect.runForkWith(context)(
         recorder.awaitEnd().pipe(
           Effect.andThen(
             Effect.sync(() => {

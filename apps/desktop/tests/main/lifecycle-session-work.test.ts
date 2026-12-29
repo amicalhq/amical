@@ -161,7 +161,7 @@ describe("SessionWork — facts and sinks", () => {
     work.open("s1");
     work.runObligation(
       "s1",
-      ensuringFact(Effect.fail(new Error("commit failed")), () =>
+      ensuringFact(Effect.fail("commit failed"), () =>
         facts.push("storageFinished"),
       ),
     );
@@ -191,7 +191,7 @@ describe("SessionWork — facts and sinks", () => {
       ensuringFact(
         work.deliverySpan(
           "s1",
-          Effect.fail(new Error("paste failed")).pipe(
+          Effect.fail("paste failed").pipe(
             Effect.ensuring(Effect.die(new Error("paste cleanup failed"))),
           ),
         ),

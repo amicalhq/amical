@@ -188,10 +188,7 @@ export function createHostAdapter(deps: HostAdapterDeps): HostAdapter {
   ): Effect.Effect<void> =>
     Effect.suspend(() => {
       const startedAt = Date.now();
-      return Effect.tryPromise({
-        try: () => deps.getPreserveClipboard(),
-        catch: (error) => error,
-      }).pipe(
+      return Effect.tryPromise(() => deps.getPreserveClipboard()).pipe(
         Effect.flatMap((preserveClipboard) =>
           Effect.sync(() =>
             dispatchPaste(transcript, preserveClipboard, {
@@ -200,7 +197,7 @@ export function createHostAdapter(deps: HostAdapterDeps): HostAdapter {
             }),
           ),
         ),
-        Effect.catch((error) =>
+        Effect.catch(({ cause: error }) =>
           Effect.sync(() =>
             logger.main.warn("Failed to prepare paste", { error }),
           ),

@@ -30,10 +30,9 @@ const failOrDie = (e: unknown): Effect.Effect<never, ProbeError> =>
   isProbeError(e) ? Effect.fail(e) : Effect.die(e);
 
 export const passThroughLift: Effect.Effect<string, ProbeError> =
-  Effect.tryPromise({
-    try: () => Promise.resolve("ok"),
-    catch: (e) => e,
-  }).pipe(Effect.catch(failOrDie));
+  Effect.tryPromise(() => Promise.resolve("ok")).pipe(
+    Effect.catch(({ cause }) => failOrDie(cause)),
+  );
 
 // A wrap lift with declared unions composes through Effect.gen.
 const toDependencyFailure = (e: unknown): DependencyFailure =>

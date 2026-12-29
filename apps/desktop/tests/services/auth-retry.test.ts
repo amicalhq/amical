@@ -68,7 +68,7 @@ describe("retryOnceAfterAuthenticationRequired", () => {
     const operation = vi.fn(() =>
       Effect.fail(new AuthenticationRequired({ message: "expired" })),
     );
-    const refresh = vi.fn(() => Effect.fail(new Error("refresh failed")));
+    const refresh = vi.fn(() => Effect.fail("refresh failed"));
 
     const exit = await Effect.runPromiseExit(
       retryOnceAfterAuthenticationRequired(operation, refresh),

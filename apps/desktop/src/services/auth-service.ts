@@ -80,6 +80,20 @@ function authFailure(
   });
 }
 
+/** The claims of an ID token; null, with a log entry, if it is not readable. */
+function decodeIdToken(
+  idToken: string,
+  failureMessage: string,
+): NonNullable<AuthState["userInfo"]> | null {
+  try {
+    const payload = idToken.split(".")[1];
+    return JSON.parse(Buffer.from(payload, "base64").toString());
+  } catch (error) {
+    logger.main.error(failureMessage, error);
+    return null;
+  }
+}
+
 function originalAuthError(error: AuthServiceFailure): unknown {
   return error.cause instanceof Error ? error.cause : error;
 }
@@ -413,16 +427,16 @@ export class AuthService extends EventEmitter {
       };
 
       if (tokenResponse.id_token) {
-        try {
-          const payload = tokenResponse.id_token.split(".")[1];
-          const decoded = JSON.parse(Buffer.from(payload, "base64").toString());
+        const decoded = decodeIdToken(
+          tokenResponse.id_token,
+          "Error decoding ID token:",
+        );
+        if (decoded) {
           authState.userInfo = {
             sub: decoded.sub,
             email: decoded.email,
             name: decoded.name,
           };
-        } catch (error) {
-          logger.main.error("Error decoding ID token:", error);
         }
       }
 
@@ -688,10 +702,8 @@ export class AuthService extends EventEmitter {
         );
       }
 
-      let parsed: URL;
-      try {
-        parsed = new URL(url);
-      } catch {
+      const parsed = URL.parse(url);
+      if (!parsed) {
         this.reportApiContractFailure(
           "account_handoff_response_invalid",
           "schema_mismatch",
@@ -741,6 +753,8 @@ export class AuthService extends EventEmitter {
 
             const completion = yield* Deferred.make<void>();
             const run: RefreshRun = {
+              // Also aborted from outside of the worker, so no scope owns it.
+              // @effect-diagnostics-next-line abortControllerInEffect:off
               controller: new AbortController(),
               completion,
               forceRequested: yield* Ref.make(force),
@@ -947,17 +961,14 @@ export class AuthService extends EventEmitter {
       };
 
       if (updatedAuthState.idToken) {
-        let decodedToken: {
+        const decodedToken: {
           sub?: unknown;
           email?: string;
           name?: string;
-        } | null = null;
-        try {
-          const payload = updatedAuthState.idToken.split(".")[1];
-          decodedToken = JSON.parse(Buffer.from(payload, "base64").toString());
-        } catch (error) {
-          logger.main.error("Error decoding refreshed ID token:", error);
-        }
+        } | null = decodeIdToken(
+          updatedAuthState.idToken,
+          "Error decoding refreshed ID token:",
+        );
 
         if (decodedToken) {
           if (

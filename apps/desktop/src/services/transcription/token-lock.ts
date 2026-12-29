@@ -1,4 +1,5 @@
 import { Deferred, Effect } from "effect";
+import { tryPromiseRaw } from "../../types/errors";
 import { runEffectSettled } from "./effect-boundary";
 
 /**
@@ -92,7 +93,4 @@ export const withLock = <A, E, R>(
 export const withLockPromise = <T>(
   lock: TokenLock,
   work: () => Promise<T>,
-): Promise<T> =>
-  runEffectSettled(
-    withLock(lock, Effect.tryPromise({ try: work, catch: (error) => error })),
-  );
+): Promise<T> => runEffectSettled(withLock(lock, tryPromiseRaw(work)));

@@ -34,6 +34,7 @@ import {
   AccessForbidden,
   AuthenticationRequired,
 } from "../types/errors/cloud-request";
+import { tryPromiseRaw } from "../types/errors/lift";
 import type { AuthService, AuthState } from "./auth-service";
 import { retryOnceAfterAuthenticationRequired } from "./auth-retry";
 import { ActivityReportingClient } from "./activity-reporting-client";
@@ -241,7 +242,6 @@ export class ActivityReportingService {
       }
       this.currentAccountId = null;
       this.wake();
-      return Effect.void;
     });
   }
 
@@ -526,10 +526,9 @@ export class ActivityReportingService {
           getStatsRevision() === expectedRevision,
       );
       if (!current) return;
-      const summary = yield* Effect.tryPromise({
-        try: (signal) => this.readSummary(this.authService, accountId, signal),
-        catch: (cause) => cause,
-      });
+      const summary = yield* tryPromiseRaw((signal) =>
+        this.readSummary(this.authService, accountId, signal),
+      );
       yield* this.db(async () => {
         if (this.uploadBoundaryIsCurrent(epoch, accountId)) {
           applyAccountSummary(accountId, expectedRevision, summary.totals);

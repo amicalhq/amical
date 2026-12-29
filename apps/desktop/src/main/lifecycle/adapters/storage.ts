@@ -186,11 +186,10 @@ export function createStorageAdapter(
       // not look like a wedged port. The fact belongs to the FIRST attempt
       // only: the repair retry (raw timer, app-level, quarantine-lite)
       // never re-emits, and the startup sweep stays the ultimate net.
-      const attempt = Effect.tryPromise({
-        try: () => commitSealed(session, sealed),
-        catch: (error) => error,
-      }).pipe(
-        Effect.catch((error) =>
+      const attempt = Effect.tryPromise(() =>
+        commitSealed(session, sealed),
+      ).pipe(
+        Effect.catch(({ cause: error }) =>
           Effect.sync(() => {
             logger.transcription.error("Lifecycle commit failed", {
               sessionId: session,
