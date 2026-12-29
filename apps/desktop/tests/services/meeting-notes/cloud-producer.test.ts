@@ -74,8 +74,8 @@ describe("cloud result producer", () => {
   const producer = () =>
     new CloudResultProducer({
       api: {
-        createGeneration: async (_accountId, noteId, request) => {
-          requests.push({ noteId, ...request });
+        createGeneration: async (_accountId, request) => {
+          requests.push(request);
           return answers.shift() ?? { kind: "retry" };
         },
       },

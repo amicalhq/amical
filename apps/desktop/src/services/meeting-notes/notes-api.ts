@@ -25,35 +25,32 @@ export type GenerationAnswer =
 const REQUEST_TIMEOUT_MS = 100_000;
 
 export interface NotesApiOptions {
-  /** The host of the notes routes; empty when there is none. */
+  /** The host of the recordings routes; empty when there is none. */
   endpoint: () => string;
   auth: NoteUploadAuth;
   /** This user is signed in, also when the token cannot be read now. */
   isSignedIn: (accountId: string | null) => boolean;
 }
 
-/** The notes routes of the server that this app calls. */
+/** The recordings routes of the server that this app calls. */
 export class NotesApi {
   constructor(private readonly options: NotesApiOptions) {}
 
-  /** POST /apps/v1/notes/:noteId/generations, as the user `accountId`. */
+  /** POST /apps/v1/generations, as the user `accountId`. */
   async createGeneration(
     accountId: string | null,
-    noteId: string,
     request: NoteGenerationCreateRequest,
     signal: AbortSignal,
   ): Promise<GenerationAnswer> {
     const { endpoint, auth, isSignedIn } = this.options;
+    const { noteId } = request;
     const base = endpoint();
     if (!base) return { kind: "unavailable" };
     const token = await Effect.runPromise(auth.token(accountId));
     if (!token) {
       return { kind: isSignedIn(accountId) ? "retry" : "unavailable" };
     }
-    const url = new URL(
-      `/apps/v1/notes/${encodeURIComponent(noteId)}/generations`,
-      base,
-    );
+    const url = new URL("/apps/v1/generations", base);
     let response: Response;
     try {
       response = await fetch(url, {

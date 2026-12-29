@@ -94,7 +94,6 @@ export class CloudResultProducer implements NoteResultProducer {
       }
       const answer = await api.createGeneration(
         row.accountId,
-        row.noteId,
         runRequest(row),
         signal,
       );
@@ -159,6 +158,7 @@ export class CloudResultProducer implements NoteResultProducer {
 /** The same body for every request of a run. */
 const runRequest = (row: NoteGeneration): NoteGenerationCreateRequest => ({
   generationId: row.id,
+  noteId: row.noteId,
   skillId: NOTE_SKILL_IDS.summary,
   language: row.language,
   recordingId:

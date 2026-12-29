@@ -10,26 +10,26 @@ import {
 } from './sync.js';
 
 /**
- * Meeting notes: the recordings, transcripts and AI results of a note.
+ * The recordings of notes, their transcripts and the AI results.
  *
- * GET  /apps/v1/notes/:noteId
- * GET  /apps/v1/notes/:noteId/recordings/:recordingId/transcript
- * POST /apps/v1/notes/:noteId/generations
- * GET  /apps/v1/notes/generations/:generationId
+ * GET  /apps/v1/recordings?noteId
+ * GET  /apps/v1/recordings/:recordingId/transcript
+ * POST /apps/v1/generations
+ * GET  /apps/v1/generations/:generationId
  *
- * These routes are on the notes API host (the host of the recording stream), not on the main
+ * These routes are on the recordings API host (the host of the recording stream), not on the main
  * API host. Only the server writes these records. The server also writes the result of a run into
  * the note view (sync collection `note_view`) as a new document, so a client gets the text with its
  * normal pull.
  * Status, skill, origin, track and error values are open strings: a client must accept values that
  * it does not know. Clients must ignore unknown fields.
  *
- * Reads of a deleted note: GET /notes/:noteId answers `deleted: true` with empty lists. The
+ * Reads of a deleted note: GET /recordings answers `deleted: true` with empty lists. The
  * other routes answer 404 NOT_FOUND. The delete of a note deletes its recordings, transcripts, runs
  * and views for good: a note that comes back has none.
  */
 
-export const NOTES_LIMITS = {
+export const RECORDINGS_LIMITS = {
   defaultTranscriptPageLimit: 500,
   maxTranscriptPageLimit: 1000,
 } as const;
@@ -47,12 +47,10 @@ const queryInteger = (min: number, max: number) =>
     .pipe(z.number().min(min).max(max));
 const CursorQuerySchema = queryInteger(0, Number.MAX_SAFE_INTEGER);
 
-export const NoteParamsSchema = z.object({ noteId: NoteIdSchema }).strict();
-export type NoteParams = z.output<typeof NoteParamsSchema>;
+export const NoteRecordingsQuerySchema = z.object({ noteId: NoteIdSchema }).strict();
+export type NoteRecordingsQuery = z.output<typeof NoteRecordingsQuerySchema>;
 
-export const NoteRecordingParamsSchema = z
-  .object({ noteId: NoteIdSchema, recordingId: RecordingIdSchema })
-  .strict();
+export const NoteRecordingParamsSchema = z.object({ recordingId: RecordingIdSchema }).strict();
 export type NoteRecordingParams = z.output<typeof NoteRecordingParamsSchema>;
 
 export const NoteGenerationParamsSchema = z.object({ generationId: LowercaseUuidSchema }).strict();
@@ -100,7 +98,7 @@ export type NoteGeneration = z.output<typeof NoteGenerationSchema>;
 /**
  * A recording of the note. `allAudioStored` is true when the server has stored all its audio.
  * `transcript.status` is `pending` while the text can still change, and `ready` when the
- * text of `transcript.rev` is final. A higher `rev` replaces a lower one. `autoRunSkillIds`
+ * text of `transcript.rev` is final. A higher `rev` replaces a lower one. `autoGenerationSkillIds`
  * are the skills that already have an automatic run for this recording.
  */
 export const NoteRecordingSchema = z
@@ -111,20 +109,20 @@ export const NoteRecordingSchema = z
     tracks: z.array(z.string()),
     allAudioStored: z.boolean(),
     transcript: z.object({ status: z.string(), rev: z.number() }).strip(),
-    autoRunSkillIds: z.array(z.string()),
+    autoGenerationSkillIds: z.array(z.string()),
   })
   .strip();
 export type NoteRecording = z.output<typeof NoteRecordingSchema>;
 
 /**
- * GET /apps/v1/notes/:noteId
+ * GET /apps/v1/recordings?noteId
  *
  * `recordings` in recording order. `generations` holds the latest `ready` run per skill and
  * language, the runs that are `running`, and the newest `failed` and `empty` run per skill.
  * A note with no recordings answers empty lists. Poll it only while the note is open or a
  * request is in flight, with backoff up to 60 s.
  */
-export const NoteMeetingResponseSchema = z
+export const NoteRecordingsResponseSchema = z
   .object({
     noteId: z.string(),
     deleted: z.boolean(),
@@ -132,10 +130,10 @@ export const NoteMeetingResponseSchema = z
     generations: z.array(NoteGenerationHeadSchema),
   })
   .strip();
-export type NoteMeetingResponse = z.output<typeof NoteMeetingResponseSchema>;
+export type NoteRecordingsResponse = z.output<typeof NoteRecordingsResponseSchema>;
 
 /**
- * GET /apps/v1/notes/:noteId/recordings/:recordingId/transcript?rev&after&limit
+ * GET /apps/v1/recordings/:recordingId/transcript?rev&after&limit
  *
  * One page of segments with `seq > after`, in `seq` order. `rev` omitted = the current rev; a
  * rev that does not exist answers 404 NOT_FOUND. Keep the same `rev` for all pages. A page is
@@ -145,8 +143,8 @@ export const NoteTranscriptQuerySchema = z
   .object({
     rev: CursorQuerySchema.optional(),
     after: CursorQuerySchema.default(0),
-    limit: queryInteger(1, NOTES_LIMITS.maxTranscriptPageLimit).default(
-      NOTES_LIMITS.defaultTranscriptPageLimit
+    limit: queryInteger(1, RECORDINGS_LIMITS.maxTranscriptPageLimit).default(
+      RECORDINGS_LIMITS.defaultTranscriptPageLimit
     ),
   })
   .strict();
@@ -180,7 +178,7 @@ export const NoteTranscriptResponseSchema = z
 export type NoteTranscriptResponse = z.output<typeof NoteTranscriptResponseSchema>;
 
 /**
- * POST /apps/v1/notes/:noteId/generations
+ * POST /apps/v1/generations
  *
  * Asks for an AI run and waits for it for up to about 85 s. Answers 200 with the run when it
  * has ended (`ready`, `failed` or `empty`), and 202 while it is still `running`.
@@ -188,10 +186,10 @@ export type NoteTranscriptResponse = z.output<typeof NoteTranscriptResponseSchem
  * - The run goes on when the connection closes. After a 202, a 5xx, a timeout or a network
  *   error, send the same request again (same body), with backoff up to 60 s. A repeat waits
  *   for the same run, and starts it again when it stopped on the server. Do the same for a
- *   `running` run that GET /notes/:noteId shows.
+ *   `running` run that GET /recordings shows.
  * - With `recordingId`: the automatic run after that recording. Send it once
- *   `GET /notes/:noteId` shows the recording `allAudioStored` and the skill is not in its
- *   `autoRunSkillIds`: the recording device after Stop and at app start, and any device that
+ *   `GET /recordings` shows the recording `allAudioStored` and the skill is not in its
+ *   `autoGenerationSkillIds`: the recording device after Stop and at app start, and any device that
  *   opens the note. `language` = the note's current view language for this skill, else the
  *   device setting. The server waits until the live text of the recording is final (up to
  *   30 s) before it starts the run. There is one automatic run per note, skill and recording:
@@ -219,6 +217,7 @@ export type NoteTranscriptResponse = z.output<typeof NoteTranscriptResponseSchem
 export const NoteGenerationCreateRequestSchema = z
   .object({
     generationId: LowercaseUuidSchema,
+    noteId: NoteIdSchema,
     skillId: NoteSkillIdSchema,
     language: NoteViewLanguageSchema,
     recordingId: RecordingIdSchema.optional(),

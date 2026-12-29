@@ -1,4 +1,4 @@
-// @generated from apps/desktop/proto/amical/notes/v1/notes.proto by protobufjs. Do not edit manually.
+// @generated from apps/desktop/proto/amical/recordings/v1/recordings.proto by protobufjs. Do not edit manually.
 
 import { Enum, Root, Service, Type } from "protobufjs";
 
@@ -6,16 +6,16 @@ const descriptor = {
   nested: {
     amical: {
       nested: {
-        notes: {
+        recordings: {
           nested: {
             v1: {
               nested: {
-                NoteService: {
+                RecordingService: {
                   methods: {
-                    StreamNote: {
-                      requestType: "StreamNoteRequest",
+                    StreamRecording: {
+                      requestType: "StreamRecordingRequest",
                       requestStream: true,
-                      responseType: "StreamNoteEvent",
+                      responseType: "StreamRecordingEvent",
                       responseStream: true,
                     },
                     GetRecordingStatus: {
@@ -42,7 +42,7 @@ const descriptor = {
                     ERROR_REASON_NOTE_RECORDING_DURATION_REACHED: 6,
                   },
                 },
-                StreamNoteRequest: {
+                StreamRecordingRequest: {
                   oneofs: {
                     payload: {
                       oneof: ["open", "audio", "end"],
@@ -54,7 +54,7 @@ const descriptor = {
                       id: 1,
                     },
                     audio: {
-                      type: "NoteAudioBatch",
+                      type: "RecordingAudioBatch",
                       id: 2,
                     },
                     end: {
@@ -71,7 +71,7 @@ const descriptor = {
                   },
                   fields: {
                     spec: {
-                      type: "NoteSpec",
+                      type: "RecordingSpec",
                       id: 1,
                     },
                     encodings: {
@@ -92,7 +92,7 @@ const descriptor = {
                     },
                   },
                 },
-                NoteSpec: {
+                RecordingSpec: {
                   fields: {
                     recordingId: {
                       type: "string",
@@ -122,7 +122,7 @@ const descriptor = {
                     },
                   },
                 },
-                NoteAudioBatch: {
+                RecordingAudioBatch: {
                   fields: {
                     track: {
                       type: "Track",
@@ -151,7 +151,7 @@ const descriptor = {
                     },
                   },
                 },
-                StreamNoteEvent: {
+                StreamRecordingEvent: {
                   oneofs: {
                     payload: {
                       oneof: [
@@ -565,28 +565,28 @@ const lookupType = (name: string): Type => root.lookupType(name);
 const lookupEnum = (name: string): Enum => root.lookupEnum(name);
 const lookupService = (name: string): Service => root.lookupService(name);
 
-export const StreamNoteRequest = lookupType(
-  "amical.notes.v1.StreamNoteRequest",
+export const StreamRecordingRequest = lookupType(
+  "amical.recordings.v1.StreamRecordingRequest",
 );
-export const StreamNoteEvent = lookupType("amical.notes.v1.StreamNoteEvent");
+export const StreamRecordingEvent = lookupType("amical.recordings.v1.StreamRecordingEvent");
 export const GetRecordingStatusRequest = lookupType(
-  "amical.notes.v1.GetRecordingStatusRequest",
+  "amical.recordings.v1.GetRecordingStatusRequest",
 );
 export const GetRecordingStatusResponse = lookupType(
-  "amical.notes.v1.GetRecordingStatusResponse",
+  "amical.recordings.v1.GetRecordingStatusResponse",
 );
 
 export const AudioEncoding = lookupEnum("amical.dictation.v1.AudioEncoding");
-export const Track = lookupEnum("amical.notes.v1.Track");
-export const ErrorReason = lookupEnum("amical.notes.v1.ErrorReason");
+export const Track = lookupEnum("amical.recordings.v1.Track");
+export const ErrorReason = lookupEnum("amical.recordings.v1.ErrorReason");
 
-export const NoteService = lookupService("amical.notes.v1.NoteService");
+export const RecordingService = lookupService("amical.recordings.v1.RecordingService");
 
 const methodPath = (method: string): string =>
   "/" +
-  NoteService.fullName.replace(/^\./, "") +
+  RecordingService.fullName.replace(/^\./, "") +
   "/" +
-  NoteService.lookup(method)!.name;
+  RecordingService.lookup(method)!.name;
 
-export const STREAM_NOTE_PATH = methodPath("StreamNote");
+export const STREAM_RECORDING_PATH = methodPath("StreamRecording");
 export const GET_RECORDING_STATUS_PATH = methodPath("GetRecordingStatus");

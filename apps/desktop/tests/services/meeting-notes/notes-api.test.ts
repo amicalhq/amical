@@ -4,6 +4,7 @@ import { NotesApi } from "../../../src/services/meeting-notes/notes-api";
 
 const REQUEST = {
   generationId: "0b6f7a52-5d0e-4a8e-9a43-5f7c1d1b2a10",
+  noteId: "nt_a",
   skillId: "summary",
   language: "auto",
 };
@@ -28,7 +29,7 @@ describe("notes api", () => {
   const refresh = vi.fn(() => Effect.void);
   let token: string | null = "token-a";
   let signedIn = false;
-  const api = (endpoint = "https://notes.example") =>
+  const api = (endpoint = "https://recordings.example") =>
     new NotesApi({
       endpoint: () => endpoint,
       auth: { token: () => Effect.succeed(token), refresh },
@@ -40,12 +41,7 @@ describe("notes api", () => {
     return fetch;
   };
   const create = () =>
-    api().createGeneration(
-      "acct_a",
-      "nt_a",
-      REQUEST,
-      new AbortController().signal,
-    );
+    api().createGeneration("acct_a", REQUEST, new AbortController().signal);
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
@@ -53,16 +49,14 @@ describe("notes api", () => {
     signedIn = false;
   });
 
-  it("posts the request to the notes host with the token of the user", async () => {
+  it("posts the request to the recordings host with the token of the user", async () => {
     const fetch = answer(202, RUN);
     expect(await create()).toMatchObject({
       kind: "run",
       generation: { status: "running" },
     });
     const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit];
-    expect(String(url)).toBe(
-      "https://notes.example/apps/v1/notes/nt_a/generations",
-    );
+    expect(String(url)).toBe("https://recordings.example/apps/v1/generations");
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual(REQUEST);
     expect(init.headers).toMatchObject({ Authorization: "Bearer token-a" });
@@ -97,7 +91,6 @@ describe("notes api", () => {
       (
         await api("").createGeneration(
           "acct_a",
-          "nt_a",
           REQUEST,
           new AbortController().signal,
         )

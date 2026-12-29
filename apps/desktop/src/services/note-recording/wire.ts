@@ -7,10 +7,10 @@ import {
   AudioEncoding,
   GetRecordingStatusRequest,
   GetRecordingStatusResponse,
-  StreamNoteEvent,
-  StreamNoteRequest,
+  StreamRecordingEvent,
+  StreamRecordingRequest,
   Track,
-} from "./gen/amical/notes/v1/notes";
+} from "./gen/amical/recordings/v1/recordings";
 import type { NoteSpec } from "./recording-files";
 import { PCM_ALIGNMENT_MS, type NoteTrack } from "./types";
 
@@ -138,7 +138,7 @@ const decode = <T>(type: Type, data: Buffer): T =>
   type.toObject(type.decode(data), { longs: Number, defaults: true }) as T;
 
 export const encodeOpen = (spec: NoteSpec, lastTranscriptSeq: number): Buffer =>
-  encode(StreamNoteRequest, {
+  encode(StreamRecordingRequest, {
     open: {
       spec: {
         recordingId: spec.recordingId,
@@ -159,15 +159,15 @@ export const encodeAudio = (batch: {
   chunks: Uint8Array[];
   backfill: boolean;
 }): Buffer =>
-  encode(StreamNoteRequest, {
+  encode(StreamRecordingRequest, {
     audio: { ...batch, track: TRACK_VALUES[batch.track] },
   });
 
 export const encodeEnd = (endSeq: number): Buffer =>
-  encode(StreamNoteRequest, { end: { endSeq } });
+  encode(StreamRecordingRequest, { end: { endSeq } });
 
 export const decodeEvent = (data: Buffer): NoteEvent => {
-  const event = decode<WireEvent>(StreamNoteEvent, data);
+  const event = decode<WireEvent>(StreamRecordingEvent, data);
   return {
     opened: event.opened && {
       ...event.opened,

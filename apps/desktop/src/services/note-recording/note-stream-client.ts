@@ -17,8 +17,8 @@ import { decodeGrpcRichErrorDetails } from "../../pipeline/providers/transcripti
 import type { AmicalClientInfo } from "../../utils/http-client";
 import {
   GET_RECORDING_STATUS_PATH,
-  STREAM_NOTE_PATH,
-} from "./gen/amical/notes/v1/notes";
+  STREAM_RECORDING_PATH,
+} from "./gen/amical/recordings/v1/recordings";
 import {
   decodeEvent,
   decodeStatusResponse,
@@ -27,7 +27,7 @@ import {
   type NoteEvent,
 } from "./wire";
 
-const NOTE_ERROR_DOMAIN = "notes.amical.ai";
+const NOTE_ERROR_DOMAIN = "recordings.amical.ai";
 const STATUS_DEADLINE_MS = 15_000;
 
 export interface NoteClientOptions {
@@ -82,7 +82,7 @@ export class NoteConnection {
     return new NoteStreamCall(
       // No deadline: a stream lives as long as its recording.
       this.client.makeBidiStreamRequest(
-        resolveRpcPath(this.endpoint, STREAM_NOTE_PATH),
+        resolveRpcPath(this.endpoint, STREAM_RECORDING_PATH),
         passThrough,
         decodeEvent,
         this.metadata(token),
@@ -124,7 +124,7 @@ export class NoteConnection {
 }
 
 /**
- * One StreamNote call. Events wait in order until the stream loop takes them;
+ * One StreamRecording call. Events wait in order until the stream loop takes them;
  * at most one message is in flight to the transport, so no audio queues up.
  */
 export class NoteStreamCall {

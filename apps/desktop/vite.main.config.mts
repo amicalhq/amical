@@ -21,8 +21,8 @@ export default defineConfig({
       process.env.AUTH_TOKEN_ENDPOINT || "",
     ),
     __BUNDLED_API_ENDPOINT: JSON.stringify(process.env.API_ENDPOINT || ""),
-    __BUNDLED_NOTES_API_ENDPOINT: JSON.stringify(
-      process.env.NOTES_API_ENDPOINT || "",
+    __BUNDLED_RECORDINGS_API_ENDPOINT: JSON.stringify(
+      process.env.RECORDINGS_API_ENDPOINT || "",
     ),
     __BUNDLED_ASK_API_ENDPOINT: JSON.stringify(
       process.env.ASK_API_ENDPOINT || "",

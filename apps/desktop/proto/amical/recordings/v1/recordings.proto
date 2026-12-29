@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-package amical.notes.v1;
+package amical.recordings.v1;
 
 import "amical/dictation/v1/dictation.proto";
 
@@ -46,13 +46,13 @@ import "amical/dictation/v1/dictation.proto";
 // call starts. A recording belongs to the user that created it. The app opens
 // streams for a recording only while the user who recorded it is signed in.
 //
-// ERRORS: google.rpc.ErrorInfo, domain "notes.amical.ai", reason = ErrorReason
+// ERRORS: google.rpc.ErrorInfo, domain "recordings.amical.ai", reason = ErrorReason
 // without "ERROR_REASON_". Any other error, or an unknown reason: retry (with
 // UNAUTHENTICATED, refresh the token first).
 //
 // COMPATIBILITY: both sides ignore unknown fields and unknown oneof payloads.
-service NoteService {
-  rpc StreamNote(stream StreamNoteRequest) returns (stream StreamNoteEvent);
+service RecordingService {
+  rpc StreamRecording(stream StreamRecordingRequest) returns (stream StreamRecordingEvent);
 
   // After the last stream of a recording, every 60 s until all_audio_stored.
   rpc GetRecordingStatus(GetRecordingStatusRequest) returns (GetRecordingStatusResponse);
@@ -93,17 +93,17 @@ enum ErrorReason {
 // App to server
 // ---------------------------------------------------------------------------
 
-message StreamNoteRequest {
+message StreamRecordingRequest {
   oneof payload {
     StreamOpen open = 1;
-    NoteAudioBatch audio = 2;
+    RecordingAudioBatch audio = 2;
     CaptureEnd end = 3;
   }
 }
 
 // First message on each stream. The app sends the rest after StreamOpened.
 message StreamOpen {
-  NoteSpec spec = 1;
+  RecordingSpec spec = 1;
   // Encodings that the app can send, each with every packet duration in
   // RecordingStatus.audio.
   repeated amical.dictation.v1.AudioEncoding encodings = 2;
@@ -116,7 +116,7 @@ message StreamOpen {
 
 // The app sends the same spec on each StreamOpen. The server saves the first one
 // and uses only recording_id of the later ones.
-message NoteSpec {
+message RecordingSpec {
   // Made by the app at record start: "rec_" and a 24-character CUID2.
   string recording_id = 1;
   // The note that the recording belongs to: "nt_" and a 24-character CUID2.
@@ -150,7 +150,7 @@ message NoteSpec {
 //   than 5 s waits to be received, with at most 32 KiB sent and not yet in
 //   backfill_received_bytes.
 // - Otherwise: at most 256 KiB.
-message NoteAudioBatch {
+message RecordingAudioBatch {
   Track track = 1;
   // chunks[i] is packet first_seq + i.
   uint64 first_seq = 2;
@@ -173,7 +173,7 @@ message CaptureEnd {
 // Server to app
 // ---------------------------------------------------------------------------
 
-message StreamNoteEvent {
+message StreamRecordingEvent {
   oneof payload {
     StreamOpened opened = 1;
     StreamProgress progress = 2;

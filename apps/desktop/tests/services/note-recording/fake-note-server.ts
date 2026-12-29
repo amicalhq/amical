@@ -12,10 +12,10 @@ import {
   GET_RECORDING_STATUS_PATH,
   GetRecordingStatusRequest,
   GetRecordingStatusResponse,
-  STREAM_NOTE_PATH,
-  StreamNoteEvent,
-  StreamNoteRequest,
-} from "../../../src/services/note-recording/gen/amical/notes/v1/notes";
+  STREAM_RECORDING_PATH,
+  StreamRecordingEvent,
+  StreamRecordingRequest,
+} from "../../../src/services/note-recording/gen/amical/recordings/v1/recordings";
 import type { NoteTrack } from "../../../src/services/note-recording/types";
 
 const MIC = 1;
@@ -96,7 +96,7 @@ export type OpenAnswer =
   | { code: number; reason?: string; domain?: string };
 
 /**
- * A StreamNote server that follows the contract and records every rule that
+ * A StreamRecording server that follows the contract and records every rule that
  * the client breaks in `violations`.
  */
 export class FakeNoteServer {
@@ -128,29 +128,30 @@ export class FakeNoteServer {
   }
 
   async start(): Promise<void> {
-    const decode = (type: typeof StreamNoteRequest) => (data: Buffer) =>
+    const decode = (type: typeof StreamRecordingRequest) => (data: Buffer) =>
       type.toObject(type.decode(data), {
         longs: Number,
         defaults: true,
         arrays: true,
         bytes: Buffer,
       });
-    const encode = (type: typeof StreamNoteRequest) => (message: unknown) =>
-      Buffer.from(type.encode(type.create(message as object)).finish());
+    const encode =
+      (type: typeof StreamRecordingRequest) => (message: unknown) =>
+        Buffer.from(type.encode(type.create(message as object)).finish());
     this.server.addService(
       {
         streamNote: {
-          path: STREAM_NOTE_PATH,
+          path: STREAM_RECORDING_PATH,
           requestStream: true,
           responseStream: true,
-          requestSerialize: encode(StreamNoteRequest),
-          requestDeserialize: decode(StreamNoteRequest),
+          requestSerialize: encode(StreamRecordingRequest),
+          requestDeserialize: decode(StreamRecordingRequest),
           // A Buffer is sent as it is (for payloads of a newer version).
           responseSerialize: (message: unknown) =>
             Buffer.isBuffer(message)
               ? message
-              : encode(StreamNoteEvent)(message),
-          responseDeserialize: decode(StreamNoteEvent),
+              : encode(StreamRecordingEvent)(message),
+          responseDeserialize: decode(StreamRecordingEvent),
         },
         getRecordingStatus: {
           path: GET_RECORDING_STATUS_PATH,
@@ -617,7 +618,7 @@ function ranges(indexes: number[]): { firstIndex: number; count: number }[] {
 function errorStatus(
   code: number,
   reason?: string,
-  domain = "notes.amical.ai",
+  domain = "recordings.amical.ai",
 ) {
   const metadata = new Metadata();
   if (reason) {
