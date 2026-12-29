@@ -37,9 +37,6 @@ importers:
       eslint-plugin-turbo:
         specifier: 2.11.17
         version: 2.11.17(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))(turbo@2.5.6)
-      prettier:
-        specifier: ^3.5.3
-        version: 3.6.2
       turbo:
         specifier: ^2.5.3
         version: 2.5.6
@@ -410,9 +407,6 @@ importers:
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1(@noble/hashes@1.8.0)
-      prettier:
-        specifier: ^3.5.3
-        version: 3.6.2
       tailwindcss:
         specifier: 4.3.2
         version: 4.3.2

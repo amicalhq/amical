@@ -1,6 +1,32 @@
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  fmt: {
+    printWidth: 80,
+    sortPackageJson: false,
+    ignorePatterns: [
+      // Keeps past plans and research as they were written.
+      "docs/**",
+      // Git submodules.
+      "packages/llama-wrapper/llama.cpp/**",
+      "packages/whisper-wrapper/whisper.cpp/**",
+      // Copied from shadcn/ui: other formatting makes each update harder.
+      "apps/desktop/src/components/ui/**",
+      "apps/www/components/ui/**",
+      // Copied byte for byte from the backend repo.
+      "packages/api-contracts/src/**",
+      "packages/dictation-common-utils/src/**",
+      "packages/note-doc/src/**",
+      "packages/prompts/src/ask/**",
+      "packages/prompts/src/formatting/**",
+      // Libraries and licenses of others.
+      "packages/native-helpers/audio-capture/Vendor/**",
+      // Written by a generator.
+      "apps/desktop/src/**/gen/**",
+      "apps/desktop/src/db/migrations/**",
+      "**/routeTree.gen.ts",
+    ],
+  },
   lint: {
     plugins: ["typescript", "unicorn", "oxc", "react"],
     jsPlugins: [

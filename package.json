@@ -5,8 +5,8 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "vp lint",
-    "format": "prettier --write \"**/*.{ts,tsx,md,json,mjs,mts,css,mdx}\"",
-    "format:check": "turbo run format:check",
+    "format": "vp fmt \"**/*.{ts,tsx,md,json,mjs,mts,css,mdx}\"",
+    "format:check": "vp fmt --check \"**/*.{ts,tsx,md,json,mjs,mts,css,mdx}\"",
     "type:check": "turbo run type:check",
     "test": "turbo run test",
     "test:watch": "turbo run test:watch",
@@ -16,7 +16,6 @@
     "@typescript/native": "npm:typescript@7.1.2",
     "@shadcn/lint": "0.2.5",
     "eslint-plugin-turbo": "2.11.17",
-    "prettier": "^3.5.3",
     "turbo": "^2.5.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vite-plus": "catalog:"

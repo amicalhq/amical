@@ -1105,4 +1105,3 @@ export const settingsRouter = createRouter({
     }
   }),
 });
-// This comment prevents prettier from removing the trailing newline

@@ -13,8 +13,7 @@
     "refresh-content": "pnpm cleanup-content && pnpm fetch-content",
     "postinstall": "fumadocs-mdx",
     "deploy": "wrangler deploy",
-    "dev:wrangler": "wrangler dev",
-    "format:check": "prettier --check \"**/*.{ts,tsx,md,json,mjs,mts,css,mdx}\" --cache --ignore-path=../../.prettierignore"
+    "dev:wrangler": "wrangler dev"
   },
   "dependencies": {
     "@next/third-parties": "^15.3.2",

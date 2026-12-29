@@ -82,7 +82,6 @@
       "outputs": ["bin/**", "build/**"],
       "cache": true
     },
-    "format:check": {},
     "type:check": {
       "dependsOn": ["^build", "^type:check"]
     },
