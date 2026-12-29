@@ -28,15 +28,13 @@ export function FormattingSettings() {
             {t("settings.dictation.formatting.description")}
           </p>
         </div>
-        <Tooltip delayDuration={100}>
-          <TooltipTrigger asChild>
-            <div>
-              <Switch
-                checked={formattingEnabled}
-                onCheckedChange={handleFormattingEnabledChange}
-                disabled={disableFormattingToggle}
-              />
-            </div>
+        <Tooltip>
+          <TooltipTrigger render={<div />}>
+            <Switch
+              checked={formattingEnabled}
+              onCheckedChange={handleFormattingEnabledChange}
+              disabled={disableFormattingToggle}
+            />
           </TooltipTrigger>
           {disableFormattingToggle && (
             <TooltipContent className="max-w-sm text-center">

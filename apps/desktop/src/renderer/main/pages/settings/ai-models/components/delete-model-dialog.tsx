@@ -36,7 +36,13 @@ export function DeleteModelDialog({
           <AlertDialogCancel>
             {t("settings.aiModels.speech.deleteDialog.cancel")}
           </AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} variant="destructive">
+          <AlertDialogAction
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+            variant="destructive"
+          >
             {t("settings.aiModels.speech.deleteDialog.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>

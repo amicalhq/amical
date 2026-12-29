@@ -121,6 +121,7 @@ export function DiscoverySourceScreen({
         <div className="mt-4 max-w-[560px] space-y-2">
           <Input
             id="other-details"
+            className="h-10"
             placeholder={t("onboarding.discovery.other.placeholder")}
             value={otherDetails}
             onChange={(e) => setOtherDetails(e.target.value)}

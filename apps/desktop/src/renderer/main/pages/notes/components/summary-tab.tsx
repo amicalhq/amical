@@ -185,20 +185,22 @@ function SummaryView({
             {t("settings.notes.meeting.summary.copy")}
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={t("settings.notes.meeting.summary.menu")}
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("settings.notes.meeting.summary.menu")}
+                />
+              }
+            >
+              <MoreHorizontal className="h-4 w-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-auto">
               {canRewrite && (
                 <>
                   <DropdownMenuItem
-                    onSelect={() =>
+                    onClick={() =>
                       replace((revision) =>
                         actions.write(view.language, revision),
                       )
@@ -221,12 +223,19 @@ function SummaryView({
                           )
                         }
                       >
-                        <DropdownMenuRadioItem value={AUTO_LANGUAGE}>
+                        <DropdownMenuRadioItem
+                          value={AUTO_LANGUAGE}
+                          closeOnClick
+                        >
                           {t("settings.notes.meeting.summary.languageAuto")}
                         </DropdownMenuRadioItem>
                         {/* A summary can be in each language of the app. */}
                         {supportedLocales.map((code) => (
-                          <DropdownMenuRadioItem key={code} value={code}>
+                          <DropdownMenuRadioItem
+                            key={code}
+                            value={code}
+                            closeOnClick
+                          >
                             {t(`settings.preferences.language.options.${code}`)}
                           </DropdownMenuRadioItem>
                         ))}
@@ -237,7 +246,7 @@ function SummaryView({
               )}
               <DropdownMenuItem
                 variant="destructive"
-                onSelect={() => deleteView.mutate({ noteId })}
+                onClick={() => deleteView.mutate({ noteId })}
               >
                 <Trash2 className="h-4 w-4 text-destructive" />
                 {t("settings.notes.meeting.summary.delete")}
@@ -270,7 +279,12 @@ function SummaryView({
             <AlertDialogCancel>
               {t("settings.notes.meeting.summary.cancel")}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={() => replacing?.()}>
+            <AlertDialogAction
+              onClick={() => {
+                replacing?.();
+                setReplacing(null);
+              }}
+            >
               {t("settings.notes.meeting.summary.replace.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>

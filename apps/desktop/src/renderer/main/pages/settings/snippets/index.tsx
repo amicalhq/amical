@@ -90,7 +90,7 @@ function SnippetDialog({
             />
           </div>
 
-          <DialogFooter className="mt-8">
+          <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("settings.snippets.dialog.cancel")}
             </Button>
@@ -143,7 +143,7 @@ function DeleteDialog({
           </p>
         </div>
 
-        <DialogFooter className="mt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("settings.snippets.delete.cancel")}
           </Button>

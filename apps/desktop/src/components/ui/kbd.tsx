@@ -9,12 +9,8 @@ function Kbd({
     <kbd
       data-slot="kbd"
       className={cn(
-        "pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 bg-muted font-medium text-muted-foreground transition-colors select-none group-hover/kbd:bg-muted/70",
-        variant === "outline"
-          ? "rounded border px-1.5 font-mono text-2xs"
-          : "rounded-sm px-1 font-sans text-xs",
-        "[&_svg:not([class*='size-'])]:size-3",
-        "[[data-slot=tooltip-content]_&]:bg-background/20 [[data-slot=tooltip-content]_&]:text-background dark:[[data-slot=tooltip-content]_&]:bg-background/10",
+        "pointer-events-none inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-sm bg-muted px-1 font-sans text-xs font-medium text-muted-foreground select-none in-data-[slot=tooltip-content]:bg-background/20 in-data-[slot=tooltip-content]:text-background dark:in-data-[slot=tooltip-content]:bg-background/10 [&_svg:not([class*='size-'])]:size-3",
+        variant === "outline" && "border px-1.5 font-mono text-2xs",
         className,
       )}
       {...props}

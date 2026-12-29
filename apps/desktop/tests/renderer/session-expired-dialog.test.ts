@@ -142,16 +142,18 @@ describe("session expired dialog", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("shows the retained account and cannot be dismissed with Escape or an outside click", () => {
+  it("shows the retained account and cannot be dismissed with Escape or an outside click", async () => {
     render(React.createElement(SessionExpiredDialog));
 
     expect(screen.getByRole("alertdialog").textContent).toContain(
       "settings.sidebar.sessionExpired.description user@example.com",
     );
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", {
-        name: "settings.sidebar.sessionExpired.signIn",
-      }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", {
+          name: "settings.sidebar.sessionExpired.signIn",
+        }),
+      ),
     );
 
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
@@ -378,13 +380,8 @@ describe("session expired dialog", () => {
         React.createElement(SessionExpiredDialog),
       );
     const view = render(content());
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: /user@example.com/ }),
-      {
-        key: "Enter",
-      },
-    );
-    fireEvent.click(screen.getByText("settings.sidebar.signOut"));
+    fireEvent.click(screen.getByRole("button", { name: /user@example.com/ }));
+    fireEvent.click(await screen.findByText("settings.sidebar.signOut"));
     await screen.findByText("settings.sidebar.logoutDialog.syncingTitle");
 
     mocks.authStatus.isAuthenticated = false;

@@ -23,13 +23,13 @@ export default function LanguageTab({
 
   return (
     <Card>
-      <CardContent className="my-6">
+      <CardContent>
         <Tabs
           value={section}
           onValueChange={(value) => onSectionChange(value as LanguageSection)}
           className="w-full"
         >
-          <TabsList className="mb-4">
+          <TabsList activateOnFocus className="mb-4">
             <TabsTrigger value="local">
               {t("settings.aiModels.language.tabs.local")}
             </TabsTrigger>
@@ -44,7 +44,7 @@ export default function LanguageTab({
 
           <TabsContent value="providers">
             {/* Providers Accordions */}
-            <Accordion type="multiple" className="mb-6 w-full">
+            <Accordion multiple className="mb-6 w-full">
               <ProviderAccordion
                 provider={REMOTE_PROVIDERS.openRouter}
                 modelType="language"

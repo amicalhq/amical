@@ -24,10 +24,9 @@ export function SettingsNavigationControls({
         <>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             onClick={goBack}
             disabled={!canGoBack}
-            className="size-7"
             title="Go back"
             aria-label="Go back"
           >
@@ -35,10 +34,9 @@ export function SettingsNavigationControls({
           </Button>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             onClick={goForward}
             disabled={!canGoForward}
-            className="size-7"
             title="Go forward"
             aria-label="Go forward"
           >

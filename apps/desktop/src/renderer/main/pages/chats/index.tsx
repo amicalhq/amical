@@ -148,7 +148,7 @@ function ChatRow({
             >
               {chat.title}
             </span>
-            <time className="shrink-0 text-xs text-muted-foreground tabular-nums group-focus-within:invisible group-hover:invisible group-has-data-[state=open]:invisible">
+            <time className="shrink-0 text-xs text-muted-foreground tabular-nums group-focus-within:invisible group-hover:invisible group-has-data-popup-open:invisible">
               {formatAskAge(chat.lastQuestionAtMs, now, i18n.language)}
             </time>
           </span>
@@ -157,36 +157,38 @@ function ChatRow({
       )}
       {!renaming && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={t("settings.ask.chats.actions", {
-                title: chat.title,
-              })}
-              className="absolute top-[7px] right-2 grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-foreground/10 hover:text-foreground data-[state=open]:opacity-100"
-            >
-              <MoreHorizontal className="size-[15px]" />
-            </button>
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                aria-label={t("settings.ask.chats.actions", {
+                  title: chat.title,
+                })}
+                className="absolute top-[7px] right-2 grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-foreground/10 hover:text-foreground data-popup-open:opacity-100"
+              />
+            }
+          >
+            <MoreHorizontal className="size-[15px]" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
-            onCloseAutoFocus={(event) => {
+            finalFocus={() => {
               // The focus goes to the title field or to the dialog. The menu
               // holds the focus until now, so the title field comes only now.
-              event.preventDefault();
               setRenaming(renameNext.current);
               renameNext.current = false;
+              return false;
             }}
           >
             <DropdownMenuItem
-              onSelect={() => {
+              onClick={() => {
                 renameNext.current = true;
               }}
             >
               <Pencil />
               {t("settings.ask.chats.rename")}
             </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+            <DropdownMenuItem variant="destructive" onClick={onDelete}>
               <Trash2 />
               {t("settings.ask.chats.delete")}
             </DropdownMenuItem>

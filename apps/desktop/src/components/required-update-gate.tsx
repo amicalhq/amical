@@ -69,15 +69,11 @@ export function RequiredUpdateGate({ children }: { children: ReactNode }) {
           ref={dialogRef}
           showCloseButton={false}
           className="sm:max-w-md"
-          onEscapeKeyDown={(event) => event.preventDefault()}
-          onInteractOutside={(event) => event.preventDefault()}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            const target = updateButtonRef.current?.disabled
+          initialFocus={() =>
+            updateButtonRef.current?.disabled
               ? dialogRef.current
-              : updateButtonRef.current;
-            target?.focus();
-          }}
+              : updateButtonRef.current
+          }
         >
           <DialogHeader>
             <DialogTitle>{t("updater.requiredUpdate")}</DialogTitle>

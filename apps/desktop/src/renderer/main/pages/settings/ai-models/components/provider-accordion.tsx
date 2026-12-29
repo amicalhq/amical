@@ -329,14 +329,16 @@ export default function ProviderAccordion({
   return (
     <>
       <AccordionItem value={providerValue}>
-        <AccordionTrigger>
+        <AccordionTrigger className="items-center">
           <div className="flex w-full items-center justify-between">
-            <span className="hover:underline">{providerLabel}</span>
-            {statusIndicator(status)}
+            <span>{providerLabel}</span>
+            {/* The wrapper keeps the underline of the trigger off the badge. */}
+            <div className="mr-2">{statusIndicator(status)}</div>
           </div>
         </AccordionTrigger>
         <AccordionContent>
-          <div className="flex flex-col gap-4 mb-2">
+          {/* Room for the focus ring of the fields. */}
+          <div className="flex flex-col gap-4 p-1">
             <div className="flex flex-col md:flex-row md:items-center gap-4">
               {provider === REMOTE_PROVIDERS.openAICompatible ? (
                 <>
@@ -388,7 +390,7 @@ export default function ProviderAccordion({
                 >
                   {isValidating ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" />
                       {t("settings.aiModels.provider.buttons.validating")}
                     </>
                   ) : (

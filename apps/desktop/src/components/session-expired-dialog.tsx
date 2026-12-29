@@ -42,13 +42,7 @@ export function SessionExpiredDialog() {
 
   return (
     <AlertDialog open={!logout.dialogOpen}>
-      <AlertDialogContent
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          signInButtonRef.current?.focus();
-        }}
-      >
+      <AlertDialogContent initialFocus={signInButtonRef}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t("settings.sidebar.sessionExpired.title")}

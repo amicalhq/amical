@@ -22,7 +22,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTranslation } from "react-i18next";
@@ -151,19 +150,17 @@ export default function Note({
           <div className="flex items-center">
             {/* Emoji Picker */}
             <Popover open={showEmojiPicker} onOpenChange={setShowEmojiPicker}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-12"
-                  disabled={isReadOnly}
-                >
-                  {noteEmoji ? (
-                    <span className="text-2xl">{noteEmoji}</span>
-                  ) : (
-                    <FileTextIcon className="!h-6 !w-6 text-muted-foreground" />
-                  )}
-                </Button>
+              <PopoverTrigger
+                disabled={isReadOnly}
+                render={
+                  <Button variant="ghost" size="icon" className="size-12" />
+                }
+              >
+                {noteEmoji ? (
+                  <span className="text-2xl">{noteEmoji}</span>
+                ) : (
+                  <FileTextIcon className="!h-6 !w-6 text-muted-foreground" />
+                )}
               </PopoverTrigger>
               <PopoverContent size="flush" className="w-auto" align="start">
                 <div>
@@ -393,12 +390,12 @@ export default function Note({
 
               {/* More actions dropdown */}
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="sm" />}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" className="w-auto">
                   {/* <DropdownMenuItem className="gap-2">
                     <Copy className="h-4 w-4" />
                     Copy
@@ -411,20 +408,13 @@ export default function Note({
                     <FolderOpen className="h-4 w-4" />
                     Move to
                   </DropdownMenuItem> */}
-                  <AlertDialog
-                    open={showDeleteDialog}
-                    onOpenChange={setShowDeleteDialog}
+                  <DropdownMenuItem
+                    onClick={() => setShowDeleteDialog(true)}
+                    variant="destructive"
                   >
-                    <AlertDialogTrigger asChild>
-                      <DropdownMenuItem
-                        onSelect={(e) => e.preventDefault()}
-                        variant="destructive"
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                        {t("settings.notes.note.actions.delete")}
-                      </DropdownMenuItem>
-                    </AlertDialogTrigger>
-                  </AlertDialog>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                    {t("settings.notes.note.actions.delete")}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -461,7 +451,7 @@ export default function Note({
               >
                 {isDeleting ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                     {t("settings.notes.note.deleteDialog.deleting")}
                   </>
                 ) : (

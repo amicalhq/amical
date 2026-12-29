@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -25,7 +26,11 @@ import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { matchSupportedLocale, type SupportedLocale } from "@/i18n/shared";
+import {
+  matchSupportedLocale,
+  supportedLocales,
+  type SupportedLocale,
+} from "@/i18n/shared";
 
 export default function PreferencesSettingsPage() {
   const { t } = useTranslation();
@@ -131,6 +136,12 @@ export default function PreferencesSettingsPage() {
   const autoDictateOnNewNote =
     preferencesQuery.data?.autoDictateOnNewNote ?? false;
   const isMac = window.electronAPI.platform === "darwin";
+  const languageItems = (["system", ...supportedLocales] as const).map(
+    (value) => ({
+      value,
+      label: t(`settings.preferences.language.options.${value}`),
+    }),
+  );
   const localeDisabled =
     uiSettingsQuery.isLoading || updateUILocaleMutation.isPending;
 
@@ -302,38 +313,22 @@ export default function PreferencesSettingsPage() {
                 </p>
               </div>
               <Select
+                items={languageItems}
                 value={selectedLocale}
-                onValueChange={handleLanguageChange}
+                onValueChange={(value) => value && handleLanguageChange(value)}
                 disabled={localeDisabled}
               >
                 <SelectTrigger className="w-[180px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="system">
-                    {t("settings.preferences.language.options.system")}
-                  </SelectItem>
-                  <SelectItem value="en">
-                    {t("settings.preferences.language.options.en")}
-                  </SelectItem>
-                  <SelectItem value="de">
-                    {t("settings.preferences.language.options.de")}
-                  </SelectItem>
-                  <SelectItem value="es">
-                    {t("settings.preferences.language.options.es")}
-                  </SelectItem>
-                  <SelectItem value="ja">
-                    {t("settings.preferences.language.options.ja")}
-                  </SelectItem>
-                  <SelectItem value="ko">
-                    {t("settings.preferences.language.options.ko")}
-                  </SelectItem>
-                  <SelectItem value="zh-CN">
-                    {t("settings.preferences.language.options.zh-CN")}
-                  </SelectItem>
-                  <SelectItem value="zh-TW">
-                    {t("settings.preferences.language.options.zh-TW")}
-                  </SelectItem>
+                  <SelectGroup>
+                    {languageItems.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
@@ -378,6 +373,7 @@ export default function PreferencesSettingsPage() {
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
+                setRestartDialogOpen(false);
                 toast.info(t("settings.preferences.language.toast.restarting"));
                 restartAppMutation.mutate();
               }}

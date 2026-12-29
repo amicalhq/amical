@@ -28,7 +28,7 @@ export default function AIModelsSettingsPage() {
         }}
         className="w-full"
       >
-        <TabsList className="mb-6">
+        <TabsList activateOnFocus className="mb-6">
           <TabsTrigger value="speech">
             <span className="text-base">
               {t("settings.aiModels.tabs.speech")}

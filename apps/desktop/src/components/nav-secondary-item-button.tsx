@@ -114,20 +114,20 @@ export function NavSecondaryItemButton({
 
   return (
     <SidebarMenuButton
-      asChild
       size={size}
       tooltip={item.title}
       isActive={isActive}
+      render={
+        <Link
+          to={item.url}
+          aria-label={item.title}
+          activeProps={{
+            className: "active",
+          }}
+        />
+      }
     >
-      <Link
-        to={item.url}
-        aria-label={item.title}
-        activeProps={{
-          className: "active",
-        }}
-      >
-        {content}
-      </Link>
+      {content}
     </SidebarMenuButton>
   );
 }

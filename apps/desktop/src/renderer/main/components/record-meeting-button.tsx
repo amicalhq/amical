@@ -1,13 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Mic } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useCanRecordNotes } from "@/hooks/use-note-recording";
 import { api } from "@/trpc/react";
 import { RecordingStartNotice } from "./recording-start-notice";
@@ -24,6 +20,7 @@ export function RecordMeetingButton({ noteId }: RecordMeetingButtonProps) {
   const navigate = useNavigate();
   const utils = api.useUtils();
   const canRecord = useCanRecordNotes();
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const [recording, setRecording] = useState(false);
   api.noteRecording.onChange.useSubscription(undefined, {
     onData: (current) => setRecording(current?.capturing ?? false),
@@ -48,22 +45,22 @@ export function RecordMeetingButton({ noteId }: RecordMeetingButtonProps) {
       open={failure !== null}
       onOpenChange={(open) => !open && start.reset()}
     >
-      <PopoverAnchor asChild>
-        <Button
-          variant={noteId ? "ghost" : "outline"}
-          size="sm"
-          disabled={recording || start.isPending}
-          onClick={() => start.mutate(noteId ? { noteId } : undefined)}
-        >
-          <Mic className="h-4 w-4" />
-          {t(
-            noteId
-              ? "settings.notes.meeting.record"
-              : "settings.notes.meeting.recordMeeting",
-          )}
-        </Button>
-      </PopoverAnchor>
+      <Button
+        ref={buttonRef}
+        variant={noteId ? "ghost" : "outline"}
+        size="sm"
+        disabled={recording || start.isPending}
+        onClick={() => start.mutate(noteId ? { noteId } : undefined)}
+      >
+        <Mic className="h-4 w-4" />
+        {t(
+          noteId
+            ? "settings.notes.meeting.record"
+            : "settings.notes.meeting.recordMeeting",
+        )}
+      </Button>
       <PopoverContent
+        anchor={buttonRef}
         align="start"
         collisionPadding={16}
         className="w-[min(30rem,calc(100vw-2rem))]"

@@ -16,6 +16,7 @@ body {
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./shadcn.css";
 @import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));

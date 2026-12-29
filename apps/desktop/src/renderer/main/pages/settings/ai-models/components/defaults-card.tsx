@@ -102,7 +102,7 @@ function NoLanguageModelsHint({
               </Button>
             ) : (
               <Button variant="outline" size="sm">
-                <Icon className="w-4 h-4 mr-1" />
+                <Icon className="w-4 h-4" />
                 {label}
               </Button>
             )}

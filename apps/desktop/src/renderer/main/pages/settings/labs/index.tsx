@@ -61,17 +61,19 @@ export default function LabsSettingsPage() {
                       <Cloud className="size-3" aria-hidden="true" />
                       {t("settings.labs.selfCorrection.cloudOnly")}
                     </Badge>
-                    <Tooltip delayDuration={100}>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          className="inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          aria-label={t(
-                            "settings.labs.selfCorrection.cloudTooltip",
-                          )}
-                        >
-                          <Info className="size-4" aria-hidden="true" />
-                        </button>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            type="button"
+                            className="inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            aria-label={t(
+                              "settings.labs.selfCorrection.cloudTooltip",
+                            )}
+                          />
+                        }
+                      >
+                        <Info className="size-4" aria-hidden="true" />
                       </TooltipTrigger>
                       <TooltipContent className="max-w-xs text-center">
                         {t("settings.labs.selfCorrection.cloudTooltip")}

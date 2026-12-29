@@ -11,7 +11,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Tooltip,
@@ -138,7 +137,7 @@ function VocabularyDialog({
             />
           )}
 
-          <DialogFooter className="mt-8">
+          <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("settings.vocabulary.dialog.cancel")}
             </Button>
@@ -198,7 +197,7 @@ function DeleteDialog({
           </p>
         </div>
 
-        <DialogFooter className="mt-4">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("settings.vocabulary.delete.cancel")}
           </Button>
@@ -443,16 +442,18 @@ export default function VocabularySettingsPage() {
           </p>
         </div>
 
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={() => resetForm()} disabled={addDisabled}>
-              <Plus className="w-4 h-4" />
-              {scope === "org"
-                ? t("settings.vocabulary.scope.addOrganization")
-                : t("settings.vocabulary.addButton")}
-            </Button>
-          </DialogTrigger>
-        </Dialog>
+        <Button
+          onClick={() => {
+            resetForm();
+            setIsAddDialogOpen(true);
+          }}
+          disabled={addDisabled}
+        >
+          <Plus className="w-4 h-4" />
+          {scope === "org"
+            ? t("settings.vocabulary.scope.addOrganization")
+            : t("settings.vocabulary.addButton")}
+        </Button>
       </div>
 
       {showOrganizationVocabulary && (
@@ -517,10 +518,12 @@ export default function VocabularySettingsPage() {
                       {item.source === "auto" && (
                         <TooltipProvider>
                           <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                                {t("settings.vocabulary.learned.badge")}
-                              </span>
+                            <TooltipTrigger
+                              render={
+                                <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground" />
+                              }
+                            >
+                              {t("settings.vocabulary.learned.badge")}
                             </TooltipTrigger>
                             {item.observedSource && (
                               <TooltipContent>

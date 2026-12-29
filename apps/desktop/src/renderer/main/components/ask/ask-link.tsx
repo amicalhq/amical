@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
@@ -27,12 +27,13 @@ export function AskLink({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <button type="button" title={url} className={className}>
-          {children}
-        </button>
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger
+        render={<button type="button" title={url} className={className} />}
+      >
+        {children}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -48,7 +49,12 @@ export function AskLink({
             {t("settings.ask.linkDialog.cancel")}
           </AlertDialogCancel>
           {/* The main process opens a new window in the browser. */}
-          <AlertDialogAction onClick={() => window.open(url)}>
+          <AlertDialogAction
+            onClick={() => {
+              window.open(url);
+              setOpen(false);
+            }}
+          >
             {t("settings.ask.linkDialog.open")}
           </AlertDialogAction>
         </AlertDialogFooter>

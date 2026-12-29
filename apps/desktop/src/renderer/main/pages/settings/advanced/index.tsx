@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -27,7 +28,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { DEFAULT_HISTORY_RETENTION_PERIOD } from "@/constants/history-retention";
+import {
+  DEFAULT_HISTORY_RETENTION_PERIOD,
+  HISTORY_RETENTION_PERIODS,
+} from "@/constants/history-retention";
 import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
@@ -173,6 +177,15 @@ export default function AdvancedSettingsPage() {
     }
   };
 
+  const updateChannelItems = (["stable", "beta"] as const).map((value) => ({
+    value,
+    label: t(`settings.advanced.updateChannel.options.${value}`),
+  }));
+  const historyRetentionItems = HISTORY_RETENTION_PERIODS.map((value) => ({
+    value,
+    label: t(`settings.advanced.historyRetention.options.${value}`),
+  }));
+
   return (
     <div>
       <div className="mb-8">
@@ -227,21 +240,23 @@ export default function AdvancedSettingsPage() {
               </p>
             </div>
             <Select
+              items={updateChannelItems}
               value={updateChannelQuery.data ?? "stable"}
-              onValueChange={(value: "stable" | "beta") =>
-                setUpdateChannelMutation.mutate(value)
+              onValueChange={(value) =>
+                value && setUpdateChannelMutation.mutate(value)
               }
             >
-              <SelectTrigger className="w-[120px]" id="update-channel">
+              <SelectTrigger className="w-36" id="update-channel">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="stable">
-                  {t("settings.advanced.updateChannel.options.stable")}
-                </SelectItem>
-                <SelectItem value="beta">
-                  {t("settings.advanced.updateChannel.options.beta")}
-                </SelectItem>
+                <SelectGroup>
+                  {updateChannelItems.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>
@@ -256,40 +271,27 @@ export default function AdvancedSettingsPage() {
               </p>
             </div>
             <Select
+              items={historyRetentionItems}
               value={
                 historySettingsQuery.data?.retentionPeriod ??
                 DEFAULT_HISTORY_RETENTION_PERIOD
               }
               onValueChange={(value) =>
-                updateHistorySettingsMutation.mutate({
-                  retentionPeriod: value as
-                    | "1d"
-                    | "7d"
-                    | "14d"
-                    | "28d"
-                    | "never",
-                })
+                value &&
+                updateHistorySettingsMutation.mutate({ retentionPeriod: value })
               }
             >
-              <SelectTrigger className="w-[120px]" id="history-retention">
+              <SelectTrigger className="w-36" id="history-retention">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="1d">
-                  {t("settings.advanced.historyRetention.options.1d")}
-                </SelectItem>
-                <SelectItem value="7d">
-                  {t("settings.advanced.historyRetention.options.7d")}
-                </SelectItem>
-                <SelectItem value="14d">
-                  {t("settings.advanced.historyRetention.options.14d")}
-                </SelectItem>
-                <SelectItem value="28d">
-                  {t("settings.advanced.historyRetention.options.28d")}
-                </SelectItem>
-                <SelectItem value="never">
-                  {t("settings.advanced.historyRetention.options.never")}
-                </SelectItem>
+                <SelectGroup>
+                  {historyRetentionItems.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>
@@ -398,14 +400,12 @@ export default function AdvancedSettingsPage() {
                 </p>
               </div>
               <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="destructive"
-                    disabled={isResetting}
-                    id="reset-app"
-                  >
-                    {t("settings.advanced.reset.button")}
-                  </Button>
+                <AlertDialogTrigger
+                  id="reset-app"
+                  disabled={isResetting}
+                  render={<Button variant="destructive" />}
+                >
+                  {t("settings.advanced.reset.button")}
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>

@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -44,6 +45,11 @@ export function LocalLanguageModelMemorySetting() {
       : settingsQuery.data?.transcription?.localLanguageModelUnloadMinutes) ??
     DEFAULT_LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES;
 
+  const items = LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES.map((value) => ({
+    value,
+    label: t(OPTION_LABELS[value]),
+  }));
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-6 mt-6">
       <div className="min-w-0 flex-1">
@@ -55,25 +61,25 @@ export function LocalLanguageModelMemorySetting() {
         </p>
       </div>
       <Select
-        value={String(minutes)}
+        items={items}
+        value={minutes}
         disabled={!settingsQuery.data}
         onValueChange={(value) =>
-          mutation.mutate({
-            localLanguageModelUnloadMinutes: Number(
-              value,
-            ) as LocalLanguageModelUnloadMinutes,
-          })
+          value !== null &&
+          mutation.mutate({ localLanguageModelUnloadMinutes: value })
         }
       >
         <SelectTrigger className="w-[240px]" id="local-language-model-memory">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {LOCAL_LANGUAGE_MODEL_UNLOAD_MINUTES.map((option) => (
-            <SelectItem key={option} value={String(option)}>
-              {t(OPTION_LABELS[option])}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            {items.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
     </div>

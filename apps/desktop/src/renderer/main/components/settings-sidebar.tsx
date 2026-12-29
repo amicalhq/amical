@@ -109,15 +109,18 @@ export function SettingsSidebar({
   const updateReadyButton =
     updateState === "downloaded" ? (
       <SidebarMenuItem>
-        <SidebarMenuButton asChild variant="brand">
-          <Link
-            to="/settings/about"
-            search={{ focusUpdate: true }}
-            aria-label={t("settings.about.update.ready")}
-          >
-            <IconDownload />
-            <span>{t("settings.about.update.sidebarCta")}</span>
-          </Link>
+        <SidebarMenuButton
+          variant="brand"
+          render={
+            <Link
+              to="/settings/about"
+              search={{ focusUpdate: true }}
+              aria-label={t("settings.about.update.ready")}
+            />
+          }
+        >
+          <IconDownload />
+          <span>{t("settings.about.update.sidebarCta")}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     ) : null;
@@ -126,20 +129,20 @@ export function SettingsSidebar({
     <SidebarHeader className="-mb-1">
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton asChild size="header">
-            <div className="inline-flex items-center gap-2.5 font-semibold w-full">
-              <img
-                src="assets/logo.svg"
-                alt={t("settings.sidebar.logoAlt")}
-                className="!size-7"
-              />
-              <span className="font-semibold">
-                {t("settings.sidebar.brand")}
-              </span>
-            </div>
+          <SidebarMenuButton
+            size="header"
+            className="inline-flex"
+            render={<div />}
+          >
+            <img
+              src="assets/logo.svg"
+              alt={t("settings.sidebar.logoAlt")}
+              className="!size-7 mr-0.5"
+            />
+            <span className="font-semibold">{t("settings.sidebar.brand")}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
-        <SidebarMenuItem>
+        <SidebarMenuItem className="mb-1">
           <CreateNoteButton />
         </SidebarMenuItem>
         <SidebarMenuItem>
@@ -153,11 +156,17 @@ export function SettingsSidebar({
     <SidebarHeader className="-mb-1">
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton asChild size="header">
-            <Link to="/history" aria-label={t("settings.sidebar.backToApp")}>
-              <IconChevronLeft />
-              <span>{t("settings.sidebar.backToApp")}</span>
-            </Link>
+          <SidebarMenuButton
+            size="header"
+            render={
+              <Link
+                to="/history"
+                aria-label={t("settings.sidebar.backToApp")}
+              />
+            }
+          >
+            <IconChevronLeft />
+            <span>{t("settings.sidebar.backToApp")}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>

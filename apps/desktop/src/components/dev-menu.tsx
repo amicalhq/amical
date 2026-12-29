@@ -95,10 +95,8 @@ export function DevMenu() {
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <SidebarIconButton label="Developer">
-          <IconCode />
-        </SidebarIconButton>
+      <PopoverTrigger render={<SidebarIconButton label="Developer" />}>
+        <IconCode />
       </PopoverTrigger>
       <PopoverContent side="right" align="end">
         <div className="grid gap-3">

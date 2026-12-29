@@ -219,7 +219,7 @@ export default function SyncModelsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="min-w-4xl">
+      <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>
             {t("settings.aiModels.syncDialog.title", {
@@ -350,7 +350,7 @@ export default function SyncModelsDialog({
           >
             {syncProviderModelsMutation.isPending ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 {t("settings.aiModels.syncDialog.syncing")}
               </>
             ) : (

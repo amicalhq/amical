@@ -5,6 +5,7 @@ import { IconSearch } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -107,103 +108,107 @@ export function CommandSearchButton() {
       </SidebarMenuButton>
 
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput
-          placeholder={t("settings.search.inputPlaceholder")}
-          value={search}
-          onValueChange={setSearch}
-        />
-        <CommandList>
-          <CommandEmpty>{t("settings.search.noResults")}</CommandEmpty>
-          {(() => {
-            // Separate results by type
-            const noteResults = searchResults.filter(
-              (item) => item.type === "note",
-            );
-            const appResults = searchResults.filter(
-              (item) => item.type === "app",
-            );
-            const settingsResults = searchResults.filter(
-              (item) => item.type === "settings",
-            );
+        <Command>
+          <CommandInput
+            placeholder={t("settings.search.inputPlaceholder")}
+            value={search}
+            onValueChange={setSearch}
+          />
+          <CommandList>
+            <CommandEmpty>{t("settings.search.noResults")}</CommandEmpty>
+            {(() => {
+              // Separate results by type
+              const noteResults = searchResults.filter(
+                (item) => item.type === "note",
+              );
+              const appResults = searchResults.filter(
+                (item) => item.type === "app",
+              );
+              const settingsResults = searchResults.filter(
+                (item) => item.type === "settings",
+              );
 
-            return (
-              <>
-                {appResults.length > 0 && (
-                  <CommandGroup heading={t("settings.search.appHeading")}>
-                    {appResults.map((page) => (
-                      <CommandItem
-                        key={page.url}
-                        value={page.title}
-                        onSelect={() => handleSelect(page.url)}
-                        className="cursor-pointer"
-                      >
-                        {typeof page.icon === "string" ? (
-                          <span className="mr-2 text-xl">{page.icon}</span>
-                        ) : (
-                          <page.icon className="mr-2 h-4 w-4" />
-                        )}
-                        <div className="flex flex-col">
-                          <span className="font-medium">{page.title}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {page.description}
-                          </span>
-                        </div>
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                )}
-                {settingsResults.length > 0 && (
-                  <CommandGroup heading={t("settings.search.settingsHeading")}>
-                    {settingsResults.map((page) => (
-                      <CommandItem
-                        key={page.url}
-                        value={page.title}
-                        onSelect={() => handleSelect(page.url)}
-                        className="cursor-pointer"
-                      >
-                        {typeof page.icon === "string" ? (
-                          <span className="mr-2 text-xl">{page.icon}</span>
-                        ) : (
-                          <page.icon className="mr-2 h-4 w-4" />
-                        )}
-                        <div className="flex flex-col">
-                          <span className="font-medium">{page.title}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {page.description}
-                          </span>
-                        </div>
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                )}
-                {noteResults.length > 0 && (
-                  <CommandGroup heading={t("settings.search.notesHeading")}>
-                    {noteResults.map((note) => (
-                      <CommandItem
-                        key={note.url}
-                        value={note.title}
-                        onSelect={() => handleSelect(note.url)}
-                        className="cursor-pointer"
-                      >
-                        {note.icon ? (
-                          <FileTextIcon className="mr-2 h-4 w-4" />
-                        ) : (
-                          <span className="mr-2 text-xl">{note.icon}</span>
-                        )}
-                        <div className="flex flex-col">
-                          <span className="font-medium">{note.title}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {note.description}
-                          </span>
-                        </div>
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                )}
-              </>
-            );
-          })()}
-        </CommandList>
+              return (
+                <>
+                  {appResults.length > 0 && (
+                    <CommandGroup heading={t("settings.search.appHeading")}>
+                      {appResults.map((page) => (
+                        <CommandItem
+                          key={page.url}
+                          value={page.title}
+                          onSelect={() => handleSelect(page.url)}
+                          className="cursor-pointer"
+                        >
+                          {typeof page.icon === "string" ? (
+                            <span className="text-xl">{page.icon}</span>
+                          ) : (
+                            <page.icon className="h-4 w-4" />
+                          )}
+                          <div className="flex flex-col">
+                            <span className="font-medium">{page.title}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {page.description}
+                            </span>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )}
+                  {settingsResults.length > 0 && (
+                    <CommandGroup
+                      heading={t("settings.search.settingsHeading")}
+                    >
+                      {settingsResults.map((page) => (
+                        <CommandItem
+                          key={page.url}
+                          value={page.title}
+                          onSelect={() => handleSelect(page.url)}
+                          className="cursor-pointer"
+                        >
+                          {typeof page.icon === "string" ? (
+                            <span className="text-xl">{page.icon}</span>
+                          ) : (
+                            <page.icon className="h-4 w-4" />
+                          )}
+                          <div className="flex flex-col">
+                            <span className="font-medium">{page.title}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {page.description}
+                            </span>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )}
+                  {noteResults.length > 0 && (
+                    <CommandGroup heading={t("settings.search.notesHeading")}>
+                      {noteResults.map((note) => (
+                        <CommandItem
+                          key={note.url}
+                          value={note.title}
+                          onSelect={() => handleSelect(note.url)}
+                          className="cursor-pointer"
+                        >
+                          {note.icon ? (
+                            <FileTextIcon className="h-4 w-4" />
+                          ) : (
+                            <span className="text-xl">{note.icon}</span>
+                          )}
+                          <div className="flex flex-col">
+                            <span className="font-medium">{note.title}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {note.description}
+                            </span>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )}
+                </>
+              );
+            })()}
+          </CommandList>
+        </Command>
       </CommandDialog>
     </>
   );

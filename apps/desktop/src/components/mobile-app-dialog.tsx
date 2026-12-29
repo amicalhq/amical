@@ -50,10 +50,12 @@ export function MobileAppButton() {
         });
       }}
     >
-      <DialogTrigger asChild>
-        <SidebarIconButton label={t("settings.sidebar.mobileApp.label")}>
-          <IconDeviceMobile />
-        </SidebarIconButton>
+      <DialogTrigger
+        render={
+          <SidebarIconButton label={t("settings.sidebar.mobileApp.label")} />
+        }
+      >
+        <IconDeviceMobile />
       </DialogTrigger>
       <MobileAppDialogContent />
     </Dialog>

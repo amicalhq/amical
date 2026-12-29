@@ -19,13 +19,13 @@ import {
   oneCodePerLanguage,
 } from "@/constants/languages";
 import { Cloud } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
-export function LanguageSettings({ inModal = false }: { inModal?: boolean }) {
+export function LanguageSettings() {
   const { t } = useTranslation();
   const utils = api.useUtils();
 
@@ -75,13 +75,12 @@ export function LanguageSettings({ inModal = false }: { inModal?: boolean }) {
   const busy = isLoading || updateDictationSettings.isPending;
 
   const anchor = useComboboxAnchor();
-  const portalContainer = useRef<HTMLDivElement | null>(null);
   const languageCodes = AVAILABLE_LANGUAGES.filter(
     (l) => l.value !== "auto",
   ).map((l) => l.value);
 
   return (
-    <div ref={portalContainer}>
+    <div>
       <div className="flex items-center justify-between mb-2">
         <div>
           <Label size="lg">
@@ -141,14 +140,10 @@ export function LanguageSettings({ inModal = false }: { inModal?: boolean }) {
                   )}
                 </ComboboxValue>
               </ComboboxChips>
-              {/* In a modal, the dropdown must portal inside the dialog —
-                  a body portal is unclickable under Radix's pointer-events
-                  lock and its clicks dismiss the dialog. */}
               <ComboboxContent
                 anchor={anchor}
                 align="end"
                 className="data-[chips=true]:min-w-max"
-                container={inModal ? portalContainer : undefined}
               >
                 <ComboboxEmpty>
                   {t("settings.dictation.language.noResults")}

@@ -124,10 +124,8 @@ function deferredSync() {
 }
 
 async function startLogout() {
-  fireEvent.keyDown(screen.getByRole("button", { name: /user@example.com/ }), {
-    key: "Enter",
-  });
-  fireEvent.click(screen.getByText("settings.sidebar.signOut"));
+  fireEvent.click(screen.getByRole("button", { name: /user@example.com/ }));
+  fireEvent.click(await screen.findByText("settings.sidebar.signOut"));
   await waitFor(() => expect(mocks.getLogoutStatus).toHaveBeenCalled());
 }
 
@@ -213,7 +211,7 @@ describe("logout dialog", () => {
 
     await startLogout();
 
-    expect(screen.getByRole("alertdialog").textContent).toContain(
+    expect((await screen.findByRole("alertdialog")).textContent).toContain(
       "settings.sidebar.logoutDialog.syncingTitle",
     );
     expect(
@@ -281,7 +279,7 @@ describe("logout dialog", () => {
     await startLogout();
 
     fireEvent.click(
-      screen.getByRole("button", {
+      await screen.findByRole("button", {
         name: "settings.sidebar.logoutDialog.cancel",
       }),
     );

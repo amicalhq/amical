@@ -383,7 +383,7 @@ export function RemoteConfigSideSlot({
   return (
     <div
       className={cn(
-        "relative mx-2 overflow-hidden rounded-xl border bg-gradient-to-b to-card p-3 shadow-sm",
+        "relative overflow-hidden rounded-xl border bg-gradient-to-b to-card p-3 shadow-sm",
         TONE_STYLES[tone].surface,
       )}
     >

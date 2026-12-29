@@ -171,9 +171,9 @@ function CloudUsageMeter() {
       </div>
       <Progress
         value={(used / limit) * 100}
-        getValueLabel={() => dateDetail}
+        getAriaValueText={() => dateDetail}
         variant={tone}
-        className="mt-1.5 h-1"
+        className="mt-1.5"
       />
     </>
   );
@@ -181,24 +181,24 @@ function CloudUsageMeter() {
   return (
     <SidebarMenuItem className="mx-2 mb-1">
       <Tooltip>
-        <TooltipTrigger asChild>
-          {canManage ? (
-            <button
-              type="button"
-              onClick={openBilling}
-              disabled={openWebSession.isPending}
-              className={cn(
-                METER_CLASS,
-                "w-[calc(100%+1rem)] text-left transition-colors hover:bg-sidebar-accent",
-              )}
-            >
-              {meter}
-            </button>
-          ) : (
-            <div tabIndex={0} className={METER_CLASS}>
-              {meter}
-            </div>
-          )}
+        <TooltipTrigger
+          render={
+            canManage ? (
+              <button
+                type="button"
+                onClick={openBilling}
+                disabled={openWebSession.isPending}
+                className={cn(
+                  METER_CLASS,
+                  "w-[calc(100%+1rem)] text-left transition-colors hover:bg-sidebar-accent",
+                )}
+              />
+            ) : (
+              <div tabIndex={0} className={METER_CLASS} />
+            )
+          }
+        >
+          {meter}
         </TooltipTrigger>
         <TooltipContent side="top">
           <ResetDetail

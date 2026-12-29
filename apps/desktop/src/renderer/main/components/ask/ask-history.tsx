@@ -37,28 +37,30 @@ export function AskHistory() {
         setSearch("");
       }}
     >
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={busy}
-          aria-label={t("settings.ask.history")}
-          title={t("settings.ask.history")}
-          className={DOCK_BUTTON}
-        >
-          <History className="size-4" />
-        </button>
+      <PopoverTrigger
+        disabled={busy}
+        render={
+          <button
+            type="button"
+            aria-label={t("settings.ask.history")}
+            title={t("settings.ask.history")}
+            className={DOCK_BUTTON}
+          />
+        }
+      >
+        <History className="size-4" />
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
         align="end"
         sideOffset={6}
         // The focus goes to the field of the panel, not back to the button.
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
+        finalFocus={() => {
           field.current?.focus();
+          return false;
         }}
         size="xs"
-        className={`flex max-h-[min(420px,var(--radix-popover-content-available-height))] w-[440px] max-w-[calc(100vw-2rem)] flex-col ${DOCK_COLORS}`}
+        className={`flex max-h-[min(420px,var(--available-height))] w-[440px] max-w-[calc(100vw-2rem)] flex-col ${DOCK_COLORS}`}
       >
         <label className="mx-0.5 mt-0.5 mb-1 flex h-[30px] shrink-0 items-center gap-1.5 rounded-md bg-muted px-2 focus-within:ring-2 focus-within:ring-ring">
           <Search className="size-3.5 shrink-0 text-muted-foreground" />

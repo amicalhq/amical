@@ -100,10 +100,9 @@ export function NoteTabs({
       )}
       <TabsContent
         value="notes"
-        forceMount
+        keepMounted
         // The editor takes the focus, not the panel around it.
         tabIndex={-1}
-        className="data-[state=inactive]:hidden"
       >
         {children}
       </TabsContent>
@@ -124,7 +123,7 @@ export function NoteTabs({
         />
       )}
       {meeting && (
-        <TabsList className="ml-4 shrink-0">
+        <TabsList activateOnFocus className="ml-4 shrink-0">
           <TabsTrigger value="summary">
             {t("settings.notes.meeting.tabs.summary")}
           </TabsTrigger>

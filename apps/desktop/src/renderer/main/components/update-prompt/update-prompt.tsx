@@ -39,16 +39,7 @@ export function UpdatePrompt() {
         if (!next && !isForce) handleLater();
       }}
     >
-      <DialogContent
-        showCloseButton={!isForce}
-        className="sm:max-w-xl"
-        onEscapeKeyDown={(e) => {
-          if (isForce) e.preventDefault();
-        }}
-        onInteractOutside={(e) => {
-          if (isForce) e.preventDefault();
-        }}
-      >
+      <DialogContent showCloseButton={!isForce} className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {t(isForce ? "updater.requiredUpdate" : "updater.updateAvailable")}

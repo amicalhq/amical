@@ -1,5 +1,5 @@
 import * as React from "react";
-import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
+import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { Check } from "lucide-react";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { TONE_META, TONE_PREVIEW, tonesForPreset, type Tone } from "./catalog";
@@ -121,19 +121,19 @@ function TonePreview({
 }
 
 // Circular indicator: hollow outline when unselected, filled with a check
-// when selected. Localized here (uses the Radix primitive directly) so the
+// when selected. Localized here (uses the primitive directly) so the
 // shared RadioGroupItem isn't affected.
 function ToneRadio({ id, value }: { id: string; value: Tone }) {
   return (
-    <RadioGroupPrimitive.Item
+    <RadioPrimitive.Root
       id={id}
       value={value}
-      className="border-input focus-visible:ring-ring/50 grid size-5 shrink-0 place-items-center rounded-full border text-success-foreground transition-colors outline-none focus-visible:ring-3 data-[state=checked]:border-success data-[state=checked]:bg-success"
+      className="border-input focus-visible:ring-ring/50 grid size-5 shrink-0 place-items-center rounded-full border text-success-foreground transition-colors outline-none focus-visible:ring-3 data-checked:border-success data-checked:bg-success"
     >
-      <RadioGroupPrimitive.Indicator>
+      <RadioPrimitive.Indicator>
         <Check className="size-3" strokeWidth={3.5} />
-      </RadioGroupPrimitive.Indicator>
-    </RadioGroupPrimitive.Item>
+      </RadioPrimitive.Indicator>
+    </RadioPrimitive.Root>
   );
 }
 
@@ -150,8 +150,8 @@ export function TonePicker({
 }) {
   return (
     <RadioGroup
-      value={value ?? undefined}
-      onValueChange={(v) => onChange(v as Tone)}
+      value={value}
+      onValueChange={onChange}
       className="sm:grid-cols-3"
     >
       {tonesForPreset(preset).map((tone) => {
@@ -161,7 +161,7 @@ export function TonePicker({
           <label
             key={tone}
             htmlFor={id}
-            className="border-input bg-card hover:bg-accent/30 has-[[data-state=checked]]:border-primary/40 flex cursor-pointer flex-col items-stretch gap-3 rounded-xl border p-4 text-left text-sm leading-none font-medium transition-colors select-none"
+            className="border-input bg-card hover:bg-accent/30 has-data-checked:border-primary/40 flex cursor-pointer flex-col items-stretch gap-3 rounded-xl border p-4 text-left text-sm leading-none font-medium transition-colors select-none"
           >
             <div className="flex items-start gap-3">
               <ToneRadio id={id} value={tone} />

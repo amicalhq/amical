@@ -331,7 +331,7 @@ function HeaderButton({
     <Button
       variant="ghost-muted"
       size="icon"
-      className="size-8 [-webkit-app-region:no-drag]"
+      className="[-webkit-app-region:no-drag]"
       aria-label={label}
       title={label}
       {...props}

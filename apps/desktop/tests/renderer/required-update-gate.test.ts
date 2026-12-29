@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import {
   afterEach,
   beforeEach,
@@ -68,14 +74,16 @@ beforeEach(() => {
 });
 
 describe("required update screen", () => {
-  it("blocks normal content and cannot be dismissed with Escape", () => {
+  it("blocks normal content and cannot be dismissed with Escape", async () => {
     render(gate());
     expect(screen.queryByText("Normal action")).toBeNull();
     expect(screen.getByText("updater.requiredUpdate")).toBeTruthy();
     expect(screen.getByText("updater.appBlocked")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("");
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "updater.updateNow" }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "updater.updateNow" }),
+      ),
     );
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -91,7 +99,7 @@ describe("required update screen", () => {
     expect(mocks.download).toHaveBeenCalledOnce();
   });
 
-  it("shows progress in the button, announces it, and supports retry and restart", () => {
+  it("shows progress in the button, announces it, and supports retry and restart", async () => {
     mocks.updateState = "available";
     const view = render(gate());
     const downloading = screen.getByRole("button", {
@@ -100,7 +108,9 @@ describe("required update screen", () => {
     expect((downloading as HTMLButtonElement).disabled).toBe(true);
     expect(downloading.getAttribute("aria-busy")).toBe("true");
     expect(screen.getByRole("status").textContent).toBe("updater.downloading");
-    expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("dialog")),
+    );
     fireEvent.click(downloading);
     expect(mocks.check).not.toHaveBeenCalled();
     expect(screen.getAllByRole("button")).toHaveLength(3);

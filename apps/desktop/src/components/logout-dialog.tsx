@@ -53,12 +53,7 @@ export function LogoutDialog({
         if (!isLoggingOut) onOpenChange(open);
       }}
     >
-      <AlertDialogContent
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          returnFocusRef.current?.focus();
-        }}
-      >
+      <AlertDialogContent finalFocus={returnFocusRef}>
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center">
             {(!syncFailed || isLoggingOut) && (
@@ -85,10 +80,7 @@ export function LogoutDialog({
           {syncFailed && (
             <AlertDialogAction
               disabled={isLoggingOut}
-              onClick={(event) => {
-                event.preventDefault();
-                onLogout();
-              }}
+              onClick={() => onLogout()}
             >
               {t("settings.sidebar.logoutDialog.discardAndLogOut")}
             </AlertDialogAction>

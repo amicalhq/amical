@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -137,27 +138,26 @@ export function SkillRow({
           {!skill.isBuiltIn && (
             <FieldRow label="Mode">
               <ToggleGroup
-                type="single"
                 variant="outline"
                 size="sm"
-                value={draft.mode}
-                onValueChange={(v) => {
+                value={[draft.mode]}
+                onValueChange={([v]) => {
                   if (v === "preset") setDraft({ ...draft, mode: "preset" });
                 }}
                 className="max-w-[16rem]"
               >
                 <ToggleGroupItem value="preset">Preset</ToggleGroupItem>
                 <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex" tabIndex={0}>
-                      <ToggleGroupItem
-                        value="custom"
-                        disabled
-                        aria-disabled="true"
-                      >
-                        Custom
-                      </ToggleGroupItem>
-                    </span>
+                  <TooltipTrigger
+                    render={<span className="inline-flex" tabIndex={0} />}
+                  >
+                    <ToggleGroupItem
+                      value="custom"
+                      disabled
+                      aria-disabled="true"
+                    >
+                      Custom
+                    </ToggleGroupItem>
                   </TooltipTrigger>
                   <TooltipContent>
                     Custom instructions for the styling. Coming soon.
@@ -179,7 +179,8 @@ export function SkillRow({
           ) : !skill.isBuiltIn ? (
             <FieldRow label="Preset">
               <Select
-                value={draft.preset ?? ""}
+                items={PRESET_OPTIONS}
+                value={draft.preset}
                 onValueChange={(v) =>
                   setDraft({
                     ...draft,
@@ -196,11 +197,13 @@ export function SkillRow({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {PRESET_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {PRESET_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </FieldRow>

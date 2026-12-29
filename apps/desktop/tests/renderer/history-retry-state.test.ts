@@ -89,9 +89,8 @@ describe("HistoryTableCard retry state", () => {
     fireEvent.click(retryButton);
     expect(onRetry).not.toHaveBeenCalled();
 
-    fireEvent.pointerMove(retryButton.parentElement!, {
-      pointerType: "mouse",
-    });
+    fireEvent.mouseEnter(retryButton.parentElement!);
+    fireEvent.mouseMove(retryButton.parentElement!);
     const tooltips = await screen.findAllByText(
       "settings.history.actions.retryDisabledRecording",
     );
@@ -117,9 +116,8 @@ describe("HistoryTableCard retry state", () => {
     fireEvent.click(retryButton);
     expect(onRetry).not.toHaveBeenCalled();
 
-    fireEvent.pointerMove(retryButton.parentElement!, {
-      pointerType: "mouse",
-    });
+    fireEvent.mouseEnter(retryButton.parentElement!);
+    fireEvent.mouseMove(retryButton.parentElement!);
     const tooltips = await screen.findAllByText(
       "settings.history.actions.retryDisabledInProgress",
     );

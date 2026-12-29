@@ -69,15 +69,17 @@ const UpcomingEventCard = ({ event, onTakeNotes }: UpcomingEventCardProps) => {
         {/* take notes button - visible only on hover */}
         <div className="absolute top-6 right-6 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="icon"
-                variant="secondary"
-                onClick={handleTakeNotes}
-                className="size-8"
-              >
-                <NotebookPen className="w-4 h-4" />
-              </Button>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  onClick={handleTakeNotes}
+                  aria-label={t("settings.notes.upcomingEvents.takeNotes")}
+                />
+              }
+            >
+              <NotebookPen className="w-4 h-4" />
             </TooltipTrigger>
             <TooltipContent>
               <p>{t("settings.notes.upcomingEvents.takeNotes")}</p>

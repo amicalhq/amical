@@ -16,15 +16,15 @@ export function ModelFeatureIcons({
     <div className="flex flex-wrap gap-2">
       {features.map((feature, featureIndex) => (
         <Tooltip key={featureIndex}>
-          <TooltipTrigger asChild>
-            <div className="p-2 rounded-md bg-muted hover:bg-muted/80 cursor-help transition-colors">
-              <DynamicIcon
-                name={
-                  feature.icon as ComponentProps<typeof DynamicIcon>["name"]
-                }
-                className="w-4 h-4"
-              />
-            </div>
+          <TooltipTrigger
+            render={
+              <div className="p-2 rounded-md bg-muted hover:bg-muted/80 cursor-help transition-colors" />
+            }
+          >
+            <DynamicIcon
+              name={feature.icon as ComponentProps<typeof DynamicIcon>["name"]}
+              className="w-4 h-4"
+            />
           </TooltipTrigger>
           <TooltipContent>
             <p>{feature.tooltip}</p>

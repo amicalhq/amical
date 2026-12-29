@@ -254,12 +254,17 @@ export default function SpeechTab() {
                                   {isCloudModel && (
                                     <div className="mt-1">
                                       <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Badge variant="secondary" size="sm">
-                                            {t(
-                                              "settings.aiModels.speech.cloudFormatting.badge",
-                                            )}
-                                          </Badge>
+                                        <TooltipTrigger
+                                          render={
+                                            <Badge
+                                              variant="secondary"
+                                              size="sm"
+                                            />
+                                          }
+                                        >
+                                          {t(
+                                            "settings.aiModels.speech.cloudFormatting.badge",
+                                          )}
                                         </TooltipTrigger>
                                         <TooltipContent>
                                           {t(
@@ -360,12 +365,12 @@ export default function SpeechTab() {
             <Button onClick={handleLogin} disabled={loginMutation.isPending}>
               {loginMutation.isPending ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                   {t("settings.aiModels.speech.loginDialog.openingBrowser")}
                 </>
               ) : (
                 <>
-                  <LogIn className="w-4 h-4 mr-2" />
+                  <LogIn className="w-4 h-4" />
                   {t("settings.aiModels.speech.loginDialog.signIn")}
                 </>
               )}

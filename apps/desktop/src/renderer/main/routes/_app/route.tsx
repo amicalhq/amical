@@ -3,6 +3,7 @@ import { useHasChanged } from "@/hooks/useHasChanged";
 import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { SettingsSidebar } from "../../components/settings-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import {
@@ -19,11 +20,13 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   return (
-    <SettingsHeaderProvider>
-      <AskProvider>
-        <AppLayoutContent />
-      </AskProvider>
-    </SettingsHeaderProvider>
+    <TooltipProvider>
+      <SettingsHeaderProvider>
+        <AskProvider>
+          <AppLayoutContent />
+        </AskProvider>
+      </SettingsHeaderProvider>
+    </TooltipProvider>
   );
 }
 

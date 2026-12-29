@@ -95,16 +95,12 @@ export function TargetPicker({
           if (!next) setQuery("");
         }}
       >
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost-muted"
-            size="xs"
-            disabled={remaining.length === 0 && !allowCustom}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {addLabel}
-          </Button>
+        <PopoverTrigger
+          disabled={remaining.length === 0 && !allowCustom}
+          render={<Button variant="ghost-muted" size="xs" />}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          {addLabel}
         </PopoverTrigger>
         <PopoverContent size="flush" align="start">
           <Command shouldFilter={!showCustomItem}>

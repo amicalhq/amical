@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { APP_PAGE_ROUTES } from "@/shared/app-routes";
 import { useAsk, useAskChat, useAskStatus } from "./ask-context";
@@ -86,11 +86,16 @@ export function AskChat({ variant }: { variant: "dock" | "page" }) {
   const notReady = (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span>{t("settings.ask.thread.notReady")}</span>
-      <Button asChild variant="outline" size="sm" className="h-7">
-        <Link to={APP_PAGE_ROUTES.aiModels} search={{ tab: "language" }}>
-          {t("settings.nav.aiModels.title")}
-        </Link>
-      </Button>
+      <Link
+        to={APP_PAGE_ROUTES.aiModels}
+        search={{ tab: "language" }}
+        className={cn(
+          buttonVariants({ variant: "outline", size: "sm" }),
+          "h-7",
+        )}
+      >
+        {t("settings.nav.aiModels.title")}
+      </Link>
     </div>
   );
 

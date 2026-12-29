@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { api } from "@/trpc/react";
 import { APP_SETTINGS, SYSTEM_SETTINGS } from "./settings-pages";
 
@@ -33,9 +33,12 @@ export function AppSettingsButton({
   const { t } = useTranslation();
   const { label, link } = APP_SETTINGS[page];
   return (
-    <Button variant="outline" size="sm" asChild>
-      <Link {...link}>{t(label)}</Link>
-    </Button>
+    <Link
+      {...link}
+      className={buttonVariants({ variant: "outline", size: "sm" })}
+    >
+      {t(label)}
+    </Link>
   );
 }
 

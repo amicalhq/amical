@@ -39,34 +39,19 @@ vi.mock("@/trpc/react", () => ({
   },
 }));
 
-/**
- * A popup portalled to document.body is dead inside a modal Radix dialog:
- * Radix locks the page with `pointer-events: none` on <body> and re-enables
- * pointer events only on the dialog content, and it dismisses the dialog on
- * pointerdown outside its own DOM tree. Both problems go away only if the
- * popup renders INSIDE the dialog content, so that is the invariant to
- * assert for any popup hosted in a modal.
- */
-function expectPopupUsableUnderModal(popup: HTMLElement) {
-  const dialog = screen.getByRole("dialog");
-  // Sanity: the modal really is holding the body pointer-events lock —
-  // otherwise this assertion would be testing nothing.
-  expect(document.body.style.pointerEvents).toBe("none");
-  expect(dialog.contains(popup)).toBe(true);
-}
-
 describe("LanguageSettings", () => {
   afterEach(() => {
     mocks.mutateAsync.mockClear();
   });
 
-  it("allows replacing English after removing it", async () => {
+  it("allows replacing English after removing it, inside a dialog", async () => {
+    const onOpenChange = vi.fn();
     render(
       React.createElement(ChangeModal, {
         open: true,
-        onOpenChange: vi.fn(),
+        onOpenChange,
         title: "Change languages",
-        children: React.createElement(LanguageSettings, { inModal: true }),
+        children: React.createElement(LanguageSettings),
       }),
     );
 
@@ -78,7 +63,10 @@ describe("LanguageSettings", () => {
     fireEvent.mouseDown(screen.getByRole("combobox"));
     const germanOption = await screen.findByText("🇩🇪 German");
 
-    expectPopupUsableUnderModal(germanOption);
+    // The list is outside the dialog in the DOM: a press on it must not count as
+    // a press outside the dialog.
+    fireEvent.pointerDown(germanOption);
+    fireEvent.mouseDown(germanOption);
     fireEvent.click(germanOption);
 
     await waitFor(() => {
@@ -94,5 +82,6 @@ describe("LanguageSettings", () => {
         languages: ["de"],
       });
     });
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

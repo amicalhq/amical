@@ -163,14 +163,19 @@ export default function SyncedModelsList({
                       <TableCell>
                         <TooltipProvider>
                           <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                onClick={() => openDeleteDialog(selectionKey)}
-                              >
-                                <Trash2 className="w-4 h-4 text-destructive" />
-                              </Button>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() => openDeleteDialog(selectionKey)}
+                                  aria-label={t(
+                                    "settings.aiModels.syncedModels.table.remove",
+                                  )}
+                                />
+                              }
+                            >
+                              <Trash2 className="w-4 h-4 text-destructive" />
                             </TooltipTrigger>
                             <TooltipContent>
                               <p>

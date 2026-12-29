@@ -149,7 +149,7 @@ export function WelcomeScreen({
         </div>
         {somethingElse && (
           <Input
-            className="mt-4 max-w-[340px]"
+            className="mt-4 h-10 max-w-[340px]"
             placeholder={t("onboarding.welcome.somethingElsePlaceholder")}
             value={details}
             onChange={(e) => setDetails(e.target.value)}

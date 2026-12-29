@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -132,29 +133,35 @@ export function AuthButton() {
     return (
       <SidebarMenuItem>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton ref={accountButtonRef} disabled={isBusy}>
-              <Avatar className="h-4 w-4">
-                <AvatarFallback>
-                  <span className="text-2xs">{initials}</span>
-                </AvatarFallback>
-              </Avatar>
-              <span>{displayName}</span>
-            </SidebarMenuButton>
+          <DropdownMenuTrigger
+            ref={accountButtonRef}
+            disabled={isBusy}
+            render={<SidebarMenuButton />}
+          >
+            <Avatar className="h-4 w-4">
+              <AvatarFallback>
+                <span className="text-2xs">{initials}</span>
+              </AvatarFallback>
+            </Avatar>
+            <span>{displayName}</span>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56" align="end" forceMount>
-            <DropdownMenuLabel>
-              <div className="flex flex-col space-y-1 font-normal">
-                {userName && (
-                  <p className="text-sm font-medium leading-none">{userName}</p>
-                )}
-                {userEmail && (
-                  <p className="text-xs leading-none text-muted-foreground">
-                    {userEmail}
-                  </p>
-                )}
-              </div>
-            </DropdownMenuLabel>
+          <DropdownMenuContent className="w-56" align="end">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>
+                <div className="flex flex-col space-y-1 font-normal">
+                  {userName && (
+                    <p className="text-sm font-medium leading-none text-foreground">
+                      {userName}
+                    </p>
+                  )}
+                  {userEmail && (
+                    <p className="text-xs leading-none text-muted-foreground">
+                      {userEmail}
+                    </p>
+                  )}
+                </div>
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {
@@ -165,7 +172,7 @@ export function AuthButton() {
                 });
               }}
             >
-              <Smartphone className="mr-2 h-4 w-4" />
+              <Smartphone className="h-4 w-4" />
               {t("settings.sidebar.mobileApp.label")}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -174,21 +181,16 @@ export function AuthButton() {
               variant="destructive"
             >
               {isBusy ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <LogOut className="mr-2 h-4 w-4" />
+                <LogOut className="h-4 w-4" />
               )}
               {t("settings.sidebar.signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Dialog open={mobileAppOpen} onOpenChange={setMobileAppOpen}>
-          <MobileAppDialogContent
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              accountButtonRef.current?.focus();
-            }}
-          />
+          <MobileAppDialogContent finalFocus={accountButtonRef} />
         </Dialog>
       </SidebarMenuItem>
     );

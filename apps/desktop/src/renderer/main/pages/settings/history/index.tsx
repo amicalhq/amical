@@ -110,7 +110,7 @@ function getActionBarWidth(item: Transcription) {
     (item.audioFile ? 3 : 0) +
     (item.audioFile && item.speechModel === "amical-cloud" ? 1 : 0);
 
-  return actionCount * 36 + (actionCount - 1) * 8;
+  return actionCount * 32 + (actionCount - 1) * 8;
 }
 
 function InteractiveHistoryRow({
@@ -244,7 +244,7 @@ export function HistoryTableCard({
                       </TableCell>
                       <TableCell className="w-32 align-top text-right">
                         <div
-                          className="flex h-9 w-(--action-bar-width) justify-end gap-2"
+                          className="flex h-8 w-(--action-bar-width) justify-end gap-2"
                           style={
                             {
                               "--action-bar-width": `${getActionBarWidth(item)}px`,
@@ -254,17 +254,19 @@ export function HistoryTableCard({
                           {showActions ? (
                             <>
                               <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={t(
-                                      "settings.history.actions.copy",
-                                    )}
-                                    onClick={() => onCopy(item.text, item.id)}
-                                  >
-                                    <Copy className="w-4 h-4" />
-                                  </Button>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      aria-label={t(
+                                        "settings.history.actions.copy",
+                                      )}
+                                      onClick={() => onCopy(item.text, item.id)}
+                                    />
+                                  }
+                                >
+                                  <Copy className="w-4 h-4" />
                                 </TooltipTrigger>
                                 <TooltipContent>
                                   <p>{t("settings.history.actions.copy")}</p>
@@ -272,29 +274,31 @@ export function HistoryTableCard({
                               </Tooltip>
                               {item.audioFile ? (
                                 <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      aria-label={
-                                        currentPlayingId === item.id &&
-                                        isPlaying
-                                          ? t(
-                                              "settings.history.actions.pauseAudio",
-                                            )
-                                          : t(
-                                              "settings.history.actions.playAudio",
-                                            )
-                                      }
-                                      onClick={() => onPlay(item.id)}
-                                    >
-                                      {currentPlayingId === item.id &&
-                                      isPlaying ? (
-                                        <Pause className="w-4 h-4" />
-                                      ) : (
-                                        <Play className="w-4 h-4" />
-                                      )}
-                                    </Button>
+                                  <TooltipTrigger
+                                    render={
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        aria-label={
+                                          currentPlayingId === item.id &&
+                                          isPlaying
+                                            ? t(
+                                                "settings.history.actions.pauseAudio",
+                                              )
+                                            : t(
+                                                "settings.history.actions.playAudio",
+                                              )
+                                        }
+                                        onClick={() => onPlay(item.id)}
+                                      />
+                                    }
+                                  >
+                                    {currentPlayingId === item.id &&
+                                    isPlaying ? (
+                                      <Pause className="w-4 h-4" />
+                                    ) : (
+                                      <Play className="w-4 h-4" />
+                                    )}
                                   </TooltipTrigger>
                                   <TooltipContent>
                                     <p>
@@ -311,17 +315,19 @@ export function HistoryTableCard({
                               ) : null}
                               {item.audioFile ? (
                                 <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      aria-label={t(
-                                        "settings.history.actions.downloadAudio",
-                                      )}
-                                      onClick={() => onDownload(item.id)}
-                                    >
-                                      <Download className="w-4 h-4" />
-                                    </Button>
+                                  <TooltipTrigger
+                                    render={
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        aria-label={t(
+                                          "settings.history.actions.downloadAudio",
+                                        )}
+                                        onClick={() => onDownload(item.id)}
+                                      />
+                                    }
+                                  >
+                                    <Download className="w-4 h-4" />
                                   </TooltipTrigger>
                                   <TooltipContent>
                                     <p>
@@ -334,27 +340,27 @@ export function HistoryTableCard({
                               ) : null}
                               {item.audioFile ? (
                                 <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <span className="inline-flex">
-                                      <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        aria-label={t(
-                                          "settings.history.actions.retry",
-                                        )}
-                                        disabled={
-                                          retryDisabledByRecording ||
-                                          retryInProgress
-                                        }
-                                        onClick={() => onRetry(item.id)}
-                                      >
-                                        {retryingId === item.id ? (
-                                          <Loader2 className="w-4 h-4 animate-spin" />
-                                        ) : (
-                                          <RotateCcw className="w-4 h-4" />
-                                        )}
-                                      </Button>
-                                    </span>
+                                  <TooltipTrigger
+                                    render={<span className="inline-flex" />}
+                                  >
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      aria-label={t(
+                                        "settings.history.actions.retry",
+                                      )}
+                                      disabled={
+                                        retryDisabledByRecording ||
+                                        retryInProgress
+                                      }
+                                      onClick={() => onRetry(item.id)}
+                                    >
+                                      {retryingId === item.id ? (
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                      ) : (
+                                        <RotateCcw className="w-4 h-4" />
+                                      )}
+                                    </Button>
                                   </TooltipTrigger>
                                   <TooltipContent>
                                     <p>{t(retryTooltipKey)}</p>
@@ -364,33 +370,31 @@ export function HistoryTableCard({
                               {item.audioFile &&
                               item.speechModel === "amical-cloud" ? (
                                 <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <span className="inline-flex">
-                                      <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        aria-label={
-                                          isTelemetryEnabled
-                                            ? t(
-                                                "settings.history.actions.report",
-                                              )
-                                            : t(
-                                                "settings.history.actions.reportDisabledTelemetry",
-                                              )
+                                  <TooltipTrigger
+                                    render={<span className="inline-flex" />}
+                                  >
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      aria-label={
+                                        isTelemetryEnabled
+                                          ? t("settings.history.actions.report")
+                                          : t(
+                                              "settings.history.actions.reportDisabledTelemetry",
+                                            )
+                                      }
+                                      disabled={!isTelemetryEnabled}
+                                      onClick={() => {
+                                        if (!isTelemetryEnabled) {
+                                          return;
                                         }
-                                        disabled={!isTelemetryEnabled}
-                                        onClick={() => {
-                                          if (!isTelemetryEnabled) {
-                                            return;
-                                          }
-                                          setReportTranscriptionId(item.id);
-                                          setReportText("");
-                                          setReportDialogOpen(true);
-                                        }}
-                                      >
-                                        <Flag className="w-4 h-4" />
-                                      </Button>
-                                    </span>
+                                        setReportTranscriptionId(item.id);
+                                        setReportText("");
+                                        setReportDialogOpen(true);
+                                      }}
+                                    >
+                                      <Flag className="w-4 h-4" />
+                                    </Button>
                                   </TooltipTrigger>
                                   <TooltipContent>
                                     <p>
@@ -404,17 +408,19 @@ export function HistoryTableCard({
                                 </Tooltip>
                               ) : null}
                               <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={t(
-                                      "settings.history.actions.delete",
-                                    )}
-                                    onClick={() => onDelete(item.id)}
-                                  >
-                                    <Trash2 className="w-4 h-4 text-destructive" />
-                                  </Button>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      aria-label={t(
+                                        "settings.history.actions.delete",
+                                      )}
+                                      onClick={() => onDelete(item.id)}
+                                    />
+                                  }
+                                >
+                                  <Trash2 className="w-4 h-4 text-destructive" />
                                 </TooltipTrigger>
                                 <TooltipContent>
                                   <p>{t("settings.history.actions.delete")}</p>
@@ -434,7 +440,7 @@ export function HistoryTableCard({
       </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("settings.history.dialog.title")}</DialogTitle>
           </DialogHeader>
@@ -712,17 +718,19 @@ export default function HistorySettingsPage() {
             />
           </InputGroup>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" className="ml-auto">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button variant="outline" size="icon" className="ml-auto" />
+              }
+            >
+              <MoreHorizontal className="h-4 w-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-auto">
               <DropdownMenuItem
                 variant="destructive"
                 onClick={() => setDeleteAllDialogOpen(true)}
               >
-                <Trash2 className="mr-2 h-4 w-4" />
+                <Trash2 className="h-4 w-4" />
                 {t("settings.history.deleteAll.menuItem")}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -756,7 +764,7 @@ export default function HistorySettingsPage() {
                 }}
               >
                 {deleteAllTranscriptionsMutation.isPending ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : null}
                 {t("settings.history.deleteAll.dialog.confirm")}
               </Button>

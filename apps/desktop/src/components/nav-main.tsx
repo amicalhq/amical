@@ -26,19 +26,19 @@ export function NavMain({
           {items.map((item) => (
             <SidebarMenuItem key={item.url}>
               <SidebarMenuButton
-                asChild
                 tooltip={item.title}
                 isActive={location.pathname.startsWith(item.url)}
+                render={
+                  <Link
+                    to={item.url}
+                    aria-label={item.title}
+                    activeProps={{
+                      className: "active",
+                    }}
+                  />
+                }
               >
-                <Link
-                  to={item.url}
-                  aria-label={item.title}
-                  activeProps={{
-                    className: "active",
-                  }}
-                >
-                  {item.icon && <item.icon />} <span>{item.title}</span>{" "}
-                </Link>
+                {item.icon && <item.icon />} <span>{item.title}</span>{" "}
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
