@@ -1,4 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useEffectEvent,
+  useCallback,
+  useRef,
+} from "react";
 import { api } from "@/trpc/react";
 import { useOnboardingState } from "./hooks/useOnboardingState";
 import { PhaseProgress } from "./components/shared/PhaseProgress";
@@ -73,10 +79,6 @@ export function App() {
   const { state, isLoading, savePreferences, completeOnboarding } =
     useOnboardingState();
 
-  // Ref to hold stable reference to savePreferences (avoids infinite loop in useEffect)
-  const savePreferencesRef = useRef(savePreferences);
-  savePreferencesRef.current = savePreferences;
-
   // Ref to ensure initialization only runs once (prevents re-running on dependency changes)
   const hasInitialized = useRef(false);
 
@@ -141,86 +143,73 @@ export function App() {
     await checkPermissionsWithResult();
   }, [checkPermissionsWithResult]);
 
-  // Initialize platform and permissions (runs once when state is ready)
-  useEffect(() => {
-    // Wait for state to be ready before initializing
-    if (isLoading) return;
+  // Initialize platform and permissions
+  const initialize = useEffectEvent(async () => {
+    // Check initial permissions and platform
+    // Use fresh results directly to avoid race condition
+    const [{ micStatus, accessStatus }, platformResult] = await Promise.all([
+      checkPermissionsWithResult(),
+      utils.onboarding.getPlatform.fetch(),
+    ]);
+    setPlatform(platformResult);
 
-    // Skip if already initialized (prevents re-running when dependencies change)
-    if (hasInitialized.current) return;
-    hasInitialized.current = true;
+    const hasMissingPermissions =
+      micStatus !== "granted" || (platformResult === "darwin" && !accessStatus);
+    const hasCompletedOnboarding = !!state?.completedVersion;
 
-    const initialize = async () => {
-      // Check initial permissions and platform
-      // Use fresh results directly to avoid race condition
-      const [{ micStatus, accessStatus }, platformResult] = await Promise.all([
-        checkPermissionsWithResult(),
-        utils.onboarding.getPlatform.fetch(),
-      ]);
-      setPlatform(platformResult);
+    // If onboarding is being re-opened due to permission loss after completion,
+    // force users to the permissions screen instead of resuming stale screens.
+    if (hasCompletedOnboarding && hasMissingPermissions) {
+      setCurrentScreen(OnboardingScreen.Permissions);
+      return;
+    }
 
-      const hasMissingPermissions =
-        micStatus !== "granted" ||
-        (platformResult === "darwin" && !accessStatus);
-      const hasCompletedOnboarding = !!state?.completedVersion;
-
-      // If onboarding is being re-opened due to permission loss after completion,
-      // force users to the permissions screen instead of resuming stale screens.
-      if (hasCompletedOnboarding && hasMissingPermissions) {
-        setCurrentScreen(OnboardingScreen.Permissions);
-        return;
-      }
-
-      // Resume from last visited screen if available
-      if (state?.lastVisitedScreen) {
-        // Smart resume: if last screen was permissions and permissions now granted, skip to next
-        // Use FRESH permission values, not stale React state
+    // Resume from last visited screen if available
+    if (state?.lastVisitedScreen) {
+      // Smart resume: if last screen was permissions and permissions now granted, skip to next
+      // Use FRESH permission values, not stale React state
+      if (
+        state.lastVisitedScreen === OnboardingScreen.Permissions &&
+        micStatus === "granted" &&
+        (accessStatus || platformResult !== "darwin")
+      ) {
+        // Permissions granted, skip to next screen
+        const activeScreens = getActiveScreens();
+        const permissionsIndex = activeScreens.indexOf(
+          OnboardingScreen.Permissions,
+        );
         if (
-          state.lastVisitedScreen === OnboardingScreen.Permissions &&
-          micStatus === "granted" &&
-          (accessStatus || platformResult !== "darwin")
+          permissionsIndex !== -1 &&
+          permissionsIndex < activeScreens.length - 1
         ) {
-          // Permissions granted, skip to next screen
-          const activeScreens = getActiveScreens();
-          const permissionsIndex = activeScreens.indexOf(
-            OnboardingScreen.Permissions,
-          );
-          if (
-            permissionsIndex !== -1 &&
-            permissionsIndex < activeScreens.length - 1
-          ) {
-            setCurrentScreen(activeScreens[permissionsIndex + 1]);
-          }
-        } else {
-          // Resume from the last visited screen — but only if it's still part
-          // of the active flow (the model branch or feature flags may have
-          // changed since it was saved). Otherwise stay on Welcome.
-          const resumeScreen = state.lastVisitedScreen as OnboardingScreen;
-          if (getActiveScreens().includes(resumeScreen)) {
-            setCurrentScreen(resumeScreen);
-          }
+          setCurrentScreen(activeScreens[permissionsIndex + 1]);
+        }
+      } else {
+        // Resume from the last visited screen — but only if it's still part
+        // of the active flow (the model branch or feature flags may have
+        // changed since it was saved). Otherwise stay on Welcome.
+        const resumeScreen = state.lastVisitedScreen as OnboardingScreen;
+        if (getActiveScreens().includes(resumeScreen)) {
+          setCurrentScreen(resumeScreen);
         }
       }
-    };
-
-    initialize();
-  }, [
-    isLoading,
-    checkPermissionsWithResult,
-    utils,
-    state?.lastVisitedScreen,
-    getActiveScreens,
-  ]);
+    }
+  });
+  // Runs once, when the state is ready
+  useEffect(() => {
+    if (isLoading || hasInitialized.current) return;
+    hasInitialized.current = true;
+    void initialize();
+  }, [isLoading]);
 
   // Save current screen for resume capability (telemetry tracked in backend)
+  const saveScreen = useEffectEvent((lastVisitedScreen: OnboardingScreen) =>
+    savePreferences({ lastVisitedScreen }),
+  );
   useEffect(() => {
-    if (currentScreen !== OnboardingScreen.Welcome) {
-      // Don't save Welcome screen, start from there if no progress
-      // Use ref to avoid dependency on savePreferences which changes identity on mutation state
-      savePreferencesRef.current({
-        lastVisitedScreen: currentScreen,
-      });
-    }
+    // Don't save Welcome screen, start from there if no progress
+    if (currentScreen !== OnboardingScreen.Welcome)
+      void saveScreen(currentScreen);
   }, [currentScreen]);
 
   // Navigation functions (T028 - Back navigation)

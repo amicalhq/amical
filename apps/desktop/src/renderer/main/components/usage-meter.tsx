@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useDocumentVisible } from "@/renderer/main/hooks/use-document-visible";
+import { useNow } from "@/hooks/useNow";
 import { api } from "@/trpc/react";
 import { BILLING_RETURN_PATH } from "@/constants/web-app";
 
@@ -24,8 +25,12 @@ const METER_CLASS =
   "-mx-2 block rounded-md px-2 pt-1 pb-2 outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring";
 
 /** "in 13 hours" or "in 3 days" within a week of the reset; else null. */
-function formatResetSoon(language: string, resetsAt: string): string | null {
-  const ms = Date.parse(resetsAt) - Date.now();
+function formatResetSoon(
+  language: string,
+  resetsAt: string,
+  now: number,
+): string | null {
+  const ms = Date.parse(resetsAt) - now;
   if (ms <= 0 || ms >= 7 * DAY_MS) return null;
   const relative = new Intl.RelativeTimeFormat(language);
   if (ms < DAY_MS) {
@@ -47,7 +52,7 @@ function ResetDetail({
   dateDetail: string;
 }) {
   const { t, i18n } = useTranslation();
-  const when = formatResetSoon(i18n.language, resetsAt);
+  const when = formatResetSoon(i18n.language, resetsAt, useNow());
   return when
     ? t("settings.sidebar.usage.detailRelative", { used, limit, when })
     : dateDetail;
@@ -71,6 +76,7 @@ export function UsageMeter() {
 // Cloud word allowance at the foot of the sidebar. Every display decision
 // (whether to draw, whether to offer an upgrade) comes from the server.
 function CloudUsageMeter() {
+  const now = useNow();
   const { t, i18n } = useTranslation();
   const utils = api.useUtils();
   const visible = useDocumentVisible();
@@ -106,7 +112,7 @@ function CloudUsageMeter() {
   if (!usage || !cloudWords) return null;
   // The main process stops serving a reset window, but this cached copy
   // lives until the next read: never draw an old window's numbers.
-  if (Date.parse(cloudWords.resetsAt) <= Date.now()) return null;
+  if (Date.parse(cloudWords.resetsAt) <= now) return null;
 
   const { limit } = cloudWords;
   const used = Math.min(cloudWords.used, limit);

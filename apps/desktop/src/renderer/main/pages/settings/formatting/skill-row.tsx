@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,9 +65,9 @@ export function SkillRow({
 }) {
   const [draft, setDraft] = React.useState<SkillEdit>(() => toDraft(skill));
 
-  React.useEffect(() => {
-    if (expanded) setDraft(toDraft(skill));
-  }, [expanded, skill]);
+  const hasExpandedChanged = useHasChanged(expanded);
+  const isNewSkill = useHasChanged(skill);
+  if (expanded && (hasExpandedChanged || isNewSkill)) setDraft(toDraft(skill));
 
   const presetLabel = skill.preset
     ? (PRESET_OPTIONS.find((p) => p.value === skill.preset)?.label ??
@@ -104,8 +105,7 @@ export function SkillRow({
         {/* App/site avatars only for user-created skills — built-in presets
             route via the central app → preset mapping, not per-skill lists. */}
         {!skill.isBuiltIn &&
-          (skill.includedApps.length > 0 ||
-            skill.includedSites.length > 0) && (
+          (skill.includedApps.length > 0 || skill.includedSites.length > 0) && (
             <TargetAvatarStack
               apps={skill.includedApps}
               sites={skill.includedSites}

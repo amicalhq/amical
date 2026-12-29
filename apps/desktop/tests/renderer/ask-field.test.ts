@@ -47,7 +47,7 @@ const props = () => ({
   canSend: true,
   note: OPEN_NOTE as typeof OPEN_NOTE | null,
   openNoteId: "open",
-  draft: { current: [] as AskDraft },
+  draftRef: { current: [] as AskDraft },
   onSend: vi.fn(async () => true),
   onStop: vi.fn(),
   onRemoveNote: vi.fn(),
@@ -106,7 +106,10 @@ describe("AskField", () => {
     expect(chipIds()).toEqual(["open", "n2"]);
     expect(field().textContent).not.toContain("@wee");
     expect(p.onSend).not.toHaveBeenCalled();
-    expect(p.draft.current).toContainEqual({ id: "n2", title: "Weekend plan" });
+    expect(p.draftRef.current).toContainEqual({
+      id: "n2",
+      title: "Weekend plan",
+    });
   });
 
   it("closes the @ menu on Escape, before anything else gets the key", () => {
@@ -171,7 +174,7 @@ describe("AskField", () => {
   });
 
   it("sends the text with the tagged notes, then empties the field", async () => {
-    const p = { ...props(), draft: { current: ["and ", NOTES[0], " now"] } };
+    const p = { ...props(), draftRef: { current: ["and ", NOTES[0], " now"] } };
     render(React.createElement(AskField, p));
     expect(chipIds()).toEqual(["open", "n1"]);
 
@@ -185,7 +188,7 @@ describe("AskField", () => {
     ]);
     expect(chipIds()).toEqual(["open"]);
     expect(field().textContent?.trim()).toBe("Open note");
-    expect(p.draft.current.join("").trim()).toBe("");
+    expect(p.draftRef.current.join("").trim()).toBe("");
   });
 
   it("keeps the content when the question does not go out", async () => {

@@ -40,7 +40,7 @@ export function WelcomeScreen({
   );
   const [details, setDetails] = useState("");
 
-  const useCases: {
+  const activities: {
     id: FeatureInterest;
     icon?: typeof Mail;
     label: string;
@@ -124,7 +124,7 @@ export function WelcomeScreen({
     >
       <div className="max-w-[560px] animate-ob-rise">
         <div className="flex flex-wrap gap-[9px]">
-          {useCases.map(({ id, icon: Icon, label }) => {
+          {activities.map(({ id, icon: Icon, label }) => {
             const isSelected = selected.has(id);
             return (
               <SelectChip

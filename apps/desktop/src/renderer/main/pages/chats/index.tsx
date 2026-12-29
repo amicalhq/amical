@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   FileText,
@@ -29,14 +29,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useNow } from "@/hooks/useNow";
 import { api } from "@/trpc/react";
 import type { AskChatSummary } from "@/types/ask";
 import { useAsk, useAskStatus } from "../../components/ask/ask-context";
-import {
-  askChatGroup,
-  formatAskAge,
-  type AskChatGroup,
-} from "../../components/ask/ask-rules";
+import { askChatGroup, formatAskAge } from "../../components/ask/ask-rules";
 
 // The search text and the place in the list at the time a chat opened, for
 // the visit of the page that it opened from. Back returns to that visit.
@@ -88,6 +85,7 @@ function ChatRow({
   const { t, i18n } = useTranslation();
   const [renaming, setRenaming] = useState(false);
   const renameNext = useRef(false);
+  const now = useNow();
   const rename = api.ask.rename.useMutation({
     onError: () => void toast.error(t("errors.generic")),
   });
@@ -147,7 +145,7 @@ function ChatRow({
               {chat.title}
             </span>
             <time className="shrink-0 text-xs text-muted-foreground tabular-nums group-focus-within:invisible group-hover:invisible group-has-data-[state=open]:invisible">
-              {formatAskAge(chat.lastQuestionAtMs, Date.now(), i18n.language)}
+              {formatAskAge(chat.lastQuestionAtMs, now, i18n.language)}
             </time>
           </span>
           {noteLine}
@@ -204,6 +202,7 @@ export default function ChatsPage() {
   const [back] = useState(() => (kept && kept.visit === visit ? kept : null));
   const [search, setSearch] = useState(back?.search ?? "");
   const [deleting, setDeleting] = useState<AskChatSummary | null>(null);
+  const now = useNow();
   const { data: chats } = api.ask.chats.useQuery(undefined, { enabled });
   const deleteChat = api.ask.delete.useMutation({
     onError: () => void toast.error(t("errors.generic")),
@@ -213,10 +212,13 @@ export default function ChatsPage() {
   const scroller = () =>
     rootRef.current?.closest<HTMLElement>("[data-page-scroll]");
   const loaded = chats !== undefined;
-  useLayoutEffect(() => {
+  const restorePlace = useEffectEvent(() => {
     const el = scroller();
-    if (loaded && el && back) el.scrollTop = back.scrollTop;
-    // Once, when the rows are there.
+    if (el && back) el.scrollTop = back.scrollTop;
+  });
+  // Once, when the rows are there.
+  useLayoutEffect(() => {
+    if (loaded) restorePlace();
   }, [loaded]);
   const keepPlace = () => {
     kept = { visit, search, scrollTop: scroller()?.scrollTop ?? 0 };
@@ -230,8 +232,6 @@ export default function ChatsPage() {
       chat.title.toLowerCase().includes(query) ||
       chat.notes.some((note) => note.title.toLowerCase().includes(query)),
   );
-  const now = Date.now();
-  let lastGroup: AskChatGroup | null = null;
 
   return (
     <div ref={rootRef}>
@@ -267,10 +267,11 @@ export default function ChatsPage() {
         </div>
       )}
 
-      {hits.map((chat) => {
+      {hits.map((chat, index) => {
         const group = askChatGroup(chat.lastQuestionAtMs, now);
-        const label = group !== lastGroup;
-        lastGroup = group;
+        const above = hits[index - 1];
+        const label =
+          !above || group !== askChatGroup(above.lastQuestionAtMs, now);
         return (
           <div key={chat.id}>
             {label && (

@@ -1,7 +1,6 @@
 import {
   createContext,
   useContext,
-  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -24,9 +23,9 @@ export function LogoutProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [isChecking, setIsChecking] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const returnFocusRef = useRef<RefObject<HTMLButtonElement | null>>({
-    current: null,
-  });
+  const [returnFocusRef, setReturnFocusRef] = useState<
+    RefObject<HTMLButtonElement | null>
+  >({ current: null });
   const apiUtils = api.useUtils();
   const mutation = api.auth.logout.useMutation({
     onSuccess: () => setDialogOpen(false),
@@ -41,7 +40,7 @@ export function LogoutProvider({ children }: { children: ReactNode }) {
   const requestLogout = async (
     triggerRef: RefObject<HTMLButtonElement | null>,
   ) => {
-    returnFocusRef.current = triggerRef;
+    setReturnFocusRef(triggerRef);
     setIsChecking(true);
     try {
       const { hasPendingChanges } =
@@ -69,7 +68,7 @@ export function LogoutProvider({ children }: { children: ReactNode }) {
       {children}
       {dialogOpen && (
         <LogoutDialog
-          returnFocusRef={returnFocusRef.current}
+          returnFocusRef={returnFocusRef}
           onOpenChange={setDialogOpen}
           onLogout={mutation.mutate}
           isLoggingOut={mutation.isPending}

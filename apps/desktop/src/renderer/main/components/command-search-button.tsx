@@ -13,6 +13,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
+import { useNow } from "@/hooks/useNow";
 import { api } from "@/trpc/react";
 import { FileTextIcon } from "lucide-react";
 import { formatDate } from "@/lib/utils";
@@ -23,10 +24,11 @@ import { useAskStatus } from "./ask/ask-context";
 const isMac = window.electronAPI.platform === "darwin";
 
 export function CommandSearchButton() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const navigate = useNavigate();
+  const now = useNow();
   const { enabled: askEnabled } = useAskStatus();
 
   const localizedSettings = React.useMemo(
@@ -36,7 +38,7 @@ export function CommandSearchButton() {
         title: t(page.titleKey),
         description: t(page.descriptionKey),
       })),
-    [t, i18n.language, askEnabled],
+    [t, askEnabled],
   );
 
   // Client-side filtering for app and settings routes
@@ -66,12 +68,12 @@ export function CommandSearchButton() {
         ...n,
         title: n.title || t("settings.notes.untitledTitle"),
         url: `/notes/${n.id}`,
-        description: formatDate(new Date(n.createdAt)),
+        description: formatDate(new Date(n.createdAt), now),
         type: "note" as const,
         icon: n.icon || "file-text",
       })),
     ];
-  }, [settingsResults, noteResults, t]);
+  }, [settingsResults, noteResults, now, t]);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {

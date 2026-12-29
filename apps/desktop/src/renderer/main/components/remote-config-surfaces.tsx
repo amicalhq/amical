@@ -212,7 +212,7 @@ function SurfaceIcon({
       lucideGlyph(icon.name) ??
       lucideGlyph(TONE_DEFAULT_ICON[tone]) ??
       icons.Sparkles;
-    glyph = <Glyph className={glyphClassName} />;
+    glyph = React.createElement(Glyph, { className: glyphClassName });
   }
 
   return (

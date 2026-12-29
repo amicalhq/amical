@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { ShortcutInput } from "@/components/shortcut-input";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -52,11 +53,10 @@ export function OnboardingShortcutInput({
   });
 
   // Load current shortcut
-  useEffect(() => {
-    if (shortcutsQuery.data) {
-      setShortcut(shortcutsQuery.data[binding][0] ?? []);
-    }
-  }, [shortcutsQuery.data, binding]);
+  const isNewShortcuts = useHasChanged(shortcutsQuery.data);
+  const isNewBinding = useHasChanged(binding);
+  if (shortcutsQuery.data && (isNewShortcuts || isNewBinding))
+    setShortcut(shortcutsQuery.data[binding][0] ?? []);
 
   const handleShortcutChange = (newShortcut: number[]) => {
     setShortcut(newShortcut);

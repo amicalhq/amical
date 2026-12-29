@@ -15,7 +15,7 @@ const CARD_SHELL_CLASS =
 export interface WidgetFeedCardProps {
   item: WidgetFeedItem;
   // Time already used of `item.timeoutMs`, when the card mounts.
-  timerElapsedMs: number;
+  getTimerElapsedMs: () => number;
   hovered: boolean;
   onHoverChange: (hovered: boolean) => void;
   onButton: (button: WidgetFeedButton) => void;
@@ -33,7 +33,7 @@ export const WidgetFeedCard: React.FC<
   WidgetFeedCardProps & { closing?: boolean }
 > = ({
   item,
-  timerElapsedMs,
+  getTimerElapsedMs,
   hovered,
   onHoverChange,
   onButton,
@@ -42,7 +42,7 @@ export const WidgetFeedCard: React.FC<
 }) => {
   const { t } = useTranslation();
   // Read once: a later render must not move the bar.
-  const [timerDelayMs] = useState(() => -timerElapsedMs);
+  const [timerDelayMs] = useState(() => -getTimerElapsedMs());
   const [imageFailed, setImageFailed] = useState(false);
   const link = item.buttons.find((button) => button.action !== "dismiss");
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/trpc/react";
@@ -19,9 +19,7 @@ export function RequiredUpdateGate({ children }: { children: ReactNode }) {
   const access = useUpdateRequirement();
   // Preserve existing editors behind the blocker, but never start them on a blocked boot.
   const [contentMounted, setContentMounted] = useState(false);
-  useEffect(() => {
-    if (access && !access.requirement) setContentMounted(true);
-  }, [access]);
+  if (access && !access.requirement && !contentMounted) setContentMounted(true);
   const state = useUpdateState();
   const { t } = useTranslation();
   const check = api.updater.checkForUpdates.useMutation();

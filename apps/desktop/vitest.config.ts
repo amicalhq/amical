@@ -1,7 +1,10 @@
 import { defineConfig } from "vite-plus";
 import { resolve } from "path";
+import { reactCompiler } from "./vite.react-compiler";
 
 export default defineConfig({
+  // The jsdom tests run what the app runs.
+  plugins: [reactCompiler()],
   test: {
     globals: true,
     environment: "node",

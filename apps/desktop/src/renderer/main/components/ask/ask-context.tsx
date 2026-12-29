@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -34,7 +35,7 @@ interface AskContextValue {
   /** The note that goes with the next question by itself. */
   note: AskNote | null;
   panel: AskPanelSize;
-  draft: RefObject<AskDraft>;
+  draftRef: RefObject<AskDraft>;
   field: RefObject<AskFieldHandle | null>;
   setPanel: (panel: AskPanelSize) => void;
   setChatId: (chatId: string | null) => void;
@@ -77,7 +78,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
   const [chatId, setChatId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<AskChat | null>(null);
   const [panel, setPanel] = useState<AskPanelSize>("closed");
-  const draft = useRef<AskDraft>([]);
+  const draftRef = useRef<AskDraft>([]);
   const field = useRef<AskFieldHandle>(null);
   // The chat of an id that is not current any more is not shown.
   const chat = loaded?.id === chatId ? loaded : null;
@@ -116,6 +117,12 @@ export function AskProvider({ children }: { children: ReactNode }) {
     },
   );
 
+  // On a note page the note is the open one. On the full page of a chat it
+  // is the note that the user came from.
+  const params = useParams({ strict: false });
+  const search = useSearch({ strict: false });
+  const openNoteId = params.noteId ?? search.note ?? null;
+
   const started = useRef(false);
   useEffect(() => {
     if (!chats || started.current) return;
@@ -123,26 +130,18 @@ export function AskProvider({ children }: { children: ReactNode }) {
     setChatId((current) => current ?? askChatAtStart(chats[0], Date.now()));
   }, [chats]);
 
-  // On a note page the note is the open one. On the full page of a chat it
-  // is the note that the user came from.
-  const params = useParams({ strict: false });
-  const search = useSearch({ strict: false });
-  const openNoteId = params.noteId ?? search.note ?? null;
-
   // Only a note page counts as "the user opens a note".
   const lastNoteId = useRef<string | null>(null);
   const pageNoteId = params.noteId;
-  const chatRef = useRef(chat);
-  chatRef.current = chat;
-  useEffect(() => {
-    if (!pageNoteId) return;
+  const noteOpened = useEffectEvent((noteId: string) => {
     const previous = lastNoteId.current;
-    lastNoteId.current = pageNoteId;
+    lastNoteId.current = noteId;
     // A chat that is not loaded yet was chosen a moment ago: it stays.
-    if (chatRef.current)
-      setChatId(
-        askChatAfterNoteOpen(chatRef.current, previous, pageNoteId, Date.now()),
-      );
+    if (chat)
+      setChatId(askChatAfterNoteOpen(chat, previous, noteId, Date.now()));
+  });
+  useEffect(() => {
+    if (pageNoteId) noteOpened(pageNoteId);
   }, [pageNoteId]);
 
   // The note window gives its chat to this window, with the question that is
@@ -152,10 +151,11 @@ export function AskProvider({ children }: { children: ReactNode }) {
     if (!broughtChat) return;
     // In a window that opens now, the last chat must not take its place.
     started.current = true;
+    // oxlint-disable-next-line react/set-state-in-effect -- After the effect above, which can start a new chat. The panel gets the focus when the draft is in the field.
     setChatId(broughtChat === NEW_CHAT ? null : broughtChat);
     setPanel((panel) => (panel === "closed" ? "open" : panel));
     if (broughtDraft) {
-      draft.current = broughtDraft;
+      draftRef.current = broughtDraft;
       field.current?.load(broughtDraft);
     }
     // Once: "Back" must not bring it again.
@@ -164,7 +164,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
       search: (search) => ({ ...search, chat: undefined, draft: undefined }),
       replace: true,
     });
-  }, [broughtChat, broughtDraft]);
+  }, [broughtChat, broughtDraft, navigate]);
 
   // The chip of the open note is there again at each visit of a note. The
   // state changes during render, so that the next question has the new note.
@@ -186,27 +186,27 @@ export function AskProvider({ children }: { children: ReactNode }) {
     [noteId, noteTitle],
   );
 
-  const sendQuestion = api.ask.send.useMutation();
-  const stopAnswer = api.ask.stop.useMutation();
-  const regenerateAnswer = api.ask.regenerate.useMutation();
-  const onError = () => void toast.error(t("errors.generic"));
+  const { mutateAsync: sendQuestion, isPending: isSending } =
+    api.ask.send.useMutation();
+  const { mutate: stopAnswer } = api.ask.stop.useMutation();
+  const { mutate: regenerateAnswer, isPending: isRegenerating } =
+    api.ask.regenerate.useMutation();
 
   const title = chat?.title ?? (chatId ? "" : t("settings.ask.newChat"));
   const busy =
-    chat?.messages.at(-1)?.state === "writing" ||
-    sendQuestion.isPending ||
-    regenerateAnswer.isPending;
+    chat?.messages.at(-1)?.state === "writing" || isSending || isRegenerating;
 
   // Not a new value for each part of an answer: the app layout reads it.
-  const ask = useMemo<AskContextValue>(
-    () => ({
+  const ask = useMemo<AskContextValue>(() => {
+    const onError = () => void toast.error(t("errors.generic"));
+    return {
       chatId,
       title,
       busy,
       openNoteId,
       note,
       panel,
-      draft,
+      draftRef,
       field,
       setPanel,
       setChatId,
@@ -217,7 +217,7 @@ export function AskProvider({ children }: { children: ReactNode }) {
           ({ id }) => id,
         );
         try {
-          const sent = await sendQuestion.mutateAsync({
+          const sent = await sendQuestion({
             chatId,
             text,
             noteIds,
@@ -231,11 +231,11 @@ export function AskProvider({ children }: { children: ReactNode }) {
       },
       // The button that was clicked goes away, so the focus goes to the field.
       stop: () => {
-        if (chatId) stopAnswer.mutate({ chatId }, { onError });
+        if (chatId) stopAnswer({ chatId }, { onError });
         field.current?.focus();
       },
       regenerate: () => {
-        if (chatId) regenerateAnswer.mutate({ chatId }, { onError });
+        if (chatId) regenerateAnswer({ chatId }, { onError });
         field.current?.focus();
       },
       openNote: (noteId) => {
@@ -243,9 +243,20 @@ export function AskProvider({ children }: { children: ReactNode }) {
         if (panel === "closed") setPanel("open");
         void navigate({ to: "/notes/$noteId", params: { noteId }, search: {} });
       },
-    }),
-    [chatId, title, busy, openNoteId, note, panel],
-  );
+    };
+  }, [
+    chatId,
+    title,
+    busy,
+    openNoteId,
+    note,
+    panel,
+    navigate,
+    regenerateAnswer,
+    sendQuestion,
+    stopAnswer,
+    t,
+  ]);
 
   return (
     <AskStatusContext.Provider value={status}>

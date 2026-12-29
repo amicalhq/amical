@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api, trpcClient } from "@/trpc/react";
 import type { RecordingState } from "@/types/recording";
 import type { WidgetFeedItem } from "@/types/widget-feed";
@@ -101,32 +101,34 @@ export function useWidgetFeed({
       .catch(logFailure("close"));
   };
 
+  const recordingStarted = useEffectEvent(() => {
+    setDue(false);
+    if (item && item.id === showingId) {
+      if (item.timeoutMs === 0) returningId.current = item.id;
+      else if (shown.elapsed() >= FEED_MIN_SHOWN_MS) close(item, false);
+    }
+    // Also when the item went away while on show: a card shows only after
+    // the wait that follows a dictation.
+    setShowingId(null);
+  });
+  const isReturning = useEffectEvent(() => item?.id === returningId.current);
   useEffect(() => {
     const previous = previousState.current;
     previousState.current = recordingState;
 
     if (previous === "idle" && recordingState !== "idle") {
-      setDue(false);
-      if (item && item.id === showingId) {
-        if (item.timeoutMs === 0) returningId.current = item.id;
-        else if (shown.elapsed() >= FEED_MIN_SHOWN_MS) close(item, false);
-      }
-      // Also when the item went away while on show: a card shows only after
-      // the wait that follows a dictation.
-      setShowingId(null);
+      recordingStarted();
       return;
     }
 
     if (previous !== "idle" && recordingState === "idle") {
-      const returning = item?.id === returningId.current;
       // Leaving idle again, or unmounting, cancels a wait that is not over.
       const timeout = setTimeout(
         () => setDue(true),
-        returning ? 0 : FEED_SHOW_DELAY_MS,
+        isReturning() ? 0 : FEED_SHOW_DELAY_MS,
       );
       return () => clearTimeout(timeout);
     }
-    // Runs on recording edges only.
   }, [recordingState]);
 
   // Once the wait is over, an item that arrives later shows at once.
@@ -134,6 +136,7 @@ export function useWidgetFeed({
     if (!due || !item) return;
     shown.reset();
     timer.reset();
+    // oxlint-disable-next-line react/set-state-in-effect -- The card reads the timer when it mounts, so the reset comes first.
     setShowingId(item.id);
     setDue(false);
   }, [due, item, shown, timer]);
@@ -158,24 +161,28 @@ export function useWidgetFeed({
   }, [visibleId, shown]);
 
   const timedItem = visible && !hovered && item.timeoutMs > 0 ? item : null;
+  const timedId = timedItem?.id;
+  const timeoutMs = timedItem?.timeoutMs ?? 0;
+  const timeIsOver = useEffectEvent(() => {
+    if (timedItem) close(timedItem, false);
+  });
   useEffect(() => {
-    if (!timedItem) return;
+    if (timedId === undefined) return;
     timer.start();
     const timeout = setTimeout(
-      () => close(timedItem, false),
-      Math.max(0, timedItem.timeoutMs - timer.elapsed()),
+      () => timeIsOver(),
+      Math.max(0, timeoutMs - timer.elapsed()),
     );
     return () => {
       clearTimeout(timeout);
       timer.stop();
     };
-    // Restarts only when the timer starts or stops, or the item changes.
-  }, [timedItem?.id]);
+  }, [timedId, timeoutMs, timer]);
 
   const card: WidgetFeedCardProps | null = visible
     ? {
         item,
-        timerElapsedMs: timer.elapsed(),
+        getTimerElapsedMs: () => timer.elapsed(),
         hovered,
         onHoverChange: setHovered,
         onButton: (button) => {

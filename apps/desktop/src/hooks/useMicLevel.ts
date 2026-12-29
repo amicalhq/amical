@@ -3,7 +3,6 @@ import {
   VOICE_LEVEL_SAMPLE_RATE,
   createVoiceLevelMeter,
   createVoiceLevelTap,
-  type VoiceLevelMeter,
 } from "./voiceLevelMeter";
 
 /**
@@ -25,15 +24,12 @@ export function useMicLevel(
   const smoothedRef = useRef(0);
   // One meter per preview, so the learned room-noise floor survives reopening
   // the preview or switching devices.
-  const meterRef = useRef<VoiceLevelMeter | null>(null);
-  meterRef.current ??= createVoiceLevelMeter(VOICE_LEVEL_SAMPLE_RATE);
-  const measureLevel = meterRef.current;
+  const [measureLevel] = useState(() =>
+    createVoiceLevelMeter(VOICE_LEVEL_SAMPLE_RATE),
+  );
 
   useEffect(() => {
-    if (!enabled || !deviceId || !navigator.mediaDevices) {
-      setLevel(0);
-      return;
-    }
+    if (!enabled || !deviceId || !navigator.mediaDevices) return;
 
     let cancelled = false;
     let stream: MediaStream | null = null;

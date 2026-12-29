@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { SettingsSidebar } from "../../components/settings-sidebar";
@@ -36,9 +37,8 @@ function AppLayoutContent() {
   const isChatPage = /^\/chats\/./.test(location.pathname);
 
   // Reset scroll state on page change
-  useEffect(() => {
-    setIsScrolled(false);
-  }, [location.pathname]);
+  const isNewPage = useHasChanged(location.pathname);
+  if (isNewPage) setIsScrolled(false);
 
   // IntersectionObserver to detect title scrolling out of view
   useEffect(() => {

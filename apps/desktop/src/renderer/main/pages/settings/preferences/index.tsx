@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -21,6 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -61,10 +62,9 @@ export default function PreferencesSettingsPage() {
   });
   const restartAppMutation = api.settings.restartApp.useMutation();
 
-  useEffect(() => {
-    const persisted = uiSettingsQuery.data?.locale ?? null;
-    setSelectedLocale(persisted ?? "system");
-  }, [uiSettingsQuery.data?.locale]);
+  const savedLocale = uiSettingsQuery.data?.locale;
+  const isNewLocale = useHasChanged(savedLocale);
+  if (isNewLocale) setSelectedLocale(savedLocale ?? "system");
 
   const handleLaunchAtLoginChange = (checked: boolean) => {
     updatePreferencesMutation.mutate({

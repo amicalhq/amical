@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -60,8 +66,9 @@ export function useMeetingNotices({
     onData: setNotices,
   });
   // A recording that starts in the app ends the message too.
+  const closeStartFailure = useEffectEvent(onStartFailureClosed);
   useEffect(() => {
-    if (recordingId) onStartFailureClosed();
+    if (recordingId) closeStartFailure();
   }, [recordingId]);
   const closeNotice = api.meetingNotes.closeNotice.useMutation();
   const openNotesWindow = api.widget.openNotesWindow.useMutation();
@@ -168,7 +175,8 @@ export function useMeetingNotices({
   // old one can still be on its way out.
   const toasts = useRef(new Map<string, string | number>());
   const ids = cards.map(({ id }) => id).join();
-  useEffect(() => {
+  // The content of a card does not change, so only the ids matter.
+  const showCards = useEffectEvent(() => {
     const shown = toasts.current;
     for (const [id, toastId] of shown) {
       if (cards.some((card) => card.id === id)) continue;
@@ -178,8 +186,8 @@ export function useMeetingNotices({
     for (const card of cards) {
       if (!shown.has(card.id)) shown.set(card.id, showCard(card));
     }
-    // The content of a card does not change.
-  }, [ids]);
+  });
+  useEffect(() => showCards(), [ids]);
 
   return { hasVisibleNotice: cards.length > 0 };
 }

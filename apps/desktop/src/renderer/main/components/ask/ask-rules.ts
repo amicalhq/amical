@@ -34,7 +34,7 @@ export function askChatAfterNoteOpen(
   return noteId === previousNoteId || isFresh(chat, nowMs) ? chat.id : null;
 }
 
-export type AskChatGroup = "today" | "yesterday" | "previous7Days" | "older";
+type AskChatGroup = "today" | "yesterday" | "previous7Days" | "older";
 
 export function askChatGroup(atMs: number, nowMs: number): AskChatGroup {
   const days = differenceInCalendarDays(nowMs, atMs);

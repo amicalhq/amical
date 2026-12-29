@@ -47,6 +47,10 @@ export class NoteDocProvider {
     });
   }
 
+  listen(listeners: Pick<NoteDocProvider, "onDoc" | "onStatus">) {
+    Object.assign(this, listeners);
+  }
+
   private open(body: ReadyNoteBody) {
     this.doc?.destroy();
     this.body = body;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -16,6 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -203,11 +204,8 @@ export function ShortcutsSettingsPage() {
   });
 
   // Load shortcuts when query data is available
-  useEffect(() => {
-    if (shortcutsQuery.data) {
-      setShortcuts(shortcutsQuery.data);
-    }
-  }, [shortcutsQuery.data]);
+  const isNewShortcuts = useHasChanged(shortcutsQuery.data);
+  if (isNewShortcuts && shortcutsQuery.data) setShortcuts(shortcutsQuery.data);
 
   const handleBindingsChange = (
     type: ShortcutType,

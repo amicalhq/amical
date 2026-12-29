@@ -56,13 +56,16 @@ export function SupportChatButton() {
   );
   const [gleap, setGleap] = React.useState<Gleap | null>(null);
 
+  // The language is read once, at load.
+  const load = React.useEffectEvent((apiKey: string, appVersion: string) =>
+    loadGleap(apiKey, appVersion, i18n.language),
+  );
   React.useEffect(() => {
     if (!userId || !config?.apiKey) return;
-    void loadGleap(config.apiKey, config.appVersion, i18n.language).then(
+    void load(config.apiKey, config.appVersion).then(
       // Gleap is a class, so pass it through an updater function.
       (loaded) => loaded && setGleap(() => loaded),
     );
-    // The language is read once, at load.
   }, [userId, config?.apiKey, config?.appVersion]);
 
   // Conversations then belong to the same contact as on the web and mobile

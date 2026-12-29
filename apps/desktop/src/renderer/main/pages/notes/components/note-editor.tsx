@@ -44,17 +44,16 @@ function focusAtEnd({ view }: Editor) {
 /** One document in an editor. Another document needs a new editor. */
 function NoteDocEditor({
   provider,
-  readOnly,
+  isEditable,
   hasFocus,
   onReady,
 }: {
   provider: NoteDocProvider;
-  readOnly?: boolean;
+  isEditable: boolean;
   hasFocus: boolean;
   onReady?: () => void;
 }) {
   const { t } = useTranslation();
-  const isEditable = provider.isEditable && !readOnly;
   const placeholder = t("settings.notes.note.bodyPlaceholder");
   const editor = useEditor({
     extensions: noteEditorExtensions(provider.doc, placeholder),
@@ -91,22 +90,32 @@ function OpenNote({
 }: { provider: NoteDocProvider } & Omit<NoteEditorProps, "noteId" | "api">) {
   const { t } = useTranslation();
   const [issue, setIssue] = useState<NoteSaveIssue>(null);
-  const [doc, setDoc] = useState(provider.doc);
+  // The provider is not React state: a render must not read it.
+  const [isReadOnly, setIsReadOnly] = useState(provider.isReadOnly);
+  const [isEditable, setIsEditable] = useState(provider.isEditable);
+  const [{ doc, hasFocus }, setOpenDoc] = useState({
+    doc: provider.doc,
+    hasFocus: autoFocus,
+  });
   const container = useRef<HTMLDivElement>(null);
-  const hasFocus = useRef(autoFocus);
 
   useEffect(() => {
-    provider.onStatus = (isPending, nextIssue) => {
-      onSyncStatusChange?.(isPending);
-      setIssue(nextIssue);
-    };
-    provider.onDoc = () => {
-      hasFocus.current = !!container.current?.contains(document.activeElement);
-      setDoc(provider.doc);
-    };
+    provider.listen({
+      onStatus: (isPending, nextIssue) => {
+        onSyncStatusChange?.(isPending);
+        setIssue(nextIssue);
+        setIsReadOnly(provider.isReadOnly);
+        setIsEditable(provider.isEditable);
+      },
+      onDoc: () =>
+        setOpenDoc({
+          doc: provider.doc,
+          hasFocus: !!container.current?.contains(document.activeElement),
+        }),
+    });
   }, [provider, onSyncStatusChange]);
 
-  const message = issue ?? (provider.isReadOnly ? "readOnly" : null);
+  const message = issue ?? (isReadOnly ? "readOnly" : null);
   return (
     <div className="flex flex-col" ref={container}>
       {message && (
@@ -119,8 +128,8 @@ function OpenNote({
       <NoteDocEditor
         key={doc.guid}
         provider={provider}
-        readOnly={readOnly}
-        hasFocus={hasFocus.current}
+        isEditable={isEditable && !readOnly}
+        hasFocus={hasFocus}
         onReady={onReady}
       />
     </div>
@@ -152,6 +161,7 @@ export function NoteEditor({
     } catch {
       // Shown below.
     }
+    // oxlint-disable-next-line react/set-state-in-effect -- The cleanup must destroy the provider.
     setOpened({ noteId, body, provider });
 
     const flushBeforeClose = (event: BeforeUnloadEvent) => {

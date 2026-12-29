@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import Note from "./note";
@@ -41,7 +42,7 @@ export default function NotePage({
   // Refs
   const noteRef = useRef<typeof note>(null);
   const autoRecordTriggeredRef = useRef(false);
-  const { pendingTitle, setPendingTitle } = useNoteTitleSave(
+  const { getPendingTitle, setPendingTitle } = useNoteTitleSave(
     noteId,
     (saved) => {
       if (noteRef.current?.id === saved.id)
@@ -52,8 +53,7 @@ export default function NotePage({
         };
     },
     (id) => {
-      if (noteRef.current?.id === id && !pendingTitle.current)
-        setNoteTitle(noteRef.current.title);
+      if (noteRef.current?.id === id) setNoteTitle(noteRef.current.title);
     },
   );
 
@@ -106,10 +106,11 @@ export default function NotePage({
   useEffect(() => {
     noteRef.current = note;
     if (note) {
-      setNoteTitle(pendingTitle.current?.title ?? note.title);
+      // oxlint-disable-next-line react/set-state-in-effect -- The title that is not saved yet is not React state.
+      setNoteTitle(getPendingTitle()?.title ?? note.title);
       setNoteIcon(note.icon || null);
     }
-  }, [note]);
+  }, [note, getPendingTitle]);
 
   // Handle sync status change from NoteEditor
   const handleSyncStatusChange = useCallback((syncing: boolean) => {
@@ -117,8 +118,9 @@ export default function NotePage({
   }, []);
 
   // Reset state when noteId changes
+  const isNewNote = useHasChanged(noteId);
+  if (isNewNote) setEditorReady(false);
   useEffect(() => {
-    setEditorReady(false);
     autoRecordTriggeredRef.current = false;
   }, [noteId]);
 
@@ -141,10 +143,11 @@ export default function NotePage({
   const handleTitleChange = useCallback(
     (newTitle: string) => {
       setNoteTitle(newTitle);
-      const remoteVersion = pendingTitle.current
-        ? pendingTitle.current.remoteVersion
+      const pending = getPendingTitle();
+      const remoteVersion = pending
+        ? pending.remoteVersion
         : (noteRef.current?.remoteVersion ?? null);
-      const originalTitle = pendingTitle.current?.originalTitle ?? noteTitle;
+      const originalTitle = pending?.originalTitle ?? noteTitle;
       setPendingTitle({
         id: noteId,
         title: newTitle,
@@ -152,7 +155,7 @@ export default function NotePage({
         originalTitle,
       });
     },
-    [setPendingTitle, noteTitle, noteId],
+    [getPendingTitle, setPendingTitle, noteTitle, noteId],
   );
 
   // Handle delete
@@ -196,7 +199,7 @@ export default function NotePage({
     );
   }
 
-  const lastEditDate = note ? new Date(note.updatedAt) : new Date();
+  const lastEditDate = new Date(note?.updatedAt ?? 0);
 
   // Use the presentational component
   return (

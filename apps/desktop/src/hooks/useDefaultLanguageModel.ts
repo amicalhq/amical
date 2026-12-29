@@ -53,6 +53,8 @@ interface UseDefaultLanguageModelReturn {
   isLoginPending: boolean;
 }
 
+const NO_MODELS: never[] = [];
+
 export function useDefaultLanguageModel(): UseDefaultLanguageModelReturn {
   const { t } = useTranslation();
   // tRPC queries
@@ -141,7 +143,7 @@ export function useDefaultLanguageModel(): UseDefaultLanguageModelReturn {
   });
 
   // Derived values
-  const languageModels = languageModelsQuery.data || [];
+  const languageModels = languageModelsQuery.data ?? NO_MODELS;
   const hasLanguageModels = languageModels.length > 0;
   const isCloudSpeechSelected = speechModelQuery.data === "amical-cloud";
   const cloudOptionValue = getSpeechModelSelectionKey("amical-cloud");

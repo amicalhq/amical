@@ -1,5 +1,6 @@
 "use client";
 
+import { useNow } from "@/hooks/useNow";
 import { FileText, Calendar } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn, formatDate } from "@/lib/utils";
@@ -13,6 +14,7 @@ interface RecentNoteCardProps {
 
 export function NoteCard({ note, onNoteClick }: RecentNoteCardProps) {
   const { t } = useTranslation();
+  const now = useNow();
 
   return (
     <div
@@ -52,7 +54,7 @@ export function NoteCard({ note, onNoteClick }: RecentNoteCardProps) {
 
         {/* Date and Meeting Info */}
         <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
-          <span>{formatDate(note.updatedAt)}</span>
+          <span>{formatDate(note.updatedAt, now)}</span>
 
           {note.meetingEvent && (
             <>

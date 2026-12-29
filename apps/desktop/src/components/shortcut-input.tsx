@@ -156,7 +156,6 @@ export function ShortcutInput({
 
   const handleCancelRecording = () => {
     onRecordingShortcutChange(false);
-    setActiveKeys([]);
     setRecordingStateMutation.mutate(false);
   };
 
@@ -203,12 +202,11 @@ export function ShortcutInput({
     },
   });
 
-  // Reset state when recording starts
+  // Each recording starts with no keys
   useEffect(() => {
-    if (isRecordingShortcut) {
-      recordingStateRef.current = initialShortcutRecordingState;
-      setActiveKeys([]);
-    }
+    if (!isRecordingShortcut) return;
+    recordingStateRef.current = initialShortcutRecordingState;
+    return () => setActiveKeys([]);
   }, [isRecordingShortcut]);
 
   return (

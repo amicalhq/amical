@@ -25,14 +25,6 @@ export default defineConfig({
       "unicorn/no-useless-spread": "off",
       // Not in the `correctness` category.
       "react/rules-of-hooks": "error",
-      // The code does not follow these rules yet.
-      "react/exhaustive-deps": "off",
-      "react/immutability": "off",
-      "react/incompatible-library": "off",
-      "react/purity": "off",
-      "react/refs": "off",
-      "react/set-state-in-effect": "off",
-      "react/static-components": "off",
       // Tests import from `vite-plus/test`, not from `vitest`.
       "vite-plus/prefer-vite-plus-imports": "error",
       // Vite and Vitest set the allowed names.
@@ -43,10 +35,24 @@ export default defineConfig({
     },
     overrides: [
       {
+        // Copied from shadcn/ui.
+        files: [
+          "apps/desktop/src/components/data-table.tsx",
+          "apps/desktop/src/components/ui/{carousel,sidebar}.tsx",
+        ],
+        rules: {
+          "react/incompatible-library": "off",
+          "react/purity": "off",
+          "react/set-state-in-effect": "off",
+        },
+      },
+      {
         files: ["apps/desktop/tests/**"],
         rules: {
           // The types of `React.createElement` need a required `children` in the props.
           "react/no-children-prop": "off",
+          // Fakes of hooks from other packages.
+          "react/exhaustive-deps": "off",
         },
       },
       {

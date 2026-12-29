@@ -99,6 +99,11 @@ interface FloatingButtonProps {
   reviewOpen: boolean;
 }
 
+const stopTimer = (timer: RefObject<NodeJS.Timeout | null>) => {
+  if (timer.current) clearTimeout(timer.current);
+  timer.current = null;
+};
+
 export const FloatingButton: React.FC<FloatingButtonProps> = ({
   recordingStatus,
   audioLevelRef,
@@ -113,7 +118,9 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   const { t } = useTranslation();
   const [isHovered, setIsHovered] = useState(false);
   const isHoveredRef = useRef(isHovered);
-  isHoveredRef.current = isHovered;
+  useLayoutEffect(() => {
+    isHoveredRef.current = isHovered;
+  }, [isHovered]);
   const leaveTimeoutRef = useRef<NodeJS.Timeout | null>(null); // Ref for debounce timeout
   const clickTimeRef = useRef<number | null>(null); // Track when user clicked
   const [isHintVisible, setIsHintVisible] = useState(false);
@@ -147,17 +154,15 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   }, []);
 
   const hideHint = () => {
-    if (hintTimeoutRef.current) {
-      clearTimeout(hintTimeoutRef.current);
-      hintTimeoutRef.current = null;
-    }
+    stopTimer(hintTimeoutRef);
     setIsHintVisible(false);
   };
 
+  if (recordingStatus.state !== "idle" && isHintVisible) {
+    setIsHintVisible(false);
+  }
   useEffect(() => {
-    if (recordingStatus.state !== "idle") {
-      hideHint();
-    }
+    if (recordingStatus.state !== "idle") stopTimer(hintTimeoutRef);
   }, [recordingStatus.state]);
 
   const dictation = reviewOpen ? "idle" : dictationState(recordingStatus);
@@ -493,6 +498,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
   // The pill gets the width of its content, so that each change moves.
   const contentRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(48);
+  // oxlint-disable-next-line react/exhaustive-deps -- Each render can change the width. The same width ends the updates.
   useLayoutEffect(() => {
     if (contentRef.current) setWidth(contentRef.current.offsetWidth);
   });

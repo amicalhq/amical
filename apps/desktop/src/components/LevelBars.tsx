@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { RippleWaveform } from "@/components/RippleWaveform";
 import type { NoteTrack } from "@/services/note-recording/types";
 import type { NoteRecordingView } from "@/services/note-recording/recording-view";
@@ -29,8 +29,10 @@ export function LevelBars({
       ),
   });
   const levelRef = useRef(0);
-  // Speech peaks are far below 1, so the waveform follows the square root.
-  levelRef.current = Math.min(1, Math.sqrt(level));
+  useLayoutEffect(() => {
+    // Speech peaks are far below 1, so the waveform follows the square root.
+    levelRef.current = Math.min(1, Math.sqrt(level));
+  }, [level]);
   return (
     <span
       className={active ? "flex h-3 shrink-0" : "flex h-3 shrink-0 opacity-60"}

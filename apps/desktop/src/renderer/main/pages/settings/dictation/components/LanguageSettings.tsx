@@ -19,7 +19,8 @@ import {
   oneCodePerLanguage,
 } from "@/constants/languages";
 import { Cloud } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -31,19 +32,20 @@ export function LanguageSettings({ inModal = false }: { inModal?: boolean }) {
   const { data: dictationSettings, isLoading } =
     api.settings.getDictationSettings.useQuery();
 
-  const updateDictationSettings = api.settings.setDictationSettings.useMutation({
-    onSuccess: () => utils.settings.getDictationSettings.invalidate(),
-  });
+  const updateDictationSettings = api.settings.setDictationSettings.useMutation(
+    {
+      onSuccess: () => utils.settings.getDictationSettings.invalidate(),
+    },
+  );
 
   const [languages, setLanguages] = useState<string[]>(["en"]);
   const [autoDetect, setAutoDetect] = useState(true);
 
-  useEffect(() => {
-    if (dictationSettings) {
-      setLanguages(dictationSettings.languages);
-      setAutoDetect(dictationSettings.autoDetectEnabled);
-    }
-  }, [dictationSettings]);
+  const isNewSettings = useHasChanged(dictationSettings);
+  if (isNewSettings && dictationSettings) {
+    setLanguages(dictationSettings.languages);
+    setAutoDetect(dictationSettings.autoDetectEnabled);
+  }
 
   const persist = async (next: {
     autoDetectEnabled: boolean;

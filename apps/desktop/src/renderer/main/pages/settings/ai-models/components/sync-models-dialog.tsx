@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -51,34 +52,34 @@ export default function SyncModelsDialog({
 
   const [selectedModels, setSelectedModels] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [credentials, setCredentials] = useState<{
-    openRouterApiKey?: string;
-    ollamaUrl?: string;
-    openAICompatibleApiKey?: string;
-    openAICompatibleBaseURL?: string;
-  }>({});
 
   const modelProvidersConfigQuery =
     api.settings.getModelProvidersConfig.useQuery();
+  const { openRouter, ollama, openAICompatible } =
+    modelProvidersConfigQuery.data ?? {};
+  const openRouterApiKey = openRouter?.apiKey;
+  const ollamaUrl = ollama?.url;
+  const openAICompatibleApiKey = openAICompatible?.apiKey;
+  const openAICompatibleBaseURL = openAICompatible?.baseURL;
   const syncedModelsQuery = api.models.getSyncedProviderModels.useQuery();
   const defaultEmbeddingModelQuery =
     api.models.getDefaultEmbeddingModel.useQuery();
 
   const fetchOpenRouterModelsQuery = api.models.fetchOpenRouterModels.useQuery(
-    { apiKey: credentials.openRouterApiKey ?? "" },
+    { apiKey: openRouterApiKey ?? "" },
     { enabled: false },
   );
 
   const fetchOllamaModelsQuery = api.models.fetchOllamaModels.useQuery(
-    { url: credentials.ollamaUrl ?? "" },
+    { url: ollamaUrl ?? "" },
     { enabled: false },
   );
 
   const fetchOpenAICompatibleModelsQuery =
     api.models.fetchOpenAICompatibleModels.useQuery(
       {
-        apiKey: credentials.openAICompatibleApiKey ?? "",
-        baseURL: credentials.openAICompatibleBaseURL ?? "",
+        apiKey: openAICompatibleApiKey ?? "",
+        baseURL: openAICompatibleBaseURL ?? "",
       },
       { enabled: false },
     );
@@ -104,52 +105,50 @@ export default function SyncModelsDialog({
       },
     });
 
-  useEffect(() => {
-    if (!modelProvidersConfigQuery.data) {
-      return;
-    }
-
-    const config = modelProvidersConfigQuery.data;
-    setCredentials({
-      openRouterApiKey: config.openRouter?.apiKey,
-      ollamaUrl: config.ollama?.url,
-      openAICompatibleApiKey: config.openAICompatible?.apiKey,
-      openAICompatibleBaseURL: config.openAICompatible?.baseURL,
-    });
-  }, [modelProvidersConfigQuery.data]);
-
-  useEffect(() => {
-    if (!open || !syncedModelsQuery.data) {
-      return;
-    }
-
-    const syncedModelIds = syncedModelsQuery.data
-      .filter((model) => model.providerType === getRemoteProviderType(provider))
-      .map((model) => model.id);
-    setSelectedModels(syncedModelIds);
+  const syncedModels = syncedModelsQuery.data;
+  const hasOpenChanged = useHasChanged(open);
+  const isNewSyncedModels = useHasChanged(syncedModels);
+  const isNewConfig = useHasChanged(modelProvidersConfigQuery.data);
+  if (
+    open &&
+    syncedModels &&
+    (hasOpenChanged || isNewSyncedModels || isNewConfig)
+  ) {
+    setSelectedModels(
+      syncedModels
+        .filter(
+          (model) => model.providerType === getRemoteProviderType(provider),
+        )
+        .map((model) => model.id),
+    );
     setSearchTerm("");
+  }
 
-    if (
-      provider === REMOTE_PROVIDERS.openRouter &&
-      credentials.openRouterApiKey
-    ) {
-      fetchOpenRouterModelsQuery.refetch();
-      return;
+  const { refetch: refetchOpenRouterModels } = fetchOpenRouterModelsQuery;
+  const { refetch: refetchOllamaModels } = fetchOllamaModelsQuery;
+  const { refetch: refetchOpenAICompatibleModels } =
+    fetchOpenAICompatibleModelsQuery;
+  useEffect(() => {
+    if (!open || !syncedModels) return;
+    if (provider === REMOTE_PROVIDERS.openRouter) {
+      if (openRouterApiKey) void refetchOpenRouterModels();
+    } else if (provider === REMOTE_PROVIDERS.ollama) {
+      if (ollamaUrl) void refetchOllamaModels();
+    } else if (openAICompatibleApiKey && openAICompatibleBaseURL) {
+      void refetchOpenAICompatibleModels();
     }
-
-    if (provider === REMOTE_PROVIDERS.ollama && credentials.ollamaUrl) {
-      fetchOllamaModelsQuery.refetch();
-      return;
-    }
-
-    if (
-      provider === REMOTE_PROVIDERS.openAICompatible &&
-      credentials.openAICompatibleApiKey &&
-      credentials.openAICompatibleBaseURL
-    ) {
-      fetchOpenAICompatibleModelsQuery.refetch();
-    }
-  }, [open, syncedModelsQuery.data, provider, credentials]);
+  }, [
+    open,
+    syncedModels,
+    provider,
+    openRouterApiKey,
+    ollamaUrl,
+    openAICompatibleApiKey,
+    openAICompatibleBaseURL,
+    refetchOpenRouterModels,
+    refetchOllamaModels,
+    refetchOpenAICompatibleModels,
+  ]);
 
   const activeQuery =
     provider === REMOTE_PROVIDERS.openRouter

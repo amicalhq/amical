@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { settleTitleSave, type NoteTitleDraft } from "@/notes/title-draft";
 import { api } from "@/trpc/react";
 import { debounce } from "../utils/debounce";
@@ -11,27 +11,39 @@ type TitleSaveDependencies = {
   onReverted?: (id: string) => void;
 };
 
-// Keep one writer for each note, including failed saves after navigation.
-const titleSaves = new Map<string, ReturnType<typeof createTitleSave>>();
+interface TitleSaver {
+  /** The title that is not saved yet. */
+  getPendingTitle: () => NoteTitleDraft | null;
+  setPendingTitle: (draft: NoteTitleDraft | null) => void;
+  flush: () => Promise<void>;
+  setDependencies: (dependencies: TitleSaveDependencies) => void;
+  /** Returns the function for the unmount. */
+  mount: (noteId: string) => () => void;
+}
 
-function createTitleSave(dependencies: TitleSaveDependencies) {
-  const latest = { current: dependencies };
+// Keep one writer for each note, including failed saves after navigation.
+const titleSaves = new Map<string, TitleSaver>();
+
+function createTitleSave(): TitleSaver {
+  let dependencies: TitleSaveDependencies;
   // A previous note keeps its draft until navigation finishes saving it.
-  const pendingTitle = { current: null as NoteTitleDraft | null };
-  const inFlight = { current: null as Promise<boolean> | null };
+  let pendingTitle: NoteTitleDraft | null = null;
+  let inFlight: Promise<boolean> | null = null;
+  let mounted = 0;
+  let cleanup: (() => void) | undefined;
   const save = (): Promise<boolean> => {
-    if (inFlight.current) return inFlight.current;
-    const pending = pendingTitle.current;
+    if (inFlight) return inFlight;
+    const pending = pendingTitle;
     if (!pending) return Promise.resolve(true);
     if (pending.title === pending.originalTitle) {
-      pendingTitle.current = null;
-      latest.current.onReverted?.(pending.id);
-      void latest.current.utils.notes.getNoteById.invalidate({
+      pendingTitle = null;
+      dependencies.onReverted?.(pending.id);
+      void dependencies.utils.notes.getNoteById.invalidate({
         id: pending.id,
       });
       return Promise.resolve(true);
     }
-    const saving = latest.current.mutation
+    const saving = dependencies.mutation
       .mutateAsync({
         id: pending.id,
         title: pending.title,
@@ -40,14 +52,10 @@ function createTitleSave(dependencies: TitleSaveDependencies) {
       })
       .then(
         (saved) => {
-          pendingTitle.current = settleTitleSave(
-            pendingTitle.current,
-            pending,
-            saved,
-          );
-          latest.current.onSaved?.(saved);
-          void latest.current.utils.notes.getNotes.invalidate();
-          void latest.current.utils.notes.getNoteById.invalidate({
+          pendingTitle = settleTitleSave(pendingTitle, pending, saved);
+          dependencies.onSaved?.(saved);
+          void dependencies.utils.notes.getNotes.invalidate();
+          void dependencies.utils.notes.getNoteById.invalidate({
             id: pending.id,
           });
           return true;
@@ -55,39 +63,64 @@ function createTitleSave(dependencies: TitleSaveDependencies) {
         () => false,
       )
       .then((saved) => {
-        inFlight.current = null;
-        const next = pendingTitle.current;
+        inFlight = null;
+        const next = pendingTitle;
         if (next && (saved || next.title !== pending.title))
           debouncedUpdateTitle();
         return saved;
       });
-    inFlight.current = saving;
+    inFlight = saving;
     return saving;
   };
   const debouncedUpdateTitle = debounce(() => void save(), 250);
   const flush = async () => {
     debouncedUpdateTitle.cancel();
-    if (inFlight.current) await inFlight.current;
+    if (inFlight) await inFlight;
     debouncedUpdateTitle.cancel();
-    while (pendingTitle.current) {
+    while (pendingTitle) {
       const saved = await save();
       debouncedUpdateTitle.cancel();
       if (!saved) return;
     }
   };
-  return {
-    pendingTitle,
-    inFlight,
-    flush,
-    setPendingTitle: (draft: NoteTitleDraft | null) => {
-      pendingTitle.current = draft;
-      if (draft) debouncedUpdateTitle();
-      else debouncedUpdateTitle.cancel();
-    },
-    latest,
-    mounted: 0,
-    cleanup: undefined as (() => void) | undefined,
+  const setPendingTitle = (draft: NoteTitleDraft | null) => {
+    pendingTitle = draft;
+    if (draft) debouncedUpdateTitle();
+    else debouncedUpdateTitle.cancel();
   };
+  const saver: TitleSaver = {
+    getPendingTitle: () => pendingTitle,
+    setPendingTitle,
+    flush,
+    setDependencies: (next: TitleSaveDependencies) => {
+      dependencies = next;
+    },
+    mount: (noteId: string) => {
+      titleSaves.set(noteId, saver);
+      mounted++;
+      if (!cleanup) {
+        cleanup = () => {
+          if (mounted || pendingTitle || inFlight) return;
+          unsubscribe();
+          titleSaves.delete(noteId);
+          cleanup = undefined;
+        };
+        const unsubscribe = window.electronAPI.notes.onBodyChange((change) => {
+          if (change.deleted && change.noteId === noteId) {
+            setPendingTitle(null);
+            cleanup?.();
+          }
+        });
+      }
+      return () => {
+        mounted--;
+        if (mounted) return;
+        if (pendingTitle || inFlight) void flush().finally(() => cleanup?.());
+        else cleanup?.();
+      };
+    },
+  };
+  return saver;
 }
 
 export function useNoteTitleSave(
@@ -97,41 +130,21 @@ export function useNoteTitleSave(
 ) {
   const mutation = api.notes.updateNoteTitle.useMutation();
   const utils = api.useUtils();
-  const dependencies = { mutation, utils, onSaved, onReverted };
   const saver = useMemo(
-    () => (noteId && titleSaves.get(noteId)) || createTitleSave(dependencies),
+    () => (noteId && titleSaves.get(noteId)) || createTitleSave(),
     [noteId],
   );
-  saver.latest.current = dependencies;
-  const { pendingTitle, inFlight, flush, setPendingTitle } = saver;
+  useLayoutEffect(() =>
+    saver.setDependencies({ mutation, utils, onSaved, onReverted }),
+  );
+  useEffect(
+    () => (noteId === null ? undefined : saver.mount(noteId)),
+    [noteId, saver],
+  );
 
-  useEffect(() => {
-    if (noteId === null) return;
-    titleSaves.set(noteId, saver);
-    saver.mounted++;
-    if (!saver.cleanup) {
-      const cleanup = () => {
-        if (saver.mounted || pendingTitle.current || inFlight.current) return;
-        unsubscribe();
-        titleSaves.delete(noteId);
-        saver.cleanup = undefined;
-      };
-      const unsubscribe = window.electronAPI.notes.onBodyChange((change) => {
-        if (change.deleted && change.noteId === noteId) {
-          setPendingTitle(null);
-          cleanup();
-        }
-      });
-      saver.cleanup = cleanup;
-    }
-    return () => {
-      saver.mounted--;
-      if (saver.mounted) return;
-      if (pendingTitle.current || inFlight.current)
-        void flush().finally(() => saver.cleanup?.());
-      else saver.cleanup?.();
-    };
-  }, [noteId, saver]);
-
-  return { pendingTitle, setPendingTitle, flushTitle: flush };
+  return {
+    getPendingTitle: saver.getPendingTitle,
+    setPendingTitle: saver.setPendingTitle,
+    flushTitle: saver.flush,
+  };
 }

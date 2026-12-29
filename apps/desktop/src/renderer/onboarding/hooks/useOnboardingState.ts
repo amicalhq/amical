@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import type {
   OnboardingState,
@@ -10,7 +11,6 @@ import { useTranslation } from "react-i18next";
 interface UseOnboardingStateReturn {
   state: OnboardingState | null;
   isLoading: boolean;
-  error: Error | null;
   savePreferences: (preferences: OnboardingPreferences) => Promise<void>;
   completeOnboarding: (finalState: OnboardingState) => Promise<void>;
   resetOnboarding: () => Promise<void>;
@@ -22,8 +22,6 @@ interface UseOnboardingStateReturn {
 export function useOnboardingState(): UseOnboardingStateReturn {
   const { t } = useTranslation();
   const [state, setState] = useState<OnboardingState | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
 
   // tRPC queries and mutations
   const getStateQuery = api.onboarding.getState.useQuery();
@@ -32,20 +30,10 @@ export function useOnboardingState(): UseOnboardingStateReturn {
   const resetMutation = api.onboarding.reset.useMutation();
 
   // Load initial state
-  useEffect(() => {
-    if (getStateQuery.data !== undefined) {
-      setState(getStateQuery.data);
-      setIsLoading(false);
-    }
-    if (getStateQuery.error) {
-      setError(
-        new Error(
-          getStateQuery.error.message || t("onboarding.toast.loadStateFailed"),
-        ),
-      );
-      setIsLoading(false);
-    }
-  }, [getStateQuery.data, getStateQuery.error, t]);
+  const isNewState = useHasChanged(getStateQuery.data);
+  if (isNewState && getStateQuery.data !== undefined)
+    setState(getStateQuery.data);
+  const isLoading = getStateQuery.data === undefined && !getStateQuery.error;
 
   // Save preferences (called after each screen)
   const savePreferences = useCallback(
@@ -124,7 +112,6 @@ export function useOnboardingState(): UseOnboardingStateReturn {
   return {
     state,
     isLoading,
-    error,
     savePreferences,
     completeOnboarding,
     resetOnboarding,

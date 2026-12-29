@@ -1,4 +1,11 @@
-import { useRef, useEffect, useCallback, type RefObject } from "react";
+import {
+  useRef,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  useState,
+  type RefObject,
+} from "react";
 import audioWorkletUrl from "@/assets/audio-recorder-processor.js?url";
 import { api } from "@/trpc/react";
 import type { CaptureFailure } from "@/types/recording";
@@ -22,7 +29,6 @@ import { monitorAudioContextRecovery } from "./audioContextRecovery";
 import {
   createVoiceLevelMeter,
   createVoiceLevelTap,
-  type VoiceLevelMeter,
   type VoiceLevelTap,
 } from "./voiceLevelMeter";
 import {
@@ -102,22 +108,15 @@ export const useAudioCapture = ({
   const levelTapRef = useRef<VoiceLevelTap | null>(null);
   // One meter per recorder, so the learned room-noise floor carries into the
   // next dictation.
-  const levelMeterRef = useRef<VoiceLevelMeter | null>(null);
-  levelMeterRef.current ??= createVoiceLevelMeter(SAMPLE_RATE);
-  const measureLevel = levelMeterRef.current;
-  const contextLifetimeRef = useRef<AudioCaptureContextLifetime | null>(null);
-  if (!contextLifetimeRef.current) {
-    contextLifetimeRef.current = new AudioCaptureContextLifetime(
-      SAMPLE_RATE,
-      audioWorkletUrl,
-    );
-  }
-  const contextLifetime = contextLifetimeRef.current;
+  const [measureLevel] = useState(() => createVoiceLevelMeter(SAMPLE_RATE));
+  const [contextLifetime] = useState(
+    () => new AudioCaptureContextLifetime(SAMPLE_RATE, audioWorkletUrl),
+  );
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const trackCleanupRef = useRef<(() => void) | null>(null);
   const contextRecoveryCleanupRef = useRef<(() => void) | null>(null);
-  const mutexRef = useRef(new Mutex());
+  const [mutex] = useState(() => new Mutex());
   const idleRef = useRef(idle);
   const onCaptureStartedRef = useRef(onCaptureStarted);
   const onCaptureFailureRef = useRef(onCaptureFailure);
@@ -130,11 +129,6 @@ export const useAudioCapture = ({
   // timer keeps the context warm instead of closing it out from under the start.
   const pendingStartRef = useRef(false);
   const deviceCache = useAudioInputDeviceCache(streamRef);
-
-  idleRef.current = idle;
-  onCaptureStartedRef.current = onCaptureStarted;
-  onCaptureFailureRef.current = onCaptureFailure;
-  onCaptureTimingsRef.current = onCaptureTimings;
 
   const reportTimings = useCallback(
     (
@@ -153,8 +147,17 @@ export const useAudioCapture = ({
   // Get the user's microphone fallback chain from settings.
   const { data: settings } = api.settings.getSettings.useQuery();
   const microphonePriorityRef = useRef(settings?.recording?.microphonePriority);
-  // Preference changes apply to the next capture, without restarting this one.
-  microphonePriorityRef.current = settings?.recording?.microphonePriority;
+
+  // The latest values, for work that must not restart when they change. A layout
+  // effect sets them before the capture effects below read them.
+  useLayoutEffect(() => {
+    idleRef.current = idle;
+    onCaptureStartedRef.current = onCaptureStarted;
+    onCaptureFailureRef.current = onCaptureFailure;
+    onCaptureTimingsRef.current = onCaptureTimings;
+    // Preference changes apply to the next capture, without restarting this one.
+    microphonePriorityRef.current = settings?.recording?.microphonePriority;
+  });
 
   const clearIdleTimer = useCallback(() => {
     contextLifetime.cancelIdleClose();
@@ -198,7 +201,7 @@ export const useAudioCapture = ({
       // reverted, so clear disposed here. pendingStartRef is read by closeIdleContext.
       disposedRef.current = false;
       pendingStartRef.current = true;
-      await mutexRef.current
+      await mutex
         .runExclusive(async () => {
           try {
             captureAttemptStartedAtRef.current = attemptStartedAt;
@@ -391,6 +394,7 @@ export const useAudioCapture = ({
       reportTimings,
       contextLifetime,
       measureLevel,
+      mutex,
     ],
   );
 
@@ -404,7 +408,7 @@ export const useAudioCapture = ({
   // Recycle the warm AudioContext only while the app is truly idle. Guarded by
   // the mutex so it can't race a concurrent start.
   const closeIdleContext = useCallback(async () => {
-    await mutexRef.current.runExclusive(async () => {
+    await mutex.runExclusive(async () => {
       if (!canRecycleWhileIdle() || !contextLifetime.isIdleExpired()) {
         return;
       }
@@ -413,7 +417,7 @@ export const useAudioCapture = ({
         console.log("AudioCapture: AudioContext recycled while idle");
       }
     });
-  }, [releaseAll, canRecycleWhileIdle, contextLifetime]);
+  }, [releaseAll, canRecycleWhileIdle, contextLifetime, mutex]);
 
   const scheduleIdleContextRecycle = useCallback(() => {
     clearIdleTimer();
@@ -459,7 +463,7 @@ export const useAudioCapture = ({
   const stopCapture = useCallback(async () => {
     contextRecoveryCleanupRef.current?.();
     contextRecoveryCleanupRef.current = null;
-    await mutexRef.current.runExclusive(async () => {
+    await mutex.runExclusive(async () => {
       contextRecoveryCleanupRef.current?.();
       contextRecoveryCleanupRef.current = null;
       console.log("AudioCapture: Stopping audio capture");
@@ -528,6 +532,7 @@ export const useAudioCapture = ({
     waitForWorkletFlush,
     contextLifetime,
     deviceCache,
+    mutex,
   ]);
 
   // Start/stop based on enabled state
@@ -595,7 +600,7 @@ export const useAudioCapture = ({
   // the capture effect so unmount queues the final flush before graph release.
   useEffect(() => {
     disposedRef.current = false;
-    void mutexRef.current.runExclusive(async () => {
+    void mutex.runExclusive(async () => {
       if (disposedRef.current) return;
       try {
         await contextLifetime.prepare();
@@ -611,9 +616,15 @@ export const useAudioCapture = ({
     return () => {
       disposedRef.current = true;
       clearIdleTimer();
-      void mutexRef.current.runExclusive(() => releaseAll());
+      void mutex.runExclusive(() => releaseAll());
     };
-  }, [releaseAll, clearIdleTimer, contextLifetime, scheduleIdleContextRecycle]);
+  }, [
+    releaseAll,
+    clearIdleTimer,
+    contextLifetime,
+    scheduleIdleContextRecycle,
+    mutex,
+  ]);
 
   return {
     audioLevelRef,

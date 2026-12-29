@@ -5,8 +5,8 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatDate(date: Date): string {
-  const now = new Date();
+export function formatDate(date: Date, nowMs: number): string {
+  const now = new Date(nowMs);
   const resolvedLocale =
     typeof navigator !== "undefined"
       ? navigator.language

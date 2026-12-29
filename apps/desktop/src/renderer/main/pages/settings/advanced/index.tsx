@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Card,
   CardHeader,
@@ -28,6 +28,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { DEFAULT_HISTORY_RETENTION_PERIOD } from "@/constants/history-retention";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -144,11 +145,9 @@ export default function AdvancedSettingsPage() {
     },
   });
 
-  useEffect(() => {
-    if (preferencesQuery.data) {
-      setPreserveClipboard(preferencesQuery.data.preserveClipboard ?? true);
-    }
-  }, [preferencesQuery.data]);
+  const isNewPreferences = useHasChanged(preferencesQuery.data);
+  if (isNewPreferences && preferencesQuery.data)
+    setPreserveClipboard(preferencesQuery.data.preserveClipboard ?? true);
 
   const handlePreserveClipboardChange = (checked: boolean) => {
     setPreserveClipboard(checked);

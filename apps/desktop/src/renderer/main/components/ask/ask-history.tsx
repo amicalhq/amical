@@ -6,6 +6,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useNow } from "@/hooks/useNow";
 import { api } from "@/trpc/react";
 import { useAsk } from "./ask-context";
 import { formatAskAge } from "./ask-rules";
@@ -26,7 +27,7 @@ export function AskHistory() {
   const { data: chats = [] } = api.ask.chats.useQuery();
   const query = search.trim().toLowerCase();
   const hits = chats.filter((chat) => chat.title.toLowerCase().includes(query));
-  const now = Date.now();
+  const now = useNow();
 
   return (
     <Popover

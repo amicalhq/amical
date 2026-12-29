@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +28,6 @@ import {
 } from "@/components/ui/tooltip";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
-import type { Model } from "@/db/schema";
 import { useTranslation } from "react-i18next";
 import { PROVIDER_TYPES } from "@/constants/provider-types";
 import {
@@ -51,9 +50,6 @@ export default function SyncedModelsList({
   const { t } = useTranslation();
   const resolvedTitle = title ?? t("settings.aiModels.syncedModels.title");
 
-  // Local state
-  const [syncedModels, setSyncedModels] = useState<Model[]>([]);
-
   // Dialog states
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [modelToDelete, setModelToDelete] = useState<string>("");
@@ -75,24 +71,13 @@ export default function SyncedModelsList({
       },
     });
 
-  // Load synced models
-  useEffect(() => {
-    if (syncedModelsQuery.data) {
-      // Downloaded local models are listed in the Local tab.
-      let filteredModels = syncedModelsQuery.data.filter(
-        (model) => model.providerType !== PROVIDER_TYPES.localLlama,
-      );
-
-      // For embedding models, only show Ollama models
-      if (modelType === "embedding") {
-        filteredModels = syncedModelsQuery.data.filter(
-          (model) => model.providerType === PROVIDER_TYPES.ollama,
-        );
-      }
-
-      setSyncedModels(filteredModels);
-    }
-  }, [syncedModelsQuery.data, modelType]);
+  // For embedding models, only show Ollama models. Downloaded local models are
+  // listed in the Local tab.
+  const syncedModels = (syncedModelsQuery.data ?? []).filter((model) =>
+    modelType === "embedding"
+      ? model.providerType === PROVIDER_TYPES.ollama
+      : model.providerType !== PROVIDER_TYPES.localLlama,
+  );
 
   // Delete confirmation functions
   const openDeleteDialog = (modelId: string) => {

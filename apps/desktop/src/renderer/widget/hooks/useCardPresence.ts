@@ -11,16 +11,16 @@ export function useCardPresence<T>(card: T | null): {
   card: T | null;
   closing: boolean;
 } {
+  // Not state: `card` can be a new object in each render.
   const lastCard = useRef(card);
+  // oxlint-disable-next-line react/refs -- The render that closes the card needs the last one.
   if (card !== null) lastCard.current = card;
   const open = card !== null;
   const [exited, setExited] = useState(!open);
+  if (open && exited) setExited(false);
 
   useEffect(() => {
-    if (open) {
-      setExited(false);
-      return;
-    }
+    if (open) return;
     const timeout = setTimeout(() => setExited(true), CARD_EXIT_MS);
     return () => clearTimeout(timeout);
   }, [open]);
@@ -28,5 +28,6 @@ export function useCardPresence<T>(card: T | null): {
   if (open) return { card, closing: false };
   return exited
     ? { card: null, closing: false }
-    : { card: lastCard.current, closing: true };
+    : // oxlint-disable-next-line react/refs -- As above.
+      { card: lastCard.current, closing: true };
 }

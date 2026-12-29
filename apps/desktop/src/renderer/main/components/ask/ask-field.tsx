@@ -1,4 +1,5 @@
 import {
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -106,7 +107,7 @@ interface AskFieldProps {
   /** The open note, also after the user removed its chip. */
   openNoteId: string | null;
   /** Kept by the owner, so that the content lives longer than the field. */
-  draft: RefObject<AskDraft>;
+  draftRef: RefObject<AskDraft>;
   /** True when the question went out. On false the content stays. */
   onSend: (text: string, tagged: AskNote[]) => Promise<boolean>;
   onStop: () => void;
@@ -121,7 +122,7 @@ export function AskField({
   canSend,
   note,
   openNoteId,
-  draft,
+  draftRef,
   onSend,
   onStop,
   onRemoveNote,
@@ -161,7 +162,7 @@ export function AskField({
     // to a second line.
     if (!text.trim()) el.querySelectorAll("br").forEach((br) => br.remove());
     el.toggleAttribute("data-empty", !text.trim());
-    draft.current = content;
+    draftRef.current = content;
     setHasText(text.trim() !== "");
     if (note && !el.querySelector("[data-auto]")) onRemoveNote();
     const tail = content.at(-1);
@@ -182,12 +183,13 @@ export function AskField({
 
   const noteId = note?.id;
   const noteTitle = note?.title;
-  useLayoutEffect(() => {
+  // Only the automatic chip follows the props; the rest is the user's.
+  const showNote = useEffectEvent(() => {
     const el = inputRef.current;
     if (!el) return;
     if (!filled.current) {
       filled.current = true;
-      fill(el, draft.current);
+      fill(el, draftRef.current);
     }
     const chip = el.querySelector<HTMLElement>("[data-auto]");
     if (
@@ -208,8 +210,8 @@ export function AskField({
       }
     }
     sync();
-    // Only the automatic chip follows the props; the rest is the user's.
-  }, [noteId, noteTitle]);
+  });
+  useLayoutEffect(() => showNote(), [noteId, noteTitle]);
 
   const focus = () => {
     const el = inputRef.current;
@@ -263,7 +265,7 @@ export function AskField({
     const tagged = content.filter((part) => typeof part !== "string");
     setQuery(null);
     if (!(await onSend(text, tagged))) return;
-    draft.current = [];
+    draftRef.current = [];
     // The field can be gone by now: the panel closed, or the page changed.
     const now = inputRef.current;
     if (!now) return;

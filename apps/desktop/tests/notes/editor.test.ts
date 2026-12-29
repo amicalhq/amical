@@ -106,6 +106,18 @@ describe("note editor", () => {
     expect(window.electronAPI.notes.saveBody).toHaveBeenCalledOnce();
   });
 
+  it("cannot be edited after the note was deleted", async () => {
+    const { view, element } = await openEditor();
+    expect(element()).not.toBeNull();
+    const [onChange] = vi.mocked(window.electronAPI.notes.onBodyChange).mock
+      .calls[0]!;
+    act(() => onChange({ noteId, deleted: true }));
+    expect(view.getByRole("alert").textContent).toBe(
+      "settings.notes.recovery.deletedNote",
+    );
+    expect(element()).toBeNull();
+  });
+
   it("does not save when it opens a note", async () => {
     store(
       "# Title\n\nexample.com\n\n- one\n  - nested\n\n- [x] done\n\n```js\nconst a = 1;\n```\n",

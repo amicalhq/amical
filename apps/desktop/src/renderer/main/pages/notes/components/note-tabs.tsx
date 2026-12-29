@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -47,23 +54,21 @@ export function NoteTabs({
 }: NoteTabsProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<NoteTab>(initialTab ?? "notes");
-  useEffect(() => {
-    if (initialTab) setTab(initialTab);
-  }, [initialTab]);
+  const isNewInitialTab = useHasChanged(initialTab);
+  if (isNewInitialTab && initialTab) setTab(initialTab);
   const recordings = state?.recordings ?? [];
   const meeting = recordings.length > 0 || !!state?.summary.view;
   const capturing = recordings.some(isCapturing);
 
   // The first state of a note says which tab opens: the summary, when there
   // is one, one is on its way, or it failed. During a recording, "My notes".
-  const opened = useRef(false);
-  useEffect(() => {
-    if (!state || opened.current) return;
-    opened.current = true;
-    if (initialTab || capturing) return;
+  const [opened, setOpened] = useState(false);
+  if (state && !opened) {
+    setOpened(true);
     const { view, generation, failed } = state.summary;
-    if (view || generation || failed) setTab("summary");
-  }, [state]);
+    if (!initialTab && !capturing && (view || generation || failed))
+      setTab("summary");
+  }
 
   // After the recording comes its summary. The user who writes goes on.
   const captured = useRef(false);
@@ -73,7 +78,8 @@ export function NoteTabs({
   }, [capturing]);
 
   const shown = meeting ? tab : "notes";
-  useEffect(() => onTabChange?.(shown), [shown]);
+  const tabChanged = useEffectEvent((next: NoteTab) => onTabChange?.(next));
+  useEffect(() => tabChanged(shown), [shown]);
 
   const content = (
     <>

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import type { DownloadProgress } from "@/constants/models";
 
@@ -66,15 +67,16 @@ function useModelDownloadProgress(
     Record<string, DownloadProgress>
   >({});
 
-  useEffect(() => {
-    if (activeDownloadsQuery.data) {
-      const progressMap: Record<string, DownloadProgress> = {};
-      activeDownloadsQuery.data.forEach((download) => {
-        progressMap[download.modelId] = download;
-      });
-      setDownloadProgress(progressMap);
-    }
-  }, [activeDownloadsQuery.data]);
+  const isNewDownloads = useHasChanged(activeDownloadsQuery.data);
+  if (isNewDownloads && activeDownloadsQuery.data)
+    setDownloadProgress(
+      Object.fromEntries(
+        activeDownloadsQuery.data.map((download) => [
+          download.modelId,
+          download,
+        ]),
+      ),
+    );
 
   const clearProgress = (modelId: string) => {
     setDownloadProgress((prev) => {

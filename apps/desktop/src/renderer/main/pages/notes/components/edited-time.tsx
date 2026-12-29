@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNow } from "@/hooks/useNow";
 
-function formatRelativeTime(date: Date, locale: string): string {
-  const now = new Date();
+function formatRelativeTime(date: Date, nowMs: number, locale: string): string {
+  const now = new Date(nowMs);
   const diffSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
@@ -49,16 +50,8 @@ export function EditedTime({
   isSyncing: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const [, setTick] = useState(0);
+  const now = useNow();
   const [localEditTime, setLocalEditTime] = useState<Date | null>(null);
-
-  // Update relative time every 1 minute
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTick((t) => t + 1);
-    }, 60000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Update local edit time when syncing starts (user just edited). A save that
   // goes on when a note opens is of the note before.
@@ -77,6 +70,7 @@ export function EditedTime({
           localEditTime && localEditTime > lastEditDate
             ? localEditTime
             : lastEditDate,
+          now,
           i18n.language,
         ),
       })}

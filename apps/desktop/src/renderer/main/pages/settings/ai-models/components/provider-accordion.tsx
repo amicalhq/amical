@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
   AccordionContent,
@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import type { AppSettingsData } from "@/db/schema";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -30,6 +32,26 @@ import {
 interface ProviderAccordionProps {
   provider: RemoteProvider;
   modelType: "language" | "embedding";
+}
+
+/** The saved connection of a provider, for the fields. Null: not connected. */
+function savedConnection(
+  provider: RemoteProvider,
+  {
+    openRouter,
+    ollama,
+    openAICompatible,
+  }: NonNullable<AppSettingsData["modelProvidersConfig"]>,
+): { input: string; baseURL: string } | null {
+  if (provider === REMOTE_PROVIDERS.openRouter)
+    return openRouter?.apiKey
+      ? { input: openRouter.apiKey, baseURL: "" }
+      : null;
+  if (provider === REMOTE_PROVIDERS.ollama)
+    return ollama?.url ? { input: ollama.url, baseURL: "" } : null;
+  return openAICompatible?.apiKey && openAICompatible.baseURL
+    ? { input: openAICompatible.apiKey, baseURL: openAICompatible.baseURL }
+    : null;
 }
 
 export default function ProviderAccordion({
@@ -224,48 +246,14 @@ export default function ProviderAccordion({
       },
     });
 
-  useEffect(() => {
-    const config = modelProvidersConfigQuery.data;
-    if (!config) {
-      return;
-    }
-
-    if (provider === REMOTE_PROVIDERS.openRouter) {
-      if (config.openRouter?.apiKey) {
-        setInputValue(config.openRouter.apiKey);
-        setBaseURLValue("");
-        setStatus("connected");
-      } else {
-        setInputValue("");
-        setBaseURLValue("");
-        setStatus("disconnected");
-      }
-      return;
-    }
-
-    if (provider === REMOTE_PROVIDERS.ollama) {
-      if (config.ollama?.url) {
-        setInputValue(config.ollama.url);
-        setBaseURLValue("");
-        setStatus("connected");
-      } else {
-        setInputValue("");
-        setBaseURLValue("");
-        setStatus("disconnected");
-      }
-      return;
-    }
-
-    if (config.openAICompatible?.apiKey && config.openAICompatible.baseURL) {
-      setInputValue(config.openAICompatible.apiKey);
-      setBaseURLValue(config.openAICompatible.baseURL);
-      setStatus("connected");
-    } else {
-      setInputValue("");
-      setBaseURLValue("");
-      setStatus("disconnected");
-    }
-  }, [modelProvidersConfigQuery.data, provider]);
+  const config = modelProvidersConfigQuery.data;
+  const isNewConfig = useHasChanged(config);
+  if (isNewConfig && config) {
+    const saved = savedConnection(provider, config);
+    setInputValue(saved?.input ?? "");
+    setBaseURLValue(saved?.baseURL ?? "");
+    setStatus(saved ? "connected" : "disconnected");
+  }
 
   const handleConnect = () => {
     const trimmedInput = inputValue.trim();

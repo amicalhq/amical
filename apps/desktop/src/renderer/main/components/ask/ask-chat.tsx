@@ -9,13 +9,48 @@ import { useAsk, useAskChat, useAskStatus } from "./ask-context";
 import { AskField } from "./ask-field";
 import { AskMessage } from "./ask-message";
 
+/** Questions that a click sends. */
+function Questions({ texts }: { texts: string[] }) {
+  const { send, field } = useAsk();
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {texts.map((text) => (
+        <button
+          key={text}
+          type="button"
+          onClick={() => {
+            void send(text);
+            field.current?.focus();
+          }}
+          className="inline-flex min-h-[26px] items-center gap-1.5 rounded-lg border px-[9px] py-0.5 text-left text-[12.5px] hover:bg-muted"
+        >
+          <MessageCircle className="size-3 shrink-0 text-muted-foreground" />
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The current chat and its field. The panel and the full page show the same. */
 export function AskChat({ variant }: { variant: "dock" | "page" }) {
   const { t } = useTranslation();
   const { ready } = useAskStatus();
-  const ask = useAsk();
+  const {
+    chatId,
+    note,
+    busy,
+    openNoteId,
+    field,
+    draftRef,
+    send,
+    stop,
+    regenerate,
+    openNote,
+    removeNote,
+    restoreNote,
+  } = useAsk();
   const chat = useAskChat();
-  const { chatId, note, busy } = ask;
   const messages = chat?.messages ?? [];
   const page = variant === "page";
 
@@ -47,24 +82,6 @@ export function AskChat({ variant }: { variant: "dock" | "page" }) {
     : (["recentNotes", "openActions"] as const);
 
   const suggestions = busy ? [] : (messages.at(-1)?.suggestions ?? []);
-  const questions = (texts: string[]) => (
-    <div className="flex flex-wrap gap-1.5">
-      {texts.map((text) => (
-        <button
-          key={text}
-          type="button"
-          onClick={() => {
-            void ask.send(text);
-            ask.field.current?.focus();
-          }}
-          className="inline-flex min-h-[26px] items-center gap-1.5 rounded-lg border px-[9px] py-0.5 text-left text-[12.5px] hover:bg-muted"
-        >
-          <MessageCircle className="size-3 shrink-0 text-muted-foreground" />
-          {text}
-        </button>
-      ))}
-    </div>
-  );
 
   const notReady = (
     <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
@@ -105,11 +122,15 @@ export function AskChat({ variant }: { variant: "dock" | "page" }) {
           {chatId === null && (
             <div className="mt-auto grid gap-2 pb-0.5">
               <b className="text-[13.5px]">{t("settings.ask.thread.empty")}</b>
-              {ready
-                ? questions(
-                    starters.map((name) => t(`settings.ask.starters.${name}`)),
-                  )
-                : notReady}
+              {ready ? (
+                <Questions
+                  texts={starters.map((name) =>
+                    t(`settings.ask.starters.${name}`),
+                  )}
+                />
+              ) : (
+                notReady
+              )}
             </div>
           )}
           {messages.map((message, index) => (
@@ -118,26 +139,26 @@ export function AskChat({ variant }: { variant: "dock" | "page" }) {
               message={message}
               isLast={index === messages.length - 1}
               busy={busy}
-              onRegenerate={ask.regenerate}
-              onOpenNote={ask.openNote}
+              onRegenerate={regenerate}
+              onOpenNote={openNote}
             />
           ))}
-          {ready && suggestions.length > 0 && questions(suggestions)}
+          {ready && suggestions.length > 0 && <Questions texts={suggestions} />}
           {chatId !== null && !ready && notReady}
         </div>
       </div>
       <AskField
-        ref={ask.field}
+        ref={field}
         variant={variant}
         busy={busy}
         canSend={ready}
         note={note}
-        openNoteId={ask.openNoteId}
-        draft={ask.draft}
-        onSend={ask.send}
-        onStop={ask.stop}
-        onRemoveNote={ask.removeNote}
-        onRestoreNote={ask.restoreNote}
+        openNoteId={openNoteId}
+        draftRef={draftRef}
+        onSend={send}
+        onStop={stop}
+        onRemoveNote={removeNote}
+        onRestoreNote={restoreNote}
       />
     </>
   );

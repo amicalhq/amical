@@ -15,7 +15,10 @@ import {
 import { cn } from "@/lib/utils";
 import { api, trpcClient } from "@/trpc/react";
 import type { NoteTranscriptSegment } from "@/db/schema";
-import { clockMs } from "@/services/meeting-notes/recording-clock";
+import {
+  clockMs,
+  type RecordingClock,
+} from "@/services/meeting-notes/recording-clock";
 import type { NoteRecordingTranscript as Recording } from "@/services/meeting-notes/transcript-store";
 import { VIEW_POLL_MS } from "@/services/note-recording/recording-view";
 import { formatDuration } from "@/utils/format-elapsed";
@@ -28,6 +31,7 @@ import {
   transcriptLines,
   wasNotTranscribed,
   type LiveText,
+  type TranscriptLine,
 } from "./transcript-lines";
 
 const PAGE_SIZE = 500;
@@ -47,6 +51,22 @@ export function TranscriptTab({ recordings }: { recordings: Recording[] }) {
       ))}
     </div>
   );
+}
+
+/** The time of each line. It shows only where it changes, so rows of one minute stay calm. */
+function lineTimes(
+  lines: TranscriptLine[],
+  clock: Intl.DateTimeFormat,
+  recording: RecordingClock,
+): string[] {
+  let shown = "";
+  return lines.map(({ startMs, partial }) => {
+    if (partial) return "";
+    const time = clock.format(clockMs(recording, startMs));
+    if (time === shown) return "";
+    shown = time;
+    return time;
+  });
 }
 
 function RecordingTranscript({ item }: { item: Recording }) {
@@ -75,18 +95,12 @@ function RecordingTranscript({ item }: { item: Recording }) {
     [i18n.language],
   );
   // The pauses are a new array in each state; their content changes rarely.
-  const pausesKey = JSON.stringify(recording.pauses);
-  // A time shows only where it changes, so rows of one minute stay calm.
-  const times = useMemo(() => {
-    let shown = "";
-    return lines.map(({ startMs, partial }) => {
-      if (partial) return "";
-      const time = clock.format(clockMs(recording, startMs));
-      if (time === shown) return "";
-      shown = time;
-      return time;
-    });
-  }, [lines, clock, recording.startedAtMs, pausesKey]);
+  const { startedAtMs, pauses } = recording;
+  const recordingClock = JSON.stringify({ startedAtMs, pauses });
+  const times = useMemo(
+    () => lineTimes(lines, clock, JSON.parse(recordingClock) as RecordingClock),
+    [lines, clock, recordingClock],
+  );
   const notTranscribed = lines.length === 0 && wasNotTranscribed(item);
   // The lines, and the parts without text at their places.
   const rows = [
@@ -350,11 +364,9 @@ function useLiveText({
         ? { segments: view.segments, partials: view.partials }
         : null,
   });
-  const last = useRef<LiveText>({ segments: [], partials: [] });
-  useEffect(() => {
-    if (data) last.current = data;
-  }, [data]);
-  return data ?? last.current;
+  const [last, setLast] = useState<LiveText>({ segments: [], partials: [] });
+  if (data && data !== last) setLast(data);
+  return data ?? last;
 }
 
 /**

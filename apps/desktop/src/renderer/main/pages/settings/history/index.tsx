@@ -55,6 +55,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { api } from "@/trpc/react";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
+import { useNow } from "@/hooks/useNow";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import type { RecordingState } from "@/types/recording";
@@ -65,23 +66,17 @@ function formatDate(timestamp: Date) {
   return format(timestamp, "MMM d, h:mm a");
 }
 
-function getDateGroup(timestamp: Date) {
-  const today = new Date();
+function getDateGroup(timestamp: Date, today: number) {
   const itemDate = new Date(timestamp);
 
   // Reset time to compare only dates
-  const todayDate = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  );
   const itemDateOnly = new Date(
     itemDate.getFullYear(),
     itemDate.getMonth(),
     itemDate.getDate(),
   );
 
-  const diffTime = todayDate.getTime() - itemDateOnly.getTime();
+  const diffTime = today - itemDateOnly.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
   if (diffDays === 0) return "today";
@@ -89,7 +84,8 @@ function getDateGroup(timestamp: Date) {
   return "earlier";
 }
 
-function groupHistoryByDate(history: Transcription[]) {
+/** `today`: the start of the day. */
+function groupHistoryByDate(history: Transcription[], today: number) {
   const grouped = {
     today: [] as Transcription[],
     yesterday: [] as Transcription[],
@@ -97,7 +93,7 @@ function groupHistoryByDate(history: Transcription[]) {
   };
 
   history.forEach((item) => {
-    const group = getDateGroup(item.timestamp);
+    const group = getDateGroup(item.timestamp, today);
     grouped[group as keyof typeof grouped].push(item);
   });
 
@@ -486,6 +482,8 @@ export default function HistorySettingsPage() {
     null,
   );
   const audioPlayer = useAudioPlayer();
+  // Only a new day changes the groups.
+  const today = new Date(useNow()).setHours(0, 0, 0, 0);
   const telemetrySettingsQuery = api.settings.getTelemetrySettings.useQuery();
   const isTelemetryEnabled = telemetrySettingsQuery.data?.enabled === true;
   const retryDisabledByRecording = recordingState !== "idle";
@@ -660,7 +658,7 @@ export default function HistorySettingsPage() {
     deleteTranscriptionMutation.mutate({ id });
   }
 
-  const groupedHistory = groupHistoryByDate(transcriptions);
+  const groupedHistory = groupHistoryByDate(transcriptions, today);
   const formattedLifetimeWords =
     totalWords === undefined
       ? "—"

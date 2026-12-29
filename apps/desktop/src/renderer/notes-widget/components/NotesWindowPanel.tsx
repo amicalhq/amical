@@ -3,6 +3,7 @@ import { useMeetingNoteState } from "@/renderer/main/hooks/use-meeting-note-stat
 import { useNoteTitleSave } from "@/renderer/main/hooks/use-note-title-save";
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type CSSProperties,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Loader2, Plus, SquareArrowOutUpRight, X } from "lucide-react";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +47,8 @@ export function NotesWindowPanel(): ReactNode {
   const currentNoteId = noteId ?? null;
   const [noteTitle, setNoteTitle] = useState("");
   const [editorReady, setEditorReady] = useState(false);
+  const isNewNote = useHasChanged(currentNoteId);
+  if (isNewNote) setEditorReady(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const noteState = useMeetingNoteState(currentNoteId);
   // The widget has no notice for what this window shows.
@@ -53,9 +57,9 @@ export function NotesWindowPanel(): ReactNode {
     { enabled: currentNoteId !== null },
   );
   const tab = useRef<NoteTab>("notes");
-  const { chatId, panel, draft } = useAsk();
+  const { chatId, panel, draftRef } = useAsk();
 
-  const { pendingTitle, setPendingTitle, flushTitle } =
+  const { getPendingTitle, setPendingTitle, flushTitle } =
     useNoteTitleSave(currentNoteId);
   const currentNoteQuery = api.notes.getNoteById.useQuery(
     { id: currentNoteId ?? "" },
@@ -67,8 +71,16 @@ export function NotesWindowPanel(): ReactNode {
       setPendingTitle(null);
       void navigate({ to: "/" });
     }
-    setNoteTitle(pendingTitle.current?.title ?? note?.title ?? "");
-  }, [currentNoteId, note, currentNoteQuery.isError]);
+    // oxlint-disable-next-line react/set-state-in-effect -- The title that is not saved yet is not React state.
+    setNoteTitle(getPendingTitle()?.title ?? note?.title ?? "");
+  }, [
+    currentNoteId,
+    note,
+    currentNoteQuery.isError,
+    getPendingTitle,
+    setPendingTitle,
+    navigate,
+  ]);
 
   const autoRecordPendingNoteIdRef = useRef<string | null>(null);
   const autoRecordStartedNoteIdRef = useRef<string | null>(null);
@@ -81,7 +93,6 @@ export function NotesWindowPanel(): ReactNode {
     try {
       const note = await createNoteMutation.mutateAsync({});
 
-      setEditorReady(false);
       void navigate({
         to: "/notes/$noteId",
         params: { noteId: note.id },
@@ -129,23 +140,23 @@ export function NotesWindowPanel(): ReactNode {
     }
   };
 
-  const openRequested = useRef<(noteId?: string) => void>(() => {});
-  openRequested.current = (noteId) => {
+  const openRequested = useEffectEvent((noteId?: string) => {
     if (noteId) void openAndSwitchToExistingNote(noteId);
     else void createAndSwitchToNewNote();
-  };
+  });
   useEffect(
     () =>
       window.electronAPI.on("notes-window:open-requested", (noteId?: string) =>
-        openRequested.current(noteId),
+        openRequested(noteId),
       ),
     [],
   );
 
   // The window opened for a new note.
-  useEffect(() => {
+  const openNewNote = useEffectEvent(() => {
     if (currentNoteId === null) void createAndSwitchToNewNote();
-  }, []);
+  });
+  useEffect(() => openNewNote(), []);
 
   useEffect(() => {
     if (!editorReady || currentNoteId === null) {
@@ -167,7 +178,7 @@ export function NotesWindowPanel(): ReactNode {
   const handleTitleChange = (value: string) => {
     setNoteTitle(value);
     if (currentNoteId !== null) {
-      const previous = pendingTitle.current;
+      const previous = getPendingTitle();
       const remoteVersion = previous
         ? previous.remoteVersion
         : (note?.remoteVersion ?? null);
@@ -195,7 +206,7 @@ export function NotesWindowPanel(): ReactNode {
     const search = new URLSearchParams({ tab: tab.current });
     if (panel !== "closed") {
       search.set("chat", chatId ?? NEW_CHAT);
-      search.set("draft", JSON.stringify(draft.current));
+      search.set("draft", JSON.stringify(draftRef.current));
     }
     navigateMainWindow.mutate({ route: `/notes/${currentNoteId}?${search}` });
     void handleClose();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { api } from "@/trpc/react";
 import { AudioInputDeviceCache } from "./audioCaptureDevice";
 import { audioCaptureDiagnostics } from "./audioCaptureDiagnostics";
@@ -7,9 +7,7 @@ import { audioCaptureDiagnostics } from "./audioCaptureDiagnostics";
 export function useAudioInputDeviceCache(
   streamRef: RefObject<MediaStream | null>,
 ): AudioInputDeviceCache {
-  const cacheRef = useRef<AudioInputDeviceCache | null>(null);
-  if (!cacheRef.current) cacheRef.current = new AudioInputDeviceCache();
-  const cache = cacheRef.current;
+  const [cache] = useState(() => new AudioInputDeviceCache());
 
   api.recording.systemResume.useSubscription(undefined, {
     onData: () => {

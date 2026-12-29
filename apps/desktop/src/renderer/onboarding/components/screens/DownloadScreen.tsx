@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useEffectEvent, useRef } from "react";
 import { api } from "@/trpc/react";
 import { useTranslation } from "react-i18next";
 import { Cpu, AlertCircle } from "lucide-react";
@@ -37,7 +37,7 @@ export function DownloadScreen({ onNext, onBack }: DownloadScreenProps) {
 
   const { data: recommendedModelId } =
     api.onboarding.getRecommendedLocalModel.useQuery();
-  const downloadModelMutation = api.models.downloadModel.useMutation();
+  const { mutateAsync: downloadModel } = api.models.downloadModel.useMutation();
   const { data: downloadedModels } = api.models.getDownloadedModels.useQuery();
 
   const installedModel = findInstalledLocalModel(downloadedModels);
@@ -61,28 +61,24 @@ export function DownloadScreen({ onNext, onBack }: DownloadScreenProps) {
     onError: (err) => console.error("Download progress error:", err),
   });
 
-  const startDownload = useCallback(async () => {
+  const startDownload = () => {
     if (!recommendedModelId) return;
-    setError(null);
-    try {
-      await downloadModelMutation.mutateAsync({ modelId: recommendedModelId });
-    } catch (err) {
+    downloadModel({ modelId: recommendedModelId }).catch((err) => {
       const message = err instanceof Error ? err.message : String(err);
       setError(t("onboarding.download.error", { message }));
-    }
-  }, [downloadModelMutation, recommendedModelId, t]);
+    });
+  };
 
   // Auto-start the download once, unless a whisper model is already installed.
   // Waits for the recommendation to resolve — starting against a fallback id
   // would download the wrong model and leave the progress subscription
   // filtering on the real one.
+  const autoStart = useEffectEvent(startDownload);
   useEffect(() => {
     if (!downloadedModels || !recommendedModelId || startedRef.current) return;
     startedRef.current = true;
-    if (!findInstalledLocalModel(downloadedModels)) {
-      void startDownload();
-    }
-  }, [downloadedModels, recommendedModelId, startDownload]);
+    if (!findInstalledLocalModel(downloadedModels)) autoStart();
+  }, [downloadedModels, recommendedModelId]);
 
   const pct = Math.round(progress);
 
@@ -119,7 +115,13 @@ export function DownloadScreen({ onNext, onBack }: DownloadScreenProps) {
           <div className="flex items-center gap-2 text-[12.5px] leading-snug text-destructive [&_svg]:shrink-0">
             <AlertCircle size={16} />
             {error}
-            <SkipPill className="ml-auto" onClick={() => void startDownload()}>
+            <SkipPill
+              className="ml-auto"
+              onClick={() => {
+                setError(null);
+                startDownload();
+              }}
+            >
               {t("onboarding.download.retry")}
             </SkipPill>
           </div>

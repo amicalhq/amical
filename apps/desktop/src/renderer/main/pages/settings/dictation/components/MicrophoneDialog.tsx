@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpDown, Check, GripVertical } from "lucide-react";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { useAudioDevices } from "@/hooks/useAudioDevices";
 import {
@@ -64,24 +65,20 @@ export function MicrophoneDialog({
 
   // Seed the chain when the dialog opens (or once the stored chain loads):
   // use the stored priority, else migrate from the legacy single preference.
-  useEffect(() => {
-    if (!open) {
-      setReorderMode(false);
-      return;
-    }
+  const hasOpenChanged = useHasChanged(open);
+  const isNewStored = useHasChanged(storedKey);
+  const isNewDevices = useHasChanged(audioDevices);
+  if (!open) {
+    if (reorderMode) setReorderMode(false);
+  } else if (hasOpenChanged || isNewStored) {
     // Seed from the stored chain, otherwise from the connected devices (the
     // merge fills in every connected device, so an empty base seeds the lot).
-    const base = storedPriority?.length ? storedPriority : [];
-    setOrder(mergeConnectedMicrophones(base, audioDevices));
-    // Intentionally keyed only on open / stored chain: re-seeding on every
-    // device-list ref change would clobber an in-progress local reorder.
-  }, [open, storedKey]);
-
-  // Fold in microphones plugged in while the dialog is open, preserving rank.
-  useEffect(() => {
-    if (!open) return;
-    setOrder((prev) => mergeConnectedMicrophones(prev, audioDevices));
-  }, [open, audioDevices]);
+    setOrder(mergeConnectedMicrophones(storedPriority ?? [], audioDevices));
+  } else if (isNewDevices) {
+    // Fold in microphones plugged in while the dialog is open, preserving rank.
+    // A new seed here would clobber an in-progress local reorder.
+    setOrder(mergeConnectedMicrophones(order, audioDevices));
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor),

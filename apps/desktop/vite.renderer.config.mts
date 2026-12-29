@@ -2,6 +2,7 @@ import { defineConfig } from "vite-plus";
 import { resolve } from "path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { posthogSourceMapPlugins } from "./vite.posthog";
+import { reactCompiler } from "./vite.react-compiler";
 // https://vitejs.dev/config
 export default defineConfig(async () => {
   const { default: tailwindcss } = await import("@tailwindcss/vite");
@@ -14,6 +15,7 @@ export default defineConfig(async () => {
         routesDirectory: "./src/renderer/main/routes",
         generatedRouteTree: "./src/renderer/main/routeTree.gen.ts",
       }),
+      reactCompiler(),
       tailwindcss(),
       ...posthogSourceMapPlugins(),
     ],

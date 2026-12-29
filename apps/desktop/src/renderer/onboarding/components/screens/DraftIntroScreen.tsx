@@ -109,15 +109,14 @@ function IntroDemo() {
   const [typed, setTyped] = useState(0);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  const clearTimers = () => {
+  const reset = () => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
-  };
-
-  const run = useCallback(() => {
-    clearTimers();
     setPhase("idle");
     setTyped(0);
+  };
+
+  const play = useCallback(() => {
     const later = (fn: () => void, ms: number) =>
       timersRef.current.push(setTimeout(fn, ms));
     later(() => {
@@ -136,9 +135,9 @@ function IntroDemo() {
   }, [instruction]);
 
   useEffect(() => {
-    run();
-    return clearTimers;
-  }, [run]);
+    play();
+    return reset;
+  }, [play]);
 
   const speaking = phase === "speaking" && typed < instruction.length;
 
@@ -181,7 +180,10 @@ function IntroDemo() {
       </div>
       <button
         type="button"
-        onClick={run}
+        onClick={() => {
+          reset();
+          play();
+        }}
         className="absolute right-3 top-3 flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 transition-colors hover:bg-secondary hover:text-muted-foreground"
       >
         <RefreshCw size={13} />
