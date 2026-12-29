@@ -288,6 +288,8 @@ export class WindowManager extends EventEmitter {
     const windowHeight = Math.min(800, primaryDisplay.workAreaSize.height - 40);
 
     this.mainWindow = new BrowserWindow({
+      name: "main",
+      windowStatePersistence: true,
       width: 1200,
       height: windowHeight,
       show: !inactive,
