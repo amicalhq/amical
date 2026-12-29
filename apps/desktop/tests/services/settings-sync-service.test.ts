@@ -95,8 +95,8 @@ class FakeAuthService extends EventEmitter {
   state: AuthState | null = AUTH_STATE;
   beforeLogout: (() => Effect.Effect<void, unknown>) | null = null;
 
-  getAuthState = vi.fn(
-    (): Effect.Effect<AuthState | null, unknown> => Effect.succeed(this.state),
+  getAuthState = vi.fn((): Effect.Effect<AuthState | null, unknown> =>
+    Effect.succeed(this.state),
   );
   getIdToken = vi.fn(() => Effect.succeed(this.state?.idToken ?? null));
   refreshTokenIfNeeded = vi.fn(() => Effect.void);
@@ -1374,18 +1374,17 @@ describe("SettingsSyncService", () => {
       const logError = vi.spyOn(logger.main, "error");
       const syncId = "11111111-1111-4111-8111-111111111111";
       const client = {
-        bootstrap: vi.fn(
-          (): Effect.Effect<SyncBootstrap> =>
-            Effect.succeed({
-              scopes: [
-                ...USER_BOOTSTRAP_SCOPES,
-                organizationBootstrapScope("org-1", true),
-              ],
-              collections: ["vocabulary", "snippet"],
-              maxPushBatch: 100,
-              maxPushBytes: 524288,
-              pullLimit: 200,
-            }),
+        bootstrap: vi.fn((): Effect.Effect<SyncBootstrap> =>
+          Effect.succeed({
+            scopes: [
+              ...USER_BOOTSTRAP_SCOPES,
+              organizationBootstrapScope("org-1", true),
+            ],
+            collections: ["vocabulary", "snippet"],
+            maxPushBatch: 100,
+            maxPushBytes: 524288,
+            pullLimit: 200,
+          }),
         ),
         pull: vi.fn(
           (
@@ -1624,18 +1623,17 @@ describe("SettingsSyncService", () => {
     let canWrite = false;
     let version = 0;
     const client = {
-      bootstrap: vi.fn(
-        (): Effect.Effect<SyncBootstrap> =>
-          Effect.succeed({
-            scopes: [
-              ...USER_BOOTSTRAP_SCOPES,
-              organizationBootstrapScope("org-1", canWrite),
-            ],
-            collections: ["vocabulary", "snippet"],
-            maxPushBatch: 100,
-            maxPushBytes: 524288,
-            pullLimit: 200,
-          }),
+      bootstrap: vi.fn((): Effect.Effect<SyncBootstrap> =>
+        Effect.succeed({
+          scopes: [
+            ...USER_BOOTSTRAP_SCOPES,
+            organizationBootstrapScope("org-1", canWrite),
+          ],
+          collections: ["vocabulary", "snippet"],
+          maxPushBatch: 100,
+          maxPushBytes: 524288,
+          pullLimit: 200,
+        }),
       ),
       pull: vi.fn(
         (
@@ -1701,18 +1699,17 @@ describe("SettingsSyncService", () => {
   it("revalidates a rejected organization push and keeps advertised read access", async () => {
     let canWrite = true;
     const client = {
-      bootstrap: vi.fn(
-        (): Effect.Effect<SyncBootstrap> =>
-          Effect.succeed({
-            scopes: [
-              ...USER_BOOTSTRAP_SCOPES,
-              organizationBootstrapScope("org-1", canWrite),
-            ],
-            collections: ["vocabulary", "snippet"],
-            maxPushBatch: 100,
-            maxPushBytes: 524288,
-            pullLimit: 200,
-          }),
+      bootstrap: vi.fn((): Effect.Effect<SyncBootstrap> =>
+        Effect.succeed({
+          scopes: [
+            ...USER_BOOTSTRAP_SCOPES,
+            organizationBootstrapScope("org-1", canWrite),
+          ],
+          collections: ["vocabulary", "snippet"],
+          maxPushBatch: 100,
+          maxPushBytes: 524288,
+          pullLimit: 200,
+        }),
       ),
       pull: vi.fn(
         (
@@ -1776,20 +1773,19 @@ describe("SettingsSyncService", () => {
   it("revalidates a rejected organization push and purges lost access", async () => {
     let organizationAvailable = true;
     const client = {
-      bootstrap: vi.fn(
-        (): Effect.Effect<SyncBootstrap> =>
-          Effect.succeed({
-            scopes: [
-              ...USER_BOOTSTRAP_SCOPES,
-              ...(organizationAvailable
-                ? [organizationBootstrapScope("org-1", true)]
-                : []),
-            ],
-            collections: ["vocabulary", "snippet"],
-            maxPushBatch: 100,
-            maxPushBytes: 524288,
-            pullLimit: 200,
-          }),
+      bootstrap: vi.fn((): Effect.Effect<SyncBootstrap> =>
+        Effect.succeed({
+          scopes: [
+            ...USER_BOOTSTRAP_SCOPES,
+            ...(organizationAvailable
+              ? [organizationBootstrapScope("org-1", true)]
+              : []),
+          ],
+          collections: ["vocabulary", "snippet"],
+          maxPushBatch: 100,
+          maxPushBytes: 524288,
+          pullLimit: 200,
+        }),
       ),
       pull: vi.fn(
         (
@@ -1861,20 +1857,19 @@ describe("SettingsSyncService", () => {
       "org-2": "22222222-2222-4222-8222-222222222222",
     } as const;
     const client = {
-      bootstrap: vi.fn(
-        (): Effect.Effect<SyncBootstrap> =>
-          Effect.succeed({
-            scopes: [
-              ...USER_BOOTSTRAP_SCOPES,
-              ...(organizationId
-                ? [organizationBootstrapScope(organizationId, true)]
-                : []),
-            ],
-            collections: ["vocabulary", "snippet"],
-            maxPushBatch: 100,
-            maxPushBytes: 524288,
-            pullLimit: 200,
-          }),
+      bootstrap: vi.fn((): Effect.Effect<SyncBootstrap> =>
+        Effect.succeed({
+          scopes: [
+            ...USER_BOOTSTRAP_SCOPES,
+            ...(organizationId
+              ? [organizationBootstrapScope(organizationId, true)]
+              : []),
+          ],
+          collections: ["vocabulary", "snippet"],
+          maxPushBatch: 100,
+          maxPushBytes: 524288,
+          pullLimit: 200,
+        }),
       ),
       pull: vi.fn(
         (
@@ -1955,18 +1950,17 @@ describe("SettingsSyncService", () => {
       interrupted?: boolean;
     } = {};
     const client = {
-      bootstrap: vi.fn(
-        (): Effect.Effect<SyncBootstrap> =>
-          Effect.succeed({
-            scopes: [
-              ...USER_BOOTSTRAP_SCOPES,
-              organizationBootstrapScope(organizationId, true),
-            ],
-            collections: ["vocabulary", "snippet"],
-            maxPushBatch: 100,
-            maxPushBytes: 524288,
-            pullLimit: 200,
-          }),
+      bootstrap: vi.fn((): Effect.Effect<SyncBootstrap> =>
+        Effect.succeed({
+          scopes: [
+            ...USER_BOOTSTRAP_SCOPES,
+            organizationBootstrapScope(organizationId, true),
+          ],
+          collections: ["vocabulary", "snippet"],
+          maxPushBatch: 100,
+          maxPushBytes: 524288,
+          pullLimit: 200,
+        }),
       ),
       pull: vi.fn(
         (
@@ -2124,18 +2118,17 @@ describe("SettingsSyncService", () => {
 
   it("pauses without deleting data if the supervisor stops before authentication expires", async () => {
     const client = {
-      bootstrap: vi.fn(
-        (): Effect.Effect<SyncBootstrap> =>
-          Effect.succeed({
-            scopes: [
-              ...USER_BOOTSTRAP_SCOPES,
-              organizationBootstrapScope("org-1", true),
-            ],
-            collections: ["vocabulary", "snippet"],
-            maxPushBatch: 100,
-            maxPushBytes: 524288,
-            pullLimit: 200,
-          }),
+      bootstrap: vi.fn((): Effect.Effect<SyncBootstrap> =>
+        Effect.succeed({
+          scopes: [
+            ...USER_BOOTSTRAP_SCOPES,
+            organizationBootstrapScope("org-1", true),
+          ],
+          collections: ["vocabulary", "snippet"],
+          maxPushBatch: 100,
+          maxPushBytes: 524288,
+          pullLimit: 200,
+        }),
       ),
       pull: vi.fn(
         (

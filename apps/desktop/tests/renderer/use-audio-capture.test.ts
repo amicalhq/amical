@@ -990,11 +990,10 @@ describe("useAudioCapture lifecycle", () => {
 
   it("closes pending prewarm after unmount without opening the microphone", async () => {
     const pendingModule = Promise.withResolvers<undefined>();
-    (globalThis as Record<string, unknown>).AudioContext = class extends (
-      FakeAudioContext
-    ) {
-      audioWorklet = { addModule: vi.fn(() => pendingModule.promise) };
-    };
+    (globalThis as Record<string, unknown>).AudioContext =
+      class extends FakeAudioContext {
+        audioWorklet = { addModule: vi.fn(() => pendingModule.promise) };
+      };
     const { rerender, unmount, onCaptureTimings } = mountHook();
     rerender({ enabled: true, idle: false, sessionId: "session-1" });
     await settle();

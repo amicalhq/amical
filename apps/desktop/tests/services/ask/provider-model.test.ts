@@ -29,9 +29,9 @@ const QUESTION: AskQuestion = {
 type Part = { text: string } | { call: string; input: object };
 
 describe("provider ask model", () => {
-  const runTool = vi.fn(
-    async (): Promise<AskToolOutput> => ({ error: "No luck." }),
-  );
+  const runTool = vi.fn(async (): Promise<AskToolOutput> => ({
+    error: "No luck.",
+  }));
   /** Each reply is one model call. */
   const makeModel = (...replies: Part[][]) =>
     makeModelThatEnds("stop", replies);

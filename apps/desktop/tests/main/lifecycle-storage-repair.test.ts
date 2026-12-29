@@ -2,11 +2,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { FakeTimers } from "../helpers/lifecycle-fakes";
 
 const db = vi.hoisted(() => ({
-  stampTranscriptionDisposition: vi.fn(
-    async (): Promise<unknown> => ({
-      id: 1,
-    }),
-  ),
+  stampTranscriptionDisposition: vi.fn(async (): Promise<unknown> => ({
+    id: 1,
+  })),
   deleteProvisionalTranscription: vi.fn(async (): Promise<unknown> => null),
 }));
 

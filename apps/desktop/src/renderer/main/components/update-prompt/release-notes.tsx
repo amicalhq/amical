@@ -43,10 +43,7 @@ export function ReleaseNotes({ markdown }: { markdown: string }) {
       {blocks.map((b, i) => {
         if (b.kind === "heading") {
           return (
-            <p
-              key={i}
-              className="text-base font-semibold mt-6 mb-1 first:mt-0"
-            >
+            <p key={i} className="text-base font-semibold mt-6 mb-1 first:mt-0">
               {renderInline(b.children)}
             </p>
           );

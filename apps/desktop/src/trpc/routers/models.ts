@@ -162,8 +162,8 @@ export const modelsRouter = createRouter({
 
   // Whether local models (speech and language) can run on this OS.
   // false on macOS < 15 (bindings are built for macOS 15+); true elsewhere.
-  isLocalModelSupported: procedure.query(
-    async (): Promise<boolean> => isLocalModelSupported(),
+  isLocalModelSupported: procedure.query(async (): Promise<boolean> =>
+    isLocalModelSupported(),
   ),
 
   getTranscriptionModels: procedure.query(async ({ ctx }) => {
@@ -229,9 +229,8 @@ export const modelsRouter = createRouter({
     }),
 
   // Features that use their own language model instead of the default
-  getModelOverrides: procedure.query(
-    async ({ ctx }): Promise<ModelOverrides> =>
-      ctx.services.settingsService.getModelOverrides(),
+  getModelOverrides: procedure.query(async ({ ctx }): Promise<ModelOverrides> =>
+    ctx.services.settingsService.getModelOverrides(),
   ),
 
   setModelOverride: procedure

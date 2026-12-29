@@ -116,10 +116,9 @@ describe("settings sync schema migration", () => {
       expectedPrimaryKeys,
     )) {
       const columns = testDb.db.$client
-        .prepare<
-          [],
-          { name: string; pk: number }
-        >(`PRAGMA table_info(${table})`)
+        .prepare<[], { name: string; pk: number }>(
+          `PRAGMA table_info(${table})`,
+        )
         .all();
       expect(columns.map((row) => row.name)).not.toContain("account_id");
       expect(
@@ -137,10 +136,9 @@ describe("settings sync schema migration", () => {
       "last_outbox_sequence",
     ]);
     const scopeTable = testDb.db.$client
-      .prepare<
-        [],
-        { name: string }
-      >("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_scope_state'")
+      .prepare<[], { name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_scope_state'",
+      )
       .all();
     expect(scopeTable).toEqual([{ name: "sync_scope_state" }]);
     expect(

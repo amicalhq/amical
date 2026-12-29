@@ -224,8 +224,7 @@ export type VocabularyClassifierOutcome =
  * model_id use the same keys and values. Counts and enums only: never words
  * or field text.
  */
-export interface TranscriptionEditWatchCompletedEvent
-  extends Partial<EditMetrics> {
+export interface TranscriptionEditWatchCompletedEvent extends Partial<EditMetrics> {
   session_id: string;
   /** Absent when no start was attempted. */
   start_status?: EditWatchStartOutcome;

@@ -108,24 +108,22 @@ export function buildMicrophoneMenu({
   return {
     label: t("settings.dictation.microphone.label"),
     submenu: [
-      ...connected.map(
-        (device): MenuItemConstructorOptions => ({
-          label: deviceMenuLabel(device.label),
-          type: "radio",
-          checked: device.deviceId === activeId,
-          enabled: idle,
-          click: () => {
-            if (device.deviceId === activeId) return;
-            setPriority(
-              promoteAmongConnected(
-                mergeConnectedMicrophones(chain, connected),
-                { deviceId: device.deviceId, name: device.label },
-                connected,
-              ),
-            );
-          },
-        }),
-      ),
+      ...connected.map((device): MenuItemConstructorOptions => ({
+        label: deviceMenuLabel(device.label),
+        type: "radio",
+        checked: device.deviceId === activeId,
+        enabled: idle,
+        click: () => {
+          if (device.deviceId === activeId) return;
+          setPriority(
+            promoteAmongConnected(
+              mergeConnectedMicrophones(chain, connected),
+              { deviceId: device.deviceId, name: device.label },
+              connected,
+            ),
+          );
+        },
+      })),
       { type: "separator" },
       settingsRow,
     ],
@@ -176,15 +174,13 @@ export function buildLanguagesMenu({
         click: () => setAutoDetect(!autoDetectEnabled),
       },
       ...(remembered.length > 0 ? [{ type: "separator" as const }] : []),
-      ...remembered.map(
-        ({ code, label }): MenuItemConstructorOptions => ({
-          label,
-          type: "checkbox",
-          checked: languages.includes(code),
-          enabled: languageRowsEnabled,
-          click: () => toggleLanguage(code),
-        }),
-      ),
+      ...remembered.map(({ code, label }): MenuItemConstructorOptions => ({
+        label,
+        type: "checkbox",
+        checked: languages.includes(code),
+        enabled: languageRowsEnabled,
+        click: () => toggleLanguage(code),
+      })),
       { type: "separator" },
       { label: t("menu.chooseLanguages"), click: openLanguageSettings },
     ],

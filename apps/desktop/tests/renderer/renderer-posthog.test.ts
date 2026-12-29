@@ -77,9 +77,8 @@ describe("renderer PostHog", () => {
   afterEach(cleanup);
 
   it("captures renderer exceptions only after initialization", async () => {
-    const { initializePostHog, captureRendererException } = await import(
-      "../../src/renderer/lib/posthog"
-    );
+    const { initializePostHog, captureRendererException } =
+      await import("../../src/renderer/lib/posthog");
     const error = new Error("context unavailable");
     const properties = { error_context: "audio_context_failure" };
     captureRendererException(error, properties);
@@ -104,9 +103,8 @@ describe("renderer PostHog", () => {
   });
 
   it("uses the main identity and common properties for renderer exceptions", async () => {
-    const { initializePostHog, captureRendererException } = await import(
-      "../../src/renderer/lib/posthog"
-    );
+    const { initializePostHog, captureRendererException } =
+      await import("../../src/renderer/lib/posthog");
 
     initializePostHog(
       {
@@ -164,9 +162,8 @@ describe("renderer PostHog", () => {
 
   it("adds the system info when it arrives after the window loaded", async () => {
     const systemInfo = { os_platform: "win32", os_arch: "x64" };
-    const { initializePostHog } = await import(
-      "../../src/renderer/lib/posthog"
-    );
+    const { initializePostHog } =
+      await import("../../src/renderer/lib/posthog");
 
     initializePostHog(
       {
@@ -197,9 +194,8 @@ describe("renderer PostHog", () => {
     };
     mocks.useQuery.mockReturnValue({ data: config });
 
-    const { initializePostHog, usePostHog } = await import(
-      "../../src/renderer/lib/posthog"
-    );
+    const { initializePostHog, usePostHog } =
+      await import("../../src/renderer/lib/posthog");
     initializePostHog(config, "widget");
 
     function PostHogHook(): React.ReactNode {
@@ -249,9 +245,8 @@ describe("renderer PostHog", () => {
     };
     mocks.useQuery.mockReturnValue({ data: config });
 
-    const { initializePostHog, usePostHog } = await import(
-      "../../src/renderer/lib/posthog"
-    );
+    const { initializePostHog, usePostHog } =
+      await import("../../src/renderer/lib/posthog");
     initializePostHog(config, "widget");
     mocks.optIn.mockClear();
     mocks.optOut.mockClear();

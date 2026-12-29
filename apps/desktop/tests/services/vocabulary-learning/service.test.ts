@@ -143,20 +143,16 @@ class FakeLifecycle {
 
 class FakeBridge extends EventEmitter {
   fieldText = PASTED;
-  startEditWatch = vi.fn(
-    async (): Promise<StartEditWatchResult> => ({
-      watchId: "w1",
-      startStatus: "ok",
-    }),
-  );
-  readEditWatch = vi.fn(
-    async (): Promise<ReadEditWatchResult> => ({
-      readStatus: "ok",
-      text: this.fieldText,
-      selection: { location: this.fieldText.length, length: 0 },
-      readMs: 2,
-    }),
-  );
+  startEditWatch = vi.fn(async (): Promise<StartEditWatchResult> => ({
+    watchId: "w1",
+    startStatus: "ok",
+  }));
+  readEditWatch = vi.fn(async (): Promise<ReadEditWatchResult> => ({
+    readStatus: "ok",
+    text: this.fieldText,
+    selection: { location: this.fieldText.length, length: 0 },
+    readMs: 2,
+  }));
   stopEditWatch = vi.fn(async () => {});
 }
 

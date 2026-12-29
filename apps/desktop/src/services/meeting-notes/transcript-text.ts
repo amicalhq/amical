@@ -19,7 +19,7 @@ export function readTranscriptLines(
   // One track can hold several voices, so its lines have no speaker.
   const labelled = recording.tracks.length > 1;
   const segments: ReturnType<NoteTranscriptStore["segments"]> = [];
-  for (let afterSeq = 0; ; ) {
+  for (let afterSeq = 0; ;) {
     const page = transcripts.segments(recording.id, rev, {
       afterSeq,
       limit: SEGMENT_PAGE,

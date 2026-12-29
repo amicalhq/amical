@@ -31,9 +31,8 @@ describe("transcriptionsRouter.deleteAllTranscriptions", () => {
     deleteAllTranscriptionsMock.mockResolvedValueOnce(deletedRows);
     deleteAudioFilesForTranscriptionsMock.mockResolvedValueOnce(2);
 
-    const { transcriptionsRouter } = await import(
-      "../../src/trpc/routers/transcriptions"
-    );
+    const { transcriptionsRouter } =
+      await import("../../src/trpc/routers/transcriptions");
 
     const caller = transcriptionsRouter.createCaller({
       logger: {
@@ -75,9 +74,8 @@ describe("transcriptionsRouter.retryTranscription", () => {
     "rejects retry while the recording lifecycle is %s",
     async (state) => {
       const retryTranscription = vi.fn();
-      const { transcriptionsRouter } = await import(
-        "../../src/trpc/routers/transcriptions"
-      );
+      const { transcriptionsRouter } =
+        await import("../../src/trpc/routers/transcriptions");
       const caller = transcriptionsRouter.createCaller({
         services: {
           recordingLifecycle: {
@@ -99,9 +97,8 @@ describe("transcriptionsRouter.retryTranscription", () => {
 
   it("delegates retry while the recording lifecycle is idle", async () => {
     const retryTranscription = vi.fn().mockResolvedValue("retried text");
-    const { transcriptionsRouter } = await import(
-      "../../src/trpc/routers/transcriptions"
-    );
+    const { transcriptionsRouter } =
+      await import("../../src/trpc/routers/transcriptions");
     const caller = transcriptionsRouter.createCaller({
       services: {
         recordingLifecycle: {

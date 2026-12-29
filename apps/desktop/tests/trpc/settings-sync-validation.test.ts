@@ -46,9 +46,8 @@ describe("settings sync editor validation", () => {
     "11111111-1111-4111-8111-111111111111",
     "voc_abcdefghijklmnopqrstuvwx",
   ])("accepts vocabulary ID %s for edits", async (id) => {
-    const { vocabularyRouter } = await import(
-      "../../src/trpc/routers/vocabulary"
-    );
+    const { vocabularyRouter } =
+      await import("../../src/trpc/routers/vocabulary");
     await vocabularyRouter
       .createCaller({} as never)
       .updateVocabulary({ id, data: { word: "Edited" } });
@@ -71,9 +70,8 @@ describe("settings sync editor validation", () => {
   });
 
   it("trims vocabulary keys and validates create, update, and import", async () => {
-    const { vocabularyRouter } = await import(
-      "../../src/trpc/routers/vocabulary"
-    );
+    const { vocabularyRouter } =
+      await import("../../src/trpc/routers/vocabulary");
     const caller = vocabularyRouter.createCaller({} as never);
     const authoredWord = "  Mixed Case  ";
 

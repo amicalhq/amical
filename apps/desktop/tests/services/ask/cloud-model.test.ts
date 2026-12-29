@@ -15,9 +15,10 @@ const QUESTION: AskQuestion = {
 
 describe("cloud ask model", () => {
   const refresh = vi.fn(() => Effect.void);
-  const runTool = vi.fn(
-    async (): Promise<AskToolOutput> => ({ notes: [], hasMore: false }),
-  );
+  const runTool = vi.fn(async (): Promise<AskToolOutput> => ({
+    notes: [],
+    hasMore: false,
+  }));
   let token: string | null = "token-a";
   afterEach(() => {
     vi.useRealTimers();
@@ -32,8 +33,8 @@ describe("cloud ask model", () => {
       { headers: { "Content-Type": "text/event-stream" } },
     );
   const answer = (...responses: Response[]) => {
-    const fetch = vi.fn(
-      async (_url: URL, _init: RequestInit) => responses.shift()!,
+    const fetch = vi.fn(async (_url: URL, _init: RequestInit) =>
+      responses.shift()!,
     );
     vi.stubGlobal("fetch", fetch);
     return fetch;

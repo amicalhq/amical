@@ -18,10 +18,9 @@ describe("activity reporting schema migration", () => {
 
   it("adds exact audio duration, the device outbox, and pending flags", () => {
     const transcriptionColumns = testDb.db.$client
-      .prepare<
-        [],
-        { name: string; pk: number; type: string }
-      >("PRAGMA table_info(transcriptions)")
+      .prepare<[], { name: string; pk: number; type: string }>(
+        "PRAGMA table_info(transcriptions)",
+      )
       .all();
     expect(transcriptionColumns.map((column) => column.name)).toContain(
       "audio_duration_ms",
@@ -37,10 +36,9 @@ describe("activity reporting schema migration", () => {
     ).toMatchObject({ pk: 0, type: "TEXT" });
 
     const outboxColumns = testDb.db.$client
-      .prepare<
-        [],
-        { name: string; pk: number }
-      >("PRAGMA table_info(activity_outbox)")
+      .prepare<[], { name: string; pk: number }>(
+        "PRAGMA table_info(activity_outbox)",
+      )
       .all();
     expect(outboxColumns.map((column) => column.name)).toEqual([
       "activity_id",
@@ -55,10 +53,9 @@ describe("activity reporting schema migration", () => {
     ).toEqual(["activity_id"]);
 
     const materializationColumns = testDb.db.$client
-      .prepare<
-        [],
-        { name: string; pk: number }
-      >("PRAGMA table_info(activity_materialization_state)")
+      .prepare<[], { name: string; pk: number }>(
+        "PRAGMA table_info(activity_materialization_state)",
+      )
       .all();
     expect(materializationColumns.map((column) => column.name)).toEqual([
       "id",

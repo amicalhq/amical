@@ -204,8 +204,8 @@ export class FakeNoteServer {
   storedBytes(recordingId: string, track: NoteTrack): Buffer {
     const windows = this.recording(recordingId).stored.get(wireTrack(track))!;
     return Buffer.concat(
-      this.storedWindows(recordingId, track).map(
-        (index) => windows.get(index)!,
+      this.storedWindows(recordingId, track).map((index) =>
+        windows.get(index)!,
       ),
     );
   }

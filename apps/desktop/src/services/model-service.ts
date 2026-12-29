@@ -1378,8 +1378,9 @@ class ModelService extends EventEmitter {
 
       const data: OpenAICompatibleResponse = await response.json();
 
-      return data.data.filter(isOpenAICompatibleChatModel).map(
-        (model: OpenAICompatibleModel): FetchedModel => ({
+      return data.data
+        .filter(isOpenAICompatibleChatModel)
+        .map((model: OpenAICompatibleModel): FetchedModel => ({
           id: model.id,
           name: model.id,
           providerType: identity.providerType,
@@ -1394,8 +1395,7 @@ class ModelService extends EventEmitter {
               ? model.description
               : undefined,
           originalModel: model,
-        }),
-      );
+        }));
     } catch (error) {
       throw new Error(
         error instanceof Error

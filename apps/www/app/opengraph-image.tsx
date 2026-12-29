@@ -24,40 +24,38 @@ export default async function Image() {
   const logoBase64 = `data:image/png;base64,${logoData.toString("base64")}`;
 
   return new ImageResponse(
-    (
+    <div
+      style={{
+        background: " #000000",
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "40px",
+      }}
+    >
+      <img
+        src={logoBase64}
+        alt="Amical Logo"
+        style={{
+          width: "400px",
+          marginBottom: "32px",
+        }}
+      />
       <div
         style={{
-          background: " #000000",
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "40px",
+          fontSize: 38,
+          color: "#a0a0a0",
+          textAlign: "center",
+          maxWidth: "800px",
+          fontFamily: geist.style.fontFamily,
         }}
       >
-        <img
-          src={logoBase64}
-          alt="Amical Logo"
-          style={{
-            width: "400px",
-            marginBottom: "32px",
-          }}
-        />
-        <div
-          style={{
-            fontSize: 38,
-            color: "#a0a0a0",
-            textAlign: "center",
-            maxWidth: "800px",
-            fontFamily: geist.style.fontFamily,
-          }}
-        >
-          Open Source AI Dictation App
-        </div>
+        Open Source AI Dictation App
       </div>
-    ),
+    </div>,
     {
       ...size,
     },

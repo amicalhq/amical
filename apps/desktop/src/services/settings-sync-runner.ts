@@ -213,7 +213,7 @@ export class SettingsSyncRunner {
         if (changed.length > 0) this.notifyRenderers(changed);
         if (heads.length === 0) return;
 
-        for (let remaining = heads; remaining.length > 0; ) {
+        for (let remaining = heads; remaining.length > 0;) {
           const batch = yield* this.nextPushBatch(remaining, capabilities);
           const results = yield* this.client.push(
             batch.map((head) => toPushMutation(head)),

@@ -408,12 +408,10 @@ export class AmicalCloudGrpcTransport {
   }
 
   private markGrpcFlushStageEffect(): CloudProviderEffect<void> {
-    return Ref.update(
-      this.state,
-      (state): ProviderState =>
-        state.transportOverride === "http"
-          ? state
-          : { ...state, grpcFallbackStage: "flush" },
+    return Ref.update(this.state, (state): ProviderState =>
+      state.transportOverride === "http"
+        ? state
+        : { ...state, grpcFallbackStage: "flush" },
     );
   }
 

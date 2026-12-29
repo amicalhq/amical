@@ -422,7 +422,10 @@ export function recordCaptureErrorName(sessionId: string, name: string): void {
 /** How the session paste ended. landed: an app read the transcript. missed:
  * the helper answered success false. error: the call failed (the clipboard
  * state is unknown). */
-export type PasteOutcome = Pick<PasteTextResult, "reason" | "targetElevated"> & {
+export type PasteOutcome = Pick<
+  PasteTextResult,
+  "reason" | "targetElevated"
+> & {
   outcome: "landed" | "missed" | "error";
 };
 
