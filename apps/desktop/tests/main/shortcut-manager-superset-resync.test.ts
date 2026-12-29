@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { logger } from "@/main/logger";
 import {
   createManager,
   flush,
@@ -483,5 +484,37 @@ describe("ShortcutManager pending-trigger overwrite (latest intent wins)", () =>
     expect(recheckPressedKeys).toHaveBeenCalledTimes(2);
     expect(internals.getActiveKeys()).toEqual([A, B]);
     expect(timeline).toEqual(["press"]);
+  });
+});
+
+describe("ShortcutManager blocked push-to-talk log", () => {
+  it("logs a stuck key that blocks PTT, but not a key typed just before", async () => {
+    const info = vi.spyOn(logger.main, "info");
+    const now = vi.spyOn(Date, "now");
+    const pressPttAfter = async (ms: number) => {
+      const { internals, timeline } = createManager();
+      internals.shortcuts.pushToTalk = [[A]];
+      info.mockClear();
+      now.mockReturnValue(0);
+      internals.addActiveKey(EXTRA);
+      now.mockReturnValue(ms);
+      internals.addActiveKey(A);
+      await flush();
+      expect(timeline).toEqual([]);
+      return info.mock.calls;
+    };
+
+    try {
+      expect(await pressPttAfter(20000)).toEqual([
+        [
+          "Push-to-talk blocked by held keys",
+          { blockingKeys: [{ keyCode: EXTRA, msSinceLastKeyDown: 20000 }] },
+        ],
+      ]);
+      expect(await pressPttAfter(100)).toEqual([]);
+    } finally {
+      info.mockRestore();
+      now.mockRestore();
+    }
   });
 });

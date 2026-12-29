@@ -24,6 +24,7 @@ import { addRelease, step, up } from "../runtime/layer-helpers";
 
 const log = logger.main;
 const PRESSED_KEYS_RECHECK_INTERVAL_MS = 10000;
+const BLOCKING_KEY_MIN_AGE_MS = 1000;
 
 interface KeyInfo {
   keyCode: number;
@@ -399,6 +400,10 @@ export class ShortcutManager extends EventEmitter {
         // at press time — re-evaluate the clean state as that key-down.
         this.checkShortcuts(true);
       }
+
+      if (triggerKeyCode !== undefined) {
+        this.logKeysBlockingPtt(triggerKeyCode, pressedKeyCodes);
+      }
     } catch (error) {
       log.warn("Failed to recheck pressed keys", { error });
     } finally {
@@ -417,6 +422,40 @@ export class ShortcutManager extends EventEmitter {
           pending.triggerDownAt,
         );
       }
+    }
+  }
+
+  // Log the keys that kept a PTT or Draft press from starting and that are still
+  // tracked after the recheck. Skip a key that went down less than a second ago:
+  // it is probably normal typing, which must not reach the log. The chord is
+  // read from the snapshot because the recheck can prune the key just pressed.
+  private logKeysBlockingPtt(
+    triggerKeyCode: number,
+    pressedKeyCodes: number[],
+  ) {
+    const edgeShortcutHeld = Object.values(this.exactMatchState).some(Boolean);
+    if (this.pttActive || edgeShortcutHeld) return;
+
+    const blockedChords = [
+      ...this.shortcuts.pushToTalk,
+      ...this.shortcuts.draftMode,
+    ].filter(
+      (chord) =>
+        chord.includes(triggerKeyCode) && this.allHeld(chord, pressedKeyCodes),
+    );
+    const now = Date.now();
+    const blockingKeys = [...this.activeKeys.values()]
+      .map(({ keyCode, timestamp }) => ({
+        keyCode,
+        msSinceLastKeyDown: now - timestamp,
+      }))
+      .filter(
+        ({ keyCode, msSinceLastKeyDown }) =>
+          msSinceLastKeyDown >= BLOCKING_KEY_MIN_AGE_MS &&
+          blockedChords.some((chord) => !chord.includes(keyCode)),
+      );
+    if (blockingKeys.length > 0) {
+      log.info("Push-to-talk blocked by held keys", { blockingKeys });
     }
   }
 
