@@ -1,5 +1,5 @@
 import os from "node:os";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   describeWorkerFailure,
   reportWorkerFailure,

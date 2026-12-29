@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi } from "vite-plus/test";
 
 // Isolate the service from the real database layer.
 vi.mock("../../src/db/app-settings", () => ({

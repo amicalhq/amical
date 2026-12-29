@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createManager as createTestManager } from "./shortcut-manager-test-utils";
 
 // Abstract keycodes. PTT ⊂ toggle (the default shape); paste/newNote disjoint.

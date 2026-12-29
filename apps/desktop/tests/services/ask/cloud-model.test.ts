@@ -1,6 +1,6 @@
 import type { AskToolOutput } from "@amical/api-contracts/apps/v1";
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AskQuestion } from "../../../src/services/ask/ask-model";
 import { cloudAskModel } from "../../../src/services/ask/cloud-model";
 

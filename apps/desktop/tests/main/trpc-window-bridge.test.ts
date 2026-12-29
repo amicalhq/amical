@@ -1,5 +1,12 @@
 import { EventEmitter } from "node:events";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { Effect, Exit, Layer, Scope } from "effect";
 import { AppScopeTag, ServicesBundleTag } from "../../src/main/runtime/tags";
 import { TrpcHandlerLive } from "../../src/main/runtime/layers";

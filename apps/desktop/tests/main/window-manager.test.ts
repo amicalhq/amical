@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { BrowserWindow } from "electron";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
 import {

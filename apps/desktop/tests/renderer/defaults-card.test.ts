@@ -2,7 +2,7 @@
 
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import DefaultsCard from "../../src/renderer/main/pages/settings/ai-models/components/defaults-card";
 import type { ComboboxOption } from "../../src/components/ui/combobox";
 

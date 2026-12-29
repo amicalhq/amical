@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 import { codeOf, isDictationError } from "../../src/types/errors";
 
 /**

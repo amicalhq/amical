@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { NoteEditor } from "@/renderer/main/pages/notes/components/note-editor";
 import type { ElectronAPI } from "@/types/electron-api";
 import { docOf } from "../helpers/note-docs";

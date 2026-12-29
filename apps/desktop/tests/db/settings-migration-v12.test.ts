@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import { migrateToV12 } from "../../src/db/settings-migrations/v12";
 
 describe("migrateToV12", () => {

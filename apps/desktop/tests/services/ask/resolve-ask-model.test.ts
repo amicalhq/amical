@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { resolveAskModel } from "../../../src/services/ask/resolve-ask-model";
 
 vi.mock("../../../src/services/ask/cloud-model", () => ({

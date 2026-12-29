@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { status as grpcStatus } from "@grpc/grpc-js";
 import { Effect } from "effect";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   Harness,
   PACKET_BYTES,

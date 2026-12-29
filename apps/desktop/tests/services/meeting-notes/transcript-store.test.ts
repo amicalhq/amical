@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { updateSettingsSection } from "../../../src/db/app-settings";
 import { createNote } from "../../../src/db/notes";
 import { noteRecordings, noteTranscripts } from "../../../src/db/schema";

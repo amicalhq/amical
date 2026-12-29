@@ -9,7 +9,7 @@ import {
   it,
   vi,
   type Mock,
-} from "vitest";
+} from "vite-plus/test";
 
 import {
   appSettings,

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 import { getRelaunchArgs, isSilentStart } from "../../src/main/launch-options";
 
 const originalArgv = process.argv;

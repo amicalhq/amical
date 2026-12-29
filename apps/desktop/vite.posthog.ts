@@ -1,7 +1,7 @@
 import posthogRollupPlugin, {
   type PostHogRollupPluginOptions,
 } from "@posthog/rollup-plugin";
-import type { PluginOption } from "vite";
+import type { PluginOption } from "vite-plus";
 
 import packageJson from "./package.json" with { type: "json" };
 

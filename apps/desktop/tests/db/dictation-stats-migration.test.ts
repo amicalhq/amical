@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { migrateDatabase } from "../../src/db/migrate";
 import { CURRENT_SETTINGS_VERSION } from "../../src/db/settings-migrations";
 import { runDataMigrations } from "../../src/main/migrations/data-migrations";

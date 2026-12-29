@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import { computeUpdatePrompt } from "../../src/main/services/update-prompt";
 import type { UpdateMetadata } from "../../src/main/services/auto-updater";
 

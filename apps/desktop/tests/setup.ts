@@ -1,4 +1,4 @@
-import { vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
+import { vi, beforeAll, afterAll, beforeEach, afterEach } from "vite-plus/test";
 import { TEST_USER_DATA_PATH } from "./helpers/electron-mocks";
 import fs from "fs-extra";
 import path from "path";

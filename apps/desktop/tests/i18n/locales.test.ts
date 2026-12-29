@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createInstance } from "i18next";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   defaultLocale,
   getI18nOptions,

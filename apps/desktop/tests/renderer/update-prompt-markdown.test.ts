@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import {
   parseInline,
   parseReleaseNotes,
@@ -26,7 +26,11 @@ describe("parseReleaseNotes", () => {
   it("parses headings, bullets, and paragraphs, skipping blank lines", () => {
     const md = "## Amical 1.7.1\n\nbody text\n- one\n• two";
     expect(parseReleaseNotes(md)).toEqual([
-      { kind: "heading", level: 2, children: [{ kind: "text", text: "Amical 1.7.1" }] },
+      {
+        kind: "heading",
+        level: 2,
+        children: [{ kind: "text", text: "Amical 1.7.1" }],
+      },
       { kind: "paragraph", children: [{ kind: "text", text: "body text" }] },
       { kind: "bullet", children: [{ kind: "text", text: "one" }] },
       { kind: "bullet", children: [{ kind: "text", text: "two" }] },

@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 import type { ShellTimerHost } from "../../src/main/lifecycle/shell";
 
 interface ArmedTimer {

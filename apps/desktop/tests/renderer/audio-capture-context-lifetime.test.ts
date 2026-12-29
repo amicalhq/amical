@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { AudioCaptureContextLifetime } from "@/hooks/audioCaptureContextLifetime";
 import { AudioCaptureTimings } from "@/hooks/audioCaptureTimings";
 import { AUDIO_CONTEXT_IDLE_TIMEOUT_MS } from "@/hooks/audioCaptureRecycle";

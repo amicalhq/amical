@@ -1,6 +1,13 @@
 import { app } from "electron";
 import { EventEmitter } from "node:events";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
 import {
   RemoteConfigServiceTag,

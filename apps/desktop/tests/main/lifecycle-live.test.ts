@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ipcMain } from "electron";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
 import type { GetAccessibilityContextResult } from "@amical/types";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { RecordingTimeline } from "../../../src/services/note-recording/timeline";
 import type { NoteTrack } from "../../../src/services/note-recording/types";
 

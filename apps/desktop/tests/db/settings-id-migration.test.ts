@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, afterEach, expect, it } from "vitest";
+import { beforeEach, afterEach, expect, it } from "vite-plus/test";
 import { migrateDatabase } from "@/db/migrate";
 import { legacyVocabularyColumns } from "../helpers/legacy-vocabulary";
 import {

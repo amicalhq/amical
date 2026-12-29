@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { NoteUploadStatus } from "../../../src/services/note-recording/note-upload";
 import type { CaptureStatus } from "../../../src/services/note-recording/recorder";
 import { noteRecordingView } from "../../../src/services/note-recording/recording-view";

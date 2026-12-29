@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { vi } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
+import { vi } from "vite-plus/test";
 
 // migrateToV14 backfills the macOS default only on macOS, so the platform
 // check is mocked per-test via this hoisted flag.

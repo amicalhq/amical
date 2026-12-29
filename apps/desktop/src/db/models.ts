@@ -346,4 +346,4 @@ export async function syncLocalModelFiles(
 }
 
 // Re-export types for use in other modules
-export { Model, NewModel } from "./schema";
+export type { Model, NewModel } from "./schema";

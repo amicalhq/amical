@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createManager, flush } from "./shortcut-manager-test-utils";
 
 // Abstract keycodes for these tests.

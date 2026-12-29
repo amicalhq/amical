@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { snippets, vocabulary } from "../../src/db/schema";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";

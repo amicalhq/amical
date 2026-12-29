@@ -2,7 +2,7 @@
 
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { AskMessage } from "../../src/renderer/main/components/ask/ask-message";
 import en from "../../src/i18n/locales/en.json";
 import type {

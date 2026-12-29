@@ -3,7 +3,14 @@ import {
   type AskToolOutput,
 } from "@amical/api-contracts/apps/v1";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { stopUnfinishedAskAnswers } from "../../../src/db/ask-chats";
 import { summaryViewId } from "../../../src/db/note-views";
 import { createNote, deleteNote } from "../../../src/db/notes";

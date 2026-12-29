@@ -4,7 +4,7 @@ import {
 } from "@amical/api-contracts/apps/v1";
 import { NOTE_DOC_FORMAT, noteDocToMarkdown } from "@amical/note-doc";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   deleteCloudNoteRecordings,
   getNoteRecording,

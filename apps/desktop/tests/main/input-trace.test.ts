@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { contentTracing } from "electron";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   saveInputTrace,
   startInputTrace,

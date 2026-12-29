@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ShortcutManager } from "../../src/main/managers/shortcut-manager";
 import { createManager } from "./shortcut-manager-test-utils";
 

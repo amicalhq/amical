@@ -84,8 +84,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          # 24.2 to at least 24.6 (atm of writing this) has issues with symlink deref in nested directories
-          node-version: "24.1.0"
+          # Vite+ needs 24.11 or later
+          node-version: "24.21.0"
           architecture: ${{ matrix.arch }}
 
       - name: Setup pnpm

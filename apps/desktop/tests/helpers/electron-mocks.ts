@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 import { EventEmitter } from "events";
 import path from "node:path";
 import os from "node:os";

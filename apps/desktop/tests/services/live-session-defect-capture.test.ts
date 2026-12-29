@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { Cause, Deferred, Effect, Exit } from "effect";
 import { LiveTranscriptionSession } from "../../src/services/transcription/live-transcription-session";
 import { Cancelled } from "../../src/types/errors";

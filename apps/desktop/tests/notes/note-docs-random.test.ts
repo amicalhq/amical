@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import * as Y from "yjs";
 import { notes, syncOutbox } from "@/db/schema";
 import { findNoteDoc } from "@/db/settings-sync/note-docs";

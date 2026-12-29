@@ -9,7 +9,14 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { AuthButton } from "../../src/components/auth-button";
 import { LogoutProvider } from "../../src/hooks/useLogout";
 import { SignInScreen } from "../../src/renderer/onboarding/components/screens/SignInScreen";

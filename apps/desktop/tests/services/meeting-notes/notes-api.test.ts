@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { NotesApi } from "../../../src/services/meeting-notes/notes-api";
 
 const REQUEST = {

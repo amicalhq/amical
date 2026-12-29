@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig } from "vite-plus";
 import { resolve } from "path";
 
 export default defineConfig({
@@ -27,7 +27,6 @@ export default defineConfig({
       "@main": resolve(__dirname, "src/main"),
       "@services": resolve(__dirname, "src/services"),
       "@utils": resolve(__dirname, "src/utils"),
-      "@trpc": resolve(__dirname, "src/trpc"),
     },
   },
 });

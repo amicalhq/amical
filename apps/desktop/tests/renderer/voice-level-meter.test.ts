@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   BLACKMAN_POWER_DB,
   VOICE_HIGH_HZ,

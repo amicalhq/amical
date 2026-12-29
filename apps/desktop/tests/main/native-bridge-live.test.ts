@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { EventEmitter } from "node:events";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 // The real NativeBridge over a fake helper process: the error sites under
 // test are the bridge's own spawn-error and stdout handlers.

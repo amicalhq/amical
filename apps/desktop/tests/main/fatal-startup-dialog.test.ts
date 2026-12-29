@@ -1,5 +1,12 @@
 import { clipboard, dialog, shell } from "electron";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { showFatalStartupDialog } from "../../src/main/fatal-startup-dialog";
 
 describe("fatal startup dialog", () => {

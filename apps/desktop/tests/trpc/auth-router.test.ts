@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { shell } from "electron";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { authRouter } from "../../src/trpc/routers/auth";
 import { AuthServiceFailure } from "../../src/services/auth-service";
 

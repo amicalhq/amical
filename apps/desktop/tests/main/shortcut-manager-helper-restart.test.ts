@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ShortcutManager } from "../../src/main/managers/shortcut-manager";
 import {
   AppScopeTag,

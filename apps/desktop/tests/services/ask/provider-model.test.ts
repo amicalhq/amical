@@ -1,7 +1,7 @@
 import type { AskToolOutput } from "@amical/api-contracts/apps/v1";
 import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { AskQuestion } from "../../../src/services/ask/ask-model";
 import { providerAskModel } from "../../../src/services/ask/provider-model";
 

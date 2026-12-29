@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { autoNoteTitle, isEmptyNote, noteDisplayTitle } from "@/notes/title";
 
 it.each([

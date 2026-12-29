@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createGrammarHost } from "../../src/main/lifecycle/grammar-host";
 import { FakeTimers } from "../helpers/lifecycle-fakes";
 

@@ -7,7 +7,7 @@ import {
   useQuery,
   type UseQueryOptions,
 } from "@tanstack/react-query";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 
 const shown = { recordingId: "rec_a", noteId: "nt_a", capturing: true };
 const readView = vi.hoisted(() => vi.fn());

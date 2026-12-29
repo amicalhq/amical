@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import {
   AUDIO_CONTEXT_IDLE_TIMEOUT_MS,
   AUDIO_CONTEXT_RECYCLE_AGE_MS,

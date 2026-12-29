@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Effect } from "effect";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { NoteRecorder } from "../../../src/services/note-recording/recorder";
 import { RecordingFiles } from "../../../src/services/note-recording/recording-files";
 import {

@@ -18,7 +18,6 @@ import {
   statSync,
   existsSync,
   mkdirSync,
-  cpSync,
   rmSync,
   lstatSync,
   realpathSync,
@@ -26,6 +25,9 @@ import {
   chmodSync,
 } from "node:fs";
 import { dirname, join, normalize } from "node:path";
+// Not cpSync of Node.js: with `dereference`, Node.js 24.2 to at least 24.21
+// keeps the symlinks in nested folders.
+import { copySync } from "fs-extra";
 import {
   downloadNodeBinary,
   PLATFORMS,
@@ -178,11 +180,7 @@ const config: ForgeConfig = {
 
           // Copy the package
           console.log(`Copying ${dep}...`);
-          cpSync(rootDepPath, localDepPath, {
-            recursive: true,
-            dereference: true,
-            force: true,
-          });
+          copySync(rootDepPath, localDepPath, { dereference: true });
           console.log(`✓ Successfully copied ${dep}`);
         } catch (error) {
           console.error(`Failed to copy ${dep}:`, error);
@@ -212,11 +210,7 @@ const config: ForgeConfig = {
               rmSync(localDepPath, { recursive: true, force: true });
 
               // Copy with dereference to get actual content
-              cpSync(sourcePath, localDepPath, {
-                recursive: true,
-                force: true,
-                dereference: true, // Follow symlinks and copy actual content
-              });
+              copySync(sourcePath, localDepPath, { dereference: true });
 
               console.log(
                 `✓ Successfully replaced symlink for ${dep} with actual content`,

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import { applyTextReplacements } from "../../src/utils/text-replacement";
 
 describe("applyTextReplacements", () => {

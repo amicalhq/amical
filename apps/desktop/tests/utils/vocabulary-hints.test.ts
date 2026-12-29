@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Vocabulary } from "../../src/db/schema";
 import {
   MAX_VOCABULARY_HINTS,

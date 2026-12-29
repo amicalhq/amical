@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { Cause, Effect, Exit } from "effect";
 import { status as GrpcStatus } from "@grpc/grpc-js";
 import {

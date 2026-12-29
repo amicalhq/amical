@@ -1,6 +1,13 @@
 import { EventEmitter } from "node:events";
 import { app, BrowserWindow } from "electron";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { installRendererFailureTelemetry } from "../../src/main/telemetry/renderer-failure-telemetry";
 import { saveInputTrace } from "../../src/main/telemetry/input-trace";
 import type { WindowManager } from "../../src/main/core/window-manager";

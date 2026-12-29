@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { Effect } from "effect";
 import { LiveTranscriptionSession } from "../../src/services/transcription/live-transcription-session";
 import type { MaterializedTranscriptionSession } from "../../src/services/transcription/types";

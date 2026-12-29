@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { Decimator } from "../../../src/services/note-recording/decimator";
 
 const tone = (hz: number, rate: number, count: number) =>

@@ -1,6 +1,6 @@
 import { app } from "electron";
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { noteRecordingRouter } from "../../src/trpc/routers/note-recording";
 import type { NoteRecordingFailed } from "../../src/services/note-recording/service";
 import NotesService from "../../src/services/notes-service";

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
 import * as schema from "@db/schema";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { seedDatabase, sampleTranscriptions } from "../helpers/fixtures";

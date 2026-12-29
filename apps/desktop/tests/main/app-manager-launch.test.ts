@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { EventEmitter } from "node:events";
 import { app } from "electron";
 import { AppManager } from "../../src/main/core/app-manager";

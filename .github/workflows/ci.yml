@@ -33,7 +33,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           # Keep aligned with .github/workflows/release.yml
-          node-version: "24.1.0"
+          node-version: "24.21.0"
 
       - name: Setup pnpm
         # Runs after Node.js: pnpm 11 needs Node.js 22 or later. The version
@@ -96,7 +96,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           # Keep aligned with .github/workflows/release.yml
-          node-version: "24.1.0"
+          node-version: "24.21.0"
           architecture: ${{ matrix.arch }}
 
       - name: Setup pnpm

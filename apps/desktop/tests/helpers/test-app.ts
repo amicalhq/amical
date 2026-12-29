@@ -1,9 +1,9 @@
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 import type { TestDatabase } from "./test-db";
 import { AppManager } from "@main/core/app-manager";
 import { ServiceManager } from "@main/managers/service-manager";
-import { router } from "@trpc/router";
-import { createContext, type Context } from "@trpc/context";
+import { router } from "@/trpc/router";
+import { createContext, type Context } from "@/trpc/context";
 
 /**
  * Context with LAZY service resolution — unlike production's createContext,

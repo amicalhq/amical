@@ -1,5 +1,5 @@
 import { Cause, Effect, Exit, Option } from "effect";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { retryOnceAfterAuthenticationRequired } from "../../src/services/auth-retry";
 import { AuthenticationRequired } from "../../src/types/errors/cloud-request";

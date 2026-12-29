@@ -4,7 +4,7 @@
 
 import React, { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ShortcutBindingsEditor } from "../../src/renderer/main/pages/settings/shortcuts";
 import type {
   ShortcutBindings,

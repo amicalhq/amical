@@ -10,7 +10,7 @@ import {
   it,
   onTestFinished,
   vi,
-} from "vitest";
+} from "vite-plus/test";
 import { updateSettingsSection } from "../../../src/db/app-settings";
 import { listNoteRecordings } from "../../../src/db/note-recordings";
 import { createNote } from "../../../src/db/notes";

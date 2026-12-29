@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
 
 // resolveSessionSkills reads built-in skill tones from the DB; mock listSkills.
 const listSkillsMock = vi.hoisted(() => vi.fn());

@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { Effect } from "effect";
 import type { AuthService } from "../../src/services/auth-service";
 import type { RemoteConfigService } from "../../src/services/remote-config-service";

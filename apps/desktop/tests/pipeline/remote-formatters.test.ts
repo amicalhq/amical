@@ -1,6 +1,13 @@
 import { asSchema } from "ai";
 import { z } from "zod";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 
 import { OpenAICompatibleFormatter } from "../../src/pipeline/providers/formatting/openai-compatible-formatter";
 import { OpenRouterProvider } from "../../src/pipeline/providers/formatting/openrouter-formatter";

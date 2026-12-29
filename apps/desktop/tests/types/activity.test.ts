@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { PROVIDER_TYPES } from "../../src/constants/provider-types";
 import {

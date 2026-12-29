@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { searchNotes } from "../../src/db/note-search";
 import { summaryViewId } from "../../src/db/note-views";
 import { createNote } from "../../src/db/notes";

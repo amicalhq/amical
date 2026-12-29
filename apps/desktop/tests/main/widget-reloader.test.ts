@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createWidgetReloader } from "../../src/main/core/widget-reloader";
 import type { PublicState } from "../../src/main/lifecycle/projection";
 

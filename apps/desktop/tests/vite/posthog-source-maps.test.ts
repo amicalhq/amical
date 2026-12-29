@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { getPostHogSourceMapOptions } from "../../vite.posthog";

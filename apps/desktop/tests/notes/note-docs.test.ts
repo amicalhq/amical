@@ -1,5 +1,12 @@
 import { NOTE_DOC_FORMAT, mergeNoteDocs } from "@amical/note-doc";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import {
   createNote,
   deleteNote,

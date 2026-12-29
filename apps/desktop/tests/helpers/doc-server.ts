@@ -18,7 +18,7 @@ import {
   type SyncPushMutation,
 } from "@amical/api-contracts/apps/v1";
 import { Effect } from "effect";
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 import { updateSettingsSection } from "@/db/app-settings";
 import { beginUserSyncSession } from "@/db/sync";
 import { contextIsActive } from "@/db/settings-sync/active-state";

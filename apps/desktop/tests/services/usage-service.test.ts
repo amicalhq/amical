@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { Effect } from "effect";
 import { parseCloudUsage } from "../../src/types/usage";
 import type { AuthService } from "../../src/services/auth-service";

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Effect, Fiber, Option } from "effect";
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 import {
   NoteUpload,
   type NoteOnServer,

@@ -6,7 +6,7 @@ import {
   it,
   vi,
   type Mock,
-} from "vitest";
+} from "vite-plus/test";
 
 // ---- @grpc/grpc-js mock --------------------------------------------------
 

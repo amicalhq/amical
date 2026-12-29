@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { mergeNoteDocs, noteDocToMarkdown } from "@amical/note-doc";
 import * as Y from "yjs";
 import { NoteDocProvider } from "@/renderer/main/providers/note-doc-provider";

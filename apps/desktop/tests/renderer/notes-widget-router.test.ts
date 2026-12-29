@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { RouterProvider, useParams } from "@tanstack/react-router";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({ openInMain: vi.fn(), mounted: vi.fn() }));
 vi.mock("@/trpc/react", () => ({

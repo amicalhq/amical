@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Context } from "../../src/trpc/context";
 import { dictationStatsEvents } from "../../src/db/dictation-stats-events";
 

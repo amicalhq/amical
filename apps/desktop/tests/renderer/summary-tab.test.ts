@@ -2,7 +2,7 @@
 
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { summaryProblem } from "../../src/renderer/main/pages/notes/components/summary-problem";
 import { SummaryTab } from "../../src/renderer/main/pages/notes/components/summary-tab";
 import type { NoteSummaryState } from "../../src/services/meeting-notes/generation-service";

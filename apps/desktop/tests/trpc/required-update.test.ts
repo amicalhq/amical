@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { updaterRouter } from "../../src/trpc/routers/updater";
 
 const requirement = { required: true, evaluatedVersion: "1.0.0" };

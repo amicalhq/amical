@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { createNote } from "../../src/db/notes";
 import { noteRecordings } from "../../src/db/schema";
 import { pauseSyncSession } from "../../src/db/sync";

@@ -7,6 +7,7 @@
     "types": ["node", "vite/client"],
     "esModuleInterop": true,
     "noImplicitAny": true,
+    "isolatedModules": true,
     "sourceMap": true,
     "outDir": "dist",
     "moduleResolution": "bundler",
@@ -20,8 +21,7 @@
       "@db/*": ["./src/db/*"],
       "@main/*": ["./src/main/*"],
       "@services/*": ["./src/services/*"],
-      "@utils/*": ["./src/utils/*"],
-      "@trpc/*": ["./src/trpc/*"]
+      "@utils/*": ["./src/utils/*"]
     }
   },
   "include": [

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import NotePage from "@/renderer/main/pages/notes/components/note-wrapper";
 import { NotesWindowPanel } from "@/renderer/notes-widget/components/NotesWindowPanel";
 import type { NoteBodyChange } from "@/notes/types";

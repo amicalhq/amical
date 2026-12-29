@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { syncOutbox, vocabulary } from "../../src/db/schema";
 import { beginUserSyncSession, pauseSyncSession } from "../../src/db/sync";

@@ -10,7 +10,14 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { useDictationStats } from "../../src/renderer/main/pages/settings/history/use-dictation-stats";
 import { createQueryClient } from "../../src/trpc/query-client";
 

@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 
 // Mock onnxruntime-node
 export const mockOnnxRuntime = {

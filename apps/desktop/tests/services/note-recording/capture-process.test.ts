@@ -10,7 +10,7 @@ import {
   expect,
   it,
   vi,
-} from "vitest";
+} from "vite-plus/test";
 
 const binary = vi.hoisted(() => ({ path: "" }));
 vi.mock("../../../src/services/note-recording/capture-binary", () => ({

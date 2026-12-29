@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { OnboardingService } from "../../src/services/onboarding-service";
 import {
   OnboardingScreen,

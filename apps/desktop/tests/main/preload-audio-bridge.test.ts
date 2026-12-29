@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ipcRenderer } from "electron";
 import { audioBridge } from "@/main/preload-audio-bridge";
 

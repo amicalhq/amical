@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { assertAudioCaptureBinaryExists } from "../../../src/services/note-recording/capture-binary";
 import { checkSystemAudio } from "../../../src/services/note-recording/system-audio-permission";
 

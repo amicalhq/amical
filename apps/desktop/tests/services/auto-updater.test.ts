@@ -1,4 +1,11 @@
-import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
+import {
+  describe,
+  expect,
+  it,
+  beforeEach,
+  afterEach,
+  vi,
+} from "vite-plus/test";
 import { app, autoUpdater, net } from "electron";
 import { EventEmitter } from "node:events";
 import {

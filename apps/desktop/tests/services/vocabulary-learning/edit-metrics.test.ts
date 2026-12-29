@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   measureEdits,
@@ -72,13 +72,21 @@ describe("measureEdits", () => {
       "a dropped word restored inside the text",
       "I will at the office.",
       "I will be at the office.",
-      { change_kind: "corrected", inserted_word_count: 1, correction_run_count: 1 },
+      {
+        change_kind: "corrected",
+        inserted_word_count: 1,
+        correction_run_count: 1,
+      },
     ],
     [
       "filler words removed in two places",
       "So um I think uh we should go.",
       "So I think we should go.",
-      { change_kind: "corrected", deleted_word_count: 2, correction_run_count: 2 },
+      {
+        change_kind: "corrected",
+        deleted_word_count: 2,
+        correction_run_count: 2,
+      },
     ],
     [
       "a continuation that moves the final period",

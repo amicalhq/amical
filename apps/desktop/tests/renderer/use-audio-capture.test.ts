@@ -7,7 +7,7 @@ import {
   afterEach,
   vi,
   type Mock,
-} from "vitest";
+} from "vite-plus/test";
 import { renderHook, act } from "@testing-library/react";
 
 // ── Module boundaries we don't want to pull into the test ──────────────────────

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import * as Y from "yjs";
 import { convertLegacyNote } from "@/notes/legacy";
 import { textOf } from "../helpers/note-docs";

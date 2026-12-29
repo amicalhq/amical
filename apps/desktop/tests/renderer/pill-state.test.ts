@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { pillState } from "@/renderer/widget/pages/widget/components/pill-state";
 
 const idle: Parameters<typeof pillState>[0] = {

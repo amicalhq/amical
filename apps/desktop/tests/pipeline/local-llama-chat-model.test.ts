@@ -1,6 +1,6 @@
 import { ASK_TOOLS } from "@amical/prompts";
 import { isStepCount, jsonSchema, streamText, tool } from "ai";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { localLlamaChatModel } from "../../src/pipeline/providers/formatting/local-llama-chat-model";
 import type { LocalLlamaEngine } from "../../src/pipeline/providers/formatting/local-llama-engine";
 

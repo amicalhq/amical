@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { migrateDatabase } from "@/db/migrate";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import * as Y from "yjs";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { legacyVocabularyColumns } from "../helpers/legacy-vocabulary";

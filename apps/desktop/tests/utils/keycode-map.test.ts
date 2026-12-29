@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const platform = vi.hoisted(() => ({ windows: false }));
 vi.mock("../../src/utils/platform", () => ({

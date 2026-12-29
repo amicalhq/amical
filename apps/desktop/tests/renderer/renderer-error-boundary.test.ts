@@ -2,7 +2,7 @@
 
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { RendererErrorBoundary } from "../../src/renderer/lib/renderer-error-boundary";
 
 const mocks = vi.hoisted(() => ({

@@ -7,7 +7,14 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import type { Editor } from "@tiptap/core";
 import { mergeNoteDocs } from "@amical/note-doc";
 import { NoteEditor } from "@/renderer/main/pages/notes/components/note-editor";

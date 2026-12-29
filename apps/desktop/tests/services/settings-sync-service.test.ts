@@ -1,7 +1,14 @@
 import { EventEmitter } from "node:events";
 import { BrowserWindow } from "electron";
 import { Context, Effect, Fiber, Scheduler } from "effect";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 
 import type { AuthState, AuthService } from "../../src/services/auth-service";
 import { SettingsSyncService } from "../../src/services/settings-sync-service";

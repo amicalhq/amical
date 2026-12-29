@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { editorStateToMarkdown } from "@/notes/markdown";
 import { docOf, retype, textOf } from "../helpers/note-docs";
 import { noteDocToMarkdown } from "@amical/note-doc";

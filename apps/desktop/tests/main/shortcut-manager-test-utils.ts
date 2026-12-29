@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 import { ShortcutManager } from "../../src/main/managers/shortcut-manager";
 
 export type ShortcutManagerInternals = {

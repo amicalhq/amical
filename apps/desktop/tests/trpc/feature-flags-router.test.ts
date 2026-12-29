@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { featureFlagsRouter } from "../../src/trpc/routers/feature-flags";
 
 describe("feature flags change subscription", () => {

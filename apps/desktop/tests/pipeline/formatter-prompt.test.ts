@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { GetAccessibilityContextResult } from "@amical/types";
 import { detectApplicationType } from "../../src/pipeline/providers/formatting/formatter-prompt";
 import {
