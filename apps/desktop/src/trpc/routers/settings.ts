@@ -903,7 +903,14 @@ export const settingsRouter = createRouter({
         throw new Error("SettingsService not available");
       }
 
-      await settingsService.setUISettings({ theme: input.theme });
+      // Get current UI settings
+      const currentUISettings = await settingsService.getUISettings();
+
+      // Update with new theme
+      await settingsService.setUISettings({
+        ...currentUISettings,
+        theme: input.theme,
+      });
       // Window updates are handled via settings events in AppManager
 
       const logger = ctx.logger;
@@ -940,9 +947,19 @@ export const settingsRouter = createRouter({
         throw new Error("SettingsService not available");
       }
 
-      await settingsService.setUISettings({
-        locale: input.locale ?? undefined,
-      });
+      // Sections are replaced as a whole, so we must merge with existing UI settings.
+      const currentUISettings = await settingsService.getUISettings();
+      const nextUISettings: NonNullable<AppSettingsData["ui"]> = {
+        ...currentUISettings,
+      };
+
+      if (input.locale === null) {
+        delete nextUISettings.locale;
+      } else {
+        nextUISettings.locale = input.locale;
+      }
+
+      await settingsService.setUISettings(nextUISettings);
 
       const logger = ctx.logger;
       logger?.main.info("UI locale updated", { locale: input.locale });

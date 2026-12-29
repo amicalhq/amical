@@ -231,18 +231,15 @@ export class SettingsService extends EventEmitter {
   }
 
   /**
-   * Merge only the changed UI fields with the latest persisted settings.
+   * Update UI settings
    */
   async setUISettings(
-    changes: Partial<NonNullable<AppSettingsData["ui"]>>,
+    uiSettings: NonNullable<AppSettingsData["ui"]>,
   ): Promise<void> {
-    await updateAppSettings(({ ui }) => ({
-      ui: { theme: "system", ...ui, ...changes },
-    }));
+    await updateSettingsSection("ui", uiSettings);
 
-    if (changes.theme !== undefined) {
-      this.emit("theme-changed", { theme: changes.theme });
-    }
+    // AppManager handles window updates when the theme changes.
+    this.emit("theme-changed", { theme: uiSettings.theme });
   }
 
   /**

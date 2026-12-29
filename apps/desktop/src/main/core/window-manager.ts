@@ -9,10 +9,6 @@ import path from "node:path";
 import { logger } from "../logger";
 import type { SettingsService } from "../../services/settings-service";
 import { openExternalLinksInBrowser } from "./windows/external-links";
-import {
-  getMainWindowBounds,
-  trackMainWindowBounds,
-} from "./windows/main-window-bounds";
 import { NotesWindowController } from "./windows/notes-window-controller";
 import { EventEmitter } from "events";
 import { Effect, Layer } from "effect";
@@ -288,9 +284,14 @@ export class WindowManager extends EventEmitter {
     // Get theme colors before creating window
     const colors = await this.getThemeColors();
 
-    const { mainWindow } = await this.settingsService.getUISettings();
+    const primaryDisplay = screen.getPrimaryDisplay();
+    const windowHeight = Math.min(800, primaryDisplay.workAreaSize.height - 40);
+
     this.mainWindow = new BrowserWindow({
-      ...getMainWindowBounds(mainWindow),
+      name: "main",
+      windowStatePersistence: true,
+      width: 1200,
+      height: windowHeight,
       show: !inactive,
       frame: true,
       backgroundColor:
@@ -309,6 +310,7 @@ export class WindowManager extends EventEmitter {
             },
           }),
       trafficLightPosition: this.getTrafficLightPosition(),
+      useContentSize: true,
       webPreferences: {
         preload: path.join(__dirname, "preload.js"),
         nodeIntegration: false,
@@ -338,7 +340,6 @@ export class WindowManager extends EventEmitter {
       );
     }
 
-    trackMainWindowBounds(this.mainWindow, this.settingsService);
     this.mainWindow.on("close", () => {
       // "close" fires before destruction — the window is still live here.
       this.emit("window-closing", this.mainWindow!);

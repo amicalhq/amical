@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
-import { SettingsService } from "../../src/services/settings-service";
 import {
   getAppSettings,
   updateSettingsSection,
@@ -50,40 +49,6 @@ describe("app-settings write serialization", () => {
 
     const settings = await getAppSettings();
     expect(settings.ui).toEqual({ theme: "light" });
-  });
-
-  it("keeps concurrent window, theme and locale changes in the same UI section", async () => {
-    const service = SettingsService.createForTests();
-    const mainWindow = { x: 120, y: 80, width: 940, height: 700 };
-    const notesWindow = {
-      xRatio: 0.1,
-      yRatio: 0.2,
-      widthRatio: 0.6,
-      heightRatio: 0.4,
-    };
-    const themes: string[] = [];
-    service.on("theme-changed", ({ theme }) => themes.push(theme));
-
-    await Promise.all([
-      service.setUISettings({ mainWindow }),
-      service.setUISettings({ theme: "dark" }),
-      service.setUISettings({ locale: "de" }),
-      service.setUISettings({ notesWindow }),
-    ]);
-    expect(await service.getUISettings()).toEqual({
-      theme: "dark",
-      locale: "de",
-      mainWindow,
-      notesWindow,
-    });
-
-    await service.setUISettings({ locale: undefined });
-    expect(await service.getUISettings()).toStrictEqual({
-      theme: "dark",
-      mainWindow,
-      notesWindow,
-    });
-    expect(themes).toEqual(["dark"]);
   });
 
   it("concurrent first-run reads create the default row exactly once", async () => {

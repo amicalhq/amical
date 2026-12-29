@@ -20,12 +20,6 @@ class FakeBrowserWindow extends EventEmitter {
   constructor(options?: any) {
     super();
     this.id = Math.floor(Math.random() * 1000000);
-    this._bounds = {
-      x: options?.x ?? this._bounds.x,
-      y: options?.y ?? this._bounds.y,
-      width: options?.width ?? this._bounds.width,
-      height: options?.height ?? this._bounds.height,
-    };
 
     // Mock webContents
     this.webContents = {
@@ -127,10 +121,6 @@ class FakeBrowserWindow extends EventEmitter {
 
   setFullScreen(flag: boolean) {
     this._isFullScreen = flag;
-  }
-
-  getNormalBounds() {
-    return this.getBounds();
   }
 
   getBounds() {

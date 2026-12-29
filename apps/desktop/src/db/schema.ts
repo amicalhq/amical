@@ -349,12 +349,6 @@ export interface AppSettingsData {
   ui?: {
     theme: "light" | "dark" | "system";
     locale?: string;
-    mainWindow?: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    };
     notesWindow?: {
       xRatio: number;
       yRatio: number;
