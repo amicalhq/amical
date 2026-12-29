@@ -267,9 +267,9 @@ export class SettingsSyncSupervisor {
   flush(): Effect.Effect<void, SettingsSyncFlushFailed> {
     return Effect.gen({ self: this }, function* () {
       if (this.lifecyclePhase !== "running") {
-        return yield* Effect.fail(
-          new SettingsSyncFlushFailed({ message: "Settings sync is stopped" }),
-        );
+        return yield* new SettingsSyncFlushFailed({
+          message: "Settings sync is stopped",
+        });
       }
       const ack = yield* Deferred.make<void, SettingsSyncFlushFailed>();
       yield* Queue.offer(this.events, {

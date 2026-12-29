@@ -953,13 +953,11 @@ export class CloudDictationGrpcStream {
       }
 
       if (state.settled || !this.isStreamWritable()) {
-        return yield* Effect.fail(
-          decodeWireFailure({
-            message: "gRPC stream is closed",
-            grpcStatus: state.grpcStatus,
-            traceId: state.traceId,
-          }),
-        );
+        return yield* decodeWireFailure({
+          message: "gRPC stream is closed",
+          grpcStatus: state.grpcStatus,
+          traceId: state.traceId,
+        });
       }
     });
   }

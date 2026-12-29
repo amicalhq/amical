@@ -75,7 +75,7 @@ describe("RemoteConfigService", () => {
       captureContractFailure,
     } as unknown as TelemetryService;
 
-    const scope = Effect.runSync(Scope.make());
+    const scope = Scope.makeUnsafe();
     const ctx = await Effect.runPromise(
       Layer.build(
         RemoteConfigService.Live.pipe(

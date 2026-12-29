@@ -243,7 +243,7 @@ describe("desktop live binding", () => {
   });
 
   it("validates channel metadata at IPC without dropping valid audio", async () => {
-    const scope = Effect.runSync(Scope.make());
+    const scope = Scope.makeUnsafe();
     try {
       const ctx = await Effect.runPromise(
         Layer.build(

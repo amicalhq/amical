@@ -547,7 +547,7 @@ export class AmicalCloudHttpTransport {
           });
         });
 
-        return yield* Effect.fail(this.decodeHttpFailure(response, errorData));
+        return yield* this.decodeHttpFailure(response, errorData);
       }
 
       const result = yield* this.readCloudSuccessResponseEffect(response);

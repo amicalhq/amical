@@ -310,14 +310,14 @@ class AmicalCloudSession implements TranscriptionProviderSession {
         const error = failure.value;
         return Effect.gen({ self: this }, function* () {
           if (this.closed) {
-            return yield* Effect.fail(error);
+            return yield* error;
           }
           const state = yield* Ref.get(this.state);
           if (state.transportOverride === "http") {
             return yield* httpRoute();
           }
           if (!shouldFallbackToHttp(error)) {
-            return yield* Effect.fail(error);
+            return yield* error;
           }
 
           yield* this.engageHttpFallbackEffect(error, stage);
@@ -629,11 +629,9 @@ class AmicalCloudSession implements TranscriptionProviderSession {
       const isAuthenticated = yield* auth.isAuthenticated();
 
       if (!isAuthenticated) {
-        return yield* Effect.fail(
-          new AuthenticationRequired({
-            message: "Authentication required for cloud transcription",
-          }),
-        );
+        return yield* new AuthenticationRequired({
+          message: "Authentication required for cloud transcription",
+        });
       }
     });
   }

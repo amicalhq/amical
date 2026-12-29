@@ -54,7 +54,7 @@ describe("TrpcHandlerLive window bridge", () => {
     const windowManager = new EventEmitter();
     const services = { windowManager } as unknown as Readonly<ServiceMap>;
 
-    const scope = Effect.runSync(Scope.make());
+    const scope = Scope.makeUnsafe();
     await Effect.runPromise(
       Layer.build(
         TrpcHandlerLive.pipe(

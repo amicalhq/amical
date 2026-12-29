@@ -59,7 +59,7 @@ describe("identity subscriptions", () => {
       } as unknown as SettingsService;
       const authService = new EventEmitter() as unknown as AuthService;
 
-      const scope = Effect.runSync(Scope.make());
+      const scope = Scope.makeUnsafe();
       const ctx = await Effect.runPromise(
         Layer.build(
           TelemetryService.Live.pipe(
@@ -238,7 +238,7 @@ describe("identity subscriptions", () => {
       const telemetryService =
         new EventEmitter() as unknown as TelemetryService;
 
-      const scope = Effect.runSync(Scope.make());
+      const scope = Scope.makeUnsafe();
       await Effect.runPromise(
         Layer.build(
           FeatureFlagService.Live.pipe(

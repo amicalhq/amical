@@ -52,7 +52,7 @@ describe("ShortcutManager after a native helper restart", () => {
       getShortcuts: async () => SHORTCUTS,
       getPreferences: async () => ({ allowInjectedKeys: true }),
     };
-    scope = Effect.runSync(Scope.make());
+    scope = Scope.makeUnsafe();
     const ctx = await Effect.runPromise(
       Layer.build(
         ShortcutManager.Live.pipe(

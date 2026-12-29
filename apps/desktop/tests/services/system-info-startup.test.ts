@@ -68,7 +68,7 @@ describe("system info at startup", () => {
       getAllSettings: vi.fn(async () => ({})),
       setTelemetrySettings: vi.fn(async () => undefined),
     } as unknown as SettingsService;
-    const appScope = Effect.runSync(Scope.make());
+    const appScope = Scope.makeUnsafe();
     scope = appScope;
     const ctx = await Effect.runPromise(
       Layer.build(
@@ -208,7 +208,7 @@ describe("feature flag refresh", () => {
       getTelemetrySettings: vi.fn(async () => ({ enabled: true })),
       setFeatureFlags: vi.fn(async () => undefined),
     } as unknown as SettingsService;
-    const appScope = Effect.runSync(Scope.make());
+    const appScope = Scope.makeUnsafe();
     scope = appScope;
     await Effect.runPromise(
       Layer.build(

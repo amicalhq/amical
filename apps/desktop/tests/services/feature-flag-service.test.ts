@@ -43,7 +43,7 @@ describe("FeatureFlagService change listeners", () => {
       getTelemetrySettings: vi.fn(async () => ({ enabled: true })),
       setFeatureFlags: vi.fn(async () => undefined),
     };
-    const appScope = Effect.runSync(Scope.make());
+    const appScope = Scope.makeUnsafe();
     scope = appScope;
     const ctx = await Effect.runPromise(
       Layer.build(

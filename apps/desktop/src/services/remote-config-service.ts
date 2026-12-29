@@ -361,47 +361,48 @@ export class RemoteConfigService {
   private doRefresh(): Promise<void> {
     return Effect.runPromise(
       this.refreshEffect().pipe(
-        Effect.catchCause((cause) => {
-          if (Cause.hasInterrupts(cause)) return Effect.failCause(cause);
-          return Effect.sync(() => {
-            for (const reason of cause.reasons) {
-              if (Cause.isDieReason(reason)) {
-                logger.main.error(
-                  "Failed to refresh remote config:",
-                  reason.defect,
-                );
-              } else if (Cause.isFailReason(reason)) {
-                const error = reason.error;
-                switch (error._tag) {
-                  case "RemoteConfigFetchFailed":
-                    if (
-                      error.status !== undefined &&
-                      error.cause === undefined
-                    ) {
-                      logger.main.warn("Remote config fetch failed", {
-                        status: error.status,
-                      });
-                    } else {
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterrupts(cause),
+          (cause) =>
+            Effect.sync(() => {
+              for (const reason of cause.reasons) {
+                if (Cause.isDieReason(reason)) {
+                  logger.main.error(
+                    "Failed to refresh remote config:",
+                    reason.defect,
+                  );
+                } else if (Cause.isFailReason(reason)) {
+                  const error = reason.error;
+                  switch (error._tag) {
+                    case "RemoteConfigFetchFailed":
+                      if (
+                        error.status !== undefined &&
+                        error.cause === undefined
+                      ) {
+                        logger.main.warn("Remote config fetch failed", {
+                          status: error.status,
+                        });
+                      } else {
+                        logger.main.error(
+                          "Failed to refresh remote config:",
+                          error.cause ?? error,
+                        );
+                      }
+                      break;
+                    case "RemoteConfigInvalid":
+                      this.reportInvalid(error);
+                      break;
+                    case "RemoteConfigStorageFailed":
                       logger.main.error(
                         "Failed to refresh remote config:",
-                        error.cause ?? error,
+                        error.cause,
                       );
-                    }
-                    break;
-                  case "RemoteConfigInvalid":
-                    this.reportInvalid(error);
-                    break;
-                  case "RemoteConfigStorageFailed":
-                    logger.main.error(
-                      "Failed to refresh remote config:",
-                      error.cause,
-                    );
-                    break;
+                      break;
+                  }
                 }
               }
-            }
-          });
-        }),
+            }),
+        ),
         Effect.catchDefect((defect) =>
           Effect.sync(() =>
             logger.main.error("Failed to refresh remote config:", defect),
@@ -463,12 +464,10 @@ export class RemoteConfigService {
       });
 
       if (!response.ok) {
-        return yield* Effect.fail(
-          new RemoteConfigFetchFailed({
-            message: "Remote config fetch failed",
-            status: response.status,
-          }),
-        );
+        return yield* new RemoteConfigFetchFailed({
+          message: "Remote config fetch failed",
+          status: response.status,
+        });
       }
 
       return yield* Effect.tryPromise({

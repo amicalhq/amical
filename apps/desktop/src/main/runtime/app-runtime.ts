@@ -32,7 +32,7 @@ export interface AppServicesBuild {
 export async function buildAppServices(
   earlyRefs: EarlyServiceRefs,
 ): Promise<AppServicesBuild> {
-  const scope = Effect.runSync(Scope.make());
+  const scope = Scope.makeUnsafe();
   const exit = await Effect.runPromiseExit(
     Layer.build(
       AppLive.pipe(

@@ -78,7 +78,7 @@ describe("audio capture process", () => {
 
   const open = async (behaviour: string) => {
     vi.stubEnv("TEST_HELPER", behaviour);
-    const scope = Effect.runSync(Scope.make());
+    const scope = Scope.makeUnsafe();
     const frames: AudioFrame[] = [];
     const systemAudio: SystemAudioState[] = [];
     let anchors = 0;

@@ -92,7 +92,7 @@ export class AmicalCloudGrpcTransport {
       yield* this.markGrpcFlushStageEffect();
       const state = yield* Ref.get(this.state);
       if (state.transportOverride === "http") {
-        return yield* Effect.fail(this.routeChangedError());
+        return yield* this.routeChangedError();
       }
       if (!state.grpcStream && state.grpcPendingSampleCount === 0) {
         return { text: "" };
@@ -139,7 +139,7 @@ export class AmicalCloudGrpcTransport {
       yield* this.failIfClosedEffect();
       const initialState = yield* Ref.get(this.state);
       if (initialState.transportOverride === "http") {
-        return yield* Effect.fail(this.routeChangedError());
+        return yield* this.routeChangedError();
       }
       const existingStream = initialState.grpcStream;
       // Pure get-or-create: mid-session context/skills changes are pushed by
@@ -209,7 +209,7 @@ export class AmicalCloudGrpcTransport {
       });
       if (!selectedStream) {
         yield* Effect.sync(() => stream.cancel());
-        return yield* Effect.fail(this.routeChangedError());
+        return yield* this.routeChangedError();
       }
       if (selectedStream !== stream) {
         yield* Effect.sync(() => stream.cancel());

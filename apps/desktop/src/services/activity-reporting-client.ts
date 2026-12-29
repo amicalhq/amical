@@ -53,12 +53,10 @@ export class ActivityReportingClient {
         ),
       );
       if (!token) {
-        return yield* Effect.fail(
-          new AuthenticationRequired({
-            message: "Sign in required",
-            meta: { httpStatus: 401 },
-          }),
-        );
+        return yield* new AuthenticationRequired({
+          message: "Sign in required",
+          meta: { httpStatus: 401 },
+        });
       }
 
       const requestController = new AbortController();
@@ -110,15 +108,13 @@ export class ActivityReportingClient {
             return undefined;
           }
         });
-        return yield* Effect.fail(
-          decodeCloudHttpFailure({
-            status: response.status,
-            statusText: response.statusText,
-            body,
-            fallbackMessage: `Activity reporting request failed with ${response.status}`,
-            retryAfter: response.headers?.get("Retry-After") ?? undefined,
-          }),
-        );
+        return yield* decodeCloudHttpFailure({
+          status: response.status,
+          statusText: response.statusText,
+          body,
+          fallbackMessage: `Activity reporting request failed with ${response.status}`,
+          retryAfter: response.headers?.get("Retry-After") ?? undefined,
+        });
       }).pipe(
         Effect.onInterrupt(() => Effect.sync(() => requestController.abort())),
       );

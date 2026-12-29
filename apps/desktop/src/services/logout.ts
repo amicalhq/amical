@@ -26,11 +26,12 @@ export async function syncBeforeLogout(
   if (!hasPendingUserData()) return { synced: true };
 
   await Effect.runPromise(
-    Effect.all(
+    Effect.forEach(
       [
         services.settingsSyncService.flush(),
         services.activityReportingService.flush(),
-      ].map((work: Effect.Effect<void, unknown>) =>
+      ],
+      (work: Effect.Effect<void, unknown>) =>
         work.pipe(
           Effect.catchCause((cause) =>
             Effect.sync(() => {
@@ -40,7 +41,6 @@ export async function syncBeforeLogout(
             }),
           ),
         ),
-      ),
       { concurrency: "unbounded" },
     ).pipe(
       Effect.timeoutOrElse({

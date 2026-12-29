@@ -80,7 +80,7 @@ export function createStorageAdapter(
     const read = Effect.tryPromise({
       try: () => wait,
       catch: () => null,
-    }).pipe(Effect.catch(() => Effect.succeed<CustodyOutcome | null>(null)));
+    }).pipe(Effect.orElseSucceed(() => null));
     const bound = sessionWork.sleep(custodySettleBoundMs).pipe(
       Effect.tap(() =>
         Effect.sync(() =>

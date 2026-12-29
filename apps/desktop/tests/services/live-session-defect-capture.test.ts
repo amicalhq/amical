@@ -78,7 +78,7 @@ describe("LiveTranscriptionSession — defect capture", () => {
     const onDefect = vi.fn();
     const listener = vi.fn();
     const session = new LiveTranscriptionSession("s1", listener, onDefect);
-    const gate = Effect.runSync(Deferred.make<void>());
+    const gate = Deferred.makeUnsafe<void>();
     const finalizerBug = new SyntaxError("finalizer bug on abort");
     const returned = session.processChunkEffect(
       Deferred.await(gate).pipe(

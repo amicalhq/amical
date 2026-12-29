@@ -186,11 +186,9 @@ export const getIdTokenEffect = (): CloudProviderEffect<string> =>
     const idToken = yield* auth.getIdToken();
 
     if (!idToken) {
-      return yield* Effect.fail(
-        new AuthenticationRequired({
-          message: "No authentication token available",
-        }),
-      );
+      return yield* new AuthenticationRequired({
+        message: "No authentication token available",
+      });
     }
 
     return idToken;

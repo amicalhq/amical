@@ -132,7 +132,7 @@ describe("error-model probes (effect semantics)", () => {
 
   it("P8: an interrupted fiber with a dying finalizer keeps the defect visible in the cause", async () => {
     const finalizerBug = new SyntaxError("finalizer bug on interrupt");
-    const gate = Effect.runSync(Deferred.make<void>());
+    const gate = Deferred.makeUnsafe<void>();
     const work = Deferred.await(gate).pipe(
       Effect.ensuring(
         Effect.sync(() => {

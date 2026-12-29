@@ -35,7 +35,7 @@ describe("WindowManager lifecycle events", () => {
       updateSettings: vi.fn(async () => undefined),
     } as unknown as SettingsService;
 
-    const scope = Effect.runSync(Scope.make());
+    const scope = Scope.makeUnsafe();
     const ctx = await Effect.runPromise(
       Layer.build(
         WindowManager.Live.pipe(

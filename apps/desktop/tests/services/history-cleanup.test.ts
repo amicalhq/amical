@@ -45,7 +45,7 @@ describe("HistoryCleanupService", () => {
   async function buildCleanupService(
     settingsService: unknown,
   ): Promise<HistoryCleanupService> {
-    const scope = Effect.runSync(Scope.make());
+    const scope = Scope.makeUnsafe();
     const ctx = await Effect.runPromise(
       Layer.build(
         HistoryCleanupService.Live.pipe(

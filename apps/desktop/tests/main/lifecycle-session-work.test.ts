@@ -211,7 +211,7 @@ describe("SessionWork — bounds and growth", () => {
   it("bounded resolves the fallback at the bound and clears the loser", async () => {
     const { timers, work } = makeWork();
     const results: Array<string | null> = [];
-    const gate = Effect.runSync(Deferred.make<string>());
+    const gate = Deferred.makeUnsafe<string>();
     work.open("s1");
     work.runObligation(
       "s1",
@@ -228,7 +228,7 @@ describe("SessionWork — bounds and growth", () => {
 
   it("bounded winner interrupts the timer: armed set drains", async () => {
     const { timers, work } = makeWork();
-    const gate = Effect.runSync(Deferred.make<string>());
+    const gate = Deferred.makeUnsafe<string>();
     work.open("s1");
     work.runObligation("s1", work.bounded(Deferred.await(gate), 4_000, null));
     await settle();

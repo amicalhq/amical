@@ -283,8 +283,8 @@ describe("ActivityReportingService", () => {
               new CloudNetworkFailure({ message: "offline", cause: null }),
             ),
       );
-      const flushing = Effect.runPromise(
-        service.flush().pipe(Effect.timeout(15_000), Effect.exit),
+      const flushing = Effect.runPromiseExit(
+        service.flush().pipe(Effect.timeout(15_000)),
       );
       await vi.advanceTimersByTimeAsync(15_000);
       expect(await flushing).toMatchObject({ _tag: "Failure" });

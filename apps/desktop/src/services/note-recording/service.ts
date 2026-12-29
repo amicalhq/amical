@@ -189,7 +189,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
   /** Uploads of cloud recordings. */
   private readonly entries = new Map<string, Entry>();
   private readonly gate = new UploadGate();
-  private readonly scope = Effect.runSync(Scope.make());
+  private readonly scope = Scope.makeUnsafe();
   private recorder: NoteRecorder | null = null;
   /** Ends when the capture end of the current recording is saved. */
   private captureEnd: Fiber.Fiber<void> | null = null;

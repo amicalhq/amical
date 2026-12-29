@@ -310,11 +310,9 @@ export class AuthService extends EventEmitter {
           "schema_mismatch",
           statusProperties,
         );
-        return yield* Effect.fail(
-          authFailure(
-            new Error("Token endpoint returned an invalid response."),
-            "Token endpoint returned an invalid response.",
-          ),
+        return yield* authFailure(
+          new Error("Token endpoint returned an invalid response."),
+          "Token endpoint returned an invalid response.",
         );
       }
       return parsed;
@@ -381,19 +379,15 @@ export class AuthService extends EventEmitter {
       const callbackGeneration = this.authGeneration;
 
       if (!pendingAuth) {
-        return yield* Effect.fail(
-          authFailure(
-            new Error("No pending authentication request"),
-            "No pending authentication request",
-          ),
+        return yield* authFailure(
+          new Error("No pending authentication request"),
+          "No pending authentication request",
         );
       }
       if (state !== pendingAuth.state) {
-        return yield* Effect.fail(
-          authFailure(
-            new Error("State mismatch - possible CSRF attack"),
-            "State mismatch - possible CSRF attack",
-          ),
+        return yield* authFailure(
+          new Error("State mismatch - possible CSRF attack"),
+          "State mismatch - possible CSRF attack",
         );
       }
 
@@ -436,13 +430,11 @@ export class AuthService extends EventEmitter {
         previous?.userInfo?.sub &&
         previous.userInfo.sub !== authState.userInfo?.sub
       ) {
-        return yield* Effect.fail(
-          authFailure(
-            new Error(
-              `Please sign in with ${previous.userInfo.email || "your existing account"}, or sign out first to switch accounts.`,
-            ),
-            "Account change requires logout",
+        return yield* authFailure(
+          new Error(
+            `Please sign in with ${previous.userInfo.email || "your existing account"}, or sign out first to switch accounts.`,
           ),
+          "Account change requires logout",
         );
       }
 
@@ -511,11 +503,9 @@ export class AuthService extends EventEmitter {
           statusText: response.statusText,
           error: errorText,
         });
-        return yield* Effect.fail(
-          authFailure(
-            new Error(`Token exchange failed: ${response.statusText}`),
-            "Token exchange failed",
-          ),
+        return yield* authFailure(
+          new Error(`Token exchange failed: ${response.statusText}`),
+          "Token exchange failed",
         );
       }
 
@@ -575,13 +565,11 @@ export class AuthService extends EventEmitter {
         clearLocalData,
       );
       if (!cleared) {
-        return yield* Effect.fail(
-          authFailure(
-            new Error(
-              "Authentication changed during sign-out. Please try again.",
-            ),
-            "Logout interrupted",
+        return yield* authFailure(
+          new Error(
+            "Authentication changed during sign-out. Please try again.",
           ),
+          "Logout interrupted",
         );
       }
 
@@ -622,9 +610,7 @@ export class AuthService extends EventEmitter {
     return Effect.gen({ self: this }, function* () {
       const idToken = yield* this.getIdToken();
       if (!idToken) {
-        return yield* Effect.fail(
-          authFailure(new Error("Not signed in"), "Not signed in"),
-        );
+        return yield* authFailure(new Error("Not signed in"), "Not signed in");
       }
 
       const handoffUrl = yield* Effect.try({
@@ -660,11 +646,9 @@ export class AuthService extends EventEmitter {
           status: response.status,
           detail,
         });
-        return yield* Effect.fail(
-          authFailure(
-            new Error(`Handoff failed: ${response.status}`),
-            "Handoff request failed",
-          ),
+        return yield* authFailure(
+          new Error(`Handoff failed: ${response.status}`),
+          "Handoff request failed",
         );
       }
 
@@ -698,11 +682,9 @@ export class AuthService extends EventEmitter {
           "schema_mismatch",
           { ...statusProperties, reason: "missing_url" },
         );
-        return yield* Effect.fail(
-          authFailure(
-            new Error("Handoff response missing url"),
-            "Handoff response missing url",
-          ),
+        return yield* authFailure(
+          new Error("Handoff response missing url"),
+          "Handoff response missing url",
         );
       }
 
@@ -715,11 +697,9 @@ export class AuthService extends EventEmitter {
           "schema_mismatch",
           { ...statusProperties, reason: "invalid_url" },
         );
-        return yield* Effect.fail(
-          authFailure(
-            new Error("Handoff response contained an invalid url"),
-            "Handoff response contained an invalid url",
-          ),
+        return yield* authFailure(
+          new Error("Handoff response contained an invalid url"),
+          "Handoff response contained an invalid url",
         );
       }
       const host = parsed.hostname;
@@ -734,11 +714,9 @@ export class AuthService extends EventEmitter {
           "schema_mismatch",
           { ...statusProperties, reason: "untrusted_url" },
         );
-        return yield* Effect.fail(
-          authFailure(
-            new Error(`Handoff URL not allowed: ${parsed.protocol}//${host}`),
-            "Handoff URL not allowed",
-          ),
+        return yield* authFailure(
+          new Error(`Handoff URL not allowed: ${parsed.protocol}//${host}`),
+          "Handoff URL not allowed",
         );
       }
 
@@ -930,19 +908,15 @@ export class AuthService extends EventEmitter {
           yield* this.logout(true);
           const expired = new Error("Refresh token expired");
           this.emit("token-refresh-failed", expired);
-          return yield* Effect.fail(
-            authFailure(
-              new Error("Refresh token expired - please sign in again"),
-              "Refresh token expired - please sign in again",
-            ),
+          return yield* authFailure(
+            new Error("Refresh token expired - please sign in again"),
+            "Refresh token expired - please sign in again",
           );
         }
 
-        return yield* Effect.fail(
-          authFailure(
-            new Error(`Token refresh failed: ${response.statusText}`),
-            "Token refresh failed",
-          ),
+        return yield* authFailure(
+          new Error(`Token refresh failed: ${response.statusText}`),
+          "Token refresh failed",
         );
       }
 
@@ -991,11 +965,9 @@ export class AuthService extends EventEmitter {
             (currentAuthState?.userInfo?.sub &&
               decodedToken.sub !== currentAuthState.userInfo.sub)
           ) {
-            return yield* Effect.fail(
-              authFailure(
-                new Error("Refreshed ID token subject changed"),
-                "Refreshed ID token subject changed",
-              ),
+            return yield* authFailure(
+              new Error("Refreshed ID token subject changed"),
+              "Refreshed ID token subject changed",
             );
           }
           updatedAuthState.userInfo = {

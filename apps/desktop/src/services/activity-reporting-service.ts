@@ -273,9 +273,9 @@ export class ActivityReportingService {
         const accountId = this.currentAccountId;
         const epoch = this.boundaryEpoch;
         if (!accountId || this.stopped) {
-          return yield* Effect.fail(
-            new AuthenticationRequired({ message: "Sign in required" }),
-          );
+          return yield* new AuthenticationRequired({
+            message: "Sign in required",
+          });
         }
         yield* this.materializeUntilCaughtUp();
         const drained = yield* retryOnceAfterAuthenticationRequired(
@@ -283,11 +283,9 @@ export class ActivityReportingService {
           () => this.refreshAuthenticationIfCurrent(epoch, accountId),
         );
         if (!drained) {
-          return yield* Effect.fail(
-            new AuthenticationRequired({
-              message: "Account changed while flushing dictation activity",
-            }),
-          );
+          return yield* new AuthenticationRequired({
+            message: "Account changed while flushing dictation activity",
+          });
         }
       }),
     );
@@ -651,28 +649,29 @@ export class ActivityReportingService {
       ActivityReportingDependencyFailure
     > =>
       this.db(() => captureActivityRows(ACTIVITY_MAX_BATCH_SIZE)).pipe(
-        Effect.flatMap((rows) => {
-          if (rows.length > 0) return Effect.succeed(rows);
-          return this.db(() =>
-            materializeCompletedDictationActivities(ACTIVITY_MAX_BATCH_SIZE),
-          ).pipe(
-            Effect.flatMap((materialized) =>
-              this.db(() => captureActivityRows(ACTIVITY_MAX_BATCH_SIZE)).pipe(
-                Effect.flatMap((nextRows) => {
-                  if (
-                    nextRows.length > 0 ||
-                    materialized.scanned < ACTIVITY_MAX_BATCH_SIZE
-                  ) {
-                    return Effect.succeed(nextRows);
-                  }
-                  return Effect.yieldNow.pipe(
-                    Effect.andThen(Effect.suspend(find)),
-                  );
-                }),
+        Effect.filterOrElse(
+          (rows) => rows.length > 0,
+          () =>
+            this.db(() =>
+              materializeCompletedDictationActivities(ACTIVITY_MAX_BATCH_SIZE),
+            ).pipe(
+              Effect.flatMap((materialized) =>
+                this.db(() =>
+                  captureActivityRows(ACTIVITY_MAX_BATCH_SIZE),
+                ).pipe(
+                  Effect.filterOrElse(
+                    (nextRows) =>
+                      nextRows.length > 0 ||
+                      materialized.scanned < ACTIVITY_MAX_BATCH_SIZE,
+                    () =>
+                      Effect.yieldNow.pipe(
+                        Effect.andThen(Effect.suspend(find)),
+                      ),
+                  ),
+                ),
               ),
             ),
-          );
-        }),
+        ),
       );
 
     return Effect.suspend(find);
@@ -772,12 +771,13 @@ export class ActivityReportingService {
   private logBackgroundDefect(message: string) {
     return <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> =>
       effect.pipe(
-        Effect.catchCause((cause) => {
-          if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause);
-          return Effect.sync(() => {
-            logger.main.error(message, { error: Cause.squash(cause) });
-          }).pipe(Effect.andThen(Effect.failCause(cause)));
-        }),
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          (cause) =>
+            Effect.sync(() => {
+              logger.main.error(message, { error: Cause.squash(cause) });
+            }).pipe(Effect.andThen(Effect.failCause(cause))),
+        ),
       );
   }
 }

@@ -66,7 +66,7 @@ describe("NativeBridgeLive error events", () => {
     ).mockReturnValue("/helper/bin/NativeHelper");
     vi.spyOn(fs, "accessSync").mockReturnValue(undefined);
     const telemetry = { captureException: vi.fn() };
-    scope = Effect.runSync(Scope.make());
+    scope = Scope.makeUnsafe();
     const ctx = await Effect.runPromise(
       Layer.build(
         NativeBridgeLive.pipe(

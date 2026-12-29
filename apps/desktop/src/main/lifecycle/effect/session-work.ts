@@ -237,7 +237,7 @@ export function createSessionWork(deps: SessionWorkDeps): SessionWork {
               // proceeds to its ensuring fact: the child's own observer
               // already reported any failure to the sink (a re-propagated
               // cause would log the same defect twice).
-              Effect.catchCause(() => Effect.void),
+              Effect.ignoreCause(),
             );
           }),
         );

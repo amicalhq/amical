@@ -130,8 +130,9 @@ export class SettingsSyncRunner {
             }
             return Effect.failCause(cause);
           }),
-          Effect.flatMap((result) =>
-            result.rebootstrap ? Effect.succeed(result) : syncScope(index + 1),
+          Effect.filterOrElse(
+            (result) => result.rebootstrap,
+            () => syncScope(index + 1),
           ),
         );
       };
@@ -225,12 +226,10 @@ export class SettingsSyncRunner {
                 result.reason === "unauthorized_scope",
             )
           ) {
-            return yield* Effect.fail(
-              new SettingsSyncScopeRejected({
-                message: `Cloud rejected the active ${context.scopeType} sync scope`,
-                context,
-              }),
-            );
+            return yield* new SettingsSyncScopeRejected({
+              message: `Cloud rejected the active ${context.scopeType} sync scope`,
+              context,
+            });
           }
           const changedByPush = yield* this.db(() =>
             applyPushResults(context, batch, results),
