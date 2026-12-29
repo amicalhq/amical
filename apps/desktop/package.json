@@ -69,7 +69,7 @@
   "license": "MIT",
   "devDependencies": {
     "@babel/core": "^7.29.21",
-    "@effect/tsgo": "0.79.0",
+    "@effect/tsgo": "0.80.0",
     "@electron-forge/cli": "7.11.2",
     "@electron-forge/maker-deb": "7.11.2",
     "@electron-forge/maker-dmg": "7.11.2",
@@ -98,7 +98,7 @@
     "@types/node": "^24.10.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "^6.4.0",
     "@vitest/ui": "^5.1.2",
     "babel-plugin-react-compiler": "1.0.0",
