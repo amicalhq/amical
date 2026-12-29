@@ -395,6 +395,9 @@ importers:
         specifier: ^4.3.5
         version: 4.4.3
     devDependencies:
+      '@effect/tsgo':
+        specifier: 0.79.0
+        version: 0.79.0
       '@electron-forge/cli':
         specifier: 7.11.2
         version: 7.11.2(bluebird@3.7.2)(encoding@0.1.13)(esbuild@0.25.9)(lightningcss@1.33.0)(postcss@8.5.35)(supports-color@8.1.1)(uglify-js@3.6.0)
@@ -1003,6 +1006,45 @@ packages:
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
+
+  '@effect/tsgo-darwin-arm64@0.79.0':
+    resolution: {integrity: sha512-8g36Kk9yACuKv4NX6+sZzjv3OdPRkmsE7WFkjZl6K3Y9Rh78AQ6QzoSto3qntpWM7502RbZ2aeGyy88e2ZOhZw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@effect/tsgo-darwin-x64@0.79.0':
+    resolution: {integrity: sha512-DLoBI76Hk8+BK/V7rp+rAsx2p7HW5aQhTiWQK5eib73IYOzNjlNNlK/kQBSBXEtSr53nv7ObcUTuOpZIT7UuWg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@effect/tsgo-linux-arm64@0.79.0':
+    resolution: {integrity: sha512-m0bMIocyDvzofpUtHA27fIV9lz7vjKueb1MNU1PoQOf0Zvm4wdUhiAqo0wRsYMgLnZRwhySn+tEkpan3MzGZhg==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@effect/tsgo-linux-arm@0.79.0':
+    resolution: {integrity: sha512-a8KtJXcswIYpGLJUK4GvBkmXgZV9qDIvSyCSvzHpxCkuzjCEvUfZAVt8h/vQO9EXaHcPG/8/I9s5jz8PkTN+WQ==}
+    cpu: [arm]
+    os: [linux]
+
+  '@effect/tsgo-linux-x64@0.79.0':
+    resolution: {integrity: sha512-gzbCDoTibVHeJwSwgigaK0rwcMnxG13l1o0detpJfZ+82rXRr1qZAPvvXrMJI6AruD2MUUX7YBRDxJ+Lo1JPPA==}
+    cpu: [x64]
+    os: [linux]
+
+  '@effect/tsgo-win32-arm64@0.79.0':
+    resolution: {integrity: sha512-ClfSLKFAHUxcx6QwrVxLXxN7BU+Yp9v+X0Enjps9PKHYOZDvVlKKAa2/Wtehlsj9xP95byIEZrc0TmRK+ldACg==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@effect/tsgo-win32-x64@0.79.0':
+    resolution: {integrity: sha512-ks/2YurLlS4YiSizksaiqEcEoGzsBTMzubnfIFA0ezZZzEmltncgPRXdUU7mOOGRD3ohCcpKA86xkMaX+0qQDg==}
+    cpu: [x64]
+    os: [win32]
+
+  '@effect/tsgo@0.79.0':
+    resolution: {integrity: sha512-+9FsYe09SKjfN1SGisNFQpmg8D2pR/n/hVpswrS0NSP8ehJMKMG215/JyBYFPGQsLyYjm48u4FPuY4m3IrnXcg==}
+    hasBin: true
 
   '@electron-forge/cli@7.11.2':
     resolution: {integrity: sha512-c+C4ndLfHbxwZuCn9G8iT9wD/woLdaVkoSVjAIbj+0nJhi8UmiVsz/+Gxlj4cvhMRTzBMBxudstLU7RocMikfg==}
@@ -8764,6 +8806,37 @@ snapshots:
       tslib: 2.8.1
 
   '@drizzle-team/brocli@0.10.2': {}
+
+  '@effect/tsgo-darwin-arm64@0.79.0':
+    optional: true
+
+  '@effect/tsgo-darwin-x64@0.79.0':
+    optional: true
+
+  '@effect/tsgo-linux-arm64@0.79.0':
+    optional: true
+
+  '@effect/tsgo-linux-arm@0.79.0':
+    optional: true
+
+  '@effect/tsgo-linux-x64@0.79.0':
+    optional: true
+
+  '@effect/tsgo-win32-arm64@0.79.0':
+    optional: true
+
+  '@effect/tsgo-win32-x64@0.79.0':
+    optional: true
+
+  '@effect/tsgo@0.79.0':
+    optionalDependencies:
+      '@effect/tsgo-darwin-arm64': 0.79.0
+      '@effect/tsgo-darwin-x64': 0.79.0
+      '@effect/tsgo-linux-arm': 0.79.0
+      '@effect/tsgo-linux-arm64': 0.79.0
+      '@effect/tsgo-linux-x64': 0.79.0
+      '@effect/tsgo-win32-arm64': 0.79.0
+      '@effect/tsgo-win32-x64': 0.79.0
 
   '@electron-forge/cli@7.11.2(bluebird@3.7.2)(encoding@0.1.13)(esbuild@0.25.9)(lightningcss@1.33.0)(postcss@8.5.35)(supports-color@8.1.1)(uglify-js@3.6.0)':
     dependencies:

@@ -35,7 +35,7 @@
     "make:windows:arm64": "pnpm build:deps && electron-forge make --platform=win32 --arch=arm64",
     "publish": "electron-forge publish",
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json,mjs,mts,css,mdx}\" --cache --ignore-path=../../.prettierignore",
-    "type:check": "tsc --noEmit",
+    "type:check": "effect-tsgo tsc --noEmit",
     "test": "vp test run",
     "test:watch": "vp test watch",
     "test:ui": "vp test --ui",
@@ -68,6 +68,7 @@
   "keywords": [],
   "license": "MIT",
   "devDependencies": {
+    "@effect/tsgo": "0.79.0",
     "@electron-forge/cli": "7.11.2",
     "@electron-forge/maker-deb": "7.11.2",
     "@electron-forge/maker-dmg": "7.11.2",

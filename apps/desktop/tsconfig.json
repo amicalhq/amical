@@ -16,6 +16,12 @@
     "lib": ["DOM", "DOM.Iterable", "ESNext"],
     "strict": true,
     "noEmit": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "ignoreEffectWarningsInTscExitCode": true
+      }
+    ],
     "paths": {
       "@/*": ["./src/*"],
       "@db/*": ["./src/db/*"],
