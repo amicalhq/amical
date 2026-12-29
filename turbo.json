@@ -91,7 +91,7 @@
       "persistent": true
     },
     "test": {
-      "dependsOn": [],
+      "dependsOn": ["^build"],
       "cache": false
     },
     "test:watch": {

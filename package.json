@@ -9,6 +9,9 @@
     "format:check": "vp fmt --check \"**/*.{ts,tsx,md,json,mjs,mts,css,mdx}\"",
     "type:check": "turbo run type:check",
     "test": "turbo run test",
+    "check": "pnpm lint && turbo run type:check test && pnpm format:check",
+    "check:changed": "pnpm lint && TURBO_SCM_BASE=origin/main turbo run type:check test --affected && pnpm format:check",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "test:watch": "turbo run test:watch",
     "test:ui": "turbo run test:ui"
   },

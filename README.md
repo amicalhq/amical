@@ -213,9 +213,12 @@ The workspace settings point it at the same native compiler.
 Before opening a pull request, run:
 
 ```bash
-pnpm type:check
-pnpm test
+pnpm check:changed
 ```
+
+It runs lint, the type check, the tests, and the format check. `pnpm check`
+does the same for the whole repository. A pre-commit hook formats and lints the
+staged files; `pnpm install` turns it on.
 
 ## 🤗 Contributing
 

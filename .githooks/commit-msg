@@ -1,0 +1,5 @@
+#!/bin/sh
+# Git reads only this folder for hooks. Runs a commit-msg hook that you keep in .git/hooks.
+hook="$(git rev-parse --git-common-dir)/hooks/commit-msg"
+[ -x "$hook" ] || exit 0
+exec "$hook" "$@"

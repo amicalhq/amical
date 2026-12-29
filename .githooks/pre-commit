@@ -1,0 +1,7 @@
+#!/bin/sh
+# Formats and lints the staged files (`staged` in vite.config.ts).
+if [ ! -x node_modules/.bin/vp ]; then
+  echo "pre-commit: run 'pnpm install' first." >&2
+  exit 1
+fi
+exec node_modules/.bin/vp staged

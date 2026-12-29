@@ -1,6 +1,13 @@
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  // The pre-commit hook. In this order: lint reads the formatted file.
+  staged: {
+    "*.{ts,tsx,md,json,mjs,mts,css,mdx}": [
+      "vp fmt --no-error-on-unmatched-pattern",
+      "vp lint --no-error-on-unmatched-pattern",
+    ],
+  },
   fmt: {
     printWidth: 80,
     sortPackageJson: false,
