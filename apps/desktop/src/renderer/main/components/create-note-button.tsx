@@ -1,6 +1,7 @@
 import { useEffect, useCallback } from "react";
 import { Plus } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
+import { Kbd } from "@/components/ui/kbd";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { api } from "@/trpc/react";
 import { toast } from "sonner";
@@ -60,15 +61,15 @@ export function CreateNoteButton() {
 
   return (
     <SidebarMenuButton
-      className="border border-sidebar-border"
+      variant="outline"
       onClick={onCreateNote}
       disabled={createNoteMutation.isPending}
     >
       <Plus />
       <span>{t("settings.notes.create")}</span>
-      <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground ml-auto">
+      <Kbd variant="outline" className="ml-auto">
         {shortcutDisplay}
-      </kbd>
+      </Kbd>
     </SidebarMenuButton>
   );
 }

@@ -46,8 +46,7 @@ export default function PersonalizationSettingsPage() {
   const handleReset = (id: string, field: "apps" | "sites") => {
     updateMutation.mutate({
       id,
-      data:
-        field === "apps" ? { includedApps: null } : { includedSites: null },
+      data: field === "apps" ? { includedApps: null } : { includedSites: null },
     });
   };
 
@@ -61,7 +60,7 @@ export default function PersonalizationSettingsPage() {
       <div className="mb-8">
         <div className="flex items-center gap-2">
           <h1 className="text-xl font-bold">Personalization</h1>
-          <Badge className="text-[10px] px-1.5 py-0 bg-orange-500/20 text-orange-500 hover:bg-orange-500/20">
+          <Badge variant="warning" size="sm">
             {t("settings.dictation.formatting.badge")}
           </Badge>
         </div>
@@ -72,17 +71,19 @@ export default function PersonalizationSettingsPage() {
       </div>
 
       {skillsQuery.isLoading ? (
-        <Card className="p-0 overflow-clip">
-          <CardContent className="p-8 text-center text-sm text-muted-foreground">
-            Loading skills...
+        <Card size="flush" className="overflow-clip">
+          <CardContent>
+            <p className="p-8 text-center text-sm text-muted-foreground">
+              Loading skills...
+            </p>
           </CardContent>
         </Card>
       ) : (
         <>
           <section className="mb-8">
             <h2 className="mb-3 text-sm font-semibold">Defaults</h2>
-            <Card className="p-0 overflow-clip">
-              <CardContent className="p-0">
+            <Card size="flush" className="overflow-clip">
+              <CardContent>
                 <div className="divide-y divide-border">
                   {defaultSkills.map((skill) => (
                     <SkillRow
@@ -103,15 +104,15 @@ export default function PersonalizationSettingsPage() {
           <section>
             <div className="mb-3 flex items-center gap-2">
               <h2 className="text-sm font-semibold">Custom</h2>
-              <Badge className="text-[10px] px-1.5 py-0 bg-muted text-muted-foreground hover:bg-muted">
+              <Badge variant="secondary" size="sm">
                 Coming soon
               </Badge>
             </div>
-            <Card className="p-0 overflow-clip">
-              <CardContent className="px-6 py-10 text-center">
-                <p className="text-sm text-muted-foreground">
-                  Custom skills are coming soon — you&apos;ll be able to add your
-                  own to personalize dictation in specific apps.
+            <Card size="flush" className="overflow-clip">
+              <CardContent>
+                <p className="px-6 py-10 text-center text-sm text-muted-foreground">
+                  Custom skills are coming soon — you&apos;ll be able to add
+                  your own to personalize dictation in specific apps.
                 </p>
               </CardContent>
             </Card>

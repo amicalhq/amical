@@ -72,7 +72,9 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
     <Card
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="relative min-w-[300px] gap-3 py-4 shadow-lg"
+      size="sm"
+      elevated
+      className="relative min-w-[300px]"
     >
       <button
         type="button"
@@ -82,17 +84,17 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
       >
         <XIcon className="size-4" />
       </button>
-      <CardHeader className="gap-1 px-4 py-0 text-center">
-        <CardTitle
-          className={`text-sm ${tone === "error" ? "text-destructive" : ""} ${icon ? "flex items-start justify-center gap-2 px-5 text-left" : ""}`}
-        >
-          {icon}
-          {resolveText(title)}
+      <CardHeader className="text-center">
+        <CardTitle>
+          <div
+            className={`${tone === "error" ? "text-destructive" : ""} ${icon ? "flex items-start justify-center gap-2 px-5 text-left" : ""}`}
+          >
+            {icon}
+            {resolveText(title)}
+          </div>
         </CardTitle>
         {description && (
-          <CardDescription className="text-xs">
-            {resolveText(description)}
-          </CardDescription>
+          <CardDescription>{resolveText(description)}</CardDescription>
         )}
         {subDescription && (
           <p className="text-muted-foreground text-xs wrap-anywhere">
@@ -102,7 +104,7 @@ export const WidgetToast: React.FC<WidgetToastProps> = ({
       </CardHeader>
 
       {(primaryAction || secondaryAction || traceId) && (
-        <CardFooter className="flex-col items-center gap-2 px-4 py-0">
+        <CardFooter className="flex-col items-center">
           <div className="flex gap-2">
             {secondaryAction && (
               <Button

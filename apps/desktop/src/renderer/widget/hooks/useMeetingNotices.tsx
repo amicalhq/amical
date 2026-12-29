@@ -26,9 +26,9 @@ const SHORT_CARD_MS = 8_000;
 const START_FAILURE_ID = "start-failure";
 
 const ICONS = {
-  warning: <TriangleAlert className="mt-px text-warn size-4 shrink-0" />,
+  warning: <TriangleAlert className="mt-px text-warning size-4 shrink-0" />,
   error: <CircleAlert className="mt-px text-destructive size-4 shrink-0" />,
-  done: <CircleCheck className="mt-px size-4 shrink-0 text-emerald-600" />,
+  done: <CircleCheck className="mt-px size-4 shrink-0 text-success" />,
 } satisfies Record<string, ReactNode>;
 
 interface Card {

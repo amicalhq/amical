@@ -323,7 +323,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
       className="whitespace-nowrap"
       sentence={t("widget.hint.dictate", { keys: KEYS_SENTINEL })}
       codes={pushToTalkKeys}
-      kbdClassName="rounded-[4px] border border-white/20 bg-white/15 px-1 py-px font-mono text-[10.5px] font-semibold"
+      kbdClassName="rounded border border-white/20 bg-white/15 px-1 py-px font-mono text-2xs font-semibold"
     />
   );
 
@@ -347,7 +347,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     if (note.phase === "restarting") return t("noteRecording.restarting");
     if (note.timeLeftMs !== null)
       return (
-        <span className="tabular-nums text-amber-400">
+        <span className="tabular-nums text-warning">
           {t("settings.notes.meeting.notice.stopsIn", {
             time: formatElapsed(note.timeLeftMs),
           })}
@@ -369,7 +369,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
     // Show dismiss (✗) | waveform | stop (✓) when hands-free and recording
     if (isHandsFreeMode && isRecording) {
       return (
-        <div className="flex h-full w-[100px] justify-between gap-[2px]">
+        <div className="flex h-full w-[100px] justify-between gap-0.5">
           <div className="h-full items-center flex ml-[5px]">
             <DismissButton
               label={t("widget.controls.cancel")}
@@ -455,7 +455,7 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
           <>
             {note && (
               // The recording goes on beside the dictation.
-              <span className="flex items-center gap-[5px] pl-[10px]">
+              <span className="flex items-center gap-1.25 pl-2.5">
                 <span className="flex w-[10px] justify-center">
                   <NoteSign phase={note.phase} />
                 </span>
@@ -526,24 +526,25 @@ export const FloatingButton: React.FC<FloatingButtonProps> = ({
         setZone((part?.dataset.zone as PillZone | undefined) ?? null);
       }}
       onContextMenu={handleContextMenu}
-      className={`
-        transition-all duration-200 ease-in-out
-        bg-black/70 rounded-[24px] backdrop-blur-md ring-[1px] ring-black/60 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)]
-        before:content-[''] before:absolute before:inset-[1px] before:rounded-[23px] before:outline before:outline-white/15 before:pointer-events-none
-        relative mb-2 shrink-0 cursor-pointer select-none
-      `}
-      style={{ pointerEvents: "auto", width, height }}
+      // Dark in both themes; `dark` gives it the theme colors for that.
+      className="dark pointer-events-auto relative mb-2 h-(--fab-height) w-(--fab-width) shrink-0 cursor-pointer rounded-3xl bg-black/70 shadow-md shadow-black/40 ring-1 ring-black/60 inset-ring inset-ring-white/15 backdrop-blur-md transition-all duration-200 ease-in-out select-none"
+      style={
+        {
+          "--fab-width": `${width}px`,
+          "--fab-height": `${height}px`,
+        } as React.CSSProperties
+      }
     >
       {label && (
         <div
-          className={`pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1.5 text-[12px] font-medium text-white ring-1 ring-white/15 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] ${(state === "actions" && zone && ACTION_LABEL_PLACES[zone]) || ""}`}
+          className={`pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-black/85 px-2.5 py-1.5 text-xs font-medium text-white ring-1 ring-white/15 shadow-md shadow-black/40 ${(state === "actions" && zone && ACTION_LABEL_PLACES[zone]) || ""}`}
         >
           {label}
         </div>
       )}
       {/* The parts have their place at once and only the visible area grows,
           so what is under the pointer does not change during the move. */}
-      <div className="absolute inset-0 flex justify-center overflow-hidden rounded-[24px]">
+      <div className="absolute inset-0 flex justify-center overflow-hidden rounded-3xl">
         <div
           ref={contentRef}
           className="flex h-full w-max shrink-0 items-center"

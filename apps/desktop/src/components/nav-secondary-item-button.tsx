@@ -20,110 +20,71 @@ export type NavSecondaryItem = {
   ctaStyle?: NavSecondaryItemStyle;
 };
 
-type CtaClasses = {
-  buttonClassName?: string;
-  labelClassName?: string;
-  borderWrapperClassName?: string;
-  isBorderStyle: boolean;
-};
-
-const CTA_EMOJI_CLASS = "flex size-4 items-center justify-center shrink-0";
-
-const CTA_STYLE_CLASS_MAP: Record<
+const CTA_PALETTES: Record<
   SidebarCtaPalette,
-  {
-    solidButtonClassName: string;
-    textLabelClassName: string;
-    shimmerLabelClassName: string;
-    borderWrapperClassName: string;
-  }
+  { gradient: string; label: string }
 > = {
-  purple: {
-    solidButtonClassName:
-      "bg-gradient-to-r from-brand via-purple-500 to-pink-500 text-white hover:from-brand hover:via-purple-600 hover:to-pink-600 hover:text-white",
-    textLabelClassName:
-      "bg-gradient-to-r from-brand via-purple-500 to-pink-500 bg-clip-text text-transparent",
-    shimmerLabelClassName:
-      "animate-shimmer bg-gradient-to-r from-brand via-purple-500 to-pink-500 from-30% via-50% to-70% bg-clip-text text-transparent",
-    borderWrapperClassName:
-      "relative w-full rounded-md p-[1.5px] bg-gradient-to-r from-brand via-purple-500 to-pink-500",
-  },
+  purple: { gradient: "bg-brand-gradient", label: "text-brand-foreground" },
   green: {
-    solidButtonClassName:
-      "bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-400 text-white hover:from-emerald-600 hover:via-teal-600 hover:to-cyan-500 hover:text-white",
-    textLabelClassName:
-      "bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-400 bg-clip-text text-transparent",
-    shimmerLabelClassName:
-      "animate-shimmer bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-400 from-30% via-50% to-70% bg-clip-text text-transparent",
-    borderWrapperClassName:
-      "relative w-full rounded-md p-[1.5px] bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-400",
+    gradient: "bg-linear-to-r from-success to-info",
+    label: "text-success-foreground",
   },
 };
 
-function getCtaClasses(ctaStyle?: NavSecondaryItemStyle): CtaClasses {
-  if (!ctaStyle) {
-    return { isBorderStyle: false };
-  }
+const CTA_ROW = "flex h-8 w-full items-center gap-2 px-2 [&>svg]:size-4";
 
-  const palette = ctaStyle.palette ?? "purple";
-  const style = ctaStyle.style ?? "solid";
-  const paletteClasses = CTA_STYLE_CLASS_MAP[palette];
-
-  if (style === "solid") {
-    return {
-      buttonClassName: paletteClasses.solidButtonClassName,
-      isBorderStyle: false,
-    };
-  }
-
-  if (style === "text") {
-    return {
-      labelClassName: paletteClasses.textLabelClassName,
-      isBorderStyle: false,
-    };
-  }
-
-  if (style === "shimmer") {
-    return {
-      labelClassName: paletteClasses.shimmerLabelClassName,
-      isBorderStyle: false,
-    };
-  }
-
-  return {
-    buttonClassName:
-      "h-auto min-h-8 overflow-visible p-0 hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:p-0!",
-    borderWrapperClassName: paletteClasses.borderWrapperClassName,
-    isBorderStyle: true,
-  };
-}
-
-function renderItemContent(item: NavSecondaryItem, ctaClasses: CtaClasses) {
-  const leading = item.ctaStyle?.emoji ? (
-    <span className={CTA_EMOJI_CLASS}>{item.ctaStyle.emoji}</span>
-  ) : (
-    <item.icon />
+function NavSecondaryItemContent({
+  item,
+  look,
+}: {
+  item: NavSecondaryItem;
+  look?: SidebarCtaStyle;
+}) {
+  const { gradient, label } = CTA_PALETTES[item.ctaStyle?.palette ?? "purple"];
+  const content = (
+    <>
+      {item.ctaStyle?.emoji ? (
+        <span className="flex size-4 shrink-0 items-center justify-center">
+          {item.ctaStyle.emoji}
+        </span>
+      ) : (
+        <item.icon />
+      )}
+      <span
+        className={cn(
+          (look === "text" || look === "shimmer") && [
+            gradient,
+            "bg-clip-text text-transparent",
+          ],
+          look === "shimmer" && "animate-shimmer",
+        )}
+      >
+        {item.title}
+      </span>
+    </>
   );
-
-  const label = <span className={ctaClasses.labelClassName}>{item.title}</span>;
-
-  if (!ctaClasses.isBorderStyle || !ctaClasses.borderWrapperClassName) {
+  if (look === "solid")
     return (
-      <>
-        {leading}
-        {label}
-      </>
-    );
-  }
-
-  return (
-    <div className={ctaClasses.borderWrapperClassName}>
-      <div className="flex w-full items-center gap-2 rounded-[calc(var(--radius-md)-1.5px)] bg-sidebar p-2 hover:bg-sidebar-accent">
-        {leading}
-        {label}
+      <div
+        className={cn(CTA_ROW, "rounded-md hover:opacity-90", gradient, label)}
+      >
+        {content}
       </div>
-    </div>
-  );
+    );
+  if (look === "border")
+    return (
+      <div className={cn("w-full rounded-md p-0.5", gradient)}>
+        <div
+          className={cn(
+            CTA_ROW,
+            "rounded-sm bg-sidebar hover:bg-sidebar-accent",
+          )}
+        >
+          {content}
+        </div>
+      </div>
+    );
+  return content;
 }
 
 export function NavSecondaryItemButton({
@@ -133,14 +94,15 @@ export function NavSecondaryItemButton({
   item: NavSecondaryItem;
   isActive: boolean;
 }) {
-  const ctaClasses = getCtaClasses(item.ctaStyle);
-  const buttonClassName = cn(ctaClasses.buttonClassName);
-  const content = renderItemContent(item, ctaClasses);
+  const look = item.ctaStyle && (item.ctaStyle.style ?? "solid");
+  // These bring their own background.
+  const size = look === "solid" || look === "border" ? "flush" : "default";
+  const content = <NavSecondaryItemContent item={item} look={look} />;
 
   if (!isInternalUrl(item.url)) {
     return (
       <SidebarMenuButton
-        className={buttonClassName}
+        size={size}
         onClick={async () => {
           await window.electronAPI.openExternal(item.url);
         }}
@@ -153,7 +115,7 @@ export function NavSecondaryItemButton({
   return (
     <SidebarMenuButton
       asChild
-      className={buttonClassName}
+      size={size}
       tooltip={item.title}
       isActive={isActive}
     >

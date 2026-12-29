@@ -71,10 +71,10 @@ const UpcomingEventCard = ({ event, onTakeNotes }: UpcomingEventCardProps) => {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                size="sm"
+                size="icon"
                 variant="secondary"
                 onClick={handleTakeNotes}
-                className="h-8 w-8 p-0"
+                className="size-8"
               >
                 <NotebookPen className="w-4 h-4" />
               </Button>

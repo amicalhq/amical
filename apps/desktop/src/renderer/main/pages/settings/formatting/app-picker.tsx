@@ -14,7 +14,6 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { targetById, type TargetMeta } from "./catalog";
 
 export function TargetPicker({
@@ -99,19 +98,15 @@ export function TargetPicker({
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
-            className={cn(
-              "h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground",
-              remaining.length === 0 && !allowCustom && "opacity-50",
-            )}
+            variant="ghost-muted"
+            size="xs"
             disabled={remaining.length === 0 && !allowCustom}
           >
             <Plus className="h-3.5 w-3.5" />
             {addLabel}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-72 p-0" align="start">
+        <PopoverContent size="flush" align="start">
           <Command shouldFilter={!showCustomItem}>
             <CommandInput
               placeholder={searchPlaceholder}
@@ -130,7 +125,6 @@ export function TargetPicker({
                       setQuery("");
                       setOpen(false);
                     }}
-                    className="gap-2"
                   >
                     <span aria-hidden>
                       {target.emoji ?? (target.id.includes(".") ? "🌐" : "📦")}
@@ -143,7 +137,6 @@ export function TargetPicker({
                     key={`__custom_${customNormalized}`}
                     value={`__custom_${customNormalized}`}
                     onSelect={addCustom}
-                    className="gap-2"
                   >
                     <Plus className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>
@@ -190,7 +183,7 @@ export function TargetAvatarStack({
         );
       })}
       {extra > 0 && (
-        <span className="flex h-6 min-w-6 items-center justify-center rounded-full border border-background bg-muted px-1.5 text-[10px] font-medium text-muted-foreground">
+        <span className="flex h-6 min-w-6 items-center justify-center rounded-full border border-background bg-muted px-1.5 text-2xs font-medium text-muted-foreground">
           +{extra}
         </span>
       )}

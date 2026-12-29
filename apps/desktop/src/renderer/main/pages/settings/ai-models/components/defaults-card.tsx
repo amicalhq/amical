@@ -19,7 +19,7 @@ type RunsOn = LanguageModelOption["runsOn"];
 const RUNS_ON_ICONS = { cloud: Cloud, local: Laptop, provider: Plug };
 
 const WARNING_BOX =
-  "rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs text-muted-foreground";
+  "rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-xs text-muted-foreground";
 
 // Combobox value of the first Draft entry: Draft has no own model.
 const NO_DRAFT_MODEL = "none";
@@ -97,7 +97,7 @@ function NoLanguageModelsHint({
             search={{ tab: "language", languageTab }}
           >
             {compact ? (
-              <Button variant="link" className="h-auto p-0 text-xs">
+              <Button variant="link" size="inline">
                 {label}
               </Button>
             ) : (

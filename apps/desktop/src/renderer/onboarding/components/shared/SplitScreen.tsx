@@ -38,13 +38,13 @@ export function SplitScreen({
   const { t } = useTranslation();
   const eyebrow = t(phaseLabelKey(SCREEN_PHASE[screen]));
   return (
-    <section className="absolute inset-0 flex flex-col px-14 pt-[34px]">
+    <section className="absolute inset-0 flex flex-col px-14 pt-8.5">
       <div className="mt-[26px] flex min-h-0 flex-1 flex-col">
         <div className="grid size-full animate-ob-rise grid-cols-[minmax(0,440px)_1fr] items-center gap-10">
           <div className="flex flex-col">
             <ScreenHeader eyebrow={eyebrow} title={title} subtitle={subtitle} />
             {hint && (
-              <div className="mt-6 flex items-start gap-[9px] text-[13px] leading-snug text-muted-foreground [&_svg]:mt-px [&_svg]:size-[15px] [&_svg]:shrink-0 [&_svg]:text-brand">
+              <div className="mt-6 flex items-start gap-2.25 text-sm leading-snug text-muted-foreground [&_svg]:mt-px [&_svg]:size-[15px] [&_svg]:shrink-0 [&_svg]:text-brand-accent">
                 {hint}
               </div>
             )}
@@ -61,9 +61,9 @@ export function SplitScreen({
 /** The atmospheric right-hand card that holds the instrument + verdict + actions. */
 export function PreviewPanel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex h-[380px] flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-muted to-background p-7">
+    <div className="relative flex h-[380px] flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border border-border bg-linear-to-br from-muted to-background p-7">
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_300px_at_70%_0%,rgba(99,102,241,0.14),transparent_60%),radial-gradient(500px_360px_at_20%_100%,rgba(99,102,241,0.07),transparent_55%)]"
+        className="pointer-events-none absolute inset-0 [background-image:radial-gradient(600px_300px_at_70%_0%,var(--color-brand-glow),transparent_60%),radial-gradient(500px_360px_at_20%_100%,var(--color-brand-glow),transparent_55%)]"
         aria-hidden
       />
       {children}
@@ -78,8 +78,8 @@ export function PreviewPanel({ children }: { children: React.ReactNode }) {
  */
 export function Verdict({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-5 items-center gap-[7px] text-center text-[13.5px] font-medium text-muted-foreground">
-      <span className="size-[7px] rounded-full bg-emerald-600 dark:bg-emerald-400" />
+    <div className="relative flex min-h-5 items-center gap-1.75 text-center text-sm font-medium text-muted-foreground">
+      <span className="size-[7px] rounded-full bg-success" />
       <span>{children}</span>
     </div>
   );

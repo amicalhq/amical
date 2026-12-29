@@ -34,8 +34,8 @@ export function RendererErrorFallback({
       role="alert"
       className="flex min-h-screen w-full items-center justify-center overflow-auto bg-background p-3 sm:p-6"
     >
-      <Card className="w-full max-w-md border-border/70 p-4 shadow-lg sm:p-6">
-        <div className="flex flex-col items-center gap-4 text-center sm:gap-5">
+      <Card size="flush" elevated className="w-full max-w-md">
+        <div className="flex flex-col items-center gap-4 p-4 text-center sm:gap-5 sm:p-6">
           <div className="rounded-full bg-destructive/10 p-2.5">
             <AlertTriangle
               aria-hidden="true"
@@ -61,11 +61,7 @@ export function RendererErrorFallback({
           )}
 
           <div className="grid w-full grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-            <Button
-              variant="outline"
-              onClick={resetErrorBoundary}
-              className="gap-2"
-            >
+            <Button variant="outline" onClick={resetErrorBoundary}>
               <RefreshCw aria-hidden="true" className="h-4 w-4" />
               {t("errors.renderer.tryAgain")}
             </Button>

@@ -95,7 +95,7 @@ export function PermissionsScreen({
   };
 
   const grantedPill = (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/10 px-3 py-1.5 text-[13px] font-semibold text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-400">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1.5 text-sm font-semibold text-success">
       <Check size={14} />
       {t("onboarding.permissions.status.granted")}
     </span>
@@ -129,9 +129,9 @@ export function PermissionsScreen({
         />
       }
     >
-      <div className="flex w-full max-w-[560px] animate-ob-rise flex-col gap-[11px]">
+      <div className="flex w-full max-w-[560px] animate-ob-rise flex-col gap-2.75">
         <InfoRow
-          className="gap-[15px] px-[19px] py-[17px]"
+          className="gap-3.75 px-4.75 py-4.25"
           tileClassName="size-[38px]"
           icon={<Mic size={20} />}
           title={t("onboarding.permissions.microphone.title")}
@@ -157,7 +157,7 @@ export function PermissionsScreen({
         {/* Accessibility (macOS only) */}
         {platform === "darwin" && (
           <InfoRow
-            className="gap-[15px] px-[19px] py-[17px]"
+            className="gap-3.75 px-4.75 py-4.25"
             tileClassName="size-[38px]"
             icon={<Accessibility size={20} />}
             title={t("onboarding.permissions.accessibility.title")}

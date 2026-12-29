@@ -30,8 +30,10 @@ export interface AskFieldHandle {
 
 const MENU_ROWS = 6;
 const FILE_ICON =
+  // oxlint-disable-next-line shadcn/no-raw-colors -- Attributes of an SVG, not classes.
   '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>';
 const REMOVE_ICON =
+  // oxlint-disable-next-line shadcn/no-raw-colors -- Attributes of an SVG, not classes.
   '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
 // The chips are plain DOM nodes: the browser owns the content of the field,
@@ -39,7 +41,7 @@ const REMOVE_ICON =
 function createChip(note: AskNote, removeLabel: string, auto = false) {
   const chip = document.createElement("span");
   chip.className =
-    "mr-1.5 inline-flex h-[22px] max-w-full select-none items-center gap-1 whitespace-nowrap rounded-md border bg-muted px-1.5 align-middle text-[12.5px] font-medium leading-none";
+    "mr-1.5 inline-flex h-[22px] max-w-full select-none items-center gap-1 whitespace-nowrap rounded-md border bg-muted px-1.5 align-middle text-xs font-medium leading-none";
   chip.contentEditable = "false";
   chip.dataset.noteId = note.id;
   chip.dataset.noteTitle = note.title;
@@ -337,13 +339,13 @@ export function AskField({
     <div
       className={cn(
         "relative shrink-0",
-        dock ? "border-t p-1.5" : "mx-auto w-full max-w-[768px] px-6 pb-[18px]",
+        dock ? "border-t p-1.5" : "mx-auto w-full max-w-[768px] px-6 pb-4.5",
       )}
     >
       {hits.length > 0 && (
         <div
           className={cn(
-            "absolute bottom-[calc(100%+4px)] z-10 rounded-[10px] border bg-background p-1 shadow-lg",
+            "absolute bottom-[calc(100%+4px)] z-10 rounded-lg border bg-background p-1 shadow-lg",
             dock ? "inset-x-1.5" : "inset-x-6",
           )}
         >
@@ -355,7 +357,7 @@ export function AskField({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => tagNote(hit)}
               className={cn(
-                "flex min-h-[34px] w-full items-center gap-[9px] rounded-md px-2 py-1 text-left text-[13px] font-medium hover:bg-muted",
+                "flex min-h-[34px] w-full items-center gap-2.25 rounded-md px-2 py-1 text-left text-sm font-medium hover:bg-muted",
                 index === selectedHit && "bg-muted",
               )}
             >
@@ -363,7 +365,7 @@ export function AskField({
               <span className="min-w-0 truncate">{hit.title}</span>
             </button>
           ))}
-          <div className="mt-1 border-t px-2 pt-1.5 pb-[3px] text-[11.5px] text-muted-foreground">
+          <div className="mt-1 border-t px-2 pt-1.5 pb-0.75 text-2xs text-muted-foreground">
             {t("settings.ask.field.tagHint")}
           </div>
         </div>
@@ -373,7 +375,7 @@ export function AskField({
           "grid grid-cols-[minmax(0,1fr)_28px] items-end gap-1.5",
           dock
             ? "pl-1"
-            : "rounded-[14px] border bg-background py-[7px] pr-[7px] pl-2.5 focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand/20",
+            : "rounded-xl border bg-background py-1.75 pr-1.75 pl-2.5 focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/20",
         )}
       >
         <div
@@ -422,7 +424,7 @@ export function AskField({
             title={t("settings.ask.field.stop")}
             className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground hover:opacity-90"
           >
-            <span className="size-2.5 rounded-[2px] bg-current" />
+            <span className="size-2.5 rounded-xs bg-current" />
           </button>
         ) : (
           <button

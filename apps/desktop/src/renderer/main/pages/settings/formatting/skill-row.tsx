@@ -95,8 +95,8 @@ export function SkillRow({
               <ConfigChip label="Preset" value={presetLabel} />
             )}
             {skill.mode === "custom" && (
-              <Badge variant="outline" className="font-normal">
-                Custom prompt
+              <Badge variant="outline">
+                <span className="font-normal">Custom prompt</span>
               </Badge>
             )}
             {toneLabel && <ConfigChip label="Tone" value={toneLabel} />}
@@ -154,7 +154,6 @@ export function SkillRow({
                         value="custom"
                         disabled
                         aria-disabled="true"
-                        className="pointer-events-none opacity-50"
                       >
                         Custom
                       </ToggleGroupItem>
@@ -210,7 +209,9 @@ export function SkillRow({
           {/* Tone uses a label-above, full-width layout (not FieldRow) so the
               preview cards have room to render. */}
           <div className="space-y-2">
-            <Label className="text-sm text-muted-foreground">Tone</Label>
+            <Label>
+              <span className="leading-5 text-muted-foreground">Tone</span>
+            </Label>
             <TonePicker
               preset={draft.preset}
               value={draft.tone}
@@ -278,8 +279,7 @@ export function SkillRow({
           <div className="flex justify-end gap-2 pt-1">
             {!skill.isBuiltIn && onDelete && (
               <Button
-                variant="ghost"
-                className="text-destructive hover:text-destructive"
+                variant="ghost-destructive"
                 onClick={onDelete}
                 disabled={saving}
               >
@@ -311,7 +311,9 @@ function FieldRow({
   return (
     <div className="grid grid-cols-[7rem_1fr] items-start gap-3">
       <div className="flex items-baseline justify-between pt-2">
-        <Label className="text-sm text-muted-foreground">{label}</Label>
+        <Label>
+          <span className="leading-5 text-muted-foreground">{label}</span>
+        </Label>
       </div>
       <div className="min-w-0">
         {action && (
@@ -327,9 +329,9 @@ function FieldRow({
 
 function ConfigChip({ label, value }: { label: string; value: string }) {
   return (
-    <Badge variant="secondary" className="gap-1 font-normal">
-      <span className="text-muted-foreground">{label}:</span>
-      <span>{value}</span>
+    <Badge variant="secondary">
+      <span className="font-normal text-muted-foreground">{label}:</span>
+      <span className="font-normal">{value}</span>
     </Badge>
   );
 }

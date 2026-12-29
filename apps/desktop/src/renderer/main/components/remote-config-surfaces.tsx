@@ -47,44 +47,33 @@ function lucideGlyph(name: string): LucideIcon | undefined {
 }
 
 // Tone → accent classes. The payload carries only the semantic tone; all colour
-// lives here (via the brand/info/warn/success tokens in globals.css). `solid` =
-// filled accent; `soft` = tinted outline. Text on a filled accent uses the
-// tone's `-foreground` token.
+// lives here (via the brand/info/warning/success tokens in globals.css). Text on a
+// filled accent uses the tone's `-foreground` token.
 type ToneStyle = {
   surface: string;
   tile: string;
   eyebrow: string;
-  solid: string;
-  soft: string;
 };
 const TONE_STYLES: Record<RemoteConfigTone, ToneStyle> = {
   default: {
-    surface: "border-brand/20 from-brand/[0.07]",
+    surface: "border-brand/20 from-brand/7",
     tile: "bg-brand text-brand-foreground",
-    eyebrow: "text-brand",
-    solid: "bg-brand text-brand-foreground hover:bg-brand/90",
-    soft: "border-brand/30 bg-brand/[0.07] text-brand hover:bg-brand/15 hover:text-brand",
+    eyebrow: "text-brand-accent",
   },
   info: {
-    surface: "border-info/20 from-info/[0.07]",
+    surface: "border-info/20 from-info/7",
     tile: "bg-info text-info-foreground",
     eyebrow: "text-info",
-    solid: "bg-info text-info-foreground hover:bg-info/90",
-    soft: "border-info/30 bg-info/[0.07] text-info hover:bg-info/15 hover:text-info",
   },
   warning: {
-    surface: "border-warn/20 from-warn/[0.07]",
-    tile: "bg-warn text-warn-foreground",
-    eyebrow: "text-warn",
-    solid: "bg-warn text-warn-foreground hover:bg-warn/90",
-    soft: "border-warn/30 bg-warn/[0.07] text-warn hover:bg-warn/15 hover:text-warn",
+    surface: "border-warning/20 from-warning/7",
+    tile: "bg-warning text-warning-foreground",
+    eyebrow: "text-warning",
   },
   success: {
-    surface: "border-success/20 from-success/[0.07]",
+    surface: "border-success/20 from-success/7",
     tile: "bg-success text-success-foreground",
     eyebrow: "text-success",
-    solid: "bg-success text-success-foreground hover:bg-success/90",
-    soft: "border-success/30 bg-success/[0.07] text-success hover:bg-success/15 hover:text-success",
   },
 };
 
@@ -169,9 +158,8 @@ function SurfaceDismissButton({ onClick }: { onClick: () => void }) {
   return (
     <Button
       type="button"
-      variant="ghost"
+      variant="ghost-muted"
       size="icon-xs"
-      className="shrink-0 text-muted-foreground hover:text-foreground"
       onClick={onClick}
       aria-label="Dismiss"
     >
@@ -218,7 +206,7 @@ function SurfaceIcon({
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-[10px] shadow-xs",
+        "flex shrink-0 items-center justify-center rounded-lg shadow-xs",
         TONE_STYLES[tone].tile,
         tileClassName,
       )}
@@ -240,7 +228,7 @@ function SurfaceText({
       {surface.content.eyebrow ? (
         <div
           className={cn(
-            "mb-1 text-[10px] font-semibold uppercase tracking-wider",
+            "mb-1 text-2xs font-semibold uppercase tracking-wider",
             TONE_STYLES[toneOf(surface)].eyebrow,
           )}
         >
@@ -248,19 +236,14 @@ function SurfaceText({
         </div>
       ) : null}
       {surface.content.title ? (
-        <div
-          className={cn(
-            "font-semibold leading-snug tracking-[-0.01em] text-foreground",
-            compact ? "text-[13px]" : "text-sm",
-          )}
-        >
+        <div className="text-sm leading-snug font-semibold text-foreground">
           {surface.content.title}
         </div>
       ) : null}
       <p
         className={cn(
-          "leading-relaxed text-muted-foreground",
-          compact ? "mt-1 text-xs" : "mt-1 text-[13px]",
+          "mt-1 leading-relaxed text-muted-foreground",
+          compact ? "text-xs" : "text-sm",
         )}
       >
         {surface.content.body}
@@ -282,17 +265,13 @@ function SurfaceCta({
   fullWidth?: boolean;
   onAct: (cta: RemoteConfigCta) => void;
 }) {
-  const styles = TONE_STYLES[tone];
+  const variant = tone === "default" ? "brand" : tone;
   return (
     <Button
       type="button"
-      size="sm"
-      variant={intent === "soft" ? "outline" : "default"}
-      className={cn(
-        "h-7 gap-1.5 px-2.5 text-xs font-medium",
-        fullWidth && "h-8 w-full justify-center font-semibold",
-        intent === "soft" ? styles.soft : styles.solid,
-      )}
+      size="xs"
+      variant={intent === "soft" ? `${variant}-soft` : variant}
+      className={cn(fullWidth && "h-8 w-full")}
       onClick={() => onAct(cta)}
     >
       <span>{cta.label}</span>

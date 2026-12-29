@@ -43,7 +43,7 @@ export function SpokenLanguageScreen({
   };
 
   const langChip =
-    "inline-flex items-center gap-1.5 rounded-full border border-brand/35 bg-brand/10 px-[13px] py-1.5 text-[13px] font-medium text-brand dark:border-brand/45 dark:bg-brand/15 dark:text-brand-foreground";
+    "inline-flex items-center gap-1.5 rounded-full border border-brand/35 bg-brand/10 px-3.25 py-1.5 text-sm font-medium text-brand-accent dark:border-brand/45 dark:bg-brand/15 dark:text-brand-foreground";
 
   return (
     <SplitScreen
@@ -71,7 +71,7 @@ export function SpokenLanguageScreen({
               </span>
             ))
           ) : (
-            <span className="text-[13px] text-muted-foreground/70">
+            <span className="text-sm text-muted-foreground/70">
               {t("onboarding.spokenLanguage.none")}
             </span>
           )}

@@ -97,7 +97,6 @@ export function RequiredUpdateGate({ children }: { children: ReactNode }) {
             </Button>
             <Button
               ref={updateButtonRef}
-              className="disabled:opacity-100"
               disabled={busy}
               aria-busy={busy}
               onClick={() =>
@@ -117,9 +116,9 @@ export function RequiredUpdateGate({ children }: { children: ReactNode }) {
           </div>
           <div className="grid gap-1 text-center">
             <Button
-              variant="link"
+              variant="link-muted"
               size="sm"
-              className="justify-self-center text-muted-foreground"
+              className="justify-self-center"
               disabled={download.isPending}
               onClick={() => download.mutate()}
             >

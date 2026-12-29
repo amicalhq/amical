@@ -198,7 +198,6 @@ function SummaryView({
               {canRewrite && (
                 <>
                   <DropdownMenuItem
-                    className="gap-2"
                     onSelect={() =>
                       replace((revision) =>
                         actions.write(view.language, revision),
@@ -209,7 +208,7 @@ function SummaryView({
                     {t("settings.notes.meeting.summary.regenerate")}
                   </DropdownMenuItem>
                   <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="gap-2">
+                    <DropdownMenuSubTrigger>
                       <Languages className="h-4 w-4" />
                       {t("settings.notes.meeting.summary.language")}
                     </DropdownMenuSubTrigger>
@@ -237,7 +236,6 @@ function SummaryView({
                 </>
               )}
               <DropdownMenuItem
-                className="gap-2"
                 variant="destructive"
                 onSelect={() => deleteView.mutate({ noteId })}
               >

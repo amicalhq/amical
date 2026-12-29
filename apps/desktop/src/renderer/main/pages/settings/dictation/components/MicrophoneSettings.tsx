@@ -14,9 +14,7 @@ export function MicrophoneSettings() {
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0">
-        <Label className="text-base font-semibold text-foreground">
-          {t("settings.dictation.microphone.label")}
-        </Label>
+        <Label size="lg">{t("settings.dictation.microphone.label")}</Label>
         <p className="text-xs text-muted-foreground mb-2">
           {t("settings.dictation.microphone.description")}
         </p>
@@ -24,7 +22,7 @@ export function MicrophoneSettings() {
       <Button
         variant="outline"
         onClick={() => setDialogOpen(true)}
-        className="min-w-[200px] max-w-[60%] justify-start gap-2"
+        className="min-w-[200px] max-w-[60%] justify-start"
       >
         <Mic className="h-4 w-4 shrink-0" />
         <span className="truncate">{currentLabel}</span>

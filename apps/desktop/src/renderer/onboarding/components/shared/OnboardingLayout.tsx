@@ -37,7 +37,7 @@ export function OnboardingLayout({
   const { t } = useTranslation();
   const eyebrow = t(phaseLabelKey(SCREEN_PHASE[screen]));
   return (
-    <section className="absolute inset-0 flex flex-col px-14 pt-[34px]">
+    <section className="absolute inset-0 flex flex-col px-14 pt-8.5">
       <div className="max-w-[560px] shrink-0 animate-ob-rise">
         {badge}
         <ScreenHeader eyebrow={eyebrow} title={title} subtitle={subtitle} />

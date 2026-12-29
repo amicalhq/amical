@@ -164,9 +164,9 @@ export default function SpeechTab() {
   return (
     <>
       <Card>
-        <CardContent className="space-y-6">
+        <CardContent gap={6}>
           <div>
-            <Label className="text-lg font-semibold mb-2 block">
+            <Label size="xl" className="mb-2 block">
               {t("settings.aiModels.speech.availableModels")}
             </Label>
             <div className="divide-y border rounded-md bg-muted/30">
@@ -211,7 +211,7 @@ export default function SpeechTab() {
                         return (
                           <TableRow
                             key={model.id}
-                            className={`hover:bg-muted/50 ${canSelect ? "cursor-pointer" : ""}`}
+                            className={canSelect ? "cursor-pointer" : undefined}
                             onClick={() =>
                               canSelect && handleSelectModel(model.id)
                             }
@@ -226,9 +226,11 @@ export default function SpeechTab() {
                                 <div>
                                   <Label
                                     htmlFor={model.id}
-                                    className="font-semibold cursor-pointer"
+                                    className="cursor-pointer"
                                   >
-                                    {model.name}
+                                    <span className="font-semibold">
+                                      {model.name}
+                                    </span>
                                   </Label>
                                   <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                                     <Avatar className="w-4 h-4">
@@ -239,8 +241,12 @@ export default function SpeechTab() {
                                           { provider: model.provider },
                                         )}
                                       />
-                                      <AvatarFallback className="text-xs">
-                                        {model.provider.charAt(0).toUpperCase()}
+                                      <AvatarFallback>
+                                        <span className="text-xs">
+                                          {model.provider
+                                            .charAt(0)
+                                            .toUpperCase()}
+                                        </span>
                                       </AvatarFallback>
                                     </Avatar>
                                     <span>{model.provider}</span>
@@ -249,10 +255,7 @@ export default function SpeechTab() {
                                     <div className="mt-1">
                                       <Tooltip>
                                         <TooltipTrigger asChild>
-                                          <Badge
-                                            variant="secondary"
-                                            className="text-[10px] px-1.5 py-0"
-                                          >
+                                          <Badge variant="secondary" size="sm">
                                             {t(
                                               "settings.aiModels.speech.cloudFormatting.badge",
                                             )}
@@ -282,13 +285,13 @@ export default function SpeechTab() {
                               {isCloudModel ? (
                                 <div className="flex flex-col items-center space-y-1">
                                   {isAuthenticated ? (
-                                    <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center">
-                                      <Cloud className="w-4 h-4 text-blue-500" />
+                                    <div className="w-8 h-8 rounded-full bg-info/10 flex items-center justify-center">
+                                      <Cloud className="w-4 h-4 text-info" />
                                     </div>
                                   ) : (
                                     <button
                                       onClick={() => setShowLoginDialog(true)}
-                                      className="w-8 h-8 rounded-full bg-blue-500 hover:bg-blue-600 flex items-center justify-center text-white transition-colors"
+                                      className="w-8 h-8 rounded-full bg-info hover:bg-info/90 flex items-center justify-center text-info-foreground transition-colors"
                                       title={t(
                                         "settings.aiModels.speech.cloudFormatting.signInTitle",
                                       )}
@@ -344,7 +347,7 @@ export default function SpeechTab() {
               {t("settings.aiModels.speech.loginDialog.browserNotice")}
             </p>
             <div className="flex items-center space-x-2 text-sm">
-              <Cloud className="w-4 h-4 text-blue-500" />
+              <Cloud className="w-4 h-4 text-info" />
               <span>
                 {t("settings.aiModels.speech.loginDialog.cloudBenefit")}
               </span>

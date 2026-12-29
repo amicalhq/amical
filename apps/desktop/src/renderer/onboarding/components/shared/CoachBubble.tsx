@@ -25,14 +25,14 @@ export function CoachBubble({
     <div
       className={cn(
         "absolute bottom-[76px] left-1/2 z-10 -translate-x-1/2 select-none rounded-2xl px-4 py-3 shadow-xl transition-colors duration-150",
-        recording ? "bg-brand shadow-brand/40" : "bg-zinc-900 shadow-black/30",
+        recording ? "bg-brand shadow-brand/40" : "bg-black shadow-black/30",
       )}
     >
       <KeycapSentence
-        className="whitespace-nowrap text-[13.5px] font-bold text-white"
+        className="whitespace-nowrap text-sm font-bold text-white"
         sentence={t(ctaKey, { keys: KEYS_SENTINEL })}
         codes={shortcut}
-        kbdClassName="rounded-[5px] border border-white/20 bg-white/15 px-1.5 py-0.5 font-mono text-[11.5px] font-semibold"
+        kbdClassName="rounded-sm border border-white/20 bg-white/15 px-1.5 py-0.5 font-mono text-2xs font-semibold"
       />
     </div>
   );

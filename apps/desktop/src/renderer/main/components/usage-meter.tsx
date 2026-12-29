@@ -58,6 +58,12 @@ function ResetDetail({
     : dateDetail;
 }
 
+const TEXT_TONES = {
+  default: "text-muted-foreground",
+  warning: "text-warning",
+  destructive: "text-destructive",
+};
+
 // The meter counts cloud words only, so it reads usage only while the cloud
 // speech model is selected.
 export function UsageMeter() {
@@ -119,12 +125,7 @@ function CloudUsageMeter() {
   const remaining = limit - used;
   const exhausted = remaining === 0;
   const low = !exhausted && used >= limit * NEAR_LIMIT_RATIO;
-  // Literal class names, so Tailwind finds them.
-  const [textTone, barTone] = exhausted
-    ? ["text-destructive", "[&>[data-slot=progress-indicator]]:bg-destructive"]
-    : low
-      ? ["text-warn", "[&>[data-slot=progress-indicator]]:bg-warn"]
-      : ["text-muted-foreground", undefined];
+  const tone = exhausted ? "destructive" : low ? "warning" : "default";
   const canManage = usage.billing.canManage;
   const showUpgrade = canManage && usage.offers.premiumUpgrade;
 
@@ -160,24 +161,25 @@ function CloudUsageMeter() {
 
   const meter = (
     <>
-      <div className="flex items-baseline justify-between gap-2 text-[11px]">
+      <div className="flex items-baseline justify-between gap-2 text-2xs">
         <span className="min-w-0 truncate text-muted-foreground">
           {t("settings.sidebar.usage.label")}
         </span>
-        <span className={cn("shrink-0 tabular-nums", textTone)}>
+        <span className={cn("shrink-0 tabular-nums", TEXT_TONES[tone])}>
           {leftText}
         </span>
       </div>
       <Progress
         value={(used / limit) * 100}
         getValueLabel={() => dateDetail}
-        className={cn("mt-1.5 h-1 bg-sidebar-foreground/20", barTone)}
+        variant={tone}
+        className="mt-1.5 h-1"
       />
     </>
   );
 
   return (
-    <SidebarMenuItem className="px-2 pb-1">
+    <SidebarMenuItem className="mx-2 mb-1">
       <Tooltip>
         <TooltipTrigger asChild>
           {canManage ? (
@@ -213,7 +215,7 @@ function CloudUsageMeter() {
           type="button"
           onClick={openBilling}
           disabled={openWebSession.isPending}
-          className="mb-1 text-[11px] text-sidebar-foreground hover:underline"
+          className="mb-1 text-2xs text-sidebar-foreground hover:underline"
         >
           {t("settings.sidebar.usage.upgradeUnlimited")}
         </button>

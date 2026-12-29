@@ -23,7 +23,7 @@ const META_BUTTON =
 
 // The app has no styles for rendered Markdown, so the answer sets its own.
 const ANSWER_TEXT =
-  "[overflow-wrap:anywhere] [&_blockquote]:mb-1.5 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:text-[0.9em] [&_h1]:mt-3 [&_h1]:mb-1 [&_h1]:font-semibold [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:font-semibold [&_li]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-1.5 [&_pre]:mb-1.5 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_table]:mb-1.5 [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_ul]:list-disc [&_ul]:pl-5";
+  "[overflow-wrap:anywhere] [&_blockquote]:mb-1.5 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:text-xs [&_h1]:mt-3 [&_h1]:mb-1 [&_h1]:font-semibold [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:font-semibold [&_li]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-1.5 [&_pre]:mb-1.5 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_table]:mb-1.5 [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_ul]:list-disc [&_ul]:pl-5";
 
 /** A note reference with the title that the app shows for it. */
 function useNoteTitle() {
@@ -68,7 +68,8 @@ function NoteSquare({ title }: { title: string }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-4 shrink-0 place-items-center rounded text-[9.5px] leading-none font-semibold text-white"
+      className="grid size-4 shrink-0 place-items-center rounded text-2xs leading-none font-semibold text-white"
+      // oxlint-disable-next-line shadcn/no-inline-styles -- Each title gives its own hue.
       style={{ backgroundColor: `hsl(${titleHue(title)} 42% 42%)` }}
     >
       {[...title][0]?.toUpperCase()}
@@ -140,7 +141,7 @@ function Sources({
           {sources.slice(0, 3).map((source) => (
             <span
               key={keyOf(source)}
-              className="rounded ring-[1.5px] ring-background not-first:-ml-[5px]"
+              className="rounded ring-2 ring-background not-first:-ml-[5px]"
             >
               {iconOf(source)}
             </span>
@@ -149,11 +150,11 @@ function Sources({
         {t("settings.ask.message.sources", { count: sources.length })}
       </button>
       {open && (
-        <div className="mt-1.5 grid basis-full rounded-[10px] border p-1">
+        <div className="mt-1.5 grid basis-full rounded-lg border p-1">
           {sources.map((source) =>
             link(
               source,
-              "flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left text-[12.5px] font-medium",
+              "flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs font-medium",
             ),
           )}
         </div>
@@ -309,7 +310,7 @@ export const AskMessage = memo(function AskMessage({
     const { notes } = message;
     return (
       <div className="flex flex-col items-end gap-1">
-        <div className="max-w-[88%] rounded-[14px_14px_4px_14px] bg-muted px-3 py-[7px] whitespace-pre-wrap [overflow-wrap:anywhere]">
+        <div className="max-w-[88%] rounded-xl rounded-br-sm bg-muted px-3 py-1.75 whitespace-pre-wrap [overflow-wrap:anywhere]">
           {message.text}
         </div>
         {notes.length > 0 && (
@@ -344,7 +345,7 @@ export const AskMessage = memo(function AskMessage({
       {state === "stopped" && (
         <div
           role="status"
-          className="flex items-center gap-[7px] text-muted-foreground"
+          className="flex items-center gap-1.75 text-muted-foreground"
         >
           <Square className="size-3.5" />
           <span>{t("settings.ask.thread.stopped")}</span>

@@ -60,9 +60,9 @@ export function LogoutDialog({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle className="flex items-center gap-2">
+          <AlertDialogTitle className="flex items-center">
             {(!syncFailed || isLoggingOut) && (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
             )}
             {isLoggingOut
               ? t("settings.sidebar.logoutDialog.loggingOutTitle")

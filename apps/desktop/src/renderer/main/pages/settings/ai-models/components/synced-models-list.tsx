@@ -102,7 +102,7 @@ export default function SyncedModelsList({
     <>
       {/* Model Table */}
       <div>
-        <Label className="text-lg font-semibold mb-2 block">
+        <Label size="xl" className="mb-2 block">
           {resolvedTitle}
         </Label>
         {syncedModels.length === 0 ? (
@@ -144,14 +144,11 @@ export default function SyncedModelsList({
 
                   return (
                     <TableRow key={selectionKey}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
+                      <TableCell>
+                        <div className="flex items-center gap-2 font-medium">
                           {model.name}
                           {selectionKey === defaultModelId && (
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] px-1.5 py-0"
-                            >
+                            <Badge variant="secondary" size="sm">
                               {t("settings.aiModels.defaults.badge")}
                             </Badge>
                           )}

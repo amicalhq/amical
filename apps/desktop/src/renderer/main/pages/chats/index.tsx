@@ -28,7 +28,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { useNow } from "@/hooks/useNow";
 import { api } from "@/trpc/react";
 import type { AskChatSummary } from "@/types/ask";
@@ -68,7 +72,7 @@ function RenameInput({
         if (event.key === "Enter") finish(event.currentTarget.value);
         else if (event.key === "Escape") finish(null);
       }}
-      className="-my-px -ml-[5px] h-[22px] w-full rounded-[5px] border border-brand bg-background px-[5px] text-[13.5px] font-medium outline-none"
+      className="-my-px -ml-[5px] h-[22px] w-full rounded-sm border border-brand bg-background px-1.25 text-sm font-medium outline-none"
     />
   );
 }
@@ -93,7 +97,7 @@ function ChatRow({
   const [first, ...more] = chat.notes.map((note) => note.title || untitled);
 
   const noteLine = (
-    <span className="mt-0.5 flex items-center gap-[5px] text-xs text-muted-foreground">
+    <span className="mt-0.5 flex items-center gap-1.25 text-xs text-muted-foreground">
       {first === undefined ? (
         <>
           <NotebookText className="size-3 shrink-0" />
@@ -106,7 +110,7 @@ function ChatRow({
           {more.length > 0 && (
             <span
               title={more.join(", ")}
-              className="shrink-0 rounded-[5px] bg-muted px-[5px] text-[11px] leading-4 group-hover:bg-foreground/15"
+              className="shrink-0 rounded-sm bg-muted px-1.25 text-2xs leading-4 group-hover:bg-foreground/15"
             >
               +{more.length}
             </span>
@@ -117,7 +121,7 @@ function ChatRow({
   );
 
   return (
-    <div className="group relative rounded-[10px] focus-within:bg-muted/60 hover:bg-muted/60">
+    <div className="group relative rounded-lg focus-within:bg-muted/60 hover:bg-muted/60">
       {renaming ? (
         <div className="px-3 py-2">
           <RenameInput
@@ -135,7 +139,7 @@ function ChatRow({
         <button
           type="button"
           onClick={onOpen}
-          className="block w-full rounded-[10px] px-3 py-2 text-left"
+          className="block w-full rounded-lg px-3 py-2 text-left"
         >
           <span className="flex items-baseline gap-2">
             <span
@@ -254,17 +258,18 @@ export default function ChatsPage() {
       </div>
 
       {chats.length > 0 && (
-        <div className="relative mb-3 max-w-sm">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        <InputGroup className="mb-3 max-w-sm">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             maxLength={200}
             placeholder={t("settings.ask.chats.search")}
             aria-label={t("settings.ask.chats.search")}
-            className="pl-10"
           />
-        </div>
+        </InputGroup>
       )}
 
       {hits.map((chat, index) => {
@@ -295,7 +300,7 @@ export default function ChatsPage() {
       })}
 
       {chats.length === 0 ? (
-        <div className="rounded-[10px] border border-dashed px-4 py-8 text-center text-[13px] text-muted-foreground">
+        <div className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
           <MessagesSquare className="mx-auto size-6" />
           <b className="mt-2 mb-0.5 block text-sm text-foreground">
             {t("settings.ask.chats.empty.title")}
@@ -304,7 +309,7 @@ export default function ChatsPage() {
         </div>
       ) : (
         hits.length === 0 && (
-          <div className="px-4 py-7 text-center text-[13px] text-muted-foreground">
+          <div className="px-4 py-7 text-center text-sm text-muted-foreground">
             <b className="mb-0.5 block text-sm text-foreground">
               {t("settings.ask.chats.noResults.title")}
             </b>

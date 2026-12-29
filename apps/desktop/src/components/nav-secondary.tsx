@@ -56,20 +56,22 @@ export function NavSecondary({
             </SidebarMenuItem>
           ) : null}
           {/* Help links are used rarely, so they share one row of icons. */}
-          <SidebarMenuItem className="flex items-center gap-1">
-            {items.map((item) => (
-              <SidebarIconButton
-                key={item.id}
-                label={item.title}
-                onClick={() => window.electronAPI.openExternal(item.url)}
-              >
-                <item.icon />
-              </SidebarIconButton>
-            ))}
-            <MobileAppButton />
-            <FeedbackButton />
-            <SupportChatButton />
-            {process.env.NODE_ENV === "development" && <DevMenu />}
+          <SidebarMenuItem>
+            <div className="flex items-center gap-1">
+              {items.map((item) => (
+                <SidebarIconButton
+                  key={item.id}
+                  label={item.title}
+                  onClick={() => window.electronAPI.openExternal(item.url)}
+                >
+                  <item.icon />
+                </SidebarIconButton>
+              ))}
+              <MobileAppButton />
+              <FeedbackButton />
+              <SupportChatButton />
+              {process.env.NODE_ENV === "development" && <DevMenu />}
+            </div>
           </SidebarMenuItem>
           {beforeAuth}
           <AuthButton />

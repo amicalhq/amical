@@ -122,7 +122,7 @@ export function DraftTestScreen({
     }
   }, [isRecording, isDrafting]);
 
-  const fieldClass = "border-b border-zinc-100 py-[11px] text-sm text-zinc-600";
+  const fieldClass = "border-b border-black/5 py-2.75 text-sm text-black/65";
 
   return (
     <SplitScreen
@@ -148,8 +148,8 @@ export function DraftTestScreen({
       }
     >
       <div className="relative flex self-stretch">
-        <div className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-white text-zinc-900 shadow-2xl shadow-brand/20">
-          <div className="shrink-0 border-b border-zinc-200 bg-zinc-50 px-3 py-[9px] text-center text-xs font-semibold text-zinc-500">
+        <div className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-white text-black/90 shadow-2xl shadow-brand/20">
+          <div className="shrink-0 border-b border-black/10 bg-black/2 px-3 py-2.25 text-center text-xs font-semibold text-black/55">
             {t(`${ns}.mockHeader`)}
           </div>
           <div className="flex min-h-0 flex-1 flex-col px-6 pt-1.5">
@@ -160,7 +160,7 @@ export function DraftTestScreen({
                 ref={areaRef}
                 autoFocus
                 spellCheck={false}
-                className="w-full flex-1 resize-none border-0 bg-transparent py-4 text-[15.5px] leading-[1.65] text-zinc-900 caret-brand outline-none placeholder:text-zinc-400"
+                className="w-full flex-1 resize-none border-0 bg-transparent py-4 text-sm leading-relaxed text-black/90 caret-brand outline-none placeholder:text-black/40"
                 placeholder={
                   variant === "compose"
                     ? t("onboarding.draft.compose.ghost")
@@ -178,9 +178,9 @@ export function DraftTestScreen({
               {/* points at the seed line (one line at this sheet width) until
                   the user makes a selection of their own */}
               {showSelectHint && (
-                <div className="pointer-events-none absolute left-1 top-[46px] z-10 flex animate-ob-rise items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-[12.5px] font-bold text-white shadow-lg shadow-black/30">
+                <div className="pointer-events-none absolute left-1 top-[46px] z-10 flex animate-ob-rise items-center gap-1.5 rounded-xl bg-black px-3 py-2 text-xs font-bold text-white shadow-lg shadow-black/30">
                   <span
-                    className="absolute -top-1 left-5 size-2 rotate-45 bg-zinc-900"
+                    className="absolute -top-1 left-5 size-2 rotate-45 bg-black"
                     aria-hidden
                   />
                   <TextSelect size={14} />
@@ -189,7 +189,7 @@ export function DraftTestScreen({
               )}
             </div>
           </div>
-          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-zinc-100 bg-zinc-50 px-4 py-3">
+          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-black/5 bg-black/2 px-4 py-3">
             <ObButton disabled={!canContinue} onClick={finishStep}>
               {t("onboarding.navigation.continue")}
               <ArrowRight size={16} />

@@ -67,7 +67,7 @@ export function ShortcutScreen({ onNext, onBack }: ShortcutScreenProps) {
               />
             ))
           ) : (
-            <span className="text-[13px] text-muted-foreground/70">
+            <span className="text-sm text-muted-foreground/70">
               {t("onboarding.shortcut.noShortcut")}
             </span>
           )}

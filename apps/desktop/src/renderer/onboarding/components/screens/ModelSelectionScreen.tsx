@@ -24,22 +24,19 @@ interface ModelSelectionScreenProps {
 
 const cardClass = (selected: boolean, locked = false) =>
   cn(
-    "relative rounded-2xl border p-[22px] text-left transition-all duration-200",
+    "relative rounded-2xl border p-5.5 text-left transition-all duration-200",
     locked
       ? "cursor-not-allowed border-border bg-card opacity-55"
       : selected
         ? "cursor-pointer border-brand/35 bg-brand/10 dark:border-brand/45 dark:bg-brand/15"
-        : "cursor-pointer border-border bg-card hover:border-neutral-300 hover:bg-secondary/60 dark:hover:border-neutral-600",
+        : "cursor-pointer border-border bg-card hover:border-foreground/20 hover:bg-secondary/60 ",
   );
 
 /** Benefit line (green check) — `lead` bolds the card's headline benefit. */
 function BulletLine({ text, lead = false }: { text: string; lead?: boolean }) {
   return (
-    <li className="flex items-start gap-[9px] text-[13px] leading-snug text-muted-foreground">
-      <Check
-        size={15}
-        className="mt-px shrink-0 text-emerald-600 dark:text-emerald-400"
-      />
+    <li className="flex items-start gap-2.25 text-sm leading-snug text-muted-foreground">
+      <Check size={15} className="mt-px shrink-0 text-success" />
       <span>
         {lead ? <b className="font-semibold text-foreground">{text}</b> : text}
       </span>
@@ -50,7 +47,7 @@ function BulletLine({ text, lead = false }: { text: string; lead?: boolean }) {
 /** Caveat line (quiet dot) — `lead` bolds the card's headline caveat. */
 function CaveatLine({ text, lead = false }: { text: string; lead?: boolean }) {
   return (
-    <li className="flex items-start gap-[9px] text-[13px] leading-snug text-muted-foreground/70">
+    <li className="flex items-start gap-2.25 text-sm leading-snug text-muted-foreground/70">
       <span className="w-[15px] shrink-0 text-center font-bold">·</span>
       <span>
         {lead ? <b className="font-semibold text-foreground">{text}</b> : text}
@@ -134,7 +131,7 @@ export function ModelSelectionScreen({
           className={cardClass(selectedModel === ModelType.Cloud)}
           onClick={() => handleSelect(ModelType.Cloud)}
         >
-          <span className="absolute right-[18px] top-[18px] rounded-full bg-brand/10 px-[9px] py-[5px] text-[10px] font-bold uppercase tracking-wider text-brand dark:bg-brand/15">
+          <span className="absolute right-[18px] top-[18px] rounded-full bg-brand/10 px-2.25 py-1.25 text-2xs font-bold uppercase tracking-wider text-brand-accent dark:bg-brand/15">
             {t("onboarding.modelSelection.recommended")}
           </span>
           <div className="mb-3.5 flex items-center gap-3">
@@ -142,7 +139,7 @@ export function ModelSelectionScreen({
               className={cn(
                 "size-[42px]",
                 selectedModel === ModelType.Cloud &&
-                  "bg-brand/10 text-brand dark:bg-brand/15",
+                  "bg-brand/10 text-brand-accent dark:bg-brand/15",
               )}
             >
               <Cloud size={20} />
@@ -151,12 +148,12 @@ export function ModelSelectionScreen({
               <h3 className="text-xl font-bold">
                 {t("onboarding.modelSelection.cards.cloud.name")}
               </h3>
-              <div className="mt-0.5 text-[13px] text-muted-foreground">
+              <div className="mt-0.5 text-sm text-muted-foreground">
                 {t("onboarding.modelSelection.cards.cloud.tag")}
               </div>
             </div>
           </div>
-          <ul className="mt-1 flex flex-col gap-[9px]">
+          <ul className="mt-1 flex flex-col gap-2.25">
             {cloudBullets.map((bullet, i) => (
               <BulletLine key={i} text={bullet} lead={i === 0} />
             ))}
@@ -181,7 +178,7 @@ export function ModelSelectionScreen({
                 "size-[42px]",
                 localSupported &&
                   selectedModel === ModelType.Local &&
-                  "bg-brand/10 text-brand dark:bg-brand/15",
+                  "bg-brand/10 text-brand-accent dark:bg-brand/15",
               )}
             >
               <Cpu size={20} />
@@ -191,18 +188,18 @@ export function ModelSelectionScreen({
                 {t("onboarding.modelSelection.cards.local.name")}
               </h3>
               {localSupported ? (
-                <div className="mt-0.5 text-[13px] text-muted-foreground">
+                <div className="mt-0.5 text-sm text-muted-foreground">
                   {t("onboarding.modelSelection.cards.local.tag")}
                 </div>
               ) : (
-                <div className="mt-0.5 inline-flex items-center gap-[5px] text-[13px] font-medium text-amber-600 dark:text-amber-400">
+                <div className="mt-0.5 inline-flex items-center gap-1.25 text-sm font-medium text-warning">
                   <Lock size={12} />
                   {t("onboarding.modelSelection.localUnsupported")}
                 </div>
               )}
             </div>
           </div>
-          <ul className="mt-1 flex flex-col gap-[9px]">
+          <ul className="mt-1 flex flex-col gap-2.25">
             {localBullets.map((bullet, i) => (
               <BulletLine key={i} text={bullet} />
             ))}

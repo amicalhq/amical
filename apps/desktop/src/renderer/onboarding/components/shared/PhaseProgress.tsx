@@ -17,7 +17,7 @@ export function PhaseProgress({
 }) {
   const currentIndex = phases.indexOf(currentPhase);
   return (
-    <div className="shrink-0 px-14 pt-[22px]">
+    <div className="shrink-0 px-14 pt-5.5">
       <div className="flex gap-2">
         {phases.map((phase, i) => {
           const width =
@@ -32,8 +32,8 @@ export function PhaseProgress({
               key={phase}
             >
               <div
-                className="block h-full rounded-full bg-gradient-to-r from-brand to-brand/70 transition-[width] duration-[550ms] ease-out"
-                style={{ width: `${width}%` }}
+                className="block h-full rounded-full bg-linear-to-r from-brand to-brand/70 w-(--progress) transition-all duration-550 ease-out"
+                style={{ "--progress": `${width}%` } as React.CSSProperties}
               />
             </div>
           );

@@ -188,7 +188,7 @@ export default function AdvancedSettingsPage() {
             {t("settings.advanced.cardDescription")}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent gap={4}>
           <div className="flex items-center justify-between">
             <div>
               <Label htmlFor="preserve-clipboard">
@@ -364,7 +364,8 @@ export default function AdvancedSettingsPage() {
                   machineIdQuery.data || t("settings.advanced.loadingValue")
                 }
                 disabled
-                className="cursor-default flex-1 font-mono text-xs"
+                variant="code"
+                className="cursor-default flex-1"
               />
               <Button
                 variant="outline"
@@ -378,11 +379,9 @@ export default function AdvancedSettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-destructive/50 mt-6">
+      <Card variant="destructive" className="mt-6">
         <CardHeader>
-          <CardTitle className="text-destructive">
-            {t("settings.advanced.dangerZone.title")}
-          </CardTitle>
+          <CardTitle>{t("settings.advanced.dangerZone.title")}</CardTitle>
           <CardDescription>
             {t("settings.advanced.dangerZone.description")}
           </CardDescription>

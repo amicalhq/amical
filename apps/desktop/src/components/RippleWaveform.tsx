@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 
 // Loudness starts at the center bar; each ring out is older and lower.
@@ -118,24 +118,22 @@ export function RippleWaveform({
   return (
     <div
       ref={rootRef}
-      className={cn(
-        "flex h-full items-center",
-        small ? "gap-[2px]" : "gap-[3.5px]",
-      )}
+      className={cn("flex h-full items-center", small ? "gap-0.5" : "gap-0.75")}
     >
       {Array.from({ length: barCount }, (_, i) => (
         <div
           key={i}
           className={cn(
-            "rounded-full",
-            small ? "w-[2px] bg-current" : "w-[3px] bg-white",
+            "rounded-full opacity-(--bar-opacity)",
+            small
+              ? "h-[calc(2px+(100%-2px)*var(--v,0))] w-[2px] bg-current"
+              : "h-[calc(3px+(75%-3px)*var(--v,0))] w-[3px] bg-white",
           )}
-          style={{
-            height: small
-              ? "calc(2px + (100% - 2px) * var(--v, 0))"
-              : "calc(3px + (75% - 3px) * var(--v, 0))",
-            opacity: "calc(0.72 + 0.28 * min(var(--v, 0), 1))",
-          }}
+          style={
+            {
+              "--bar-opacity": "calc(0.72 + 0.28 * min(var(--v, 0), 1))",
+            } as CSSProperties
+          }
         />
       ))}
     </div>

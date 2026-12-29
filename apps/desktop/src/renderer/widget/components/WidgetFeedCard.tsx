@@ -5,12 +5,13 @@ import type { WidgetFeedButton, WidgetFeedItem } from "@/types/widget-feed";
 import { setPassThroughReason } from "../pass-through";
 
 const BUTTON_CLASS =
-  "max-w-full truncate rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors";
+  "max-w-full truncate rounded-full px-3 py-1.5 text-xs font-medium transition-colors";
 
-// The same dark glass as the FAB pill, in a card shape. No overflow clip on
-// the card: with the blur, the rounded clip cuts the hairline at the corners.
+// The same dark glass as the FAB pill, in a card shape; `dark` gives it the
+// theme colors for a dark surface. No overflow clip on the card: with the blur,
+// the rounded clip cuts the hairline at the corners.
 const CARD_SHELL_CLASS =
-  "relative rounded-xl bg-black/80 backdrop-blur-md ring-[1px] ring-black/60 shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] before:content-[''] before:absolute before:inset-[1px] before:rounded-[11px] before:outline before:outline-white/15 before:pointer-events-none";
+  "dark relative rounded-xl bg-black/80 backdrop-blur-md ring-1 ring-black/60 inset-ring inset-ring-white/15 shadow-md shadow-black/40";
 
 export interface WidgetFeedCardProps {
   item: WidgetFeedItem;
@@ -76,11 +77,11 @@ export const WidgetFeedCard: React.FC<
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col self-stretch">
         <div className="min-h-0 overflow-y-auto [scrollbar-width:thin]">
-          <p className="text-[13px] font-medium break-words text-white/90">
+          <p className="text-sm font-medium break-words text-white/90">
             {item.title}
           </p>
           {item.body && (
-            <p className="text-[12px] break-words whitespace-pre-line text-white/50">
+            <p className="text-xs break-words whitespace-pre-line text-white/50">
               {item.body}
             </p>
           )}
@@ -123,18 +124,16 @@ export const WidgetFeedCard: React.FC<
 
       {item.timeoutMs > 0 && (
         // Only the bar is clipped to the card's corners.
-        <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+        <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
           <span className="absolute inset-x-0 bottom-0 h-[2px] bg-white/[0.07]">
             <span
-              className="block h-full origin-left bg-white/35"
-              style={{
-                animationName: "widget-feed-timer",
-                animationDuration: `${item.timeoutMs}ms`,
-                animationDelay: `${timerDelayMs}ms`,
-                animationTimingFunction: "linear",
-                animationFillMode: "forwards",
-                animationPlayState: hovered ? "paused" : "running",
-              }}
+              className={`block h-full origin-left widget-feed-timer bg-white/35 ${hovered ? "paused" : "running"}`}
+              style={
+                {
+                  "--feed-timeout": `${item.timeoutMs}ms`,
+                  "--feed-delay": `${timerDelayMs}ms`,
+                } as React.CSSProperties
+              }
             />
           </span>
         </span>

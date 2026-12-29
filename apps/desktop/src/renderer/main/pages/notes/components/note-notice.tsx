@@ -8,8 +8,8 @@ const TONES = {
   /** Something is missing, or the user has to do something. */
   warning: {
     Icon: TriangleAlert,
-    box: "border-warn/40 bg-warn/10",
-    icon: "text-warn",
+    box: "border-warning/40 bg-warning/10",
+    icon: "text-warning",
   },
   /** It failed or stopped. */
   error: {
@@ -77,9 +77,9 @@ export function NoteNotice({
         </div>
         {onClose && (
           <Button
-            variant="ghost"
+            variant="ghost-muted"
             size="icon-xs"
-            className="-mr-1 shrink-0 text-muted-foreground"
+            className="-mr-1 shrink-0"
             aria-label={t("settings.notes.meeting.notice.close")}
             onClick={onClose}
           >

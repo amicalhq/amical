@@ -5,8 +5,10 @@ export default defineConfig({
     plugins: ["typescript", "unicorn", "oxc", "react"],
     jsPlugins: [
       "eslint-plugin-turbo",
+      "@shadcn/lint",
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
     ],
+    settings: { shadcn: { ui: "@/components/ui" } },
     categories: { correctness: "error" },
     ignorePatterns: [
       // Keeps the scripts of past research as they were run.
@@ -35,6 +37,30 @@ export default defineConfig({
     },
     overrides: [
       {
+        // UI code takes its colors and sizes from the theme file of the app.
+        // `scanAllStrings` also reads class names in lookup tables.
+        files: ["apps/desktop/src/{components,renderer}/**"],
+        rules: {
+          "shadcn/no-raw-colors": ["error", { scanAllStrings: true }],
+          "shadcn/no-arbitrary-values": [
+            "error",
+            { allow: ["layout"], scanAllStrings: true },
+          ],
+          "shadcn/no-restyle": ["error", { allow: ["layout"] }],
+          "shadcn/no-inline-styles": "error",
+          "shadcn/no-unknown-classes": "error",
+          "shadcn/require-static-classes": "error",
+        },
+      },
+      {
+        // The place where styles belong.
+        files: ["**/components/ui/**"],
+        rules: {
+          "shadcn/no-restyle": "off",
+          "shadcn/no-arbitrary-values": "off",
+        },
+      },
+      {
         // Copied from shadcn/ui.
         files: [
           "apps/desktop/src/components/data-table.tsx",
@@ -44,6 +70,19 @@ export default defineConfig({
           "react/incompatible-library": "off",
           "react/purity": "off",
           "react/set-state-in-effect": "off",
+        },
+      },
+      {
+        // Also copied, and not used by the app.
+        files: [
+          "apps/desktop/src/components/data-table.tsx",
+          "apps/desktop/src/components/ui/{calendar,chart,navigation-menu}.tsx",
+        ],
+        rules: {
+          "shadcn/no-inline-styles": "off",
+          "shadcn/no-raw-colors": "off",
+          "shadcn/no-restyle": "off",
+          "shadcn/no-unknown-classes": "off",
         },
       },
       {

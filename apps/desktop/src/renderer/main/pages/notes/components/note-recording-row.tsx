@@ -45,15 +45,15 @@ function RecordingControls({ recording }: { recording: RunningNoteRecording }) {
 
   return (
     <div className="@container min-w-0 flex-1">
-      <div className="flex h-9 items-center gap-2 rounded-[10px] bg-muted pr-1.5 pl-3 text-[13px] whitespace-nowrap">
+      <div className="flex h-9 items-center gap-2 rounded-lg bg-muted pr-1.5 pl-3 text-sm whitespace-nowrap">
         {phase === "recording" ? (
           <span
             role="img"
             aria-label={t("settings.notes.meeting.transcript.recording")}
-            className="size-2 shrink-0 animate-pulse rounded-full bg-red-500"
+            className="size-2 shrink-0 animate-pulse rounded-full bg-destructive"
           />
         ) : paused ? (
-          <Pause className="size-3 shrink-0 fill-current text-warn" />
+          <Pause className="size-3 shrink-0 fill-current text-warning" />
         ) : (
           <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
         )}
@@ -82,9 +82,8 @@ function RecordingControls({ recording }: { recording: RunningNoteRecording }) {
         {phase !== "finishing" && (
           <>
             <Button
-              variant="ghost"
+              variant="ghost-on-muted"
               size="icon-xs"
-              className="shrink-0 hover:bg-background"
               disabled={stop.isPending}
               title={t(paused ? "noteRecording.resume" : "noteRecording.pause")}
               aria-label={t(
@@ -100,8 +99,8 @@ function RecordingControls({ recording }: { recording: RunningNoteRecording }) {
             </Button>
             <Button
               variant="outline"
-              size="sm"
-              className="h-[26px] shrink-0 gap-1.5 px-2.5 text-[13px]"
+              size="xs"
+              className="h-6.5"
               disabled={stop.isPending}
               onClick={() => stop.mutate()}
             >

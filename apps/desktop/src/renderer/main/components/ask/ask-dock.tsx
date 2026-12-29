@@ -21,24 +21,25 @@ import { AskHistory, DOCK_BUTTON, DOCK_COLORS } from "./ask-history";
 
 // A page with less room sets --ask-dock-max for the open box.
 const SIZES = {
-  closed: { width: 600, height: "44px", pagePadding: 92 },
+  closed: {
+    box: "h-11 w-[min(600px,calc(100%-24px))]",
+    pagePadding: "pb-23",
+  },
   open: {
-    width: 620,
-    height: "min(440px, var(--ask-dock-max, 66%))",
-    pagePadding: 480,
+    box: "h-[min(440px,var(--ask-dock-max,66%))] w-[min(620px,calc(100%-24px))]",
+    pagePadding: "pb-120",
   },
   big: {
-    width: 820,
-    height: "min(660px, var(--ask-dock-max, 84%))",
-    pagePadding: 700,
+    box: "h-[min(660px,var(--ask-dock-max,84%))] w-[min(820px,calc(100%-24px))]",
+    pagePadding: "pb-175",
   },
 } satisfies Record<AskPanelSize, unknown>;
 
 /**
- * The space below a note, so that its end can scroll free of the box. Null
+ * The class for the space below a note, so that its end can scroll free of the box. Null
  * where Ask does not show: on the other pages, and when it is off.
  */
-export function useAskDockPadding(): number | null {
+export function useAskDockPadding(): string | null {
   const { enabled } = useAskStatus();
   const { panel } = useAsk();
   const { noteId } = useParams({ strict: false });
@@ -112,16 +113,13 @@ export function AskDock() {
       <section
         aria-label={t("settings.ask.label")}
         onKeyDown={open ? onKeyDown : undefined}
-        style={{
-          width: `min(${SIZES[panel].width}px, calc(100% - 24px))`,
-          height: SIZES[panel].height,
-        }}
         className={cn(
-          "absolute bottom-4 left-1/2 z-[2] flex -translate-x-1/2 flex-col overflow-hidden rounded-[14px] border border-[oklch(0.87_0_0)] bg-background transition-[width,height] duration-[240ms] ease-[cubic-bezier(0.32,0.72,0.28,1)] motion-reduce:transition-none dark:border-[#3a3a3a]",
+          "absolute bottom-4 left-1/2 z-[2] flex -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-foreground/15 bg-background transition-all duration-240 ease-out motion-reduce:transition-none",
           DOCK_COLORS,
+          SIZES[panel].box,
           open
-            ? "[container-type:size] shadow-[0_10px_30px_rgba(0,0,0,0.14)] dark:shadow-[0_10px_34px_rgba(0,0,0,0.6)]"
-            : "shadow-[0_2px_10px_rgba(0,0,0,0.08)] hover:border-foreground/35 dark:shadow-[0_2px_10px_rgba(0,0,0,0.4)]",
+            ? "[container-type:size] shadow-xl dark:shadow-black/60"
+            : "shadow-md hover:border-foreground/35 dark:shadow-black/40",
         )}
       >
         {open ? (
@@ -129,7 +127,7 @@ export function AskDock() {
             <div className="flex h-11 shrink-0 items-center gap-0.5 border-b pr-1.5 pl-3.5">
               <span className="mr-1.5 flex min-w-0 flex-1 items-center gap-2">
                 <Sparkles className="size-4 shrink-0" />
-                <b className="truncate text-[13.5px]" title={title}>
+                <b className="truncate text-sm" title={title}>
                   {title}
                 </b>
               </span>
@@ -189,7 +187,7 @@ export function AskDock() {
             ref={closedRef}
             type="button"
             onClick={() => setPanel("open")}
-            className="flex size-full animate-in cursor-text items-center gap-2 rounded-[13px] px-3 text-left text-muted-foreground duration-150 fade-in outline-offset-[-3px] motion-reduce:animate-none"
+            className="flex size-full animate-in cursor-text items-center gap-2 rounded-xl px-3 text-left text-muted-foreground duration-150 fade-in -outline-offset-3 motion-reduce:animate-none"
           >
             <Sparkles className="size-4 shrink-0" />
             <span className="truncate">{t("settings.ask.closedField")}</span>

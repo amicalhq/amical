@@ -9,7 +9,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
 
 /** Asks before a downloaded local model is deleted. */
 export function DeleteModelDialog({
@@ -37,10 +36,7 @@ export function DeleteModelDialog({
           <AlertDialogCancel>
             {t("settings.aiModels.speech.deleteDialog.cancel")}
           </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={onConfirm}
-            className={buttonVariants({ variant: "destructive" })}
-          >
+          <AlertDialogAction onClick={onConfirm} variant="destructive">
             {t("settings.aiModels.speech.deleteDialog.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>

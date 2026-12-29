@@ -38,7 +38,7 @@ function Kbd({
       : "bg-white/[0.08] text-white/55 ring-white/10";
   return (
     <kbd
-      className={`flex items-center justify-center rounded-[5px] px-1.5 py-0.5 font-sans text-[10px] font-medium leading-none ring-1 ring-inset ${toneClass}`}
+      className={`flex items-center justify-center rounded-sm px-1.5 py-0.5 font-sans text-2xs font-medium leading-none ring-1 ring-inset ${toneClass}`}
     >
       {children}
     </kbd>
@@ -93,16 +93,15 @@ export function DraftReview({
 
   return (
     <div
-      className={`relative mb-2 flex ${hasPill ? "max-h-[262px]" : "max-h-[296px]"} w-[560px] select-text flex-col rounded-[20px] bg-black shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] ring-[1px] ring-black/60 transition-all duration-200 ease-out before:pointer-events-none before:absolute before:inset-[1px] before:rounded-[19px] before:outline before:outline-white/15 ${
+      className={`dark pointer-events-auto relative mb-2 flex ${hasPill ? "max-h-[262px]" : "max-h-[296px]"} w-[560px] select-text flex-col rounded-2xl bg-black shadow-md shadow-black/40 ring-1 ring-black/60 inset-ring inset-ring-white/15 transition-all duration-200 ease-out ${
         shown ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"
       }`}
-      style={{ pointerEvents: "auto" }}
     >
       {/* Header: label (left) · dismiss with esc hint (top-right) */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
         <div className="flex items-center gap-1.5 text-white/55">
           <PenLine className="h-3.5 w-3.5" strokeWidth={2} />
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em]">
+          <span className="text-2xs font-semibold uppercase tracking-widest">
             {t("widget.draft.label")}
           </span>
         </div>
@@ -119,7 +118,7 @@ export function DraftReview({
       </div>
 
       {/* Body: the generated draft, scrollable + selectable */}
-      <div className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap px-4 pb-1 text-[13px] leading-relaxed text-white/90">
+      <div className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap px-4 pb-1 text-sm leading-relaxed text-white/90">
         {text}
       </div>
 
@@ -128,10 +127,10 @@ export function DraftReview({
       {isRedictating ? (
         <div className="mt-1 flex shrink-0 items-center gap-2 border-t border-white/[0.08] px-4 pb-3 pt-2.5 text-white/70">
           <PenLine
-            className="h-3.5 w-3.5 shrink-0 text-brand"
+            className="h-3.5 w-3.5 shrink-0 text-brand-accent"
             strokeWidth={2}
           />
-          <span className="text-[12px] font-medium">
+          <span className="text-xs font-medium">
             {isStopping
               ? t("widget.draft.drafting")
               : t("widget.draft.listening")}
@@ -149,7 +148,7 @@ export function DraftReview({
           <button
             onClick={handleCopy}
             aria-label={t("widget.draft.copy")}
-            className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-white/65 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-white/65 transition-colors hover:bg-white/10 hover:text-white"
           >
             {copied ? (
               <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -161,7 +160,7 @@ export function DraftReview({
           <button
             onClick={onInsert}
             aria-label={t("widget.draft.insert")}
-            className="flex items-center gap-2 rounded-full bg-widget-control py-1.5 pl-3.5 pr-2 text-[13px] font-medium text-widget-control-foreground transition-transform hover:bg-widget-control/90 active:scale-[0.98]"
+            className="flex items-center gap-2 rounded-full bg-widget-control py-1.5 pl-3.5 pr-2 text-sm font-medium text-widget-control-foreground transition-transform hover:bg-widget-control/90 active:scale-[0.98]"
           >
             {t("widget.draft.insert")}
             <Kbd tone="dark">

@@ -78,7 +78,7 @@ export function CompletionScreen({
   return (
     <OnboardingLayout
       badge={
-        <div className="mb-3 grid size-[52px] place-items-center rounded-2xl bg-gradient-to-br from-brand to-brand/70 text-brand-foreground shadow-lg shadow-brand/40">
+        <div className="mb-3 grid size-[52px] place-items-center rounded-2xl bg-linear-to-br from-brand to-brand/70 text-brand-foreground shadow-lg shadow-brand/40">
           <Sparkles size={26} />
         </div>
       }
@@ -96,21 +96,16 @@ export function CompletionScreen({
         />
       }
     >
-      <div className="flex w-full max-w-[500px] animate-ob-rise flex-col gap-[9px]">
+      <div className="flex w-full max-w-[500px] animate-ob-rise flex-col gap-2.25">
         {rows.map(({ icon: Icon, label, value }) => (
           <InfoRow
             key={label}
-            className="gap-[13px] px-[17px] py-3.5"
+            className="gap-3.25 px-4.25 py-3.5"
             tileClassName="size-[34px]"
             icon={<Icon size={20} />}
             title={label}
             description={value}
-            trailing={
-              <Check
-                size={17}
-                className="text-emerald-600 dark:text-emerald-400"
-              />
-            }
+            trailing={<Check size={17} className="text-success" />}
           />
         ))}
       </div>

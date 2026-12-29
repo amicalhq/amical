@@ -49,7 +49,7 @@ export function TelemetryScreen({ onNext, onBack }: TelemetryScreenProps) {
         />
       }
     >
-      <div className="flex w-full max-w-[360px] animate-ob-rise flex-col gap-[11px]">
+      <div className="flex w-full max-w-[360px] animate-ob-rise flex-col gap-2.75">
         {([true, false] as const).map((share) => (
           <SelectChip
             key={String(share)}

@@ -23,7 +23,7 @@ export function KeyCap({
   return (
     <div
       className={cn(
-        "relative flex h-[78px] min-w-[78px] select-none whitespace-nowrap rounded-2xl border border-b-4 border-border bg-secondary px-3.5 py-3 text-foreground shadow-[0_8px_20px_-12px_rgba(0,0,0,0.4)] transition-all duration-150",
+        "relative flex h-[78px] min-w-[78px] select-none whitespace-nowrap rounded-2xl border border-b-4 border-border bg-secondary px-3.5 py-3 text-foreground shadow-md transition-all duration-150",
         isSingleCharacter ? "items-center justify-center" : "items-end",
         active &&
           "translate-y-0.5 scale-105 border-brand/70 bg-brand text-brand-foreground ring-4 ring-brand/25",
@@ -32,7 +32,7 @@ export function KeyCap({
       {corner && (
         <span
           className={cn(
-            "absolute right-3.5 top-3 text-[15px] font-medium leading-none [&_svg]:size-[15px]",
+            "absolute right-3.5 top-3 text-sm font-medium leading-none [&_svg]:size-[15px]",
             active ? "text-brand-foreground/85" : "text-muted-foreground",
           )}
         >
@@ -42,8 +42,8 @@ export function KeyCap({
       <span
         className={
           isSingleCharacter
-            ? "text-[22px] font-semibold leading-none"
-            : "text-[13px] font-medium leading-none [word-spacing:0.2em]"
+            ? "text-xl font-semibold leading-none"
+            : "text-sm font-medium leading-none"
         }
       >
         {keycapCase(right ? `Right ${word}` : word)}

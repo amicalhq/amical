@@ -3,6 +3,11 @@ import { Plus, Edit, Trash2, MoveRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -85,7 +90,7 @@ function SnippetDialog({
             />
           </div>
 
-          <DialogFooter className="flex justify-end gap-2 pt-4">
+          <DialogFooter className="mt-8">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("settings.snippets.dialog.cancel")}
             </Button>
@@ -138,7 +143,7 @@ function DeleteDialog({
           </p>
         </div>
 
-        <DialogFooter className="flex justify-end gap-2 pt-4">
+        <DialogFooter className="mt-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("settings.snippets.delete.cancel")}
           </Button>
@@ -395,7 +400,6 @@ export default function SnippetsSettingsPage() {
             setFormData({ trigger: "", content: "" });
             setIsAddDialogOpen(true);
           }}
-          className="flex items-center gap-2"
           disabled={addDisabled}
         >
           <Plus className="w-4 h-4" />
@@ -433,18 +437,19 @@ export default function SnippetsSettingsPage() {
         </p>
       )}
 
-      <div className="mb-4 relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
-        <Input
+      <InputGroup className="mb-4 max-w-sm">
+        <InputGroupAddon>
+          <Search />
+        </InputGroupAddon>
+        <InputGroupInput
           placeholder={t("settings.snippets.search.placeholder")}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10"
         />
-      </div>
+      </InputGroup>
 
-      <Card className="p-0 overflow-clip">
-        <CardContent className="p-0">
+      <Card size="flush" className="overflow-clip">
+        <CardContent>
           {snippetsLoading ? (
             <div className="p-8 text-center text-muted-foreground">
               {t("settings.snippets.loading")}

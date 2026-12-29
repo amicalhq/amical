@@ -138,7 +138,7 @@ function VocabularyDialog({
             />
           )}
 
-          <DialogFooter className="flex justify-end gap-2 pt-4">
+          <DialogFooter className="mt-8">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("settings.vocabulary.dialog.cancel")}
             </Button>
@@ -198,7 +198,7 @@ function DeleteDialog({
           </p>
         </div>
 
-        <DialogFooter className="flex justify-end gap-2 pt-4">
+        <DialogFooter className="mt-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("settings.vocabulary.delete.cancel")}
           </Button>
@@ -445,11 +445,7 @@ export default function VocabularySettingsPage() {
 
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
-            <Button
-              onClick={() => resetForm()}
-              className="flex items-center gap-2"
-              disabled={addDisabled}
-            >
+            <Button onClick={() => resetForm()} disabled={addDisabled}>
               <Plus className="w-4 h-4" />
               {scope === "org"
                 ? t("settings.vocabulary.scope.addOrganization")
@@ -490,8 +486,8 @@ export default function VocabularySettingsPage() {
       )}
 
       {/* Vocabulary List */}
-      <Card className="p-0 overflow-clip">
-        <CardContent className="p-0">
+      <Card size="flush" className="overflow-clip">
+        <CardContent>
           {vocabularyLoading ? (
             <div className="p-8 text-center text-muted-foreground">
               {t("settings.vocabulary.loading")}

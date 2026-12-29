@@ -84,7 +84,7 @@ export function LanguageSettings({ inModal = false }: { inModal?: boolean }) {
     <div ref={portalContainer}>
       <div className="flex items-center justify-between mb-2">
         <div>
-          <Label className="text-base font-semibold text-foreground">
+          <Label size="lg">
             {t("settings.dictation.language.autoDetect.label")}
           </Label>
           <p className="text-xs text-muted-foreground mb-2">
@@ -100,7 +100,7 @@ export function LanguageSettings({ inModal = false }: { inModal?: boolean }) {
 
       <div className="mt-6 border-border border rounded-md p-4">
         <div className="flex items-start justify-between gap-16">
-          <Label className="text-sm font-medium text-foreground shrink-0">
+          <Label className="shrink-0">
             {t("settings.dictation.language.languagesLabel")}
           </Label>
           <div

@@ -11,7 +11,7 @@ const BARS = 12;
 export function MicLevelBar({ level }: { level: number }) {
   return (
     <div
-      className="relative flex h-[72px] items-end justify-center gap-[5px]"
+      className="relative flex h-[72px] items-end justify-center gap-1.25"
       aria-hidden
     >
       {Array.from({ length: BARS }).map((_, i) => {
@@ -22,10 +22,10 @@ export function MicLevelBar({ level }: { level: number }) {
           <div
             key={i}
             className={cn(
-              "w-[7px] rounded-full transition-colors duration-75",
+              "h-(--bar-height) w-[7px] rounded-full transition-colors duration-75",
               lit ? "bg-brand" : "bg-muted-foreground/20",
             )}
-            style={{ height: `${height}%` }}
+            style={{ "--bar-height": `${height}%` } as React.CSSProperties}
           />
         );
       })}

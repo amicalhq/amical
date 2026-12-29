@@ -65,7 +65,7 @@ export function DraftShortcutScreen({
               keys: KEYS_SENTINEL,
             })}
             codes={dictation}
-            kbdClassName="mx-0.5 inline-flex rounded-[5px] border border-border bg-secondary px-1.5 py-0.5 align-middle font-mono text-[11px] font-semibold text-foreground"
+            kbdClassName="mx-0.5 inline-flex rounded-sm border border-border bg-secondary px-1.5 py-0.5 align-middle font-mono text-2xs font-semibold text-foreground"
           />
         </>
       }
@@ -82,7 +82,7 @@ export function DraftShortcutScreen({
               />
             ))
           ) : (
-            <span className="text-[13px] text-muted-foreground/70">
+            <span className="text-sm text-muted-foreground/70">
               {t("onboarding.shortcut.noShortcut")}
             </span>
           )}

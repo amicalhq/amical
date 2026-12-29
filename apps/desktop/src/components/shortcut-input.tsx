@@ -78,9 +78,8 @@ function RecordingDisplay({
         <span className="text-sm text-muted-foreground">{pressKeysText}</span>
       )}
       <Button
-        variant="ghost"
-        size="sm"
-        className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+        variant="ghost-muted"
+        size="icon-xs"
         onClick={onCancel}
         aria-label={cancelLabel}
         title={cancelLabel}
@@ -107,14 +106,9 @@ function ShortcutDisplay({
   return (
     <>
       {hasShortcut ? (
-        <KbdGroup onClick={onEdit} className="group cursor-pointer">
+        <KbdGroup onClick={onEdit} className="group/kbd cursor-pointer">
           {sortKeycodesForDisplay(value).map((key, index) => (
-            <Kbd
-              key={index}
-              className="transition-colors group-hover:bg-muted/70"
-            >
-              {keycodeToDisplay(key)}
-            </Kbd>
+            <Kbd key={index}>{keycodeToDisplay(key)}</Kbd>
           ))}
         </KbdGroup>
       ) : (
@@ -122,8 +116,7 @@ function ShortcutDisplay({
       )}
       <Button
         variant="ghost"
-        size="sm"
-        className="h-6 w-6 p-0"
+        size="icon-xs"
         onClick={onEdit}
         aria-label={editLabel}
         title={editLabel}
@@ -222,9 +215,8 @@ export function ShortcutInput({
             />
             {allowUnassign && !!value?.length && (
               <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 w-6 p-0 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                variant="ghost-destructive"
+                size="icon-xs"
                 onClick={handleClearShortcut}
                 aria-label={t("settings.shortcuts.input.clear")}
                 title={t("settings.shortcuts.input.clear")}

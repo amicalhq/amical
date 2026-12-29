@@ -148,53 +148,55 @@ export default function AboutSettingsPage() {
       </div>
 
       <div className="space-y-6">
-        <Card
+        <div
           ref={updateCardRef}
           tabIndex={-1}
           className={cn(
-            "outline-none transition-[border-color,box-shadow] duration-300",
-            isUpdateCardHighlighted && "border-brand ring-2 ring-brand/50",
+            "rounded-xl outline-none transition-shadow duration-300",
+            isUpdateCardHighlighted && "ring-2 ring-brand/50",
           )}
         >
-          <CardContent className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            {/* Left: version identity */}
-            <div className="min-w-0 space-y-1">
-              <div className="text-sm font-medium text-muted-foreground">
-                {t("settings.about.currentVersion")}
+          <Card>
+            <CardContent className="flex flex-col md:flex-row md:items-center md:justify-between">
+              {/* Left: version identity */}
+              <div className="min-w-0 space-y-1">
+                <div className="text-sm font-medium text-muted-foreground">
+                  {t("settings.about.currentVersion")}
+                </div>
+                <div className="text-xl font-semibold tabular-nums text-foreground">
+                  v{version || "..."}
+                </div>
               </div>
-              <div className="text-xl font-semibold tabular-nums text-foreground">
-                v{version || "..."}
-              </div>
-            </div>
 
-            {/* Right: action + co-located status */}
-            <div className="flex w-full flex-col items-stretch gap-2 md:w-auto md:items-end">
-              <Button
-                variant={isReady ? "default" : "outline"}
-                className="flex w-full items-center justify-center gap-2 md:w-auto"
-                onClick={handleUpdateClick}
-                disabled={buttonBusy}
-              >
-                <RefreshCw
-                  className={cn("w-4 h-4", buttonBusy && "animate-spin")}
-                />
-                {isReady
-                  ? t("settings.about.update.restartButton")
-                  : t("settings.about.update.checkButton")}
-              </Button>
-              <div
-                role="status"
-                aria-live="polite"
-                className="min-h-5 text-xs text-muted-foreground md:text-right"
-              >
-                {renderStatus()}
+              {/* Right: action + co-located status */}
+              <div className="mt-4 flex w-full flex-col items-stretch gap-2 md:mt-0 md:ml-4 md:w-auto md:items-end">
+                <Button
+                  variant={isReady ? "default" : "outline"}
+                  className="w-full md:w-auto"
+                  onClick={handleUpdateClick}
+                  disabled={buttonBusy}
+                >
+                  <RefreshCw
+                    className={cn("w-4 h-4", buttonBusy && "animate-spin")}
+                  />
+                  {isReady
+                    ? t("settings.about.update.restartButton")
+                    : t("settings.about.update.checkButton")}
+                </Button>
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="min-h-5 text-xs text-muted-foreground md:text-right"
+                >
+                  {renderStatus()}
+                </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
 
         <Card>
-          <CardContent className="space-y-4">
+          <CardContent gap={4}>
             <div className="space-y-1">
               <div className="text-lg font-semibold text-foreground">
                 {t("settings.about.resources.title")}
@@ -258,7 +260,7 @@ export default function AboutSettingsPage() {
         </Card>
 
         <Card>
-          <CardContent className="space-y-4">
+          <CardContent gap={4}>
             <div className="space-y-1">
               <div className="text-lg font-semibold text-foreground">
                 {t("settings.about.contact.title")}
@@ -309,7 +311,7 @@ const ExternalLink = ({
           handleClick(e as any);
         }
       }}
-      style={{ cursor: "pointer" }}
+      className="cursor-pointer"
     >
       {children}
     </a>

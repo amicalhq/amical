@@ -41,9 +41,6 @@ import { UsageMeter } from "./usage-meter";
 import { appNavItems, SETTINGS_NAV_ITEMS } from "../lib/settings-navigation";
 import { useAskStatus } from "./ask/ask-context";
 
-const dragRegion = { WebkitAppRegion: "drag" } as React.CSSProperties;
-const noDragRegion = { WebkitAppRegion: "no-drag" } as React.CSSProperties;
-
 export function SettingsSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
@@ -112,10 +109,7 @@ export function SettingsSidebar({
   const updateReadyButton =
     updateState === "downloaded" ? (
       <SidebarMenuItem>
-        <SidebarMenuButton
-          asChild
-          className="bg-brand text-brand-foreground hover:bg-brand/90 hover:text-brand-foreground active:bg-brand/90 active:text-brand-foreground data-[active=true]:bg-brand/90 data-[active=true]:text-brand-foreground"
-        >
+        <SidebarMenuButton asChild variant="brand">
           <Link
             to="/settings/about"
             search={{ focusUpdate: true }}
@@ -129,13 +123,10 @@ export function SettingsSidebar({
     ) : null;
 
   const appHeader = (
-    <SidebarHeader className="py-0 -mb-1">
+    <SidebarHeader className="-mb-1">
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton
-            asChild
-            className="data-[slot=sidebar-menu-button]:!p-1.5"
-          >
+          <SidebarMenuButton asChild size="header">
             <div className="inline-flex items-center gap-2.5 font-semibold w-full">
               <img
                 src="assets/logo.svg"
@@ -159,13 +150,10 @@ export function SettingsSidebar({
   );
 
   const settingsHeader = (
-    <SidebarHeader className="py-0 -mb-1">
+    <SidebarHeader className="-mb-1">
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton
-            asChild
-            className="data-[slot=sidebar-menu-button]:!p-1.5"
-          >
+          <SidebarMenuButton asChild size="header">
             <Link to="/history" aria-label={t("settings.sidebar.backToApp")}>
               <IconChevronLeft />
               <span>{t("settings.sidebar.backToApp")}</span>
@@ -186,23 +174,14 @@ export function SettingsSidebar({
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <div
-        className="relative h-[var(--titlebar-height)] shrink-0"
-        style={dragRegion}
-      >
-        {isMobile ? (
-          <SettingsNavigationControls
-            className="absolute top-2.5"
-            interactiveStyle={noDragRegion}
-            style={{ ...noDragRegion, left: "var(--toolbar-left)" }}
-          />
-        ) : null}
+      <div className="relative h-[var(--titlebar-height)] shrink-0 [-webkit-app-region:drag]">
+        {isMobile ? <SettingsNavigationControls /> : null}
       </div>
       {isSettingsSidebar ? settingsHeader : appHeader}
       <SidebarContent>
         <NavMain items={navMain} />
       </SidebarContent>
-      <SidebarFooter className="p-0">
+      <SidebarFooter>
         <RemoteConfigSidebarSlot fallback={<StarNudge />} />
         <NavSecondary
           cta={navSecondaryCta}

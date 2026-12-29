@@ -1,23 +1,15 @@
-import type { CSSProperties } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { cn } from "@/lib/utils";
 import { useSettingsHeaderActions } from "./settings-header-actions-context";
 
 interface SettingsNavigationControlsProps {
-  className?: string;
-  interactiveStyle?: CSSProperties;
-  style?: CSSProperties;
   showNavigation?: boolean;
   showSidebarTrigger?: boolean;
 }
 
 export function SettingsNavigationControls({
-  className,
-  interactiveStyle,
-  style,
   showNavigation = true,
   showSidebarTrigger = true,
 }: SettingsNavigationControlsProps) {
@@ -26,17 +18,16 @@ export function SettingsNavigationControls({
   } = useSettingsHeaderActions();
 
   return (
-    <div className={cn("flex items-center gap-1.5", className)} style={style}>
-      {showSidebarTrigger ? <SidebarTrigger style={interactiveStyle} /> : null}
+    <div className="absolute top-2.5 left-(--toolbar-left) flex items-center gap-1.5 [-webkit-app-region:no-drag]">
+      {showSidebarTrigger ? <SidebarTrigger /> : null}
       {showNavigation ? (
         <>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={goBack}
             disabled={!canGoBack}
-            className="h-7 w-7 p-0"
-            style={interactiveStyle}
+            className="size-7"
             title="Go back"
             aria-label="Go back"
           >
@@ -44,11 +35,10 @@ export function SettingsNavigationControls({
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={goForward}
             disabled={!canGoForward}
-            className="h-7 w-7 p-0"
-            style={interactiveStyle}
+            className="size-7"
             title="Go forward"
             aria-label="Go forward"
           >

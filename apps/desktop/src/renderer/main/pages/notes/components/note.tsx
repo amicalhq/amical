@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { MoreHorizontal, Trash2, FileTextIcon, Loader2 } from "lucide-react";
 import EmojiPicker, { Theme } from "emoji-picker-react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -155,8 +154,8 @@ export default function Note({
               <PopoverTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="h-12 w-12 p-0 hover:bg-muted/50"
+                  size="icon"
+                  className="size-12"
                   disabled={isReadOnly}
                 >
                   {noteEmoji ? (
@@ -166,15 +165,14 @@ export default function Note({
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
+              <PopoverContent size="flush" className="w-auto" align="start">
                 <div>
                   {noteEmoji && (
                     <div className="flex justify-end p-2 border-b">
                       <Button
                         variant="ghost"
-                        size="sm"
+                        size="xs"
                         onClick={handleEmojiRemove}
-                        className="text-xs"
                       >
                         {t("settings.notes.note.removeEmoji")}
                       </Button>
@@ -193,12 +191,11 @@ export default function Note({
             </Popover>
 
             {/* Note Title Input */}
-            <Input
+            <input
               value={noteTitle}
               onChange={(e) => onTitleChange(e.target.value)}
               readOnly={isReadOnly}
-              className="!text-4xl font-semibold !border-0 !shadow-none px-4 py-2 focus-visible:!ring-0 focus-visible:!border-0 placeholder:text-muted-foreground flex-1"
-              style={{ backgroundColor: "transparent" }}
+              className="h-9 min-w-0 flex-1 bg-transparent px-4 py-2 text-4xl font-semibold outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground"
               placeholder={
                 autoTitle || t("settings.notes.note.titlePlaceholder")
               }
@@ -420,7 +417,6 @@ export default function Note({
                   >
                     <AlertDialogTrigger asChild>
                       <DropdownMenuItem
-                        className="gap-2"
                         onSelect={(e) => e.preventDefault()}
                         variant="destructive"
                       >
@@ -460,7 +456,7 @@ export default function Note({
               </AlertDialogCancel>
               <AlertDialogAction
                 onClick={handleDeleteClick}
-                className={buttonVariants({ variant: "destructive" })}
+                variant="destructive"
                 disabled={isDeleting}
               >
                 {isDeleting ? (

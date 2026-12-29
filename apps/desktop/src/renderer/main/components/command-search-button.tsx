@@ -12,6 +12,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { Kbd } from "@/components/ui/kbd";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { useNow } from "@/hooks/useNow";
 import { api } from "@/trpc/react";
@@ -100,9 +101,9 @@ export function CommandSearchButton() {
       <SidebarMenuButton onClick={() => setOpen(true)}>
         <IconSearch />
         <span>{t("settings.search.buttonLabel")}</span>
-        <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground ml-auto">
+        <Kbd variant="outline" className="ml-auto">
           {shortcutDisplay}
-        </kbd>
+        </Kbd>
       </SidebarMenuButton>
 
       <CommandDialog open={open} onOpenChange={setOpen}>

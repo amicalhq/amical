@@ -100,7 +100,7 @@ export function DevMenu() {
           <IconCode />
         </SidebarIconButton>
       </PopoverTrigger>
-      <PopoverContent side="right" align="end" className="w-72 p-3">
+      <PopoverContent side="right" align="end">
         <div className="grid gap-3">
           <div className="flex items-start gap-2">
             <div className="mt-0.5 rounded-md bg-muted p-1.5 text-muted-foreground">

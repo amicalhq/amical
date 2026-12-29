@@ -105,7 +105,7 @@ export function DiscoverySourceScreen({
         />
       }
     >
-      <div className="flex max-w-[560px] animate-ob-rise flex-wrap gap-[9px]">
+      <div className="flex max-w-[560px] animate-ob-rise flex-wrap gap-2.25">
         {sources.map((source) => (
           <SelectChip
             key={source.id}

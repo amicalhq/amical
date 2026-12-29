@@ -18,7 +18,7 @@ export default function DictationSettingsPage() {
         </p>
       </div>
       <Card>
-        <CardContent className="space-y-4">
+        <CardContent gap={4}>
           <LanguageSettings />
           <Separator />
           <MicrophoneSettings />

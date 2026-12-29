@@ -20,7 +20,7 @@ const ShortcutIndicator: React.FC = () => {
 
   return (
     <div
-      className={`w-[100px] h-[100px] ${isPressed ? "bg-red-500" : "bg-transparent"} border-2 border-gray-300 rounded-lg transition-colors duration-100 flex items-center justify-center ${isPressed ? "text-white" : "text-gray-600"} text-sm`}
+      className={`w-[100px] h-[100px] ${isPressed ? "bg-destructive" : "bg-transparent"} border-2 border-border rounded-lg transition-colors duration-100 flex items-center justify-center ${isPressed ? "text-white" : "text-muted-foreground"} text-sm`}
     >
       {isPressed ? "Pressed!" : "Alt+Space"}
     </div>

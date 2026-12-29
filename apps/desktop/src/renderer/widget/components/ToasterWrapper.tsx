@@ -10,20 +10,10 @@ export const PILL_HEIGHT_VAR = "--pill-height";
  */
 export const ToasterWrapper: React.FC = () => {
   return (
-    <div
-      style={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        pointerEvents: "auto",
-        zIndex: 9999,
-      }}
-    >
+    <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-[9999]">
       <Toaster
         position="bottom-center"
         offset={{ bottom: `calc(var(${PILL_HEIGHT_VAR}, 8px) + 16px)` }}
-        className="toaster group transition-[bottom] duration-200"
       />
     </div>
   );

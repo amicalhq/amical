@@ -16,7 +16,7 @@ export const DOCK_BUTTON =
 
 // The dark box is lighter than the page, so its inner lines are lighter too.
 export const DOCK_COLORS =
-  "dark:[--background:#202020] dark:[--border:#3a3a3a] dark:[--muted:#303030]";
+  "dark:[--background:#202020] dark:[--border:#3a3a3a] dark:[--muted:#303030] dark:[--popover:#202020]";
 
 /** The menu of the panel with every chat, newest first, and a search field. */
 export function AskHistory() {
@@ -57,9 +57,10 @@ export function AskHistory() {
           event.preventDefault();
           field.current?.focus();
         }}
-        className={`flex max-h-[min(420px,var(--radix-popover-content-available-height))] w-[440px] max-w-[calc(100vw-2rem)] flex-col rounded-[10px] bg-background p-1 shadow-lg ${DOCK_COLORS}`}
+        size="xs"
+        className={`flex max-h-[min(420px,var(--radix-popover-content-available-height))] w-[440px] max-w-[calc(100vw-2rem)] flex-col ${DOCK_COLORS}`}
       >
-        <label className="mx-0.5 mt-0.5 mb-1 flex h-[30px] shrink-0 items-center gap-1.5 rounded-[7px] bg-muted px-2 focus-within:ring-2 focus-within:ring-ring">
+        <label className="mx-0.5 mt-0.5 mb-1 flex h-[30px] shrink-0 items-center gap-1.5 rounded-md bg-muted px-2 focus-within:ring-2 focus-within:ring-ring">
           <Search className="size-3.5 shrink-0 text-muted-foreground" />
           <input
             value={search}
@@ -67,7 +68,7 @@ export function AskHistory() {
             maxLength={200}
             placeholder={t("settings.ask.chats.search")}
             aria-label={t("settings.ask.chats.search")}
-            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </label>
         <div className="min-h-0 overflow-y-auto">
@@ -80,7 +81,7 @@ export function AskHistory() {
                 setChatId(chat.id);
                 setOpen(false);
               }}
-              className="flex min-h-[34px] w-full items-center gap-[9px] rounded-md px-2 py-1 text-left text-[13px] font-medium hover:bg-muted"
+              className="flex min-h-[34px] w-full items-center gap-2.25 rounded-md px-2 py-1 text-left text-sm font-medium hover:bg-muted"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{chat.title}</span>
@@ -94,7 +95,7 @@ export function AskHistory() {
             </button>
           ))}
           {hits.length === 0 && (
-            <div className="p-2 text-[12.5px] text-muted-foreground">
+            <div className="p-2 text-xs text-muted-foreground">
               {t(
                 chats.length
                   ? "settings.ask.historyNoResults"

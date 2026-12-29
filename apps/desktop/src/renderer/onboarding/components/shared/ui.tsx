@@ -9,13 +9,13 @@ import { cn } from "@/lib/utils";
  */
 
 export const obButtonVariants = cva(
-  "inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-[22px] py-3 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-5.5 py-3 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         primary:
           "bg-brand text-brand-foreground shadow-lg shadow-brand/30 enabled:hover:-translate-y-px enabled:hover:bg-brand/90 enabled:hover:shadow-brand/40",
-        soft: "border border-border bg-secondary text-foreground enabled:hover:border-neutral-300 enabled:hover:bg-muted dark:enabled:hover:border-neutral-600",
+        soft: "border border-border bg-secondary text-foreground enabled:hover:border-foreground/20 enabled:hover:bg-muted",
         ghost:
           "px-3 text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground",
       },
@@ -49,7 +49,7 @@ export function SkipPill({
     <button
       type={type}
       className={cn(
-        "cursor-pointer rounded-full border border-border px-4 py-[9px] text-[13px] font-semibold text-muted-foreground/80 transition-colors duration-200 hover:border-neutral-300 hover:text-muted-foreground dark:hover:border-neutral-600",
+        "cursor-pointer rounded-full border border-border px-4 py-2.25 text-sm font-semibold text-muted-foreground/80 transition-colors duration-200 hover:border-foreground/20 hover:text-muted-foreground ",
         className,
       )}
       {...props}
@@ -69,10 +69,10 @@ export function SelectChip({
       type="button"
       aria-pressed={selected}
       className={cn(
-        "inline-flex cursor-pointer items-center gap-[7px] rounded-full border px-4 py-2.5 text-sm font-medium transition-colors duration-150",
+        "inline-flex cursor-pointer items-center gap-1.75 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors duration-150",
         selected
-          ? "border-brand/35 bg-brand/10 text-brand dark:border-brand/45 dark:bg-brand/15 dark:text-brand-foreground"
-          : "border-border bg-card text-foreground hover:border-neutral-300 dark:hover:border-neutral-600",
+          ? "border-brand/35 bg-brand/10 text-brand-accent dark:border-brand/45 dark:bg-brand/15 dark:text-brand-foreground"
+          : "border-border bg-card text-foreground hover:border-foreground/20 ",
         className,
       )}
       {...props}
@@ -128,7 +128,7 @@ export function InfoRow({
       <Tile className={tileClassName}>{icon}</Tile>
       <div className="flex-1">
         <b className="block text-sm font-semibold">{title}</b>
-        <span className="text-[13px] text-muted-foreground">{description}</span>
+        <span className="text-sm text-muted-foreground">{description}</span>
       </div>
       {trailing}
     </div>
@@ -147,10 +147,10 @@ export function ScreenHeader({
 }) {
   return (
     <div>
-      <span className="mb-[13px] flex w-fit items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-brand before:h-[1.5px] before:w-[18px] before:rounded-full before:bg-brand/45 before:content-['']">
+      <span className="mb-3.25 flex w-fit items-center gap-2 text-xs font-semibold uppercase tracking-widest text-brand-accent before:h-[1.5px] before:w-[18px] before:rounded-full before:bg-brand/45 before:content-['']">
         {eyebrow}
       </span>
-      <h1 className="text-[34px] font-bold leading-[1.08] tracking-[-0.01em]">
+      <h1 className="text-4xl font-bold leading-tight tracking-tight">
         {title}
       </h1>
       {subtitle && (

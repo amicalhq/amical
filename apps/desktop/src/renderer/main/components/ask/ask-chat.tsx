@@ -22,7 +22,7 @@ function Questions({ texts }: { texts: string[] }) {
             void send(text);
             field.current?.focus();
           }}
-          className="inline-flex min-h-[26px] items-center gap-1.5 rounded-lg border px-[9px] py-0.5 text-left text-[12.5px] hover:bg-muted"
+          className="inline-flex min-h-[26px] items-center gap-1.5 rounded-lg border px-2.25 py-0.5 text-left text-xs hover:bg-muted"
         >
           <MessageCircle className="size-3 shrink-0 text-muted-foreground" />
           {text}
@@ -84,7 +84,7 @@ export function AskChat({ variant }: { variant: "dock" | "page" }) {
   const suggestions = busy ? [] : (messages.at(-1)?.suggestions ?? []);
 
   const notReady = (
-    <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span>{t("settings.ask.thread.notReady")}</span>
       <Button asChild variant="outline" size="sm" className="h-7">
         <Link to={APP_PAGE_ROUTES.aiModels} search={{ tab: "language" }}>
@@ -107,8 +107,8 @@ export function AskChat({ variant }: { variant: "dock" | "page" }) {
         className={cn(
           "min-h-0 flex-1 overflow-y-auto",
           page
-            ? "px-6 pt-5 pb-3 text-[14.5px] leading-[1.6]"
-            : "p-3.5 text-[13.5px] leading-[1.55]",
+            ? "px-6 pt-5 pb-3 text-sm leading-relaxed"
+            : "p-3.5 text-sm leading-relaxed",
         )}
       >
         <div
@@ -121,7 +121,7 @@ export function AskChat({ variant }: { variant: "dock" | "page" }) {
           {/* A chat that is still loading shows nothing, not the start. */}
           {chatId === null && (
             <div className="mt-auto grid gap-2 pb-0.5">
-              <b className="text-[13.5px]">{t("settings.ask.thread.empty")}</b>
+              <b className="text-sm">{t("settings.ask.thread.empty")}</b>
               {ready ? (
                 <Questions
                   texts={starters.map((name) =>

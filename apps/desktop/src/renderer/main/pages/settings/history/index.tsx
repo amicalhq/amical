@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Transcription } from "@/db/schema";
 import {
   Card,
@@ -50,7 +50,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { api } from "@/trpc/react";
@@ -128,7 +132,7 @@ function InteractiveHistoryRow({
           setHasFocusWithin(false);
         }
       }}
-      className="group hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none transition px-4"
+      className="group"
     >
       {children(isPointerHovered || hasFocusWithin)}
     </TableRow>
@@ -199,19 +203,21 @@ export function HistoryTableCard({
 
   return (
     <>
-      <Card className="p-0">
-        <CardContent className="p-0">
+      <Card size="flush">
+        <CardContent>
           <Table>
             <TableBody>
               {items.map((item) => (
                 <InteractiveHistoryRow key={item.id}>
                   {(showActions) => (
                     <>
-                      <TableCell className="align-top text-xs text-muted-foreground pt-4.5 px-4">
-                        {formatDate(item.timestamp)}
+                      <TableCell className="align-top">
+                        <div className="px-2 pt-2.5 text-xs text-muted-foreground">
+                          {formatDate(item.timestamp)}
+                        </div>
                       </TableCell>
-                      <TableCell className="align-top py-4 px-4">
-                        <div className="text-foreground max-w-[500px]">
+                      <TableCell className="align-top">
+                        <div className="m-2 max-w-[500px] text-foreground">
                           <div
                             className={`line-clamp-3 whitespace-pre-line ${
                               !item.text.trim()
@@ -226,9 +232,9 @@ export function HistoryTableCard({
                           {item.text.split("\n").length > 3 ||
                           item.text.length > 200 ? (
                             <Button
-                              variant="link"
-                              size="sm"
-                              className="p-0 h-auto text-xs text-muted-foreground hover:text-foreground mt-1"
+                              variant="link-muted"
+                              size="inline"
+                              className="mt-1"
                               onClick={() => handleReadMore(item.text)}
                             >
                               {t("settings.history.readMore")}
@@ -238,8 +244,12 @@ export function HistoryTableCard({
                       </TableCell>
                       <TableCell className="w-32 align-top text-right">
                         <div
-                          className="flex h-9 gap-2 justify-end"
-                          style={{ width: getActionBarWidth(item) }}
+                          className="flex h-9 w-(--action-bar-width) justify-end gap-2"
+                          style={
+                            {
+                              "--action-bar-width": `${getActionBarWidth(item)}px`,
+                            } as CSSProperties
+                          }
                         >
                           {showActions ? (
                             <>
@@ -424,7 +434,7 @@ export function HistoryTableCard({
       </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto bg-secondary">
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("settings.history.dialog.title")}</DialogTitle>
           </DialogHeader>
@@ -435,7 +445,7 @@ export function HistoryTableCard({
       </Dialog>
 
       <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
-        <DialogContent className="bg-secondary">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("settings.history.report.title")}</DialogTitle>
             <DialogDescription>
@@ -674,28 +684,33 @@ export default function HistorySettingsPage() {
       </div>
 
       <div className="space-y-6">
-        <Card className="max-w-xs bg-gradient-to-t from-primary/5 to-card py-4 shadow-xs dark:bg-card">
-          <CardHeader className="pb-0">
-            <CardDescription>
-              {t("settings.history.stats.wordsDictated")}
-            </CardDescription>
-            <CardTitle className="text-2xl font-semibold tabular-nums">
-              {formattedLifetimeWords}
-            </CardTitle>
-          </CardHeader>
+        <Card size="flush" className="max-w-xs overflow-clip">
+          <div className="bg-linear-to-t from-primary/5 to-card py-4">
+            <CardHeader>
+              <CardDescription>
+                {t("settings.history.stats.wordsDictated")}
+              </CardDescription>
+              <CardTitle>
+                <span className="block text-2xl tabular-nums">
+                  {formattedLifetimeWords}
+                </span>
+              </CardTitle>
+            </CardHeader>
+          </div>
         </Card>
 
         {/* Search Bar */}
         <div className="flex items-center">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
+          <InputGroup className="max-w-sm flex-1">
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
               placeholder={t("settings.history.search.placeholder")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
             />
-          </div>
+          </InputGroup>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="icon" className="ml-auto">
@@ -704,7 +719,7 @@ export default function HistorySettingsPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
+                variant="destructive"
                 onClick={() => setDeleteAllDialogOpen(true)}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
@@ -750,8 +765,8 @@ export default function HistorySettingsPage() {
         </AlertDialog>
 
         {transcriptions.length === 0 ? (
-          <Card className="p-0">
-            <CardContent className="p-0">
+          <Card size="flush">
+            <CardContent>
               <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
                 <MicOff className="w-10 h-10 mb-2" />
                 <div className="text-base font-semibold">
@@ -842,8 +857,8 @@ export default function HistorySettingsPage() {
             {groupedHistory.today.length === 0 &&
               groupedHistory.yesterday.length === 0 &&
               groupedHistory.earlier.length === 0 && (
-                <Card className="p-0">
-                  <CardContent className="p-0">
+                <Card size="flush">
+                  <CardContent>
                     <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-2">
                       <MicOff className="w-10 h-10 mb-2" />
                       <div className="text-lg font-semibold">

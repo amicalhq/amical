@@ -37,7 +37,7 @@ export type PillZone = keyof typeof PILL_ZONES;
 export const DraftPen: FC<{ small?: boolean }> = ({ small }) => (
   <Pencil
     className={cn(
-      "text-brand shrink-0",
+      "text-brand-accent shrink-0",
       // mr-2 adds gap between the glyph and the waveform/dots that follow it.
       small ? "size-[10px]" : "size-[13px] mr-2",
     )}
@@ -48,14 +48,14 @@ export const DraftPen: FC<{ small?: boolean }> = ({ small }) => (
 /** The text of a dictation is being written. */
 export const WritingDots: FC<{ small?: boolean }> = ({ small }) => {
   const dot = cn(
-    "bg-blue-500 rounded-full animate-bounce",
+    "bg-info rounded-full animate-bounce",
     small ? "size-[3px]" : "size-[4px]",
   );
   return (
-    <div className="flex gap-[4px] items-center">
-      <div className={cn(dot, "[animation-delay:-0.3s]")} />
-      <div className={cn(dot, "[animation-delay:-0.15s]")} />
+    <div className="flex gap-1 items-center">
       <div className={dot} />
+      <div className={cn(dot, "delay-150")} />
+      <div className={cn(dot, "delay-300")} />
     </div>
   );
 };
@@ -76,14 +76,14 @@ export const NoteSign: FC<{ phase: RunningNoteRecording["phase"] }> = ({
     return (
       <span
         {...name}
-        className="size-[6px] shrink-0 animate-pulse rounded-full bg-red-500"
+        className="size-[6px] shrink-0 animate-pulse rounded-full bg-destructive"
       />
     );
   if (phase === "paused")
     return (
       <Pause
         {...name}
-        className="size-[9px] shrink-0 fill-current stroke-0 text-amber-400"
+        className="size-[9px] shrink-0 fill-current stroke-0 text-warning"
       />
     );
   return (
@@ -102,7 +102,7 @@ export const TimeLeft: FC<{ note: RunningNoteRecording }> = ({ note }) => {
   return (
     <span
       role="timer"
-      className="text-[11px] leading-none font-medium tabular-nums text-amber-400"
+      className="text-2xs leading-none font-medium tabular-nums text-warning"
     >
       {t("noteRecording.timeLeft", { time: formatElapsed(note.timeLeftMs) })}
     </span>
@@ -112,7 +112,7 @@ export const TimeLeft: FC<{ note: RunningNoteRecording }> = ({ note }) => {
 const Problem: FC<{ note: RunningNoteRecording }> = ({ note }) =>
   note.problem && (
     <TriangleAlert
-      className="size-[11px] shrink-0 text-amber-400"
+      className="size-[11px] shrink-0 text-warning"
       strokeWidth={2.4}
     />
   );
@@ -127,7 +127,7 @@ export const NoteAtRest: FC<{
   <button
     type="button"
     onClick={onOpenNote}
-    className="flex h-full items-center gap-[5px] px-2 text-white"
+    className="flex h-full items-center gap-1.25 px-2 text-white"
   >
     <NoteSign phase={note.phase} />
     <TimeLeft note={note} />
@@ -193,11 +193,7 @@ export const NoteControls: FC<{
   const paused = note.phase === "paused";
   return (
     <div className="flex h-full items-center px-1">
-      <PillButton
-        zone="stop"
-        className="text-red-400 hover:text-red-300"
-        onClick={onStop}
-      >
+      <PillButton zone="stop" className="text-destructive" onClick={onStop}>
         <Square className="size-[10px] fill-current" />
       </PillButton>
       <PillButton
@@ -215,14 +211,14 @@ export const NoteControls: FC<{
       <button
         type="button"
         onClick={onOpenNote}
-        className="flex h-full min-w-[88px] items-center justify-center gap-1.5 px-[9px] text-white"
+        className="flex h-full min-w-[88px] items-center justify-center gap-1.5 px-2.25 text-white"
       >
         <NoteSign phase={note.phase} />
         <span
           role="timer"
           className={cn(
-            "text-[11px] leading-none font-medium tabular-nums",
-            paused && "text-amber-400",
+            "text-2xs leading-none font-medium tabular-nums",
+            paused && "text-warning",
           )}
         >
           {formatElapsed(note.elapsedMs)}
@@ -254,7 +250,7 @@ export const NoteFinishing: FC<{ onOpenNote: () => void }> = ({
     <button
       type="button"
       onClick={onOpenNote}
-      className="flex h-full items-center gap-1.5 px-2.5 text-[11px] font-medium text-white"
+      className="flex h-full items-center gap-1.5 px-2.5 text-2xs font-medium text-white"
     >
       <Loader2
         className="size-[10px] shrink-0 animate-spin"
@@ -296,7 +292,7 @@ export const IdleActions: FC<{
               stroke="currentColor"
               strokeWidth="2.4"
             />
-            <circle cx="12" cy="12" r="4.6" className="fill-red-500" />
+            <circle cx="12" cy="12" r="4.6" className="fill-destructive" />
           </svg>
         )}
       </PillButton>

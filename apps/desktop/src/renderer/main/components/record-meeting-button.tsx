@@ -66,7 +66,8 @@ export function RecordMeetingButton({ noteId }: RecordMeetingButtonProps) {
       <PopoverContent
         align="start"
         collisionPadding={16}
-        className="w-[min(30rem,calc(100vw-2rem))] rounded-lg border-0 p-0"
+        className="w-[min(30rem,calc(100vw-2rem))]"
+        variant="bare"
       >
         {failure && (
           <RecordingStartNotice

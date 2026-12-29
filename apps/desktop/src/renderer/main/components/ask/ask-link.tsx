@@ -29,8 +29,10 @@ export function AskLink({
   const { t } = useTranslation();
   return (
     <AlertDialog>
-      <AlertDialogTrigger title={url} className={className}>
-        {children}
+      <AlertDialogTrigger asChild>
+        <button type="button" title={url} className={className}>
+          {children}
+        </button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

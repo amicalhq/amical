@@ -135,16 +135,16 @@ export function AuthButton() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton ref={accountButtonRef} disabled={isBusy}>
               <Avatar className="h-4 w-4">
-                <AvatarFallback className="text-[10px]">
-                  {initials}
+                <AvatarFallback>
+                  <span className="text-2xs">{initials}</span>
                 </AvatarFallback>
               </Avatar>
               <span>{displayName}</span>
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56" align="end" forceMount>
-            <DropdownMenuLabel className="font-normal">
-              <div className="flex flex-col space-y-1">
+            <DropdownMenuLabel>
+              <div className="flex flex-col space-y-1 font-normal">
                 {userName && (
                   <p className="text-sm font-medium leading-none">{userName}</p>
                 )}
@@ -171,7 +171,7 @@ export function AuthButton() {
             <DropdownMenuItem
               onClick={() => logout.requestLogout(accountButtonRef)}
               disabled={isBusy}
-              className="text-destructive focus:text-destructive"
+              variant="destructive"
             >
               {isBusy ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

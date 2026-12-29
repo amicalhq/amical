@@ -40,12 +40,12 @@ export function NavigationButtons({
     completeLabel ?? t("onboarding.navigation.done");
 
   return (
-    <div className="flex shrink-0 items-center justify-between pb-7 pt-[18px]">
+    <div className="flex shrink-0 items-center justify-between pb-7 pt-4.5">
       <div className="flex items-center gap-3">
         <ObButton
           variant="ghost"
           onClick={onBack}
-          style={{ visibility: showBack ? "visible" : "hidden" }}
+          className={showBack ? undefined : "invisible"}
         >
           <ArrowLeft size={16} />
           {t("onboarding.navigation.back")}

@@ -123,7 +123,7 @@ export function WelcomeScreen({
       }
     >
       <div className="max-w-[560px] animate-ob-rise">
-        <div className="flex flex-wrap gap-[9px]">
+        <div className="flex flex-wrap gap-2.25">
           {activities.map(({ id, icon: Icon, label }) => {
             const isSelected = selected.has(id);
             return (
@@ -136,7 +136,9 @@ export function WelcomeScreen({
                   <Icon
                     size={15}
                     className={cn(
-                      isSelected ? "text-brand" : "text-muted-foreground",
+                      isSelected
+                        ? "text-brand-accent"
+                        : "text-muted-foreground",
                     )}
                   />
                 )}

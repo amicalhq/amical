@@ -96,11 +96,11 @@ export function SignInScreen({ onNext, onBack }: SignInScreenProps) {
         />
       }
     >
-      <div className="flex w-full max-w-[360px] animate-ob-rise flex-col items-start gap-[11px]">
+      <div className="flex w-full max-w-[360px] animate-ob-rise flex-col items-start gap-2.75">
         {authed ? (
           <>
             <div className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand-accent">
                 <Mail size={18} />
               </div>
               <div className="min-w-0 flex-1">
@@ -108,22 +108,19 @@ export function SignInScreen({ onNext, onBack }: SignInScreenProps) {
                   {t("onboarding.signIn.verdict")}
                 </div>
                 {email && (
-                  <div className="truncate text-[13px] text-muted-foreground">
+                  <div className="truncate text-sm text-muted-foreground">
                     {email}
                   </div>
                 )}
               </div>
-              <Check
-                size={17}
-                className="shrink-0 text-emerald-600 dark:text-emerald-400"
-              />
+              <Check size={17} className="shrink-0 text-success" />
             </div>
             <button
               ref={switchAccountRef}
               type="button"
               onClick={() => logout.requestLogout(switchAccountRef)}
               disabled={logout.isBusy}
-              className="self-start py-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
+              className="self-start py-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
               {t("onboarding.signIn.switchAccount")}
             </button>

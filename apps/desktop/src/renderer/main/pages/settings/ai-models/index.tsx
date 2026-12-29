@@ -29,11 +29,15 @@ export default function AIModelsSettingsPage() {
         className="w-full"
       >
         <TabsList className="mb-6">
-          <TabsTrigger value="speech" className="text-base">
-            {t("settings.aiModels.tabs.speech")}
+          <TabsTrigger value="speech">
+            <span className="text-base">
+              {t("settings.aiModels.tabs.speech")}
+            </span>
           </TabsTrigger>
-          <TabsTrigger value="language" className="text-base">
-            {t("settings.aiModels.tabs.language")}
+          <TabsTrigger value="language">
+            <span className="text-base">
+              {t("settings.aiModels.tabs.language")}
+            </span>
           </TabsTrigger>
         </TabsList>
         <TabsContent value="speech">

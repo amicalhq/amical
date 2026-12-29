@@ -38,50 +38,53 @@ function DemoDraftCard({
   return (
     <div
       className={cn(
-        "relative flex select-none flex-col rounded-[20px] bg-black text-white shadow-[0px_0px_15px_0px_rgba(0,0,0,0.40)] transition-all duration-200 ease-out before:pointer-events-none before:absolute before:inset-[1px] before:rounded-[19px] before:outline before:outline-white/15",
+        "dark relative flex select-none flex-col rounded-2xl bg-black text-white shadow-md shadow-black/40 inset-ring inset-ring-white/15 transition-all duration-200 ease-out",
         visible ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
       )}
     >
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
         <div className="flex items-center gap-1.5 text-white/55">
           <PenLine className="size-3.5" strokeWidth={2} />
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em]">
+          <span className="text-2xs font-semibold uppercase tracking-widest">
             {t("widget.draft.label")}
           </span>
         </div>
         <div className="flex items-center gap-1.5 py-1 pl-2 pr-1 text-white/45">
-          <span className="rounded-[5px] bg-white/[0.08] px-1.5 py-0.5 font-sans text-[10px] font-medium leading-none text-white/55 ring-1 ring-inset ring-white/10">
+          <span className="rounded-sm bg-white/[0.08] px-1.5 py-0.5 font-sans text-2xs font-medium leading-none text-white/55 ring-1 ring-inset ring-white/10">
             esc
           </span>
           <X className="size-3.5" strokeWidth={2.5} />
         </div>
       </div>
       {!drafting && (
-        <div className="whitespace-pre-wrap px-4 pb-1 text-[12.5px] leading-[1.55] text-white/90">
+        <div className="whitespace-pre-wrap px-4 pb-1 text-xs leading-relaxed text-white/90">
           {text}
         </div>
       )}
       {drafting ? (
         <div className="mt-1 flex shrink-0 items-center gap-2 border-t border-white/[0.08] px-4 pb-3 pt-2.5 text-white/70">
-          <PenLine className="size-3.5 shrink-0 text-brand" strokeWidth={2} />
-          <span className="text-[12px] font-medium">
+          <PenLine
+            className="size-3.5 shrink-0 text-brand-accent"
+            strokeWidth={2}
+          />
+          <span className="text-xs font-medium">
             {t("widget.draft.drafting")}
           </span>
-          <span className="flex items-center gap-[4px]">
-            <span className="size-[4px] animate-bounce rounded-full bg-blue-500 [animation-delay:-0.3s]" />
-            <span className="size-[4px] animate-bounce rounded-full bg-blue-500 [animation-delay:-0.15s]" />
-            <span className="size-[4px] animate-bounce rounded-full bg-blue-500" />
+          <span className="flex items-center gap-1">
+            <span className="size-[4px] animate-bounce rounded-full bg-info" />
+            <span className="size-[4px] animate-bounce rounded-full bg-info delay-150" />
+            <span className="size-[4px] animate-bounce rounded-full bg-info delay-300" />
           </span>
         </div>
       ) : (
         <div className="mt-1 flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.08] px-3 pb-3 pt-2.5">
-          <span className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-white/65">
+          <span className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-white/65">
             <Copy className="size-3.5" strokeWidth={2} />
             {t("widget.draft.copy")}
           </span>
-          <span className="flex items-center gap-2 rounded-full bg-white py-1.5 pl-3.5 pr-2 text-[13px] font-medium text-zinc-900">
+          <span className="flex items-center gap-2 rounded-full bg-widget-control py-1.5 pl-3.5 pr-2 text-sm font-medium text-widget-control-foreground">
             {t("widget.draft.insert")}
-            <span className="flex items-center justify-center rounded-[5px] bg-black/[0.12] px-1.5 py-0.5 ring-1 ring-inset ring-black/[0.08]">
+            <span className="flex items-center justify-center rounded-sm bg-black/[0.12] px-1.5 py-0.5 ring-1 ring-inset ring-black/[0.08]">
               <CornerDownLeft
                 className="size-3.5 text-black/60"
                 strokeWidth={2.5}
@@ -154,12 +157,12 @@ function IntroDemo() {
               "grid size-[26px] shrink-0 place-items-center rounded-full transition-all duration-200",
               speaking
                 ? "bg-brand text-brand-foreground ring-4 ring-brand/25"
-                : "bg-brand/10 text-brand",
+                : "bg-brand/10 text-brand-accent",
             )}
           >
             <Mic size={14} />
           </span>
-          <span className="min-h-[18px] text-[13.5px]">
+          <span className="min-h-[18px] text-sm">
             {typed === 0 ? (
               <span className="text-muted-foreground/70">
                 {t("onboarding.draft.intro.demoPlaceholder")}

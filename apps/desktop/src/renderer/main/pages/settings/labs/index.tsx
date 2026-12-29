@@ -54,10 +54,10 @@ export default function LabsSettingsPage() {
                 </div>
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Label className="text-base font-medium text-foreground">
+                    <Label size="lg">
                       {t("settings.labs.selfCorrection.label")}
                     </Label>
-                    <Badge variant="secondary" className="gap-1">
+                    <Badge variant="secondary">
                       <Cloud className="size-3" aria-hidden="true" />
                       {t("settings.labs.selfCorrection.cloudOnly")}
                     </Badge>

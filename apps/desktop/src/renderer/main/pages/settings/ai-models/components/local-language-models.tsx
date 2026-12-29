@@ -58,7 +58,7 @@ export default function LocalLanguageModels({
 
   return (
     <div>
-      <Label className="text-lg font-semibold mb-2 block">
+      <Label size="xl" className="mb-2 block">
         {t("settings.aiModels.speech.availableModels")}
       </Label>
       <p className="text-sm text-muted-foreground mb-3">
@@ -97,10 +97,7 @@ export default function LocalLanguageModels({
                       <div className="flex items-center gap-2">
                         <span className="font-semibold">{model.name}</span>
                         {isDefaultModel && (
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] px-1.5 py-0"
-                          >
+                          <Badge variant="secondary" size="sm">
                             {t("settings.aiModels.defaults.badge")}
                           </Badge>
                         )}
@@ -113,8 +110,10 @@ export default function LocalLanguageModels({
                               provider: PROVIDER_LABEL,
                             })}
                           />
-                          <AvatarFallback className="text-xs">
-                            {PROVIDER_LABEL.charAt(0)}
+                          <AvatarFallback>
+                            <span className="text-xs">
+                              {PROVIDER_LABEL.charAt(0)}
+                            </span>
                           </AvatarFallback>
                         </Avatar>
                         <span>{PROVIDER_LABEL}</span>

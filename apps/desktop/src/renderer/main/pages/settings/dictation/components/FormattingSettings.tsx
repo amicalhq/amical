@@ -23,9 +23,7 @@ export function FormattingSettings() {
     <div className="">
       <div className="flex items-center justify-between mb-2">
         <div>
-          <Label className="text-base font-semibold text-foreground">
-            {t("settings.dictation.formatting.label")}
-          </Label>
+          <Label size="lg">{t("settings.dictation.formatting.label")}</Label>
           <p className="text-xs text-muted-foreground mb-2">
             {t("settings.dictation.formatting.description")}
           </p>
@@ -56,7 +54,7 @@ export function FormattingSettings() {
           })}
         </span>
         <Link to="/settings/ai-models">
-          <Button variant="link" className="h-auto p-0 text-xs">
+          <Button variant="link" size="inline">
             {t("settings.aiModels.defaults.change")}
           </Button>
         </Link>

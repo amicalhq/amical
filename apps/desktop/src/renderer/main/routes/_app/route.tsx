@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useHasChanged } from "@/hooks/useHasChanged";
 import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
+import { cn } from "@/lib/utils";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { SettingsSidebar } from "../../components/settings-sidebar";
 import { SiteHeader } from "@/components/site-header";
@@ -108,16 +109,14 @@ function AppLayoutContent() {
                   className="flex-1 overflow-y-auto"
                 >
                   <div
-                    className="mx-auto w-full flex flex-col gap-4 md:gap-6 relative"
-                    style={{
-                      maxWidth: "var(--content-max-width)",
-                      paddingInline: "var(--content-padding)",
-                      // Bottom breathing room so the last element of any page
-                      // doesn't butt against the scroll edge (top is handled by
-                      // the SiteHeader above this scroll area). In a note, the
-                      // end of the text must scroll free of the Ask box.
-                      paddingBottom: askDockPadding ?? "var(--content-padding)",
-                    }}
+                    // Bottom breathing room so the last element of any page
+                    // doesn't butt against the scroll edge (top is handled by
+                    // the SiteHeader above this scroll area). In a note, the
+                    // end of the text must scroll free of the Ask box.
+                    className={cn(
+                      "mx-auto w-full max-w-(--content-max-width) flex flex-col gap-4 md:gap-6 relative px-(--content-padding)",
+                      askDockPadding ?? "pb-(--content-padding)",
+                    )}
                   >
                     <div
                       ref={sentinelRef}

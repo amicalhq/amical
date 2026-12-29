@@ -337,7 +337,7 @@ function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-header"
       data-sidebar="header"
-      className={cn("flex flex-col gap-2 p-2", className)}
+      className={cn("flex flex-col gap-2 px-2", className)}
       {...props}
     />
   );
@@ -348,7 +348,7 @@ function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-footer"
       data-sidebar="footer"
-      className={cn("flex flex-col gap-2 p-2", className)}
+      className={cn("flex flex-col gap-2", className)}
       {...props}
     />
   );
@@ -480,11 +480,20 @@ const sidebarMenuButtonVariants = cva(
       variant: {
         default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         outline:
-          "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
+          "border border-sidebar-border hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        brand:
+          "bg-brand text-brand-foreground hover:bg-brand/90 hover:text-brand-foreground active:bg-brand/90 active:text-brand-foreground data-[active=true]:bg-brand/90 data-[active=true]:text-brand-foreground",
       },
       size: {
         default: "h-8 text-sm",
         sm: "h-7 text-xs",
+        /** The content brings its own background and padding. */
+        flush:
+          "h-auto min-h-8 overflow-visible p-0 text-sm hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:p-0!",
+        /** One icon, in a row of icons. */
+        icon: "size-8 justify-center p-0 text-sm text-muted-foreground",
+        /** The logo or the way back, at the top of the sidebar. */
+        header: "h-8 p-1.5 text-sm",
         lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
       },
     },

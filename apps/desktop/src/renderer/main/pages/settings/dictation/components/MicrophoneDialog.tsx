@@ -169,8 +169,8 @@ export function MicrophoneDialog({
               {canReorder && (
                 <Button
                   variant={reorderMode ? "secondary" : "ghost"}
-                  size="sm"
-                  className="-mr-2 h-7 text-xs"
+                  size="xs"
+                  className="-mr-2"
                   onClick={() => setReorderMode((value) => !value)}
                 >
                   {reorderMode ? (
@@ -260,8 +260,11 @@ function SortableMicRow({
     isDragging,
   } = useSortable({ id: entry.deviceId, disabled: !reorderMode });
 
+  // The drag library makes both values.
   const style = {
+    // oxlint-disable-next-line shadcn/no-inline-styles
     transform: CSS.Transform.toString(transform),
+    // oxlint-disable-next-line shadcn/no-inline-styles
     transition,
   };
 

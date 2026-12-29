@@ -98,21 +98,21 @@ export function DownloadScreen({ onNext, onBack }: DownloadScreenProps) {
         />
       }
     >
-      <div className="w-full max-w-[480px] animate-ob-rise rounded-2xl border border-border bg-card p-[22px]">
-        <div className="mb-[17px] flex items-center gap-[13px]">
-          <Tile className="size-11 bg-brand/10 text-brand dark:bg-brand/15">
+      <div className="w-full max-w-[480px] animate-ob-rise rounded-2xl border border-border bg-card p-5.5">
+        <div className="mb-[17px] flex items-center gap-3.25">
+          <Tile className="size-11 bg-brand/10 text-brand-accent dark:bg-brand/15">
             <Cpu size={22} />
           </Tile>
           <div>
             <b className="block text-sm font-semibold">{modelName}</b>
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {t("onboarding.download.modelTag")}
             </span>
           </div>
         </div>
 
         {error ? (
-          <div className="flex items-center gap-2 text-[12.5px] leading-snug text-destructive [&_svg]:shrink-0">
+          <div className="flex items-center gap-2 text-xs leading-snug text-destructive [&_svg]:shrink-0">
             <AlertCircle size={16} />
             {error}
             <SkipPill
@@ -129,8 +129,12 @@ export function DownloadScreen({ onNext, onBack }: DownloadScreenProps) {
           <>
             <div className="h-2 overflow-hidden rounded-full bg-muted">
               <div
-                className="block h-full rounded-full bg-gradient-to-r from-brand to-brand/70 transition-[width] duration-300 ease-linear"
-                style={{ width: `${ready ? 100 : pct}%` }}
+                className="block h-full rounded-full bg-linear-to-r from-brand to-brand/70 w-(--progress) transition-all duration-300 ease-linear"
+                style={
+                  {
+                    "--progress": `${ready ? 100 : pct}%`,
+                  } as React.CSSProperties
+                }
               />
             </div>
             <div className="mt-[9px] flex justify-between text-xs text-muted-foreground">

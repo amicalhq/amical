@@ -59,7 +59,7 @@ export function ProgressCard({
                     : "text-muted-foreground",
                 )}
               >
-                <span className="flex size-4 shrink-0 items-center justify-center rounded-full border text-[10px]">
+                <span className="flex size-4 shrink-0 items-center justify-center rounded-full border text-2xs">
                   {index < current ? <Check className="size-3" /> : index + 1}
                 </span>
                 <span className="min-w-0 truncate">

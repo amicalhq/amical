@@ -73,9 +73,7 @@ export function OnboardingShortcutInput({
   return (
     <div className="flex items-center justify-between">
       <div>
-        <Label className="text-base font-semibold text-foreground">
-          {t(`${BINDING_LABELS[binding]}.label`)}
-        </Label>
+        <Label size="lg">{t(`${BINDING_LABELS[binding]}.label`)}</Label>
         <p className="text-xs text-muted-foreground mt-1">
           {t(`${BINDING_LABELS[binding]}.description`)}
         </p>

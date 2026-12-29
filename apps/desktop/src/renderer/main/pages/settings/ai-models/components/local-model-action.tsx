@@ -54,7 +54,7 @@ export function LocalModelAction({
           <button
             type="button"
             onClick={handle(onCancel)}
-            className="w-8 h-8 rounded-full bg-orange-500 hover:bg-orange-600 flex items-center justify-center text-white transition-colors"
+            className="w-8 h-8 rounded-full bg-warning hover:bg-warning/90 flex items-center justify-center text-warning-foreground transition-colors"
             title={t("settings.aiModels.speech.actions.cancelDownloadTitle")}
             aria-label={t(
               "settings.aiModels.speech.actions.cancelDownloadAria",
@@ -108,7 +108,7 @@ export function LocalModelAction({
         </button>
       )}
       {!localSupported && (
-        <span className="text-[10px] text-destructive text-center">
+        <span className="text-2xs text-destructive text-center">
           {t("settings.aiModels.speech.localUnsupported")}
         </span>
       )}

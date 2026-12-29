@@ -6,7 +6,6 @@ import {
   useEffectEvent,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -14,7 +13,6 @@ import { Loader2, Plus, SquareArrowOutUpRight, X } from "lucide-react";
 import { useHasChanged } from "@/hooks/useHasChanged";
 import { api } from "@/trpc/react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { NEW_CHAT, useAsk } from "@/renderer/main/components/ask/ask-context";
 import {
   AskDock,
@@ -218,12 +216,9 @@ export function NotesWindowPanel(): ReactNode {
   const capturing = noteState?.recordings.some(isCapturing) ?? false;
 
   return (
-    <div className="h-full w-full p-[1px]">
-      <div className="flex h-full w-full flex-col rounded-[22px] overflow-hidden border border-border/60 bg-background">
-        <div
-          className="h-12 shrink-0 pr-2 pl-4 border-b border-border/60 flex items-center gap-1"
-          style={{ WebkitAppRegion: "drag" } as CSSProperties}
-        >
+    <div className="h-full w-full p-px">
+      <div className="flex h-full w-full flex-col rounded-3xl overflow-hidden border border-border/60 bg-background">
+        <div className="h-12 shrink-0 pr-2 pl-4 border-b border-border/60 flex items-center gap-1 [-webkit-app-region:drag]">
           {currentNoteId === null ? (
             <p className="text-sm font-medium text-foreground truncate pr-3 flex-1 min-w-0">
               {createNoteMutation.isPending
@@ -233,13 +228,12 @@ export function NotesWindowPanel(): ReactNode {
           ) : (
             // The title is as wide as its text; the rest moves the window.
             <div className="flex min-w-0 flex-1">
-              <Input
+              <input
                 value={noteTitle}
                 onChange={(event) => handleTitleChange(event.target.value)}
                 readOnly={note?.isReadOnly}
-                className="h-8 w-auto min-w-24 max-w-full text-ellipsis [field-sizing:content] text-sm font-medium border-0 px-0 bg-transparent dark:bg-transparent rounded-none shadow-none focus-visible:ring-0 focus-visible:border-0"
+                className="field-sizing-content h-8 min-w-24 max-w-full bg-transparent text-sm font-medium text-ellipsis outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground [-webkit-app-region:no-drag]"
                 placeholder={titlePlaceholder}
-                style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
               />
             </div>
           )}
@@ -335,10 +329,9 @@ function HeaderButton({
 }: { label: string } & React.ComponentProps<typeof Button>) {
   return (
     <Button
-      variant="ghost"
+      variant="ghost-muted"
       size="icon"
-      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground hover:bg-accent"
-      style={{ WebkitAppRegion: "no-drag" } as CSSProperties}
+      className="size-8 [-webkit-app-region:no-drag]"
       aria-label={label}
       title={label}
       {...props}
@@ -361,8 +354,10 @@ function ScrollArea({ children }: { children: ReactNode }) {
     >
       <div
         data-page-scroll
-        className="h-full overflow-y-auto [container-type:size] [&_.note-editor]:min-h-[calc(100cqh-92px)]"
-        style={{ paddingBottom: askDockPadding ?? 16 }}
+        className={cn(
+          "h-full overflow-y-auto [container-type:size] [&_.note-editor]:min-h-[calc(100cqh-92px)]",
+          askDockPadding ?? "pb-4",
+        )}
       >
         {children}
       </div>

@@ -60,10 +60,16 @@ export function NoteCard({ note, onNoteClick }: RecentNoteCardProps) {
             <>
               <span className="w-1 h-1 bg-muted-foreground rounded-full"></span>
               <div className="flex items-center gap-1">
-                <Calendar
-                  className="w-3 h-3"
-                  style={{ color: note.meetingEvent.calendarColor }}
-                />
+                <span
+                  className="text-(--calendar-color)"
+                  style={
+                    {
+                      "--calendar-color": note.meetingEvent.calendarColor,
+                    } as React.CSSProperties
+                  }
+                >
+                  <Calendar className="w-3 h-3" />
+                </span>
                 <span className="">{note.meetingEvent.title}</span>
               </div>
             </>

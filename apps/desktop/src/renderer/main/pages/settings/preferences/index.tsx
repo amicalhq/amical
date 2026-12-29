@@ -146,11 +146,11 @@ export default function PreferencesSettingsPage() {
 
       <div className="space-y-6">
         <Card>
-          <CardContent className="space-y-4">
+          <CardContent gap={4}>
             {/* Launch at Login Section */}
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <Label className="text-base font-medium text-foreground">
+                <Label size="lg">
                   {t("settings.preferences.launchAtLogin.label")}
                 </Label>
                 <p className="text-xs text-muted-foreground">
@@ -169,7 +169,7 @@ export default function PreferencesSettingsPage() {
             {/* Minimize to Tray Section */}
             {/* <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <Label className="text-base font-medium text-foreground">
+                <Label size="lg">
                   Minimize to tray
                 </Label>
                 <p className="text-xs text-muted-foreground">
@@ -188,7 +188,7 @@ export default function PreferencesSettingsPage() {
             {/* Show Widget While Inactive Section */}
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <Label className="text-base font-medium text-foreground">
+                <Label size="lg">
                   {t("settings.preferences.showWidgetWhileInactive.label")}
                 </Label>
                 <p className="text-xs text-muted-foreground">
@@ -211,7 +211,7 @@ export default function PreferencesSettingsPage() {
               <>
                 <div className="flex items-center justify-between">
                   <div className="space-y-1">
-                    <Label className="text-base font-medium text-foreground">
+                    <Label size="lg">
                       {t("settings.preferences.showInDock.label")}
                     </Label>
                     <p className="text-xs text-muted-foreground">
@@ -231,7 +231,7 @@ export default function PreferencesSettingsPage() {
 
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <Label className="text-base font-medium text-foreground">
+                <Label size="lg">
                   {t("settings.preferences.muteSystemAudio.label")}
                 </Label>
                 <p className="text-xs text-muted-foreground">
@@ -253,7 +253,7 @@ export default function PreferencesSettingsPage() {
             {/* Mute dictation sounds */}
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <Label className="text-base font-medium text-foreground">
+                <Label size="lg">
                   {t("settings.preferences.muteDictationSounds.label")}
                 </Label>
                 <p className="text-xs text-muted-foreground">
@@ -275,7 +275,7 @@ export default function PreferencesSettingsPage() {
             {/* Auto-dictate on new note */}
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <Label className="text-base font-medium text-foreground">
+                <Label size="lg">
                   {t("settings.preferences.autoDictateOnNewNote.label")}
                 </Label>
                 <p className="text-xs text-muted-foreground">
@@ -294,7 +294,7 @@ export default function PreferencesSettingsPage() {
             {/* Language */}
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <Label className="text-base font-medium text-foreground">
+                <Label size="lg">
                   {t("settings.preferences.language.label")}
                 </Label>
                 <p className="text-xs text-muted-foreground">
@@ -343,9 +343,7 @@ export default function PreferencesSettingsPage() {
             {/* Theme Section */}
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <Label className="text-base font-medium text-foreground">
-                  {t("settings.preferences.theme.label")}
-                </Label>
+                <Label size="lg">{t("settings.preferences.theme.label")}</Label>
                 <p className="text-xs text-muted-foreground">
                   {t("settings.preferences.theme.description")}
                 </p>

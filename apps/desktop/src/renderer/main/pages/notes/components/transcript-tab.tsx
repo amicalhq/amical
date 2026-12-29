@@ -191,9 +191,9 @@ function CapturePhase() {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
       {paused ? (
-        <Pause className="size-2.5 fill-current text-warn" />
+        <Pause className="size-2.5 fill-current text-warning" />
       ) : (
-        <span className="size-1.5 animate-pulse rounded-full bg-red-500" />
+        <span className="size-1.5 animate-pulse rounded-full bg-destructive" />
       )}
       {t(
         paused

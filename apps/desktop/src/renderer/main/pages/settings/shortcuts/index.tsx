@@ -229,11 +229,11 @@ export function ShortcutsSettingsPage() {
 
       <div className="space-y-6">
         <Card>
-          <CardContent className="space-y-8">
+          <CardContent gap={8}>
             <div>
               <div className="flex flex-col md:flex-row md:justify-between gap-4">
                 <div>
-                  <Label className="text-base font-semibold text-foreground">
+                  <Label size="lg">
                     {t("settings.shortcuts.pushToTalk.label")}
                   </Label>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md">
@@ -256,7 +256,7 @@ export function ShortcutsSettingsPage() {
             <div>
               <div className="flex flex-col md:flex-row md:justify-between gap-4">
                 <div>
-                  <Label className="text-base font-semibold text-foreground">
+                  <Label size="lg">
                     {t("settings.shortcuts.handsFree.label")}
                   </Label>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md">
@@ -279,7 +279,7 @@ export function ShortcutsSettingsPage() {
               <Separator className="my-4" />
               <div className="flex flex-col md:flex-row md:justify-between gap-4">
                 <div>
-                  <Label className="text-base font-semibold text-foreground">
+                  <Label size="lg">
                     {t("settings.shortcuts.pasteLastTranscript.label")}
                   </Label>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md">
@@ -302,7 +302,7 @@ export function ShortcutsSettingsPage() {
               <Separator className="my-4" />
               <div className="flex flex-col md:flex-row md:justify-between gap-4">
                 <div>
-                  <Label className="text-base font-semibold text-foreground">
+                  <Label size="lg">
                     {t("settings.shortcuts.newNote.label")}
                   </Label>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md">
@@ -325,9 +325,7 @@ export function ShortcutsSettingsPage() {
               <Separator className="my-4" />
               <div className="flex flex-col md:flex-row md:justify-between gap-4">
                 <div>
-                  <Label className="text-base font-semibold text-foreground">
-                    {t("settings.shortcuts.draft.label")}
-                  </Label>
+                  <Label size="lg">{t("settings.shortcuts.draft.label")}</Label>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md">
                     {t("settings.shortcuts.draft.description")}
                   </p>
@@ -385,10 +383,10 @@ export function ShortcutsSettingsPage() {
 
         {isWindows && (
           <Card>
-            <CardContent className="space-y-4">
+            <CardContent gap={4}>
               <div className="flex flex-col md:flex-row md:justify-between gap-4">
                 <div>
-                  <Label className="text-base font-semibold text-foreground">
+                  <Label size="lg">
                     {t("settings.shortcuts.allowInjectedKeys.label")}
                   </Label>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md">

@@ -310,18 +310,14 @@ export default function ProviderAccordion({
 
   const statusIndicator = (providerStatus: "connected" | "disconnected") => (
     <Badge
-      variant="secondary"
-      className={cn(
-        "text-xs flex items-center gap-1",
-        providerStatus === "connected"
-          ? "text-green-500 border-green-500"
-          : "text-destructive border-destructive",
-      )}
+      variant={
+        providerStatus === "connected" ? "success" : "outline-destructive"
+      }
     >
       <span
         className={cn(
           "w-2 h-2 rounded-full inline-block animate-pulse mr-1",
-          providerStatus === "connected" ? "bg-green-500" : "bg-destructive",
+          providerStatus === "connected" ? "bg-success" : "bg-destructive",
         )}
       />
       {providerStatus === "connected"
@@ -333,13 +329,13 @@ export default function ProviderAccordion({
   return (
     <>
       <AccordionItem value={providerValue}>
-        <AccordionTrigger className="no-underline hover:no-underline group-hover:no-underline">
+        <AccordionTrigger>
           <div className="flex w-full items-center justify-between">
             <span className="hover:underline">{providerLabel}</span>
             {statusIndicator(status)}
           </div>
         </AccordionTrigger>
-        <AccordionContent className="p-1">
+        <AccordionContent>
           <div className="flex flex-col gap-4 mb-2">
             <div className="flex flex-col md:flex-row md:items-center gap-4">
               {provider === REMOTE_PROVIDERS.openAICompatible ? (
@@ -408,9 +404,8 @@ export default function ProviderAccordion({
                     {t("settings.aiModels.provider.buttons.syncModels")}
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="outline-destructive"
                     onClick={() => setRemoveProviderDialogOpen(true)}
-                    className="text-destructive hover:text-destructive"
                   >
                     {t("settings.aiModels.provider.buttons.removeProvider")}
                   </Button>

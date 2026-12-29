@@ -23,7 +23,7 @@ export default function LanguageTab({
 
   return (
     <Card>
-      <CardContent className="space-y-6 p-6">
+      <CardContent className="my-6">
         <Tabs
           value={section}
           onValueChange={(value) => onSectionChange(value as LanguageSection)}
@@ -42,9 +42,9 @@ export default function LanguageTab({
             <LocalLanguageModels defaultModelId={defaultModelId} />
           </TabsContent>
 
-          <TabsContent value="providers" className="space-y-6">
+          <TabsContent value="providers">
             {/* Providers Accordions */}
-            <Accordion type="multiple" className="w-full">
+            <Accordion type="multiple" className="mb-6 w-full">
               <ProviderAccordion
                 provider={REMOTE_PROVIDERS.openRouter}
                 modelType="language"

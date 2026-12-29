@@ -45,20 +45,25 @@ body {
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.625rem;
-  /* Brand + semantic tone accents. `brand` is the indigo accent used across
-     onboarding, nav, settings, and remote-config surfaces; info/warn/success
-     carry semantic surfaces (e.g. a service notice → warn). Used at full
-     strength for fills/text and via opacity for washes/borders; each pairs with
-     a `-foreground` token for text on the filled accent. */
-  --brand: oklch(0.585 0.203 277.117); /* Tailwind indigo-500 */
-  --brand-foreground: oklch(0.985 0 0);
+  /* The brand color and the colors of a state. They have the same values as in
+     the web app. Each has a `-foreground` for text on the filled color. */
+  --brand: oklch(0.511 0.262 276.966);
+  --brand-foreground: oklch(1 0 0);
+  /* The brand color as text on the page; the dark fill is too dark for text. */
+  --brand-accent: var(--brand);
+  --brand-gradient: linear-gradient(
+    to right in oklab,
+    oklch(0.511 0.262 276.966),
+    oklch(0.558 0.288 302.321),
+    oklch(0.592 0.249 0.584)
+  );
   /* Faint brand tint for atmospheric washes (e.g. the onboarding bg glow). */
   --brand-glow: color-mix(in oklch, var(--brand) 12%, transparent);
-  --info: oklch(0.52 0.17 250);
+  --info: oklch(0.546 0.245 262.881);
   --info-foreground: oklch(0.985 0 0);
-  --warn: oklch(0.58 0.14 60);
-  --warn-foreground: oklch(0.985 0 0);
-  --success: oklch(0.55 0.13 162);
+  --warning: oklch(0.555 0.163 48.998);
+  --warning-foreground: oklch(0.985 0 0);
+  --success: oklch(0.527 0.154 150.069);
   --success-foreground: oklch(0.985 0 0);
   --sidebar: #f4f5f6;
   --sidebar-foreground: oklch(0.145 0 0);
@@ -115,11 +120,21 @@ body {
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  /* Brighter in dark so the fills read on #181818 and tone text stays legible.
-     `brand` stays Tailwind indigo-500 in both themes (matches the rest of the app). */
-  --info: oklch(0.64 0.15 250);
-  --warn: oklch(0.66 0.14 64);
-  --success: oklch(0.66 0.13 162);
+  --brand: oklch(0.585 0.233 277.117);
+  --brand-accent: oklch(0.673 0.182 276.935);
+  /* Lighter: it is also the color of a text. */
+  --brand-gradient: linear-gradient(
+    to right in oklab,
+    oklch(0.585 0.233 277.117),
+    oklch(0.627 0.265 303.9),
+    oklch(0.656 0.241 354.308)
+  );
+  --info: oklch(0.707 0.165 254.624);
+  --info-foreground: oklch(0.205 0 0);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-foreground: oklch(0.205 0 0);
+  --success: oklch(0.792 0.209 151.711);
+  --success-foreground: oklch(0.205 0 0);
   --sidebar: #222526;
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -206,13 +221,18 @@ html.vibrancy [data-slot="sidebar-inner"] {
   --color-chart-5: var(--chart-5);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-accent: var(--brand-accent);
   --color-brand-glow: var(--brand-glow);
+  --background-image-brand-gradient: var(--brand-gradient);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
-  --color-warn: var(--warn);
-  --color-warn-foreground: var(--warn-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  /* 11px, for labels. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -313,6 +333,11 @@ html.vibrancy [data-slot="sidebar-inner"] {
   to {
     transform: scaleX(0);
   }
+}
+
+.widget-feed-timer {
+  animation: widget-feed-timer var(--feed-timeout) linear var(--feed-delay)
+    forwards;
 }
 
 /* Text of a note */
