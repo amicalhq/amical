@@ -10,7 +10,6 @@ import { Cause, Effect, Exit, Fiber, Option } from "effect";
 
 import {
   AuthService,
-  AuthServiceFailure,
   runAuthEffect,
   type AuthState,
 } from "../../src/services/auth-service";
@@ -20,7 +19,6 @@ import {
 } from "../../src/db/app-settings";
 import { createTestDatabase, type TestDatabase } from "../helpers/test-db";
 import { setTestDatabase } from "../setup";
-import { logger } from "../../src/main/logger";
 
 function idToken(subject: string): string {
   const payload = Buffer.from(JSON.stringify({ sub: subject })).toString(
@@ -81,17 +79,11 @@ describe("AuthService refresh fencing", () => {
 
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {
-      const failure = Cause.findErrorOption(exit.cause);
-      expect(Option.isSome(failure)).toBe(true);
-      if (Option.isSome(failure)) {
-        expect(failure.value).toBeInstanceOf(AuthServiceFailure);
-        expect(failure.value.cause).toBe(error);
-      }
       expect(
         exit.cause.reasons
           .filter(Cause.isDieReason)
           .map((reason) => reason.defect),
-      ).toEqual([defect]);
+      ).toEqual([error, defect]);
     }
     expect((await getSettingsSection("auth"))?.isAuthenticated).toBe(true);
   });
@@ -100,7 +92,6 @@ describe("AuthService refresh fencing", () => {
     const error = new Error("sync cleanup failed");
     const defect = new Error("logout finalizer failed");
     const secondDefect = new Error("second logout finalizer failed");
-    const logError = vi.spyOn(logger.main, "error");
     authService.registerBeforeLogoutHandler(() =>
       Effect.fail(error).pipe(
         Effect.ensuring(
@@ -124,15 +115,9 @@ describe("AuthService refresh fencing", () => {
         exit.cause.reasons
           .filter(Cause.isDieReason)
           .map((reason) => reason.defect),
-      ).toEqual([defect, secondDefect]);
+      ).toEqual([error, defect, secondDefect]);
       expect(Cause.findErrorOption(exit.cause)).toEqual(Option.none());
     }
-    expect(
-      logError.mock.calls.filter(
-        ([message, detail]) =>
-          message === "Token refresh failed:" && detail === error,
-      ),
-    ).toHaveLength(1);
     expect((await getSettingsSection("auth"))?.isAuthenticated).toBe(true);
   });
 

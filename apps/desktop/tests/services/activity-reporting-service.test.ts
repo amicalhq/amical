@@ -490,7 +490,7 @@ describe("ActivityReportingService", () => {
         "Activity reporting worker failed",
         {
           error,
-          defects: [defect],
+          defects: [error, defect],
         },
       ),
     );

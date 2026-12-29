@@ -1,14 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
-import {
-  Cause,
-  Data,
-  Deferred,
-  Effect,
-  Exit,
-  Fiber,
-  Option,
-  Result,
-} from "effect";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { Cause, Data, Deferred, Effect, Exit, Fiber, Option } from "effect";
 
 /**
  * Executable probes for the effect semantics the tagged-error model relies
@@ -97,82 +88,31 @@ describe("error-model probes (effect semantics)", () => {
     expect(defectsOf(cause)[0]).toBeInstanceOf(TypeError);
   });
 
-  it("P6: a mixed Fail+Die cause keeps the failure visible on the raw exit", async () => {
-    const finalizerBug = new RangeError("finalizer bug");
-    const mixed = Effect.fail(new QuotaExceeded({ message: "typed" })).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          throw finalizerBug;
-        }),
-      ),
-    );
-    const exit = await Effect.runPromiseExit(mixed);
-    const cause = Exit.isFailure(exit) ? exit.cause : Cause.empty;
-    const failure = Cause.findErrorOption(cause);
-    expect(Option.isSome(failure)).toBe(true);
-    expect(Option.isSome(failure) ? failure.value : null).toBeInstanceOf(
-      QuotaExceeded,
-    );
-    expect(defectsOf(cause)).toContain(finalizerBug);
-  });
-
-  it("P6: catch recovers a mixed cause and discards its co-defect", async () => {
-    const finalizerBug = new RangeError("finalizer bug");
-    const mixed = Effect.fail(new QuotaExceeded({ message: "typed" })).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          throw finalizerBug;
-        }),
-      ),
-    );
-    let handlerRan = false;
-    const caught = mixed.pipe(
-      Effect.catch(() => {
-        handlerRan = true;
-        return Effect.succeed("handled");
-      }),
-    );
-    const exit = await Effect.runPromiseExit(caught);
-    expect(handlerRan).toBe(true);
-    expect(exit).toEqual(Exit.succeed("handled"));
-  });
-
-  it("P6: result keeps the typed failure and discards its co-defect", async () => {
+  it("P6: a finalizer defect turns the typed failure into a defect too", async () => {
     const failure = new QuotaExceeded({ message: "typed" });
+    const finalizerBug = new RangeError("finalizer bug");
+    const handler = vi.fn(() => Effect.succeed("handled"));
     const mixed = Effect.fail(failure).pipe(
       Effect.ensuring(
         Effect.sync(() => {
-          throw new RangeError("finalizer bug");
+          throw finalizerBug;
         }),
       ),
     );
-    const result = await Effect.runPromise(Effect.result(mixed));
-    expect(Result.isFailure(result)).toBe(true);
-    expect(Result.isFailure(result) ? result.failure : undefined).toBe(failure);
-  });
 
-  it("P6: mapError drops co-defects, while catchCause with Cause.map keeps them", async () => {
-    const defect = new Error("finalizer");
-    const mixed = Effect.fail("typed").pipe(
-      Effect.ensuring(Effect.die(defect)),
-    );
-    const mapped = await Effect.runPromiseExit(
-      mixed.pipe(Effect.mapError(() => "mapped")),
-    );
-    const preserved = await Effect.runPromiseExit(
-      mixed.pipe(
-        Effect.catchCause((cause) =>
-          Effect.failCause(Cause.map(cause, () => "mapped")),
-        ),
-      ),
-    );
-    expect(Exit.isFailure(mapped) && defectsOf(mapped.cause)).toEqual([]);
-    expect(Exit.isFailure(preserved) && defectsOf(preserved.cause)).toEqual([
-      defect,
-    ]);
-    expect(
-      Exit.isFailure(preserved) && Cause.findErrorOption(preserved.cause),
-    ).toEqual(Option.some("mapped"));
+    // No typed recovery runs, so a crash in cleanup is never hidden.
+    for (const effect of [
+      mixed,
+      mixed.pipe(Effect.catch(handler)),
+      mixed.pipe(Effect.mapError(handler)),
+      Effect.result(mixed),
+    ]) {
+      const exit = await Effect.runPromiseExit<unknown, unknown>(effect);
+      const cause = Exit.isFailure(exit) ? exit.cause : Cause.empty;
+      expect(Option.isNone(Cause.findErrorOption(cause))).toBe(true);
+      expect(defectsOf(cause)).toEqual([failure, finalizerBug]);
+    }
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it("P7: a sync throw of a tagged error inside Effect.gen is a defect, not a failure", async () => {

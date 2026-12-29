@@ -179,7 +179,7 @@
     "dotenv": "^16.5.0",
     "drizzle-kit": "^0.31.1",
     "drizzle-orm": "^0.43.1",
-    "effect": "4.0.0-rc.115",
+    "effect": "4.2.2",
     "electron-log": "^5.4.0",
     "electron-squirrel-startup": "^1.0.1",
     "electron-trpc-experimental": "1.0.0-alpha.1",

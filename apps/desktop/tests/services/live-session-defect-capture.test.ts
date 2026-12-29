@@ -29,7 +29,7 @@ describe("LiveTranscriptionSession — defect capture", () => {
     expect(onDefect).not.toHaveBeenCalled();
   });
 
-  it("mixed cause: the typed failure latches and settles, the co-defect is reported", async () => {
+  it("mixed cause: the typed failure latches and settles, both are reported", async () => {
     const onDefect = vi.fn();
     const listener = vi.fn();
     const session = new LiveTranscriptionSession("s1", listener, onDefect);
@@ -46,7 +46,7 @@ describe("LiveTranscriptionSession — defect capture", () => {
     );
     await expect(returned).rejects.toMatchObject({ _tag: "Cancelled" });
     expect(listener).toHaveBeenCalledExactlyOnceWith(failure);
-    expect(onDefect).toHaveBeenCalledExactlyOnceWith([finalizerBug]);
+    expect(onDefect).toHaveBeenCalledExactlyOnceWith([failure, finalizerBug]);
   });
 
   it("retirement keeps a null failure and reports every co-defect once", async () => {
@@ -65,7 +65,11 @@ describe("LiveTranscriptionSession — defect capture", () => {
 
     await expect(returned).rejects.toBeNull();
     expect(listener).toHaveBeenCalledExactlyOnceWith(new Error("null"));
-    expect(onDefect).toHaveBeenCalledExactlyOnceWith([firstBug, secondBug]);
+    expect(onDefect).toHaveBeenCalledExactlyOnceWith([
+      null,
+      firstBug,
+      secondBug,
+    ]);
     expect(session.openWorkCount()).toBe(0);
     expect(session.canCompleteAdmittedWork()).toBe(false);
   });

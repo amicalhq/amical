@@ -798,20 +798,21 @@ export class AuthService extends EventEmitter {
               Effect.onInterrupt(() =>
                 Effect.sync(() => run.controller.abort()),
               ),
-              Effect.onExit((exit) =>
-                Effect.uninterruptible(
-                  Ref.update(this.refreshRun, (active) =>
-                    active === run ? null : active,
-                  ).pipe(Effect.andThen(Deferred.done(run.completion, exit))),
+              Effect.ensuring(
+                Ref.update(this.refreshRun, (active) =>
+                  active === run ? null : active,
                 ),
               ),
             );
             // Install both exit handlers before honoring cancellation, even if
             // shutdown happens before the worker's first scheduled turn.
             // The refresh work itself remains interruptible.
-            yield* Effect.forkIn(runner, this.authScope, {
+            const worker = yield* Effect.forkIn(runner, this.authScope, {
               uninterruptible: true,
             });
+            // Not in the runner: after shutdown the scope is closed, and the
+            // worker ends without running it.
+            worker.addObserver((exit) => Deferred.doneUnsafe(completion, exit));
             return { run, existing: false } as const;
           }),
         );

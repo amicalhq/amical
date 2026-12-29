@@ -1474,7 +1474,12 @@ describe("SettingsSyncService", () => {
       if (cleanupDefect) {
         expect(logError).toHaveBeenCalledWith(
           "Settings sync attempt failed unexpectedly",
-          expect.objectContaining({ defects: [defect] }),
+          expect.objectContaining({
+            defects: [
+              expect.objectContaining({ message: "Scope rejected" }),
+              defect,
+            ],
+          }),
         );
       }
       if (status === 401 && !cleanupDefect) {

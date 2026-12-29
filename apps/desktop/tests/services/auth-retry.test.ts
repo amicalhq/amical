@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, Option } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { retryOnceAfterAuthenticationRequired } from "../../src/services/auth-retry";
@@ -93,12 +93,11 @@ describe("retryOnceAfterAuthenticationRequired", () => {
 
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {
-      expect(Cause.findErrorOption(exit.cause)).toEqual(Option.some(error));
       expect(
         exit.cause.reasons
           .filter(Cause.isDieReason)
           .map((reason) => reason.defect),
-      ).toEqual([defect]);
+      ).toEqual([error, defect]);
     }
     expect(operation).toHaveBeenCalledOnce();
     expect(refresh).not.toHaveBeenCalled();
