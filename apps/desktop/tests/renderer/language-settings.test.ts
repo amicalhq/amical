@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { LanguageSettings } from "../../src/renderer/main/pages/settings/dictation/components/LanguageSettings";
 import { ChangeModal } from "../../src/renderer/onboarding/components/shared/ChangeModal";
@@ -41,6 +47,7 @@ vi.mock("@/trpc/react", () => ({
 
 describe("LanguageSettings", () => {
   afterEach(() => {
+    cleanup();
     mocks.mutateAsync.mockClear();
   });
 
@@ -83,5 +90,24 @@ describe("LanguageSettings", () => {
       });
     });
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps the languages on Escape in the closed field, and lets the dialog close", () => {
+    const onOpenChange = vi.fn();
+    render(
+      React.createElement(ChangeModal, {
+        open: true,
+        onOpenChange,
+        title: "Change languages",
+        children: React.createElement(LanguageSettings),
+      }),
+    );
+
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+
+    expect(mocks.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText("🇺🇸 English")).toBeTruthy();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange.mock.calls[0][0]).toBe(false);
   });
 });

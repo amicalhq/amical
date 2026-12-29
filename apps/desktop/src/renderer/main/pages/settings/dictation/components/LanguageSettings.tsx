@@ -18,6 +18,7 @@ import {
   labelForLanguage as labelFor,
   oneCodePerLanguage,
 } from "@/constants/languages";
+import type { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import { Cloud } from "lucide-react";
 import { useState } from "react";
 import { useHasChanged } from "@/hooks/useHasChanged";
@@ -65,7 +66,16 @@ export function LanguageSettings() {
     await persist({ autoDetectEnabled: enabled, languages });
   };
 
-  const handleLanguagesChange = async (next: string[]) => {
+  const handleLanguagesChange = async (
+    next: string[],
+    details: ComboboxPrimitive.Root.ChangeEventDetails,
+  ) => {
+    // Base UI clears the selection on Escape when the list is closed. Keep the
+    // languages, and let a dialog around the field get the Escape.
+    if (details.reason === "escape-key") {
+      details.allowPropagation();
+      return;
+    }
     const resolved = oneCodePerLanguage(next);
     setLanguages(resolved);
     await persist({ autoDetectEnabled: autoDetect, languages: resolved });
