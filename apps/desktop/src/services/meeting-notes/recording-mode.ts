@@ -1,5 +1,5 @@
 import type { RecordingProcessing } from "../../db/note-recordings";
-import { noteOwnerAccountId } from "../../db/user-data-account";
+import { noteOwnerUserId } from "../../db/user-data-account";
 
 export interface RecordingMode {
   processing: RecordingProcessing;
@@ -12,6 +12,6 @@ export interface RecordingMode {
 /** How a new recording is processed: with a user on the server, else here. */
 export const recordingMode = (uploadUserId: string | null): RecordingMode => ({
   processing: uploadUserId === null ? "local" : "cloud",
-  ownerAccountId: noteOwnerAccountId(),
+  ownerAccountId: noteOwnerUserId(),
   uploadUserId,
 });

@@ -271,7 +271,7 @@ export const activityMaterializationState = sqliteTable(
   "activity_materialization_state",
   {
     id: integer("id").primaryKey(),
-    accountId: text("account_id"),
+    userId: text("user_id"),
   },
   (table) => [
     check(
@@ -501,7 +501,7 @@ export const notes = sqliteTable("notes", {
     .primaryKey()
     .notNull()
     .$defaultFn(() => createEntityId("note")),
-  accountId: text("account_id"),
+  userId: text("user_id"),
   syncError: text("sync_error"),
   title: text("title").notNull(),
   content: text("content").default(""), // Authoritative body when contentFormat is markdown-v1
@@ -542,7 +542,7 @@ export const noteRecordings = sqliteTable(
     id: text("id").primaryKey().notNull(),
     noteId: text("note_id").notNull(),
     // The owner when the recording started; null = nobody was signed in.
-    accountId: text("account_id"),
+    userId: text("user_id"),
     // "local" | "cloud"; open text so that a later value can be stored.
     processing: text("processing").notNull(),
     startedAtMs: integer("started_at_ms").notNull(),
@@ -581,7 +581,7 @@ export const noteViews = sqliteTable(
     // The sync id: "<note id>.<skill id>".
     id: text("id").primaryKey().notNull(),
     // Local. The owner at write time; null = nobody was signed in.
-    accountId: text("account_id"),
+    userId: text("user_id"),
     noteId: text("note_id").notNull(),
     // BCP 47, or "auto".
     language: text("language").notNull(),
@@ -621,7 +621,7 @@ export const noteGenerations = sqliteTable(
     id: text("id").primaryKey().notNull(),
     noteId: text("note_id").notNull(),
     viewId: text("view_id").notNull(),
-    accountId: text("account_id"),
+    userId: text("user_id"),
     // "local" | "cloud"; open text.
     producer: text("producer").notNull(),
     // "auto" | "user"; open text.
@@ -712,7 +712,7 @@ export const noteTranscriptSegments = sqliteTable(
 export const askChats = sqliteTable("ask_chats", {
   id: text("id").primaryKey().notNull(),
   // The owner at the first question; null = nobody was signed in.
-  accountId: text("account_id"),
+  userId: text("user_id"),
   title: text("title").notNull(),
   createdAtMs: integer("created_at_ms").notNull(),
   lastQuestionAtMs: integer("last_question_at_ms").notNull(),

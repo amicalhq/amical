@@ -93,7 +93,7 @@ export class CloudResultProducer implements NoteResultProducer {
         report(generationId);
       }
       const answer = await api.run({
-        accountId: row.accountId,
+        userId: row.userId,
         skillId: NOTE_SKILL_IDS.summary,
         request: runRequest(row),
         signal,

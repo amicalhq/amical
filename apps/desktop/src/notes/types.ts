@@ -1,6 +1,6 @@
 // Metadata for recovering an open editor draft after remote deletion.
 export interface NoteSaveOrigin {
-  accountId: string | null;
+  userId: string | null;
   title: string;
   icon: string | null;
   createdAtMs: number;

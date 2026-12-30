@@ -36,7 +36,7 @@ describe("skills api", () => {
       auth: { token: () => Effect.succeed(token), refresh },
       isSignedIn: () => signedIn,
     }).run({
-      accountId: "acct_a",
+      userId: "acct_a",
       skillId: "summary",
       request: REQUEST,
       signal: new AbortController().signal,

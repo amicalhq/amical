@@ -87,7 +87,7 @@ describe("cloud result producer", () => {
       id: RUN_ID,
       noteId: "nt_a",
       viewId: "nt_a.summary",
-      accountId: null,
+      userId: null,
       producer: "cloud",
       trigger: "auto",
       language: "auto",

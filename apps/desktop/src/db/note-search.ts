@@ -72,7 +72,7 @@ export async function searchNotes({
       noteViews,
       and(
         eq(noteViews.id, sql`${notes.id} || ${summaryViewId("")}`),
-        visibleOwnerWhere(noteViews.accountId),
+        visibleOwnerWhere(noteViews.userId),
       ),
     )
     .where(

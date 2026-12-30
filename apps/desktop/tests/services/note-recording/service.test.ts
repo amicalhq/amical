@@ -185,7 +185,7 @@ describe("note recording service", () => {
       {
         id: recordingId,
         noteId,
-        accountId: ALICE,
+        userId: ALICE,
         processing: "cloud",
         tracks: ["mic", "system"],
         audioState: "capturing",
@@ -247,7 +247,7 @@ describe("note recording service", () => {
         {
           id: recordingId,
           noteId,
-          accountId: owner,
+          userId: owner,
           processing: "local",
           audioState: "on_device",
         },
@@ -1015,7 +1015,7 @@ describe("note recording service", () => {
     const indexRow = (id: string, audioState: string) => ({
       id,
       noteId,
-      accountId: ALICE,
+      userId: ALICE,
       processing: "local",
       startedAtMs: 1,
       tracks: ["mic" as const],
@@ -1049,7 +1049,7 @@ describe("note recording service", () => {
       {
         id: "rec_note",
         noteId,
-        accountId: ALICE,
+        userId: ALICE,
         processing: "local",
         startedAtMs: testSpec().startedAtUnixMs,
         durationMs: 1440,
@@ -1098,7 +1098,7 @@ describe("note recording service", () => {
         .values({
           id,
           noteId,
-          accountId: owner,
+          userId: owner,
           processing: "local",
           startedAtMs: 1,
           tracks: ["mic"],

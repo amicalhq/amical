@@ -13,7 +13,7 @@ import { db } from "./index";
 import { askChats, askMessages, notes, type AskMessageRow } from "./schema";
 import type { SyncDatabase } from "./settings-sync/types";
 import {
-  noteOwnerAccountId,
+  noteOwnerUserId,
   visibleNotesWhere,
   visibleOwnerWhere,
 } from "./user-data-account";
@@ -29,7 +29,7 @@ const titleOf = (question: string) => {
 };
 
 const chatWhere = (chatId: string) =>
-  and(eq(askChats.id, chatId), visibleOwnerWhere(askChats.accountId));
+  and(eq(askChats.id, chatId), visibleOwnerWhere(askChats.userId));
 
 /** Oldest first; a question comes before its answer. */
 const messagesOf = (chatId: string, database: SyncDatabase = db) =>
@@ -85,7 +85,7 @@ export function listAskChats(): AskChatSummary[] {
   const chats = db
     .select()
     .from(askChats)
-    .where(visibleOwnerWhere(askChats.accountId))
+    .where(visibleOwnerWhere(askChats.userId))
     .orderBy(desc(askChats.lastQuestionAtMs))
     .all();
   const questions = db
@@ -152,7 +152,7 @@ export function addAskQuestion(
         .insert(askChats)
         .values({
           id: randomUUID(),
-          accountId: noteOwnerAccountId(),
+          userId: noteOwnerUserId(),
           title: titleOf(text),
           createdAtMs: now,
           lastQuestionAtMs: now,

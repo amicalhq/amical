@@ -134,7 +134,7 @@ describe("personal note sync", () => {
     const fence = await beginUserSyncSession("alice");
     expect(pending()).toEqual([]);
     await adoptVisibleRows(fence);
-    expect(all()).toEqual([{ ...before, accountId: "alice" }]);
+    expect(all()).toEqual([{ ...before, userId: "alice" }]);
     expect(pending()).toMatchObject([
       {
         scopeId: "alice",
@@ -176,7 +176,7 @@ describe("personal note sync", () => {
 
     await adoptVisibleRows(fence);
 
-    expect(all()).toEqual([{ ...before, accountId: "alice" }]);
+    expect(all()).toEqual([{ ...before, userId: "alice" }]);
     expect(pending()).toEqual([]);
   });
 
@@ -203,7 +203,7 @@ describe("personal note sync", () => {
 
     await expect(adoptVisibleRows(fence)).rejects.toThrow();
 
-    expect(all()[0]).toMatchObject({ id: local.id, accountId: null });
+    expect(all()[0]).toMatchObject({ id: local.id, userId: null });
     expect(pending()).toEqual([]);
     expect(testDb.db.select().from(syncItemState).all()).toEqual([]);
   });
@@ -214,11 +214,11 @@ describe("personal note sync", () => {
     const bob = await beginUserSyncSession("bob");
 
     expect(await adoptVisibleRows(alice)).toBe(false);
-    expect(all()[0]).toMatchObject({ id: local.id, accountId: null });
+    expect(all()[0]).toMatchObject({ id: local.id, userId: null });
     expect(pending()).toEqual([]);
 
     expect(await adoptVisibleRows(bob)).toBe(true);
-    expect(all()[0]).toMatchObject({ id: local.id, accountId: "bob" });
+    expect(all()[0]).toMatchObject({ id: local.id, userId: "bob" });
     expect(pending()).toMatchObject([{ scopeId: "bob", syncId: local.id }]);
   });
 
@@ -278,7 +278,7 @@ describe("personal note sync", () => {
       expect(copies[0]).toMatchObject({
         title: "Meeting (conflict copy)",
         content: "local draft\n",
-        accountId: "alice",
+        userId: "alice",
       });
       expect(pending()).toHaveLength(1);
       expect(pending()[0].syncId).toBe(copies[0].id);

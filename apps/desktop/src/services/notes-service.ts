@@ -36,7 +36,7 @@ const saveSchema = z.object({
   doc: z.object({ docId: z.uuid(), state: z.instanceof(Uint8Array) }),
   origin: z
     .object({
-      accountId: z.string().min(1).nullable(),
+      userId: z.string().min(1).nullable(),
       title: z.string(),
       icon: z.string().nullable(),
       createdAtMs: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
@@ -209,7 +209,7 @@ class NotesService extends EventEmitter<NotesServiceEvents> {
     const now = new Date();
     const draft: NoteDraft = {
       id: createEntityId("note"),
-      accountId: null,
+      userId: null,
       syncError: null,
       title: options.title ?? "",
       content: "",

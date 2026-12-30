@@ -43,7 +43,7 @@ describe("waitForNoteOnServer", () => {
     noteId = (await createNote({ title: "Meeting" })).id;
     database.db
       .update(notes)
-      .set({ accountId: ACCOUNT })
+      .set({ userId: ACCOUNT })
       .where(eq(notes.id, noteId))
       .run();
     wakes = 0;
@@ -115,7 +115,7 @@ describe("waitForNoteOnServer", () => {
   it("waits for a note from before the sign-in, which the next sync links to the account", async () => {
     database.db
       .update(notes)
-      .set({ accountId: null })
+      .set({ userId: null })
       .where(eq(notes.id, noteId))
       .run();
     const fiber = wait();
@@ -153,7 +153,7 @@ describe("waitForNoteOnServer", () => {
 
     database.db
       .update(notes)
-      .set({ contentFormat: "markdown-v1", accountId: "acct_b" })
+      .set({ contentFormat: "markdown-v1", userId: "acct_b" })
       .where(eq(notes.id, noteId))
       .run();
     fiber = wait();

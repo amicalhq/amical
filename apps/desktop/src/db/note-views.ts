@@ -23,7 +23,7 @@ import { queueNoteView } from "./settings-sync/note-views";
 import { acceptedSyncVersion } from "./settings-sync/query";
 import type { SyncDatabase } from "./settings-sync/types";
 import {
-  noteOwnerAccountId,
+  noteOwnerUserId,
   visibleNotesWhere,
   visibleOwnerWhere,
 } from "./user-data-account";
@@ -39,7 +39,7 @@ const viewRow = (viewId: string, database: SyncDatabase) =>
 
 /** A view of the user that is signed in, as sync knows it. */
 function syncIdentity(viewId: string) {
-  const scopeId = noteOwnerAccountId();
+  const scopeId = noteOwnerUserId();
   return (
     scopeId && {
       scopeType: "user" as const,
@@ -96,7 +96,7 @@ export function getNoteView(
     .where(
       and(
         eq(noteViews.id, viewId),
-        visibleOwnerWhere(noteViews.accountId),
+        visibleOwnerWhere(noteViews.userId),
         visibleNotesWhere(),
       ),
     )
@@ -106,7 +106,7 @@ export function getNoteView(
 
 const visibleNote = (noteId: string, database: SyncDatabase) =>
   database
-    .select({ accountId: notes.accountId })
+    .select({ userId: notes.userId })
     .from(notes)
     .where(and(eq(notes.id, noteId), visibleNotesWhere()))
     .get();
@@ -157,7 +157,7 @@ export function applyGenerationResult(
     changeView(tx, {
       id: generation.viewId,
       // Without an account before its note has one: it must not upload first.
-      accountId: (view ?? note).accountId,
+      userId: (view ?? note).userId,
       language: generation.language,
       content,
       generationId: null,
@@ -233,9 +233,7 @@ export function deleteNoteView(viewId: string): void {
   db.transaction((tx) => {
     const view = tx
       .delete(noteViews)
-      .where(
-        and(eq(noteViews.id, viewId), visibleOwnerWhere(noteViews.accountId)),
-      )
+      .where(and(eq(noteViews.id, viewId), visibleOwnerWhere(noteViews.userId)))
       .returning()
       .get();
     if (view) queueNoteView(tx, view, true);

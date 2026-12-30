@@ -52,7 +52,7 @@ describe("cloud ask model", () => {
     Array.fromAsync(
       cloudAskModel({
         auth: { token: () => Effect.succeed(token), refresh },
-        accountId: "acct_a",
+        userId: "acct_a",
       })(question, { runTool, signal: new AbortController().signal }),
     );
 

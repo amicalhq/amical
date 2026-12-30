@@ -105,7 +105,7 @@ export interface SyncCollectionAdapter<
   /** Rows that this account can have and that were never in the upload queue. */
   listUnsynced(
     database: SyncDatabase,
-    accountId: string,
+    userId: string,
   ): { syncId: string; payload: SentPayload<Collection> }[];
 
   /**
@@ -123,7 +123,7 @@ export interface SyncCollectionAdapter<
   replaces?: SyncCollection;
 
   /** Gives rows from before the sign-in to this account. */
-  claimRows?(database: SyncDatabase, accountId: string): void;
+  claimRows?(database: SyncDatabase, userId: string): void;
 
   /** Needed with a `key` in the definition. The key is the name of an item. */
   keyed?: {

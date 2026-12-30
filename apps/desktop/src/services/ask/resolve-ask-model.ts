@@ -61,7 +61,7 @@ export async function resolveAskModel({
 
 async function cloudModel(authService: AuthService): Promise<AskModel | null> {
   const state = await runAuthEffect(authService.getAuthState());
-  const accountId = state?.isAuthenticated && state.userInfo?.sub;
-  if (!accountId) return null;
-  return cloudAskModel({ auth: makeNoteAuth(authService), accountId });
+  const userId = state?.isAuthenticated && state.userInfo?.sub;
+  if (!userId) return null;
+  return cloudAskModel({ auth: makeNoteAuth(authService), userId });
 }

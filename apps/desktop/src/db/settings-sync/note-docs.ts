@@ -45,12 +45,12 @@ export const docPayload = ({
 /** Puts the document of a note in the upload queue. Null deletes the note. */
 export function queueNoteDoc(
   database: SyncDatabase,
-  { id, accountId, createdAt }: Note,
+  { id, userId, createdAt }: Note,
   doc: NoteDoc | null,
 ): void {
   enqueueLocalMutation(
     database,
-    { scopeType: "user", scopeId: accountId! },
+    { scopeType: "user", scopeId: userId! },
     "note_v2",
     id,
     doc && { doc: docPayload(doc), createdAtMs: createdAt.getTime() },

@@ -99,7 +99,7 @@ export function loadNoteBody(noteId: string): NoteBody {
   if (!note) return { status: "deleted", noteId };
   if (note.contentFormat === "markdown-v1") {
     const doc = findNoteDoc(db, noteId);
-    if (!doc && note.accountId && !findNoteSyncState(db, note)) {
+    if (!doc && note.userId && !findNoteSyncState(db, note)) {
       db.transaction((tx) => recordNoteMutation(tx, note));
     }
     const isReadOnly = isReadOnlyDoc(doc);
@@ -112,7 +112,7 @@ export function loadNoteBody(noteId: string): NoteBody {
       state: new Uint8Array(state),
       isReadOnly,
       origin: {
-        accountId: note.accountId,
+        userId: note.userId,
         title: note.title,
         icon: note.icon,
         createdAtMs: note.createdAt.getTime(),
@@ -140,12 +140,11 @@ export function saveNoteBody(
     if (!note) {
       // Only an accepted remote tombstone can recover a pending editor
       // draft. Local deletion and ordinary delayed saves never recreate notes.
-      const accountId =
-        activeUserIdentity()?.scopeId ?? getUserDataAccountId(tx);
+      const userId = activeUserIdentity()?.scopeId ?? getUserDataAccountId(tx);
       if (
-        accountId &&
+        userId &&
         origin &&
-        (origin.accountId === null || origin.accountId === accountId)
+        (origin.userId === null || origin.userId === userId)
       ) {
         const sidecar = tx
           .select()
@@ -155,7 +154,7 @@ export function saveNoteBody(
               eq(syncItemState.scopeType, "user"),
               eq(syncItemState.collection, "note"),
               eq(syncItemState.syncId, noteId),
-              eq(syncItemState.scopeId, accountId),
+              eq(syncItemState.scopeId, userId),
             ),
           )
           .get();
@@ -210,12 +209,12 @@ export function saveNoteBody(
     if (doc.content !== content) {
       // A remote edit can arrive while an editor has an unsaved debounce. Keep
       // that remote version as a copy before the editor saves its own body.
-      if (doc.isStale && note.accountId) {
+      if (doc.isStale && note.userId) {
         preserveNoteConflict(
           tx,
           {
-            accountId: note.accountId,
-            scopeId: note.accountId,
+            accountId: note.userId,
+            scopeId: note.userId,
             scopeType: "user",
           },
           noteSyncPayload(note),

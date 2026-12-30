@@ -50,9 +50,7 @@ export function hasPendingUserData(): boolean {
     db
       .select({ id: notes.id })
       .from(notes)
-      .where(
-        or(ne(notes.contentFormat, "markdown-v1"), isNull(notes.accountId)),
-      )
+      .where(or(ne(notes.contentFormat, "markdown-v1"), isNull(notes.userId)))
       .limit(1)
       .get()
   )

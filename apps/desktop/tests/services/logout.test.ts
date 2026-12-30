@@ -229,7 +229,7 @@ describe("logout sync and restart", () => {
       .all();
     testDb.db
       .insert(schema.activityMaterializationState)
-      .values({ id: 1, accountId: "alice" })
+      .values({ id: 1, userId: "alice" })
       .run();
     testDb.db
       .insert(schema.dictationStats)
@@ -301,7 +301,7 @@ describe("logout sync and restart", () => {
     const note = await createNote({ title: "Meeting" });
     const recording = {
       noteId: note.id,
-      accountId: "alice",
+      userId: "alice",
       startedAtMs: 1,
       tracks: ["mic" as const],
       audioState: "on_device",
@@ -370,7 +370,7 @@ describe("logout sync and restart", () => {
       .insert(schema.noteViews)
       .values({
         id: "nt_meeting.summary",
-        accountId: "alice",
+        userId: "alice",
         noteId: "nt_meeting",
         language: "auto",
         ...viewTextColumns("Summary\n"),
@@ -384,7 +384,7 @@ describe("logout sync and restart", () => {
         id: "gen_1",
         noteId: "nt_meeting",
         viewId: "nt_meeting.summary",
-        accountId: "alice",
+        userId: "alice",
         producer: "local",
         trigger: "auto",
         language: "auto",
@@ -460,7 +460,7 @@ describe("logout sync and restart", () => {
     await Effect.runPromise(auth.logout(true));
     const word = await createVocabularyWord({ word: "After expiry" });
     const note = await createNote({ title: "After expiry" });
-    expect(note.accountId).toBe("alice");
+    expect(note.userId).toBe("alice");
     expect(testDb.db.select().from(schema.syncOutbox).all()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ syncId: word.id, scopeId: "alice" }),
@@ -489,7 +489,7 @@ describe("logout sync and restart", () => {
           .values({
             title: "Recovery needed",
             contentFormat: "blocked",
-            accountId: "alice",
+            userId: "alice",
           })
           .run();
       } else {

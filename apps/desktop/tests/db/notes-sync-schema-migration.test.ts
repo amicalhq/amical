@@ -7,6 +7,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createEntityId } from "@amical/types";
+import { getTableColumns, sql } from "drizzle-orm";
 import { migrateDatabase } from "@/db/migrate";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import * as Y from "yjs";
@@ -30,6 +32,11 @@ const migrations = join(process.cwd(), "src/db/migrations");
 const journal = JSON.parse(
   readFileSync(join(migrations, "meta/_journal.json"), "utf8"),
 );
+/** The owner column had this name before migration 27. */
+const legacyNoteColumns = {
+  ...getTableColumns(notes),
+  userId: sql<string | null>`account_id`,
+};
 const NOTE_ID = /^nt_[a-z][a-z0-9]{23}$/;
 let testDb: TestDatabase;
 let folder: string;
@@ -147,7 +154,7 @@ it("upgrades integer IDs before Markdown and sync, retaining Yjs data and its fo
     icon: "🌻",
     createdAt: new Date(1000000),
     updatedAt: new Date(2000000),
-    accountId: null,
+    userId: null,
     contentFormat: "legacy",
   });
   expect(note).not.toHaveProperty("syncId");
@@ -220,22 +227,20 @@ it("removes the old device-only choice while preserving notes, recovery data, an
   migrateDatabase(testDb.db, { migrationsFolder: folder });
   const database = testDb.db;
   const client = database.$client;
-  const kept = database
-    .select()
-    .from(notes)
-    .all()
-    .find((note) => note.title === "Existing")!;
-  const owned = database
-    .insert(notes)
-    .values({
-      title: "Owned",
-      content: "# Pending edit\n",
-      contentFormat: "markdown-v1",
-      accountId: "alice",
-      syncError: "pending retry",
-    })
-    .returning()
-    .get()!;
+  client
+    .prepare(
+      `INSERT INTO notes (id, title, content, content_format, account_id, sync_error)
+       VALUES (?, 'Owned', ?, 'markdown-v1', 'alice', 'pending retry')`,
+    )
+    .run(createEntityId("note"), "# Pending edit\n");
+  const noteTitled = (title: string) =>
+    database
+      .select(legacyNoteColumns)
+      .from(notes)
+      .all()
+      .find((note) => note.title === title)!;
+  const kept = noteTitled("Existing");
+  const owned = noteTitled("Owned");
   client
     .prepare(
       "UPDATE notes SET local_only = 1, legacy_content = ?, migration_error = ? WHERE id = ?",
@@ -282,7 +287,7 @@ it("removes the old device-only choice while preserving notes, recovery data, an
     .values({ ...identity, cursor: 9 })
     .run();
   const before = {
-    notes: database.select().from(notes).all(),
+    notes: database.select(legacyNoteColumns).from(notes).all(),
     recovery: database.select().from(yjsUpdates).all(),
     outbox: database.select().from(syncOutbox).all(),
     state: database.select().from(syncItemState).all(),
@@ -307,4 +312,49 @@ it("removes the old device-only choice while preserving notes, recovery data, an
   expect(database.select().from(yjsUpdates).all()).toEqual(
     before.recovery.filter((row) => row.noteId !== kept.id),
   );
+});
+
+it("keeps all rows and their owners when the owner column becomes user_id", () => {
+  copyMigrations(26);
+  migrateDatabase(testDb.db, { migrationsFolder: folder });
+  const client = testDb.db.$client;
+  client.exec(`
+    UPDATE notes SET account_id = 'alice' WHERE title = 'Existing';
+    INSERT INTO activity_materialization_state (id, account_id) VALUES (1, 'alice');
+    INSERT INTO note_recordings
+      (id, note_id, account_id, processing, started_at_ms, tracks, audio_state)
+      VALUES ('rec_1', 'nt_1', 'alice', 'cloud', 1, '["mic"]', 'uploaded'),
+             ('rec_2', 'nt_1', NULL, 'local', 2, '["mic"]', 'on_device');
+    INSERT INTO note_generations
+      (id, note_id, view_id, account_id, producer, trigger, language, inputs, state, created_at_ms)
+      VALUES ('gen_1', 'nt_1', 'nt_1.summary', 'alice', 'cloud', 'auto', 'auto', '{"transcripts":[]}', 'done', 1);
+    INSERT INTO note_views
+      (id, note_id, account_id, language, content, created_at, revision, doc_id, doc_format, doc_state)
+      VALUES ('nt_1.summary', 'nt_1', 'alice', 'auto', 'Summary', 1, 1, 'doc_1', 1, x'00');
+    INSERT INTO ask_chats (id, account_id, title, created_at_ms, last_question_at_ms)
+      VALUES ('chat_1', 'alice', 'Question', 1, 1), ('chat_2', NULL, 'Signed out', 2, 2);
+  `);
+  const tables = [
+    "notes",
+    "activity_materialization_state",
+    "note_recordings",
+    "note_generations",
+    "note_views",
+    "ask_chats",
+  ];
+  const rowsOf = (table: string) =>
+    client.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Record<
+      string,
+      unknown
+    >[];
+  const before = tables.map(rowsOf);
+
+  migrateDatabase(testDb.db, { migrationsFolder: migrations });
+
+  expect(tables.map(rowsOf)).toEqual(
+    before.map((rows) =>
+      rows.map(({ account_id, ...row }) => ({ ...row, user_id: account_id })),
+    ),
+  );
+  expect(client.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
 });

@@ -276,7 +276,7 @@ describe("note views", () => {
 
     beforeEach(async () => {
       fence = await beginUserSyncSession("alice");
-      database.db.update(notes).set({ accountId: "alice" }).run();
+      database.db.update(notes).set({ userId: "alice" }).run();
     });
 
     /** The waiting uploads of views, as the server gets them. */
@@ -336,14 +336,14 @@ describe("note views", () => {
 
     /** The view is on the server, at version 5. */
     const withUploadedView = async () => {
-      addResult("gen_1", 1, { accountId: "alice" });
+      addResult("gen_1", 1, { userId: "alice" });
       apply("gen_1");
       await upload(5);
       return open();
     };
     const addUserResult = (id: string, order: number) => {
       addResult(id, order, {
-        accountId: "alice",
+        userId: "alice",
         trigger: "user",
         replacesRevision: getNoteView(viewId)?.revision,
       });
@@ -351,7 +351,7 @@ describe("note views", () => {
     };
 
     it("uploads a result, an edit and a delete, and an upload is no new revision", async () => {
-      addResult("gen_1", 1, { accountId: "alice" });
+      addResult("gen_1", 1, { userId: "alice" });
       apply("gen_1");
       const [payload] = await payloads();
       expect(NoteViewPayloadSchema.parse(payload)).toEqual(payload);
@@ -378,13 +378,13 @@ describe("note views", () => {
     });
 
     it("a summary from before the sign-in uploads together with its note", async () => {
-      database.db.update(notes).set({ accountId: null }).run();
-      addResult("gen_1", 1, { accountId: "alice" });
+      database.db.update(notes).set({ userId: null }).run();
+      addResult("gen_1", 1, { userId: "alice" });
       apply("gen_1");
       expect(await payloads()).toEqual([]);
       await adoptVisibleRows(fence);
       expect(await payloads()).toHaveLength(1);
-      expect(view().accountId).toBe("alice");
+      expect(view().userId).toBe("alice");
     });
 
     it("takes the text of another device, which counts as edited", async () => {
@@ -468,7 +468,7 @@ describe("note views", () => {
       expect(saveNoteViewBody(viewId, addText(doc, "Late")).status).toBe(
         "deleted",
       );
-      addResult("gen_2", 2, { accountId: "alice" });
+      addResult("gen_2", 2, { userId: "alice" });
       expect(apply("gen_2")).toBe("dropped");
 
       addUserResult("gen_3", 3);
@@ -489,7 +489,7 @@ describe("note views", () => {
       await pull(viewItem(7, null));
       await pull(viewItem(8, docOf("a new one of another device\n")));
       addResult("gen_2", 2, {
-        accountId: "alice",
+        userId: "alice",
         trigger: "user",
         replacesRevision,
       });
@@ -501,7 +501,7 @@ describe("note views", () => {
     });
 
     it("uploads the edits of a view that had no account when the download came", async () => {
-      database.db.update(notes).set({ accountId: null }).run();
+      database.db.update(notes).set({ userId: null }).run();
       withView();
       await pull(viewItem(5, docOf("from another device\n")));
       type("my text\n");
@@ -520,7 +520,7 @@ describe("note views", () => {
 
     beforeEach(async () => {
       noteFence = await beginUserSyncSession("alice");
-      database.db.update(notes).set({ accountId: "alice" }).run();
+      database.db.update(notes).set({ userId: "alice" }).run();
       withView(true);
       addRecording("rec_cloud", "cloud", "uploaded");
     });

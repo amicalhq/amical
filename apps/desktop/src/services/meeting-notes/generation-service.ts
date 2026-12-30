@@ -30,7 +30,7 @@ import type {
   NoteGenerationInputs,
 } from "../../db/schema";
 import { activeUserIdentity } from "../../db/settings-sync/active-state";
-import { noteOwnerAccountId } from "../../db/user-data-account";
+import { noteOwnerUserId } from "../../db/user-data-account";
 import type { SyncItemRef } from "../../db/settings-sync/types";
 import { logger } from "../../main/logger";
 import { up } from "../../main/runtime/layer-helpers";
@@ -180,9 +180,8 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
           cloud: new CloudResultProducer({
             api: new SkillsApi({
               auth: makeNoteAuth(authService),
-              isSignedIn: (accountId) =>
-                accountId !== null &&
-                activeUserIdentity()?.scopeId === accountId,
+              isSignedIn: (userId) =>
+                userId !== null && activeUserIdentity()?.scopeId === userId,
             }),
             syncNow,
             report,
@@ -619,7 +618,7 @@ function insertRun(
   noteId: string,
   run: Omit<
     Parameters<typeof insertNoteGeneration>[0],
-    "id" | "noteId" | "viewId" | "accountId"
+    "id" | "noteId" | "viewId" | "userId"
   >,
 ): string {
   return insertNoteGeneration({
@@ -627,7 +626,7 @@ function insertRun(
     id: randomUUID(),
     noteId,
     viewId: summaryViewId(noteId),
-    accountId: noteOwnerAccountId(),
+    userId: noteOwnerUserId(),
   }).id;
 }
 

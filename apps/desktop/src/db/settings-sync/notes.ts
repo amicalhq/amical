@@ -23,7 +23,7 @@ import type {
 } from "./types";
 
 export function findNoteSyncState(database: SyncDatabase, note: Note) {
-  if (!note.accountId) return null;
+  if (!note.userId) return null;
   return (
     database
       .select({ remoteVersion: syncItemState.noteRemoteVersion })
@@ -31,7 +31,7 @@ export function findNoteSyncState(database: SyncDatabase, note: Note) {
       .where(
         itemWhere({
           scopeType: "user",
-          scopeId: note.accountId,
+          scopeId: note.userId,
           collection: "note",
           syncId: note.id,
         }),
@@ -46,14 +46,14 @@ export function findNoteSyncState(database: SyncDatabase, note: Note) {
  */
 export const isNoteKnownToServer = (
   database: SyncDatabase,
-  accountId: string,
+  userId: string,
   noteId: string,
 ): boolean =>
   (["note", "note_v2"] as const).some(
     (collection) =>
       acceptedSyncVersion(database, {
         scopeType: "user",
-        scopeId: accountId,
+        scopeId: userId,
         collection,
         syncId: noteId,
       }) !== null,
@@ -68,29 +68,29 @@ export const isNoteKnownToServer = (
 export function noteServerState(
   database: SyncDatabase,
   noteId: string,
-  accountId: string,
+  userId: string,
 ): "ready" | "waiting" | "blocked" {
   const note = database
-    .select({ accountId: notes.accountId, contentFormat: notes.contentFormat })
+    .select({ userId: notes.userId, contentFormat: notes.contentFormat })
     .from(notes)
     .where(eq(notes.id, noteId))
     .get();
   if (!note) return "ready";
   // A note from before the sign-in gets the account with the next sync.
   if (
-    (note.accountId !== null && note.accountId !== accountId) ||
+    (note.userId !== null && note.userId !== userId) ||
     note.contentFormat !== "markdown-v1"
   )
     return "blocked";
   // A note that the server deleted is not here.
-  if (isNoteKnownToServer(database, accountId, noteId)) return "ready";
+  if (isNoteKnownToServer(database, userId, noteId)) return "ready";
   const refused = database
     .select({ syncId: syncOutbox.syncId })
     .from(syncOutbox)
     .where(
       and(
         eq(syncOutbox.scopeType, "user"),
-        eq(syncOutbox.scopeId, accountId),
+        eq(syncOutbox.scopeId, userId),
         inArray(syncOutbox.collection, ["note", "note_v2"]),
         eq(syncOutbox.syncId, noteId),
         isNotNull(syncOutbox.blockedReason),
@@ -103,11 +103,11 @@ export function noteServerState(
 /** The views go with their note, and the server does not report it. */
 export function deleteNoteViews(
   database: SyncDatabase,
-  { id, accountId }: Pick<Note, "id" | "accountId">,
+  { id, userId }: Pick<Note, "id" | "userId">,
 ): void {
   const viewIds = deleteViewsOfNote(database, id);
-  if (!accountId) return;
-  const scope = { scopeType: "user" as const, scopeId: accountId };
+  if (!userId) return;
+  const scope = { scopeType: "user" as const, scopeId: userId };
   forgetItems(database, scope, "note_view", viewIds);
 }
 
@@ -127,12 +127,12 @@ export function recordNoteMutation(
   note: Note,
   deleted = false,
 ) {
-  if (!note.accountId) return;
+  if (!note.userId) return;
   if (note.contentFormat !== "markdown-v1" && !deleted) return;
   const payload = deleted ? null : noteSyncPayload(note);
   enqueueLocalMutation(
     database,
-    { scopeType: "user", scopeId: note.accountId },
+    { scopeType: "user", scopeId: note.userId },
     "note",
     note.id,
     payload,
@@ -145,7 +145,7 @@ export function recordNoteMutation(
       .where(
         itemWhere({
           scopeType: "user",
-          scopeId: note.accountId,
+          scopeId: note.userId,
           collection: "note",
           syncId: note.id,
         }),
@@ -175,7 +175,7 @@ export function preserveNoteConflict(
   const copy = database
     .insert(notes)
     .values({
-      accountId: fence.scopeId,
+      userId: fence.scopeId,
       title: `${title} (conflict copy)`,
       icon: payload.icon,
       content: payload.body.content,
@@ -196,23 +196,23 @@ const REJECTION_MESSAGES = {
     "Note exceeds the server sync size limit. Your changes are saved on this device.",
 };
 
-const isNote = (accountId: string, syncId: string) =>
-  and(eq(notes.accountId, accountId), eq(notes.id, syncId));
+const isNote = (userId: string, syncId: string) =>
+  and(eq(notes.userId, userId), eq(notes.id, syncId));
 
 /** Saves a note as the server has it. Null deletes the note. */
 export function writeNote(
   database: SyncDatabase,
-  accountId: string,
+  userId: string,
   id: string,
   payload: ReceivedPayload<"note" | "note_v2"> | null,
 ): void {
-  const where = isNote(accountId, id);
+  const where = isNote(userId, id);
   if (payload === null) {
     database.delete(notes).where(where).run();
-    deleteNoteViews(database, { id, accountId });
+    deleteNoteViews(database, { id, userId });
     // Audio can have no other copy, so it goes only with a delete, and not
     // because the server does not have the note.
-    if (isNoteKnownToServer(database, accountId, id))
+    if (isNoteKnownToServer(database, userId, id))
       removeRecordingsOfNote(database, id);
     return;
   }
@@ -234,7 +234,7 @@ export function writeNote(
   if (!updated)
     database
       .insert(notes)
-      .values({ ...values, accountId, id })
+      .values({ ...values, userId, id })
       .run();
 }
 
@@ -242,16 +242,12 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
   write: (database, fence, syncId, payload) =>
     writeNote(database, fence.scopeId, syncId, payload),
 
-  claimRows(database, accountId) {
-    database
-      .update(notes)
-      .set({ accountId })
-      .where(isNull(notes.accountId))
-      .run();
-    adoptNoteRecordings(database, accountId);
+  claimRows(database, userId) {
+    database.update(notes).set({ userId }).where(isNull(notes.userId)).run();
+    adoptNoteRecordings(database, userId);
   },
 
-  listUnsynced(database, accountId) {
+  listUnsynced(database, userId) {
     // Finds the ids in the index first. The account and the format are stored
     // after the text, so a filter on them reads the text of every note.
     const unsyncedIds = database
@@ -264,7 +260,7 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
           .where(
             and(
               eq(syncItemState.scopeType, "user"),
-              eq(syncItemState.scopeId, accountId),
+              eq(syncItemState.scopeId, userId),
               inArray(syncItemState.collection, ["note", "note_v2"]),
             ),
           ),
@@ -275,7 +271,7 @@ export const noteAdapter: SyncCollectionAdapter<"note"> = {
       .where(
         and(
           inArray(notes.id, unsyncedIds),
-          or(isNull(notes.accountId), eq(notes.accountId, accountId)),
+          or(isNull(notes.userId), eq(notes.userId, userId)),
           eq(notes.contentFormat, "markdown-v1"),
         ),
       )

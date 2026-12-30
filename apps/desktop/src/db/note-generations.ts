@@ -29,7 +29,7 @@ export const isOpenGeneration = ({ state }: Pick<NoteGeneration, "state">) =>
   OPEN_GENERATION_STATES.includes(state);
 
 // Rows of another owner are kept on the device but never used.
-const ownedWhere = () => visibleOwnerWhere(noteGenerations.accountId);
+const ownedWhere = () => visibleOwnerWhere(noteGenerations.userId);
 const openWhere = (id: string) =>
   and(
     eq(noteGenerations.id, id),
@@ -112,7 +112,7 @@ export function listMeetingNoteIds(): string[] {
     ...db
       .selectDistinct({ noteId: noteRecordings.noteId })
       .from(noteRecordings)
-      .where(visibleOwnerWhere(noteRecordings.accountId))
+      .where(visibleOwnerWhere(noteRecordings.userId))
       .all(),
     ...db
       .selectDistinct({ noteId: noteGenerations.noteId })

@@ -59,7 +59,7 @@ describe("activity reporting schema migration", () => {
       .all();
     expect(materializationColumns.map((column) => column.name)).toEqual([
       "id",
-      "account_id",
+      "user_id",
     ]);
     expect(
       materializationColumns.find((column) => column.name === "id")?.pk,

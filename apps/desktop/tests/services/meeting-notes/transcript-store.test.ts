@@ -38,14 +38,14 @@ describe("note transcript store", () => {
   const addRecording = (
     id: string,
     startedAtMs: number,
-    accountId: string | null = null,
+    userId: string | null = null,
   ) =>
     database.db
       .insert(noteRecordings)
       .values({
         id,
         noteId,
-        accountId,
+        userId,
         processing: "cloud",
         startedAtMs,
         tracks: ["mic", "system"],

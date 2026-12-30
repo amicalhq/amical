@@ -313,7 +313,7 @@ describe("note generation service", () => {
         expiresAt: null,
         userInfo: { sub: ACCOUNT },
       });
-      database.db.update(notes).set({ accountId: ACCOUNT }).run();
+      database.db.update(notes).set({ userId: ACCOUNT }).run();
     });
     const uploaded = (id: string) =>
       database.db
@@ -325,7 +325,7 @@ describe("note generation service", () => {
     const serverView = (generationId: string, content: string) =>
       writeViewRow(database.db, {
         id: viewId,
-        accountId: ACCOUNT,
+        userId: ACCOUNT,
         language: "auto",
         ...viewTextColumns(content),
         generationId,

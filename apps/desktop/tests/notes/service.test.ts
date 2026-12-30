@@ -170,7 +170,7 @@ describe("empty notes", () => {
     await beginUserSyncSession("alice");
     const { id } = await service.createNote({});
     await edit(id);
-    expect(saved()).toMatchObject([{ id, accountId: "alice", ...expected }]);
+    expect(saved()).toMatchObject([{ id, userId: "alice", ...expected }]);
     expect(database.db.select().from(syncOutbox).all()).toHaveLength(1);
   });
 
@@ -232,11 +232,11 @@ describe("open local editors during automatic adoption", () => {
       vi.runAllTimers();
 
       expect(await service.getNote(note.id)).toMatchObject({
-        accountId: "alice",
+        userId: "alice",
         content: "Typing during login\n",
       });
       expect(database.db.select().from(notes).all()).toMatchObject([
-        { id: note.id, accountId: "alice", content: "Typing during login\n" },
+        { id: note.id, userId: "alice", content: "Typing during login\n" },
       ]);
       expect(database.db.select().from(syncOutbox).all()).toMatchObject([
         {
@@ -290,11 +290,11 @@ describe("open local editors during automatic adoption", () => {
 
       const recovered = database.db.select().from(notes).all();
       expect(recovered).toMatchObject([
-        { accountId: "alice", content: "Typing during login\n" },
+        { userId: "alice", content: "Typing during login\n" },
       ]);
       expect(recovered[0].id).not.toBe(note.id);
       expect(await service.getNote(recovered[0].id)).toMatchObject({
-        accountId: "alice",
+        userId: "alice",
         content: "Typing during login\n",
       });
       expect(database.db.select().from(syncOutbox).all()).toMatchObject([

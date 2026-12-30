@@ -21,7 +21,7 @@ import {
   noteSyncPayload,
   preserveNoteConflict,
 } from "./settings-sync/notes";
-import { noteOwnerAccountId, visibleNotesWhere } from "./user-data-account";
+import { noteOwnerUserId, visibleNotesWhere } from "./user-data-account";
 
 // Create a new note
 export function createNote(
@@ -31,7 +31,7 @@ export function createNote(
 
   const newNote: NewNote = {
     ...data,
-    accountId: noteOwnerAccountId(),
+    userId: noteOwnerUserId(),
     contentFormat: "markdown-v1",
     createdAt: now,
     updatedAt: now,
@@ -39,7 +39,7 @@ export function createNote(
 
   return db.transaction((tx) => {
     const note = tx.insert(notes).values(newNote).returning().get();
-    if (note.accountId && isActiveCollection("note_v2")) {
+    if (note.userId && isActiveCollection("note_v2")) {
       // An open editor has the same document.
       addNoteDoc(tx, note, markdownDocOf(note.id, note.content ?? ""));
       dropMarkdownDoc(note.id);
@@ -156,7 +156,7 @@ export async function updateNote(
       findNoteSyncState(tx, existing)?.remoteVersion ?? null;
     // Only a remote change to an edited field can conflict with an editor draft.
     if (
-      existing.accountId &&
+      existing.userId &&
       expectedRemoteVersion !== undefined &&
       expectedRemoteVersion !== remoteVersion &&
       ((data.title !== undefined &&
@@ -169,8 +169,8 @@ export async function updateNote(
       preserveNoteConflict(
         tx,
         {
-          accountId: existing.accountId,
-          scopeId: existing.accountId,
+          accountId: existing.userId,
+          scopeId: existing.userId,
           scopeType: "user",
         },
         noteSyncPayload(existing),

@@ -39,7 +39,7 @@ export type RecordingAudioState =
 const notRemoved = ne(noteRecordings.audioState, "removed");
 // Rows of another owner are kept on the device but never shown.
 const ownedWhere = () =>
-  and(visibleOwnerWhere(noteRecordings.accountId), notRemoved);
+  and(visibleOwnerWhere(noteRecordings.userId), notRemoved);
 
 /**
  * Writes the row of a new recording. False, and no row, when the note is not
@@ -239,12 +239,12 @@ export function deleteNoteRecording(id: string): void {
 /** At sign-in: rows made while nobody was signed in get the account. */
 export function adoptNoteRecordings(
   database: SyncDatabase,
-  accountId: string,
+  userId: string,
 ): void {
   database
     .update(noteRecordings)
-    .set({ accountId })
-    .where(isNull(noteRecordings.accountId))
+    .set({ userId })
+    .where(isNull(noteRecordings.userId))
     .run();
 }
 

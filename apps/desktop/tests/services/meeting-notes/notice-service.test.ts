@@ -62,7 +62,7 @@ describe("meeting notices of the widget", () => {
     writeViewRow(database.db, {
       id: summaryViewId(noteId),
       generationId: id,
-      accountId: null,
+      userId: null,
       language: "auto",
       ...viewTextColumns("Text\n"),
       createdAt: 1,

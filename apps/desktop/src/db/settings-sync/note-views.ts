@@ -31,10 +31,10 @@ export function queueNoteView(
   view: NoteView,
   isDeleted = false,
 ): void {
-  if (!view.accountId) return;
+  if (!view.userId) return;
   enqueueLocalMutation(
     database,
-    { scopeType: "user", scopeId: view.accountId },
+    { scopeType: "user", scopeId: view.userId },
     "note_view",
     view.id,
     isDeleted ? null : noteViewSyncPayload(view),
@@ -60,7 +60,7 @@ export const noteViewAdapter: SyncCollectionAdapter<"note_view"> = {
     if (!note && isNoteKnownToServer(database, scopeId, noteId)) return;
     writeViewRow(database, {
       id: viewId,
-      accountId: scopeId,
+      userId: scopeId,
       language: payload.language,
       content: payload.body.content,
       generationId: payload.generationId,
@@ -71,16 +71,12 @@ export const noteViewAdapter: SyncCollectionAdapter<"note_view"> = {
     });
   },
 
-  claimRows(database, accountId) {
+  claimRows(database, userId) {
     for (const table of [noteViews, noteGenerations])
-      database
-        .update(table)
-        .set({ accountId })
-        .where(isNull(table.accountId))
-        .run();
+      database.update(table).set({ userId }).where(isNull(table.userId)).run();
   },
 
-  listUnsynced(database, accountId) {
+  listUnsynced(database, userId) {
     return database
       .select({ view: noteViews })
       .from(noteViews)
@@ -88,7 +84,7 @@ export const noteViewAdapter: SyncCollectionAdapter<"note_view"> = {
         syncItemState,
         itemWhere({
           scopeType: "user",
-          scopeId: accountId,
+          scopeId: userId,
           collection: "note_view",
           syncId: noteViews.id,
         }),
@@ -96,7 +92,7 @@ export const noteViewAdapter: SyncCollectionAdapter<"note_view"> = {
       .where(
         and(
           isNull(syncItemState.syncId),
-          or(isNull(noteViews.accountId), eq(noteViews.accountId, accountId)),
+          or(isNull(noteViews.userId), eq(noteViews.userId, userId)),
         ),
       )
       .all()

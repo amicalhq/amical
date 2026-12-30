@@ -88,13 +88,13 @@ function cutHistory(history: AskHistoryMessage[]): AskHistoryMessage[] {
 /** Amical Cloud, as this user. The server runs the model and its loop. */
 export function cloudAskModel({
   auth,
-  accountId,
+  userId,
 }: {
   auth: NoteUploadAuth;
-  accountId: string;
+  userId: string;
 }): AskModel {
   const send = async (request: AskRequest, signal: AbortSignal) => {
-    const token = await Effect.runPromise(auth.token(accountId));
+    const token = await Effect.runPromise(auth.token(userId));
     // Signed in, but the token cannot be renewed now.
     if (!token) throw new AskModelError("network", "no token");
     return fetch(getCoreApiUrl("/apps/v1/ask"), {

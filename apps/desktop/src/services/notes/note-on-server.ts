@@ -31,14 +31,14 @@ export interface NoteOnServerOptions {
  */
 export function waitForNoteOnServer(
   noteId: string,
-  accountId: string,
+  userId: string,
   { wake, onBlocked, timings = TIMINGS }: NoteOnServerOptions,
 ): Effect.Effect<void> {
   return Effect.gen(function* () {
     let wakeAfterMs = timings.firstWakeMs;
     let nextWakeAt = 0;
     while (true) {
-      const state = noteServerState(db, noteId, accountId);
+      const state = noteServerState(db, noteId, userId);
       if (state === "ready") return;
       onBlocked(state === "blocked");
       if (state === "blocked") {

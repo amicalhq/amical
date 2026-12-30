@@ -174,7 +174,7 @@ describe("note search", () => {
     const note = await addNote("Larkwood");
     database.db
       .update(notes)
-      .set({ accountId: "someone-else" })
+      .set({ userId: "someone-else" })
       .where(eq(notes.id, note))
       .run();
     addTranscript(note, "rec_a", 1, ["Larkwood"]);

@@ -17,7 +17,7 @@ import {
   type RecordingAudioState,
   type RecordingProcessing,
 } from "../../db/note-recordings";
-import { noteOwnerAccountId } from "../../db/user-data-account";
+import { noteOwnerUserId } from "../../db/user-data-account";
 import { logger } from "../../main/logger";
 import { addRelease, step, up } from "../../main/runtime/layer-helpers";
 import {
@@ -656,7 +656,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     };
     sweep();
     this.audioSweep = setInterval(sweep, DAY_MS);
-    const owner = noteOwnerAccountId();
+    const owner = noteOwnerUserId();
     const rows = new Map(allNoteRecordings().map((row) => [row.id, row]));
     for (const files of RecordingFiles.loadAll(rootDir)) {
       const row = rows.get(files.recordingId);
@@ -711,7 +711,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     return insertNoteRecording({
       id: files.recordingId,
       noteId: spec.noteId,
-      accountId: files.ownerAccountId,
+      userId: files.ownerAccountId,
       processing: files.processing,
       startedAtMs: spec.startedAtUnixMs,
       tracks: spec.tracks,

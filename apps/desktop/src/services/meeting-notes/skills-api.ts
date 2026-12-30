@@ -31,30 +31,30 @@ const REQUEST_TIMEOUT_MS = 30_000;
 export interface SkillsApiOptions {
   auth: NoteUploadAuth;
   /** This user is signed in, also when the token cannot be read now. */
-  isSignedIn: (accountId: string | null) => boolean;
+  isSignedIn: (userId: string | null) => boolean;
 }
 
 /** The AI skills that the server runs on a note. */
 export class SkillsApi {
   constructor(private readonly options: SkillsApiOptions) {}
 
-  /** POST /apps/v1/skills/:skillId/run, as the user `accountId`. */
+  /** POST /apps/v1/skills/:skillId/run, as the user `userId`. */
   async run({
-    accountId,
+    userId,
     skillId,
     request,
     signal,
   }: {
-    accountId: string | null;
+    userId: string | null;
     skillId: string;
     request: SkillRunRequest;
     signal: AbortSignal;
   }): Promise<SkillRunAnswer> {
     const { auth, isSignedIn } = this.options;
     const { noteId } = request;
-    const token = await Effect.runPromise(auth.token(accountId));
+    const token = await Effect.runPromise(auth.token(userId));
     if (!token) {
-      return { kind: isSignedIn(accountId) ? "retry" : "unavailable" };
+      return { kind: isSignedIn(userId) ? "retry" : "unavailable" };
     }
     let response: Response;
     try {

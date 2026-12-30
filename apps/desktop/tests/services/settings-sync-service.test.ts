@@ -435,7 +435,7 @@ describe("SettingsSyncService", () => {
 
       await run(service.initialize());
       if (activation === "login") {
-        expect(testDb.db.select().from(notes).get()?.accountId).toBeNull();
+        expect(testDb.db.select().from(notes).get()?.userId).toBeNull();
         expect(testDb.db.select().from(syncOutbox).all()).toEqual([]);
         auth.state = AUTH_STATE;
         auth.emit("authenticated", AUTH_STATE);
@@ -443,7 +443,7 @@ describe("SettingsSyncService", () => {
       await vi.waitFor(() => expect(client.push).toHaveBeenCalledOnce());
       expect(testDb.db.select().from(notes).get()).toMatchObject({
         id: local.id,
-        accountId: "user-1",
+        userId: "user-1",
         content: "# Saved before login\n",
       });
 
@@ -905,7 +905,7 @@ describe("SettingsSyncService", () => {
     expect(await testDb.db.select().from(syncOutbox)).toHaveLength(2);
     expect(testDb.db.select().from(notes).get()).toMatchObject({
       id: local.id,
-      accountId: "user-1",
+      userId: "user-1",
       content: "Pending offline note\n",
     });
 
