@@ -262,7 +262,7 @@ describe("note recording service", () => {
       ).toMatchObject({
         userId: null,
         processing: "local",
-        ownerAccountId: owner,
+        ownerUserId: owner,
         spec: { noteId },
       });
       expect(service.status().recordings).toEqual([]);

@@ -674,7 +674,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
       // upload rule.
       const noNote = !row && !this.insertRow(files, "on_device");
       const ownFolder =
-        files.ownerAccountId === null || files.ownerAccountId === owner;
+        files.ownerUserId === null || files.ownerUserId === owner;
       if (noNote && files.processing === "local" && ownFolder) {
         void files.delete();
         continue;
@@ -711,7 +711,7 @@ export class NoteRecordingService extends EventEmitter<NoteRecordingEvents> {
     return insertNoteRecording({
       id: files.recordingId,
       noteId: spec.noteId,
-      userId: files.ownerAccountId,
+      userId: files.ownerUserId,
       processing: files.processing,
       startedAtMs: spec.startedAtUnixMs,
       tracks: spec.tracks,

@@ -106,8 +106,8 @@ function vocabularyOrSnippetAdapter<
       },
     },
 
-    listUnsynced(database, accountId) {
-      const scope = { scopeType: "user" as const, scopeId: accountId };
+    listUnsynced(database, userId) {
+      const scope = { scopeType: "user" as const, scopeId: userId };
       return database
         .select({ row: table })
         .from(table)

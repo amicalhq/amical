@@ -32,11 +32,11 @@ import {
 } from "./types";
 
 export async function beginUserSyncSession(
-  accountId: string,
+  userId: string,
   database: typeof db = db,
 ): Promise<SyncContext> {
   pauseActiveSyncSession();
-  const scope = { scopeType: "user" as const, scopeId: accountId };
+  const scope = { scopeType: "user" as const, scopeId: userId };
   const access = { canWrite: true, role: null };
   const context = database.transaction((tx) => {
     tx.insert(syncScopeState)
@@ -54,9 +54,9 @@ export async function beginUserSyncSession(
         .run();
     }
 
-    return { accountId, ...scope };
+    return { userId, ...scope };
   });
-  activateScope(accountId, scope.scopeType, scope.scopeId, access);
+  activateScope(userId, scope.scopeType, scope.scopeId, access);
   return context;
 }
 
@@ -76,15 +76,15 @@ function clearOrganizations(
 }
 
 export async function reconcileSyncScopes(
-  accountId: string,
+  userId: string,
   scopes: readonly AdvertisedSyncScope[],
   database: typeof db = db,
 ): Promise<ReconciledSyncScopes | null> {
-  if (!isActiveAccount(accountId)) return null;
+  if (!isActiveAccount(userId)) return null;
 
   const userScopes = scopes.filter((scope) => scope.scopeType === "user");
   const userScope = userScopes.find(
-    (scope) => scope.scopeType === "user" && scope.scopeId === accountId,
+    (scope) => scope.scopeType === "user" && scope.scopeId === userId,
   );
   if (
     userScopes.length !== 1 ||
@@ -150,17 +150,17 @@ export async function reconcileSyncScopes(
 
     if (desiredOrganization && !desiredOrganization.canWrite) {
       discardPendingScopeMutations(tx, {
-        accountId,
+        userId,
         scopeType: "org",
         scopeId: desiredOrganization.scopeId,
       });
     }
   });
 
-  if (!replaceActiveScopes(accountId, scopes)) return null;
+  if (!replaceActiveScopes(userId, scopes)) return null;
   return {
     contexts: scopes.map((scope) => ({
-      accountId,
+      userId,
       scopeType: scope.scopeType,
       scopeId: scope.scopeId,
     })),

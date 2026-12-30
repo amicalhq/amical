@@ -9,10 +9,10 @@ import { getAccountResource } from "./account-request";
  */
 export async function getReferralWidgetToken(
   authService: AuthService,
-  accountId: string,
+  userId: string,
 ): Promise<string | null> {
   try {
-    const { token } = await getAccountResource(authService, accountId, {
+    const { token } = await getAccountResource(authService, userId, {
       path: "/apps/v1/me/referral-widget-token",
       parse: (body) => ReferralWidgetTokenResponseSchema.parse(body),
       accountChangedMessage: "Account changed while loading the referral token",

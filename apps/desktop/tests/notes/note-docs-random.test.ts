@@ -289,14 +289,12 @@ class Device {
     };
     try {
       await this.use(() =>
-        this.app.helper.syncNotes(
-          { accountId: server.accountId, fetch },
-          (changed) =>
-            this.use(() => {
-              if (!changed) this.notify();
-              for (const { syncId } of changed ?? [])
-                this.notify({ noteId: syncId });
-            }),
+        this.app.helper.syncNotes({ userId: server.userId, fetch }, (changed) =>
+          this.use(() => {
+            if (!changed) this.notify();
+            for (const { syncId } of changed ?? [])
+              this.notify({ noteId: syncId });
+          }),
         ),
       ).catch((error) => {
         if (!String(error).includes("offline")) throw error;

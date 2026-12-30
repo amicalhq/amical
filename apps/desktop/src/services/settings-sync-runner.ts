@@ -54,9 +54,9 @@ export class SettingsSyncRunner {
     context: SyncContext,
   ): Effect.Effect<SyncAttemptResult, SettingsSyncAttemptError> {
     return Effect.gen({ self: this }, function* () {
-      const capabilities = yield* this.client.bootstrap(context.accountId);
+      const capabilities = yield* this.client.bootstrap(context.userId);
       const reconciled = yield* this.db(() =>
-        reconcileSyncScopes(context.accountId, capabilities.scopes),
+        reconcileSyncScopes(context.userId, capabilities.scopes),
       );
       if (!reconciled) return { rebootstrap: false };
       setActiveCollections(capabilities.collections);
@@ -152,7 +152,7 @@ export class SettingsSyncRunner {
       const hasOldRows =
         context.scopeType === "user" &&
         (yield* this.dbSync(() =>
-          hasUnsyncedRows(context.accountId, collections),
+          hasUnsyncedRows(context.userId, collections),
         ));
       if (!hasOldRows) yield* this.pushUntilDrained(context, capabilities);
       yield* this.pullUntilCurrent(context, capabilities);

@@ -55,7 +55,7 @@ export class DocServer {
   beforeReply: () => void | Promise<void> = () => {};
   private version = 0;
 
-  constructor(readonly accountId: string) {}
+  constructor(readonly userId: string) {}
 
   textOf(syncId: string): string | undefined {
     return this.notes.get(syncId)?.payload?.body.content;
@@ -204,7 +204,7 @@ export class DocServer {
       scopes: [
         {
           scopeType: "user",
-          scopeId: this.accountId,
+          scopeId: this.userId,
           role: null,
           canWrite: true,
           latestSyncVersion: this.version,
@@ -304,7 +304,7 @@ const auth = {
 
 /** One full sync of this device, with the real client of the app. */
 export async function syncNotes(
-  { accountId, fetch }: Pick<DocServer, "accountId" | "fetch">,
+  { userId, fetch }: Pick<DocServer, "userId" | "fetch">,
   notifyRenderers: NotifyRenderers = () => {},
 ): Promise<void> {
   vi.stubGlobal("fetch", fetch);
@@ -313,18 +313,18 @@ export async function syncNotes(
     (effect) => effect,
     notifyRenderers,
   );
-  const scope = { accountId, scopeType: "user", scopeId: accountId } as const;
+  const scope = { userId, scopeType: "user", scopeId: userId } as const;
   await updateSettingsSection("auth", {
     isAuthenticated: true,
     idToken: null,
     accessToken: null,
     refreshToken: null,
     expiresAt: null,
-    userInfo: { sub: accountId },
+    userInfo: { sub: userId },
   });
   // The app starts a session one time, not at each sync.
   const context = contextIsActive(scope)
     ? scope
-    : await beginUserSyncSession(accountId);
+    : await beginUserSyncSession(userId);
   await Effect.runPromise(runner.run(context));
 }

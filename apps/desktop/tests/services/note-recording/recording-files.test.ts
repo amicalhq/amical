@@ -97,12 +97,12 @@ describe("recording files", () => {
     const files = create();
     files.close();
     const file = path.join(files.dir, "recording.json");
-    const { processing, ownerAccountId, ...older } = JSON.parse(
+    const { processing, ownerUserId, ...older } = JSON.parse(
       fs.readFileSync(file, "utf8"),
     );
-    expect({ processing, ownerAccountId }).toEqual({
+    expect({ processing, ownerUserId }).toEqual({
       processing: "cloud",
-      ownerAccountId: "user-1",
+      ownerUserId: "user-1",
     });
     fs.writeFileSync(file, JSON.stringify(older));
 
@@ -110,7 +110,7 @@ describe("recording files", () => {
     expect(loaded).toMatchObject({
       userId: "user-1",
       processing: "cloud",
-      ownerAccountId: "user-1",
+      ownerUserId: "user-1",
     });
     loaded!.close();
   });

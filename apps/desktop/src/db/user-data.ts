@@ -19,7 +19,7 @@ import {
 import { deleteCloudNoteRecordings } from "./note-recordings";
 import { deleteAllNoteViews } from "./note-view-rows";
 import { hasUnsyncedRows } from "./settings-sync/outbox";
-import { getUserDataAccountId } from "./user-data-account";
+import { getStoredUserId } from "./user-data-account";
 
 export function hasPendingUserData(): boolean {
   if (
@@ -57,7 +57,7 @@ export function hasPendingUserData(): boolean {
     return true;
 
   // Rows from before the sign-in count too, also when they are not in the queue yet.
-  return hasUnsyncedRows(getUserDataAccountId() ?? "");
+  return hasUnsyncedRows(getStoredUserId() ?? "");
 }
 
 // Local deletion only: never enqueue cloud tombstones or reset device settings.

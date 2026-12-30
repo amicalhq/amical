@@ -169,7 +169,7 @@ export async function updateNote(
       preserveNoteConflict(
         tx,
         {
-          accountId: existing.userId,
+          userId: existing.userId,
           scopeId: existing.userId,
           scopeType: "user",
         },

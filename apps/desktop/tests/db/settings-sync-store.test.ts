@@ -952,7 +952,7 @@ describe("settings sync durable store", () => {
     const outboxes = await database.select().from(syncOutbox);
     expect(outboxes.map((pending) => pending.scopeId)).toEqual(["user-2"]);
     const [userTwoHead] = await capturePushHeads(userTwo, database);
-    expect(userTwoHead.accountId).toBe("user-2");
+    expect(userTwoHead.userId).toBe("user-2");
     expect(userTwoHead.syncId).toBe(newRow.id);
     expect(newRow.id).not.toBe(row.id);
 

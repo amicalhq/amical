@@ -45,17 +45,17 @@ describe("parseCloudUsage", () => {
 });
 
 describe("UsageService", () => {
-  let accountId: string | null;
+  let userId: string | null;
   let authService: AuthService;
   const fetchMock = vi.fn();
 
   beforeEach(() => {
-    accountId = "account-a";
+    userId = "account-a";
     authService = {
       getAuthState: () =>
         Effect.succeed({
-          isAuthenticated: accountId !== null,
-          userInfo: { sub: accountId },
+          isAuthenticated: userId !== null,
+          userInfo: { sub: userId },
         }),
       getIdToken: () => Effect.succeed("id-token"),
       refreshTokenIfNeeded: () => Effect.void,
@@ -83,7 +83,7 @@ describe("UsageService", () => {
 
     service.activate("account-a");
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    accountId = "account-b";
+    userId = "account-b";
     service.activate("account-b");
     resolveA(Response.json(freeUsage(1999)));
 

@@ -27,7 +27,7 @@ export type SyncDatabase = Pick<
 >;
 
 export interface SyncContext {
-  accountId: string;
+  userId: string;
   scopeType: SyncScopeType;
   scopeId: string;
 }

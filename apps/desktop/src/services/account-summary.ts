@@ -4,12 +4,12 @@ import { getAccountResource } from "./account-request";
 
 export async function getAccountSummary(
   authService: AuthService,
-  accountId: string,
+  userId: string,
   signal?: AbortSignal,
 ) {
   return getAccountResource(
     authService,
-    accountId,
+    userId,
     {
       path: "/apps/v1/me/activities/summary",
       parse: (body) => DictationActivitySummarySchema.parse(body),

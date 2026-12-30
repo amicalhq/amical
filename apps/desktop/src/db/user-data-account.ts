@@ -5,9 +5,7 @@ import { appSettings, notes } from "./schema";
 import { activeUserIdentity } from "./settings-sync/active-state";
 import type { SyncDatabase } from "./settings-sync/types";
 
-export function getUserDataAccountId(
-  database: SyncDatabase = db,
-): string | null {
+export function getStoredUserId(database: SyncDatabase = db): string | null {
   return (
     database.select().from(appSettings).where(eq(appSettings.id, 1)).get()?.data
       .auth?.userInfo?.sub ?? null
@@ -16,7 +14,7 @@ export function getUserDataAccountId(
 
 /** The user that a new note (and its recordings) gets; null = none. */
 export function noteOwnerUserId(): string | null {
-  return activeUserIdentity()?.scopeId ?? getUserDataAccountId();
+  return activeUserIdentity()?.scopeId ?? getStoredUserId();
 }
 
 /** Rows with no owner, and rows of the user that is signed in. */

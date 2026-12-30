@@ -28,7 +28,7 @@ const STALE_AFTER_MS = 60_000;
  * server makes every display decision; this service only fetches and caches.
  */
 export class UsageService {
-  private accountId: string | null = null;
+  private userId: string | null = null;
   private usage: CloudUsage | null = null;
   // Aborted on every account change, so an old response cannot show another
   // account's numbers.
@@ -53,8 +53,8 @@ export class UsageService {
       const appScope = yield* AppScopeTag;
       const service = new UsageService(authService);
       const onAuthenticated = (authState: AuthState) => {
-        const accountId = authState.userInfo?.sub;
-        if (accountId) service.activate(accountId);
+        const userId = authState.userInfo?.sub;
+        if (userId) service.activate(userId);
       };
       const onLoggedOut = () => service.clear();
       const onCloudUsage = (quotaExceeded: boolean) =>
@@ -120,9 +120,9 @@ export class UsageService {
     void this.refresh();
   }
 
-  activate(accountId: string): void {
-    if (accountId !== this.accountId) {
-      this.accountId = accountId;
+  activate(userId: string): void {
+    if (userId !== this.userId) {
+      this.userId = userId;
       this.usage = null;
       this.cancelAfterDictation();
       this.publish();
@@ -134,7 +134,7 @@ export class UsageService {
   }
 
   clear(): void {
-    this.accountId = null;
+    this.userId = null;
     this.usage = null;
     this.request?.abort();
     this.request = null;
@@ -145,7 +145,7 @@ export class UsageService {
 
   /** Trailing debounce, so a burst of dictations gives one read. */
   refreshAfterDictation(quotaExceeded = false): void {
-    if (!this.accountId) return;
+    if (!this.userId) return;
     // A quota rejection proves a cap now applies, even if the last read had
     // no meter.
     if (this.serverHidesMeter() && !quotaExceeded) return;
@@ -184,7 +184,7 @@ export class UsageService {
 
   private schedulePoll(): void {
     this.cancelPoll();
-    if (this.watchers === 0 || !this.accountId) return;
+    if (this.watchers === 0 || !this.userId) return;
     const jitterMs = Math.floor(Math.random() * 60_000);
     this.pollTimer = setTimeout(() => {
       void this.refresh();
@@ -199,8 +199,8 @@ export class UsageService {
   }
 
   private async refresh(): Promise<void> {
-    const accountId = this.accountId;
-    if (!accountId) return;
+    const userId = this.userId;
+    if (!userId) return;
     this.request?.abort();
     const request = new AbortController();
     this.request = request;
@@ -208,7 +208,7 @@ export class UsageService {
     try {
       const value = await getAccountResource(
         this.authService,
-        accountId,
+        userId,
         {
           path: "/apps/v1/me/usage",
           parse: parseCloudUsage,

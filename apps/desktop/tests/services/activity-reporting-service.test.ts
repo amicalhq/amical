@@ -141,14 +141,14 @@ describe("ActivityReportingService", () => {
     vi.restoreAllMocks();
   });
 
-  function authenticate(accountId: string) {
+  function authenticate(userId: string) {
     auth.state = {
       isAuthenticated: true,
       idToken: "token",
       refreshToken: "refresh",
       accessToken: "access",
       expiresAt: Date.now() + 60_000,
-      userInfo: { sub: accountId },
+      userInfo: { sub: userId },
     };
     const settings = testDb.db.select().from(appSettings).get()!;
     testDb.db

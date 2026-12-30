@@ -6,8 +6,8 @@ export const referralsRouter = createRouter({
   // The renderer names the account it shows; the request fails for any other
   // account.
   getWidgetToken: procedure
-    .input(z.object({ accountId: z.string() }))
+    .input(z.object({ userId: z.string() }))
     .query(({ ctx, input }) =>
-      getReferralWidgetToken(ctx.services.authService, input.accountId),
+      getReferralWidgetToken(ctx.services.authService, input.userId),
     ),
 });

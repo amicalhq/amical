@@ -21,18 +21,18 @@ const summary = {
 };
 
 describe("getAccountSummary", () => {
-  let accountId: string | null;
+  let userId: string | null;
   let authService: AuthService;
   const fetchMock = vi.fn();
   const refreshTokenIfNeeded = vi.fn(() => Effect.void);
 
   beforeEach(() => {
-    accountId = "account-a";
+    userId = "account-a";
     authService = {
       getAuthState: () =>
         Effect.succeed({
-          isAuthenticated: accountId !== null,
-          userInfo: { sub: accountId },
+          isAuthenticated: userId !== null,
+          userInfo: { sub: userId },
         }),
       getIdToken: () => Effect.succeed("id-token"),
       refreshTokenIfNeeded,
@@ -118,7 +118,7 @@ describe("getAccountSummary", () => {
   it.each([null, "account-b"])(
     "rejects a request for another auth state (%s)",
     async (id) => {
-      accountId = id;
+      userId = id;
       await expect(
         getAccountSummary(authService, "account-a"),
       ).rejects.toThrow();
@@ -128,7 +128,7 @@ describe("getAccountSummary", () => {
 
   it("discards a response when the account changes during the request", async () => {
     fetchMock.mockImplementation(async () => {
-      accountId = "account-b";
+      userId = "account-b";
       return Response.json(summary);
     });
     await expect(getAccountSummary(authService, "account-a")).rejects.toThrow();

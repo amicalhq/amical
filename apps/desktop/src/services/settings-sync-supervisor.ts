@@ -72,8 +72,8 @@ type ControlEvent =
     }
   | { _tag: "Wake"; epoch: number }
   | { _tag: "LocalMutation" }
-  | { _tag: "Authenticated"; epoch: number; accountId: string }
-  | { _tag: "TokenRefreshed"; epoch: number; accountId: string }
+  | { _tag: "Authenticated"; epoch: number; userId: string }
+  | { _tag: "TokenRefreshed"; epoch: number; userId: string }
   | { _tag: "LoggedOut" }
   | {
       _tag: "Flush";
@@ -105,7 +105,7 @@ export class SettingsSyncSupervisor {
   private runResourcesClosed = false;
   private supervisorStarted = false;
   private boundaryEpoch = 0;
-  private activeAccountId: string | null = null;
+  private activeUserId: string | null = null;
   private wakeAdmissionOpen = false;
   private wakeEventQueued = false;
   private localMutationEventQueued = false;
@@ -127,7 +127,7 @@ export class SettingsSyncSupervisor {
   private guardedAuthenticationRefresh: {
     attemptId: number;
     epoch: number;
-    accountId: string;
+    userId: string;
   } | null = null;
   private readonly runner: SettingsSyncRunner;
 
@@ -139,17 +139,17 @@ export class SettingsSyncSupervisor {
   };
 
   private readonly onAuthenticated = (authState: AuthState) => {
-    const accountId = authState.userInfo?.sub;
-    if (!accountId || !this.initialized || this.stopping) return;
+    const userId = authState.userInfo?.sub;
+    if (!userId || !this.initialized || this.stopping) return;
     const epoch = this.fenceBoundary(true, false);
-    this.offer({ _tag: "Authenticated", epoch, accountId });
+    this.offer({ _tag: "Authenticated", epoch, userId });
   };
 
   private readonly onTokenRefreshed = (authState: AuthState) => {
-    const accountId = authState.userInfo?.sub;
+    const userId = authState.userInfo?.sub;
     if (
-      !accountId ||
-      accountId !== this.activeAccountId ||
+      !userId ||
+      userId !== this.activeUserId ||
       !this.initialized ||
       this.stopping
     ) {
@@ -159,12 +159,12 @@ export class SettingsSyncSupervisor {
     if (
       guardedRefresh?.attemptId === this.currentAttemptId &&
       guardedRefresh.epoch === this.boundaryEpoch &&
-      guardedRefresh.accountId === accountId
+      guardedRefresh.userId === userId
     ) {
       return;
     }
     const epoch = this.fenceBoundary(false, false);
-    this.offer({ _tag: "TokenRefreshed", epoch, accountId });
+    this.offer({ _tag: "TokenRefreshed", epoch, userId });
   };
 
   private constructor(
@@ -344,7 +344,7 @@ export class SettingsSyncSupervisor {
           this.currentAttemptFiber = null;
           this.currentAttemptId = null;
           this.currentDebounceFiber = null;
-          this.activeAccountId = null;
+          this.activeUserId = null;
           this.wakeAdmissionOpen = false;
         }
         yield* Deferred.done(completion, exit);
@@ -504,7 +504,7 @@ export class SettingsSyncSupervisor {
       this.currentDebounceFiber = null;
     }
     if (pause) {
-      this.activeAccountId = null;
+      this.activeUserId = null;
       pauseSyncSession();
     }
     return this.boundaryEpoch;
@@ -671,19 +671,19 @@ export class SettingsSyncSupervisor {
     }
 
     const transition = Effect.gen({ self: this }, function* () {
-      const accountId =
+      const userId =
         event.authState?.isAuthenticated && event.authState.userInfo?.sub
           ? event.authState.userInfo.sub
           : null;
-      if (!accountId) {
+      if (!userId) {
         pauseSyncSession();
         this.notifyRenderers();
         return state;
       }
 
-      const context = yield* this.activateAccount(accountId, event.epoch);
+      const context = yield* this.activateAccount(userId, event.epoch);
       if (!context) return state;
-      this.activeAccountId = accountId;
+      this.activeUserId = userId;
       this.wakeAdmissionOpen = true;
       return yield* this.startAttempt({
         ...state,
@@ -719,9 +719,9 @@ export class SettingsSyncSupervisor {
         rerunRequested: false,
         authorizationBlocked: false,
       };
-      const context = yield* this.activateAccount(event.accountId, event.epoch);
+      const context = yield* this.activateAccount(event.userId, event.epoch);
       if (!context) return next;
-      this.activeAccountId = event.accountId;
+      this.activeUserId = event.userId;
       this.wakeAdmissionOpen = true;
       return yield* this.startAttempt({ ...next, context });
     });
@@ -752,7 +752,7 @@ export class SettingsSyncSupervisor {
       this.stopping ||
       event.epoch !== this.boundaryEpoch ||
       !state.context ||
-      state.context.accountId !== event.accountId
+      state.context.userId !== event.userId
     ) {
       return Effect.succeed(state);
     }
@@ -819,7 +819,7 @@ export class SettingsSyncSupervisor {
     const refreshMarker = {
       attemptId: state.nextAttemptId,
       epoch: event.epoch,
-      accountId: context.accountId,
+      userId: context.userId,
     };
     return Effect.scoped(
       Effect.gen({ self: this }, function* () {
@@ -839,7 +839,7 @@ export class SettingsSyncSupervisor {
                 this.refreshAuthenticationForAttempt(
                   refreshMarker.attemptId,
                   event.epoch,
-                  context.accountId,
+                  context.userId,
                 ),
             );
             if (!this.boundaryIsCurrent(event.epoch))
@@ -945,7 +945,7 @@ export class SettingsSyncSupervisor {
       this.currentAttemptFiber = null;
       this.currentAttemptId = null;
       this.currentDebounceFiber = null;
-      this.activeAccountId = null;
+      this.activeUserId = null;
       this.wakeAdmissionOpen = false;
       yield* Deferred.succeed(event.ack, undefined);
     });
@@ -1133,7 +1133,7 @@ export class SettingsSyncSupervisor {
                   this.refreshAuthenticationForAttempt(
                     id,
                     epoch,
-                    context.accountId,
+                    context.userId,
                   ),
               ),
             ),
@@ -1165,14 +1165,14 @@ export class SettingsSyncSupervisor {
   private refreshAuthenticationForAttempt(
     attemptId: number,
     epoch: number,
-    accountId: string,
+    userId: string,
   ): Effect.Effect<void> {
-    const marker = { attemptId, epoch, accountId };
+    const marker = { attemptId, epoch, userId };
     const isCurrent = () =>
       !this.stopping &&
       this.currentAttemptId === attemptId &&
       this.boundaryEpoch === epoch &&
-      this.activeAccountId === accountId;
+      this.activeUserId === userId;
     return Effect.gen({ self: this }, function* () {
       if (!isCurrent()) return yield* Effect.interrupt;
       const previousMarker = this.guardedAuthenticationRefresh;
@@ -1224,14 +1224,14 @@ export class SettingsSyncSupervisor {
   }
 
   private activateAccount(
-    accountId: string,
+    userId: string,
     epoch: number,
   ): Effect.Effect<SyncContext | null, SettingsSyncLifecycleError> {
     return Effect.gen({ self: this }, function* () {
       pauseSyncSession();
       if (!this.boundaryIsCurrent(epoch)) return null;
 
-      const context = yield* this.db(() => beginUserSyncSession(accountId));
+      const context = yield* this.db(() => beginUserSyncSession(userId));
       if (!this.boundaryIsCurrent(epoch)) {
         pauseSyncSession();
         return null;
@@ -1250,10 +1250,10 @@ export class SettingsSyncSupervisor {
         const hadActiveOrganization = deactivateOrganizationSyncScopes();
         const reconciled = yield* this.fromPromise(
           () =>
-            reconcileSyncScopes(context.accountId, [
+            reconcileSyncScopes(context.userId, [
               {
                 scopeType: "user",
-                scopeId: context.accountId,
+                scopeId: context.userId,
                 role: null,
                 canWrite: true,
                 latestSyncVersion: 0,

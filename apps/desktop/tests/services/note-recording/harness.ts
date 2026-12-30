@@ -79,14 +79,14 @@ export function testPcm(ms: number, seed: number): Buffer {
 /** A cloud recording that this user uploads. */
 export const cloudMode = (userId = USER): RecordingMode => ({
   processing: "cloud",
-  ownerAccountId: userId,
+  ownerUserId: userId,
   uploadUserId: userId,
 });
 
 /** A recording that stays on the device. */
 export const localMode = (owner: string | null = USER): RecordingMode => ({
   processing: "local",
-  ownerAccountId: owner,
+  ownerUserId: owner,
   uploadUserId: null,
 });
 

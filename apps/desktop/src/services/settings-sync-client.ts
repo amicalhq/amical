@@ -85,7 +85,7 @@ export class SettingsSyncClient {
   constructor(private readonly authService: AuthService) {}
 
   bootstrap(
-    accountId: string,
+    userId: string,
   ): Effect.Effect<SyncBootstrap, SettingsSyncClientError> {
     return Effect.gen({ self: this }, function* () {
       const raw = yield* this.requestJson(
@@ -102,7 +102,7 @@ export class SettingsSyncClient {
           const userScope = body.scopes.find(
             (scope) =>
               scope.scopeType === "user" &&
-              scope.scopeId === accountId &&
+              scope.scopeId === userId &&
               scope.canWrite,
           );
           if (!userScope) {

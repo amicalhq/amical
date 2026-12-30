@@ -66,7 +66,7 @@ async function pull(
   syncVersion: number,
 ) {
   const fence = {
-    accountId: "alice",
+    userId: "alice",
     scopeType: "user" as const,
     scopeId: "alice",
   };

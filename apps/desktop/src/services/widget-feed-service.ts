@@ -33,7 +33,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const TOKEN_RENEW_MARGIN_MS = 5 * 60_000;
 
 interface Identity {
-  accountId: string;
+  userId: string;
   email: string;
   identityToken: string;
   expiresAt: number;
@@ -125,7 +125,7 @@ function isIdentityRejected(response: SequenzyResponse): boolean {
  * reported back to Sequenzy.
  */
 export class WidgetFeedService {
-  private accountId: string | null = null;
+  private userId: string | null = null;
   private identity: Identity | null = null;
   private minting: Promise<Identity | null> | null = null;
   // The token route or Sequenzy refused this account for good; nothing is
@@ -161,8 +161,8 @@ export class WidgetFeedService {
       const appScope = yield* AppScopeTag;
       const service = new WidgetFeedService(authService, remoteConfigService);
       const onAuthenticated = (authState: AuthState) => {
-        const accountId = authState.userInfo?.sub;
-        if (accountId) service.activate(accountId);
+        const userId = authState.userInfo?.sub;
+        if (userId) service.activate(userId);
       };
       const onLoggedOut = () => service.clear();
       authService.on("authenticated", onAuthenticated);
@@ -205,9 +205,9 @@ export class WidgetFeedService {
     return () => this.listeners.delete(listener);
   }
 
-  activate(accountId: string): void {
-    if (accountId === this.accountId) return;
-    this.resetAccount(accountId);
+  activate(userId: string): void {
+    if (userId === this.userId) return;
+    this.resetAccount(userId);
     this.syncPolling();
   }
 
@@ -238,15 +238,15 @@ export class WidgetFeedService {
   }
 
   async refresh(): Promise<void> {
-    const accountId = this.accountId;
-    if (!accountId || !this.sequenzy || this.refused || !this.readFlag()) {
+    const userId = this.userId;
+    if (!userId || !this.sequenzy || this.refused || !this.readFlag()) {
       return;
     }
     this.request?.abort();
     const request = new AbortController();
     this.request = request;
     try {
-      const item = await this.fetchItem(accountId, request.signal);
+      const item = await this.fetchItem(userId, request.signal);
       if (request.signal.aborted) return;
       this.setItem(item && !this.closedIds.has(item.id) ? item : null);
     } catch (error) {
@@ -262,11 +262,11 @@ export class WidgetFeedService {
     itemId: string,
     event: "displayed" | "clicked" | "dismissed",
   ): Promise<void> {
-    const accountId = this.accountId;
+    const userId = this.userId;
     const sequenzy = this.sequenzy;
-    if (!accountId || !sequenzy) return;
+    if (!userId || !sequenzy) return;
     try {
-      const response = await this.withIdentity(accountId, (id) =>
+      const response = await this.withIdentity(userId, (id) =>
         postSequenzy(sequenzy, "/api/v1/in-app/feed/events", {
           email: id.email,
           identityToken: id.identityToken,
@@ -286,12 +286,12 @@ export class WidgetFeedService {
   }
 
   private async fetchItem(
-    accountId: string,
+    userId: string,
     signal: AbortSignal,
   ): Promise<WidgetFeedItem | null> {
     const sequenzy = this.sequenzy;
     if (!sequenzy) return null;
-    const response = await this.withIdentity(accountId, (id) =>
+    const response = await this.withIdentity(userId, (id) =>
       postSequenzy(
         sequenzy,
         "/api/v1/in-app/feed/placements",
@@ -325,18 +325,18 @@ export class WidgetFeedService {
    * stored token, mints a new one once; null when the account has no contact.
    */
   private async withIdentity(
-    accountId: string,
+    userId: string,
     call: (identity: Identity) => Promise<SequenzyResponse>,
   ): Promise<SequenzyResponse | null> {
-    let identity = await this.getIdentity(accountId);
+    let identity = await this.getIdentity(userId);
     if (!identity) return null;
     const response = await call(identity);
     if (!isIdentityRejected(response)) return response;
     if (this.identity === identity) this.identity = null;
-    identity = await this.getIdentity(accountId);
+    identity = await this.getIdentity(userId);
     if (!identity) return null;
     const retry = await call(identity);
-    if (isIdentityRejected(retry) && this.accountId === accountId) {
+    if (isIdentityRejected(retry) && this.userId === userId) {
       // A token minted a moment ago is rejected too: retrying cannot help.
       this.refused = true;
       logger.main.warn("Sequenzy rejected a new identity token");
@@ -349,17 +349,17 @@ export class WidgetFeedService {
    * Null for an account that is no longer signed in: the shared mint may
    * already belong to the next one.
    */
-  private getIdentity(accountId: string): Promise<Identity | null> {
-    if (accountId !== this.accountId) return Promise.resolve(null);
+  private getIdentity(userId: string): Promise<Identity | null> {
+    if (userId !== this.userId) return Promise.resolve(null);
     const cached = this.identity;
     if (
-      cached?.accountId === accountId &&
+      cached?.userId === userId &&
       cached.expiresAt - TOKEN_RENEW_MARGIN_MS > Date.now()
     ) {
       return Promise.resolve(cached);
     }
     if (!this.minting) {
-      const minting = this.mint(accountId).finally(() => {
+      const minting = this.mint(userId).finally(() => {
         // An account change may have started another mint meanwhile.
         if (this.minting === minting) this.minting = null;
       });
@@ -368,11 +368,11 @@ export class WidgetFeedService {
     return this.minting;
   }
 
-  private async mint(accountId: string): Promise<Identity | null> {
+  private async mint(userId: string): Promise<Identity | null> {
     try {
       const { identityToken } = await getAccountResource(
         this.authService,
-        accountId,
+        userId,
         {
           path: "/apps/v1/me/sequenzy-identity-token",
           method: "POST",
@@ -384,14 +384,14 @@ export class WidgetFeedService {
       );
       const claims = readIdentityToken(identityToken);
       if (!claims) throw new Error("Unreadable Sequenzy identity token");
-      if (this.accountId !== accountId) return null;
-      this.identity = { accountId, identityToken, ...claims };
+      if (this.userId !== userId) return null;
+      this.identity = { userId, identityToken, ...claims };
       return this.identity;
     } catch (error) {
       // 403: Sequenzy is off or refuses the email; 400: the account has no
       // email. Neither changes for this account.
       if (error instanceof AccessForbidden || error instanceof BadRequest) {
-        if (this.accountId === accountId) this.refused = true;
+        if (this.userId === userId) this.refused = true;
         logger.main.info("Widget feed is not available for this account", {
           reason: error._tag,
         });
@@ -408,8 +408,8 @@ export class WidgetFeedService {
     );
   }
 
-  private resetAccount(accountId: string | null): void {
-    this.accountId = accountId;
+  private resetAccount(userId: string | null): void {
+    this.userId = userId;
     this.identity = null;
     this.minting = null;
     this.refused = false;
@@ -427,7 +427,7 @@ export class WidgetFeedService {
    */
   private syncPolling(): void {
     const shouldPoll =
-      this.sequenzy !== null && this.accountId !== null && this.readFlag();
+      this.sequenzy !== null && this.userId !== null && this.readFlag();
     if (shouldPoll === (this.pollTimer !== null)) return;
     if (!shouldPoll) {
       this.stopPolling();

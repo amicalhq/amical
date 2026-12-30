@@ -60,7 +60,7 @@ export function NavCloud() {
         </SidebarMenuItem>
       ))}
       {authStatusQuery.data.userId && (
-        <ReferralMenuItem accountId={authStatusQuery.data.userId} />
+        <ReferralMenuItem userId={authStatusQuery.data.userId} />
       )}
     </>
   );

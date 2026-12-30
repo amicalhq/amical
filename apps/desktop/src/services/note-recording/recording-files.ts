@@ -19,8 +19,8 @@ const MetadataSchema = z.object({
   userId: z.string().nullable(),
   /** "local" or "cloud". Absent in older files, which are all "cloud". */
   processing: z.string().optional(),
-  /** The account that owns the recording. Absent in older files = userId. */
-  ownerAccountId: z.string().nullable().optional(),
+  /** The user that owns the recording. Absent in older files = userId. */
+  ownerUserId: z.string().nullable().optional(),
   spec: z.object({
     recordingId: z.string(),
     noteId: z.string(),
@@ -83,7 +83,7 @@ export class RecordingFiles {
       version: 1,
       userId: mode.uploadUserId,
       processing: mode.processing,
-      ownerAccountId: mode.ownerAccountId,
+      ownerUserId: mode.ownerUserId,
       spec,
       captureEndBytes: null,
       negotiated: null,
@@ -153,9 +153,9 @@ export class RecordingFiles {
     return this.metadata.processing ?? "cloud";
   }
 
-  get ownerAccountId(): string | null {
-    const { ownerAccountId, userId } = this.metadata;
-    return ownerAccountId === undefined ? userId : ownerAccountId;
+  get ownerUserId(): string | null {
+    const { ownerUserId, userId } = this.metadata;
+    return ownerUserId === undefined ? userId : ownerUserId;
   }
 
   get spec(): NoteSpec {

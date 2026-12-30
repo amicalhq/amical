@@ -94,12 +94,12 @@ describe("History dictation stats", () => {
     });
   }
 
-  function authenticate(accountId: string | null) {
+  function authenticate(userId: string | null) {
     act(() =>
       mocks.subscribe.mock.lastCall![1].onData({
-        eventType: accountId ? "authenticated" : "signed-out",
-        isAuthenticated: accountId !== null,
-        userId: accountId,
+        eventType: userId ? "authenticated" : "signed-out",
+        isAuthenticated: userId !== null,
+        userId,
       }),
     );
   }
@@ -160,9 +160,9 @@ describe("History dictation stats", () => {
 
   it.each([null, "account-a"])(
     "updates immediately on a committed cache change (%s)",
-    async (accountId) => {
+    async (userId) => {
       const { result } = renderStats();
-      authenticate(accountId);
+      authenticate(userId);
       await waitFor(() => expect(result.current).toBe(12000));
       mocks.readStats.mockResolvedValue({ totalWords: 12020 });
       await act(async () =>
@@ -170,19 +170,19 @@ describe("History dictation stats", () => {
       );
       await waitFor(() => expect(result.current).toBe(12020));
       expectSubscription();
-      expect(mocks.requestRefresh).toHaveBeenCalledTimes(accountId ? 1 : 0);
+      expect(mocks.requestRefresh).toHaveBeenCalledTimes(userId ? 1 : 0);
     },
   );
 
   it.each([null, "account-a"])(
     "reads and updates cached totals while offline (%s)",
-    async (accountId) => {
+    async (userId) => {
       onlineManager.setOnline(false);
       const { result, unmount } = renderStats();
-      authenticate(accountId);
+      authenticate(userId);
       await waitFor(() => expect(result.current).toBe(12000));
       expectSubscription();
-      expect(mocks.requestRefresh).toHaveBeenCalledTimes(accountId ? 1 : 0);
+      expect(mocks.requestRefresh).toHaveBeenCalledTimes(userId ? 1 : 0);
       mocks.readStats.mockResolvedValue({ totalWords: 12020 });
       await act(async () =>
         mocks.statsSubscribe.mock.lastCall![1].onData({ changed: true }),
@@ -190,7 +190,7 @@ describe("History dictation stats", () => {
       await waitFor(() => expect(result.current).toBe(12020));
       unmount();
       await act(async () => onlineManager.setOnline(true));
-      expect(mocks.requestRefresh).toHaveBeenCalledTimes(accountId ? 1 : 0);
+      expect(mocks.requestRefresh).toHaveBeenCalledTimes(userId ? 1 : 0);
     },
   );
 

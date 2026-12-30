@@ -33,8 +33,8 @@ describe("persisted dictation stats", () => {
   });
 
   function authenticate(
-    accountId: string | null,
-    authenticated = accountId !== null,
+    userId: string | null,
+    authenticated = userId !== null,
   ) {
     const data = {
       ...defaultAppSettings,
@@ -44,7 +44,7 @@ describe("persisted dictation stats", () => {
         refreshToken: null,
         accessToken: null,
         expiresAt: null,
-        ...(accountId === null ? {} : { userInfo: { sub: accountId } }),
+        ...(userId === null ? {} : { userInfo: { sub: userId } }),
       },
     };
     testDb.db

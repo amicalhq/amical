@@ -18,7 +18,7 @@ import {
   type SyncPayload,
   type SyncScopeType,
 } from "../schema";
-import { getUserDataAccountId } from "../user-data-account";
+import { getStoredUserId } from "../user-data-account";
 import {
   activeUserIdentity,
   activeWritableOrganizationIdentity,
@@ -56,10 +56,9 @@ export function recordLocalSyncMutation(
   syncId: string,
   payload: SyncPayload | null,
 ): void {
-  const accountId =
-    activeUserIdentity()?.scopeId ?? getUserDataAccountId(database);
-  if (!accountId) return;
-  const identity = { scopeType: "user" as const, scopeId: accountId };
+  const userId = activeUserIdentity()?.scopeId ?? getStoredUserId(database);
+  if (!userId) return;
+  const identity = { scopeType: "user" as const, scopeId: userId };
   enqueueLocalMutation(database, identity, collection, syncId, payload);
 }
 
@@ -106,10 +105,9 @@ export function recordLocalSyncMutations(
   database: SyncDatabase,
   mutations: LocalSyncMutation[],
 ): void {
-  const accountId =
-    activeUserIdentity()?.scopeId ?? getUserDataAccountId(database);
-  if (!accountId || mutations.length === 0) return;
-  const identity = { scopeType: "user" as const, scopeId: accountId };
+  const userId = activeUserIdentity()?.scopeId ?? getStoredUserId(database);
+  if (!userId || mutations.length === 0) return;
+  const identity = { scopeType: "user" as const, scopeId: userId };
   enqueueLocalSyncMutationsBulk(database, identity, mutations);
   notifyLocalSyncMutation();
 }
@@ -119,13 +117,13 @@ export function recordLocalSyncMutations(
  * go in the queue at once.
  */
 export function hasUnsyncedRows(
-  accountId: string,
+  userId: string,
   collections: readonly SyncCollection[] = SETTINGS_SYNC_COLLECTIONS,
   database: SyncDatabase = db,
 ): boolean {
   return collections.some(
     (collection) =>
-      SYNC_ADAPTERS[collection].listUnsynced(database, accountId).length > 0,
+      SYNC_ADAPTERS[collection].listUnsynced(database, userId).length > 0,
   );
 }
 
@@ -142,9 +140,9 @@ export async function adoptVisibleRows(
     const identity = { scopeType: "user" as const, scopeId: fence.scopeId };
     const rows = collections.flatMap((collection) => {
       const adapter = SYNC_ADAPTERS[collection];
-      adapter.claimRows?.(tx, fence.accountId);
+      adapter.claimRows?.(tx, fence.userId);
       return adapter
-        .listUnsynced(tx, fence.accountId)
+        .listUnsynced(tx, fence.userId)
         .map((row) => ({ collection, ...row }));
     });
     enqueueLocalSyncMutationsBulk(tx, identity, rows);

@@ -20,8 +20,8 @@ function readAuth(database: typeof db | DbTransaction) {
 
 export function getLifetimeStats(): LifetimeStats | null {
   const auth = readAuth(db);
-  const accountId = auth?.isAuthenticated ? auth.userInfo?.sub : null;
-  if (accountId === undefined) return null;
+  const userId = auth?.isAuthenticated ? auth.userInfo?.sub : null;
+  if (userId === undefined) return null;
 
   const totals = db
     .select({
@@ -32,13 +32,13 @@ export function getLifetimeStats(): LifetimeStats | null {
     .where(
       eq(
         dictationStats.scope,
-        accountId === null ? "device" : `account:${accountId}`,
+        userId === null ? "device" : `account:${userId}`,
       ),
     )
     .get();
   return (
     totals ??
-    (accountId === null ? { totalWords: 0, totalTranscriptions: 0 } : null)
+    (userId === null ? { totalWords: 0, totalTranscriptions: 0 } : null)
   );
 }
 
@@ -85,14 +85,13 @@ export function incrementDictationStats(
 }
 
 export function applyAccountSummary(
-  accountId: string,
+  userId: string,
   expectedRevision: number,
   totals: { words: number; activities: number },
 ): boolean {
   const applied = db.transaction((tx) => {
     const auth = readAuth(tx);
-    if (!auth?.isAuthenticated || auth.userInfo?.sub !== accountId)
-      return false;
+    if (!auth?.isAuthenticated || auth.userInfo?.sub !== userId) return false;
     const revision = getStatsRevision(tx);
     if (revision !== expectedRevision) return false;
 
@@ -102,7 +101,7 @@ export function applyAccountSummary(
       revision,
     };
     tx.insert(dictationStats)
-      .values({ scope: `account:${accountId}`, ...values })
+      .values({ scope: `account:${userId}`, ...values })
       .onConflictDoUpdate({ target: dictationStats.scope, set: values })
       .run();
     return true;

@@ -4,7 +4,7 @@ import type { AdvertisedSyncScope, SyncContext } from "./types";
 type ActiveScopeAccess = { canWrite: boolean; role: string | null };
 
 let localMutationHandler: (() => void) | null = null;
-let activeUserAccountId: string | null = null;
+let activeUserId: string | null = null;
 let activeCollections: readonly SyncCollection[] = [];
 const activeSyncScopes = new Map<string, ActiveScopeAccess>();
 
@@ -27,20 +27,20 @@ export function notifyLocalSyncMutation(): void {
 }
 
 export function activateScope(
-  accountId: string,
+  userId: string,
   scopeType: SyncScopeType,
   scopeId: string,
   access: ActiveScopeAccess,
 ): void {
-  activeUserAccountId = accountId;
+  activeUserId = userId;
   activeSyncScopes.set(activeScopeKey(scopeType, scopeId), access);
 }
 
 export function replaceActiveScopes(
-  accountId: string,
+  userId: string,
   scopes: readonly AdvertisedSyncScope[],
 ): boolean {
-  if (activeUserAccountId !== accountId) return false;
+  if (activeUserId !== userId) return false;
   activeSyncScopes.clear();
   for (const scope of scopes) {
     activeSyncScopes.set(activeScopeKey(scope.scopeType, scope.scopeId), {
@@ -61,19 +61,19 @@ export function setActiveCollections(
 export const isActiveCollection = (collection: SyncCollection): boolean =>
   activeCollections.includes(collection);
 
-export function isActiveAccount(accountId: string): boolean {
-  return activeUserAccountId === accountId;
+export function isActiveAccount(userId: string): boolean {
+  return activeUserId === userId;
 }
 
 export function contextIsActive(context: SyncContext): boolean {
   return (
-    context.accountId === activeUserAccountId &&
+    context.userId === activeUserId &&
     activeSyncScopes.has(activeScopeKey(context.scopeType, context.scopeId))
   );
 }
 
 export function pauseActiveSyncSession(): void {
-  activeUserAccountId = null;
+  activeUserId = null;
   activeCollections = [];
   activeSyncScopes.clear();
 }
@@ -99,8 +99,8 @@ export function activeUserIdentity(): {
   scopeType: "user";
   scopeId: string;
 } | null {
-  if (!activeUserAccountId) return null;
-  return { scopeType: "user", scopeId: activeUserAccountId };
+  if (!activeUserId) return null;
+  return { scopeType: "user", scopeId: activeUserId };
 }
 
 export function activeWritableOrganizationIdentity(): {

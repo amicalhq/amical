@@ -77,7 +77,7 @@ export function buildActivityBatch(
 export class ActivityReportingService {
   private initialized = false;
   private stopped = false;
-  private currentAccountId: string | null = null;
+  private currentUserId: string | null = null;
   private worker: Fiber.Fiber<void, never> | null = null;
   private currentWorkerId: number | null = null;
   private nextWorkerId = 1;
@@ -112,17 +112,17 @@ export class ActivityReportingService {
   };
 
   private readonly onAuthenticated = (authState: AuthState) => {
-    const accountId = authState.userInfo?.sub;
-    if (!accountId || !this.initialized || this.stopped) return;
-    this.activateAccount(accountId);
+    const userId = authState.userInfo?.sub;
+    if (!userId || !this.initialized || this.stopped) return;
+    this.activateAccount(userId);
   };
 
   private readonly onTokenRefreshed = (authState: AuthState) => {
-    const accountId = authState.userInfo?.sub;
+    const userId = authState.userInfo?.sub;
     if (
       !this.authorizationBlocked ||
-      !accountId ||
-      accountId !== this.currentAccountId
+      !userId ||
+      userId !== this.currentUserId
     ) {
       return;
     }
@@ -240,7 +240,7 @@ export class ActivityReportingService {
         this.activateAccount(authState.userInfo.sub);
         return;
       }
-      this.currentAccountId = null;
+      this.currentUserId = null;
       this.wake();
     });
   }
@@ -270,17 +270,17 @@ export class ActivityReportingService {
   flush(): Effect.Effect<void, ActivityReportingClientError> {
     return this.reportingSemaphore.withPermits(1)(
       Effect.gen({ self: this }, function* () {
-        const accountId = this.currentAccountId;
+        const userId = this.currentUserId;
         const epoch = this.boundaryEpoch;
-        if (!accountId || this.stopped) {
+        if (!userId || this.stopped) {
           return yield* new AuthenticationRequired({
             message: "Sign in required",
           });
         }
         yield* this.materializeUntilCaughtUp();
         const drained = yield* retryOnceAfterAuthenticationRequired(
-          () => this.reportUntilDrained(epoch, accountId),
-          () => this.refreshAuthenticationIfCurrent(epoch, accountId),
+          () => this.reportUntilDrained(epoch, userId),
+          () => this.refreshAuthenticationIfCurrent(epoch, userId),
         );
         if (!drained) {
           return yield* new AuthenticationRequired({
@@ -310,7 +310,7 @@ export class ActivityReportingService {
   private restartSummarySchedule(): void {
     this.summarySchedule?.interruptUnsafe();
     this.summarySchedule = null;
-    if (this.stopped || !this.initialized || !this.currentAccountId) return;
+    if (this.stopped || !this.initialized || !this.currentUserId) return;
     const visible = this.summaryViews.size > 0;
     this.summarySchedule = this.forkScoped(
       Effect.forever(
@@ -336,7 +336,7 @@ export class ActivityReportingService {
         this.stopped = true;
         this.initialized = false;
         this.boundaryEpoch += 1;
-        this.currentAccountId = null;
+        this.currentUserId = null;
         this.authorizationBlocked = false;
         this.rerunRequested = false;
         this.summaryRefreshRequested = false;
@@ -369,7 +369,7 @@ export class ActivityReportingService {
   private handleBeforeLogout(): Effect.Effect<void> {
     const worker = this.worker;
     this.boundaryEpoch += 1;
-    this.currentAccountId = null;
+    this.currentUserId = null;
     this.authorizationBlocked = false;
     this.rerunRequested = false;
     this.summaryRefreshRequested = false;
@@ -379,9 +379,9 @@ export class ActivityReportingService {
     );
   }
 
-  private activateAccount(accountId: string): void {
+  private activateAccount(userId: string): void {
     this.boundaryEpoch += 1;
-    this.currentAccountId = accountId;
+    this.currentUserId = userId;
     this.authorizationBlocked = false;
     this.rerunRequested = false;
     this.restartSummarySchedule();
@@ -393,9 +393,9 @@ export class ActivityReportingService {
     const iteration = (): Effect.Effect<void, never> =>
       Effect.suspend(() => {
         const iterationEpoch = this.boundaryEpoch;
-        let uploadAccountId: string | null = null;
+        let uploadUserId: string | null = null;
         const refreshRequested =
-          this.summaryRefreshRequested && this.currentAccountId !== null;
+          this.summaryRefreshRequested && this.currentUserId !== null;
         if (refreshRequested) this.summaryRefreshRequested = false;
         this.rerunRequested = false;
         return Effect.gen({ self: this }, function* () {
@@ -405,21 +405,21 @@ export class ActivityReportingService {
           const drainedAccount = yield* this.reportingSemaphore.withPermits(1)(
             Effect.gen({ self: this }, function* () {
               yield* this.materializeUntilCaughtUp();
-              const accountId = this.currentAccountId;
+              const userId = this.currentUserId;
               const epoch = this.boundaryEpoch;
-              if (!accountId || this.authorizationBlocked) return null;
-              uploadAccountId = accountId;
+              if (!userId || this.authorizationBlocked) return null;
+              uploadUserId = userId;
               const drained = yield* retryOnceAfterAuthenticationRequired(
-                () => this.reportUntilDrained(epoch, accountId),
-                () => this.refreshAuthenticationIfCurrent(epoch, accountId),
+                () => this.reportUntilDrained(epoch, userId),
+                () => this.refreshAuthenticationIfCurrent(epoch, userId),
               );
-              return drained ? { epoch, accountId } : null;
+              return drained ? { epoch, userId } : null;
             }),
           );
           if (drainedAccount && revision !== null) {
             yield* this.refreshSummary(
               drainedAccount.epoch,
-              drainedAccount.accountId,
+              drainedAccount.userId,
               revision,
             );
           }
@@ -434,7 +434,7 @@ export class ActivityReportingService {
                 return this.handleAttemptFailure(
                   failure.value,
                   iterationEpoch,
-                  uploadAccountId,
+                  uploadUserId,
                 );
               }
               return Effect.failCause(cause);
@@ -457,7 +457,7 @@ export class ActivityReportingService {
             }
             if (iterationEpoch === this.boundaryEpoch) {
               this.rerunRequested =
-                this.summaryRefreshRequested && this.currentAccountId !== null;
+                this.summaryRefreshRequested && this.currentUserId !== null;
             }
             return Effect.sync(() => {
               logger.main.error("Activity reporting worker failed", {
@@ -477,13 +477,13 @@ export class ActivityReportingService {
   private handleAttemptFailure(
     error: ActivityAttemptError,
     epoch: number,
-    accountId: string | null,
+    userId: string | null,
   ): Effect.Effect<void> {
     if (epoch !== this.boundaryEpoch || this.stopped) return Effect.void;
     this.rerunRequested =
-      this.summaryRefreshRequested && this.currentAccountId !== null;
+      this.summaryRefreshRequested && this.currentUserId !== null;
     if (error instanceof AuthenticationRequired) {
-      if (!accountId || accountId !== this.currentAccountId) {
+      if (!userId || userId !== this.currentUserId) {
         return Effect.void;
       }
       this.authorizationBlocked = true;
@@ -495,7 +495,7 @@ export class ActivityReportingService {
       });
     }
     if (error instanceof AccessForbidden) {
-      if (!accountId || accountId !== this.currentAccountId) {
+      if (!userId || userId !== this.currentUserId) {
         return Effect.void;
       }
       this.authorizationBlocked = true;
@@ -516,22 +516,22 @@ export class ActivityReportingService {
 
   private refreshSummary(
     epoch: number,
-    accountId: string,
+    userId: string,
     expectedRevision: number,
   ): Effect.Effect<void> {
     return Effect.gen({ self: this }, function* () {
       const current = yield* this.db(
         async () =>
-          this.uploadBoundaryIsCurrent(epoch, accountId) &&
+          this.uploadBoundaryIsCurrent(epoch, userId) &&
           getStatsRevision() === expectedRevision,
       );
       if (!current) return;
       const summary = yield* tryPromiseRaw((signal) =>
-        this.readSummary(this.authService, accountId, signal),
+        this.readSummary(this.authService, userId, signal),
       );
       yield* this.db(async () => {
-        if (this.uploadBoundaryIsCurrent(epoch, accountId)) {
-          applyAccountSummary(accountId, expectedRevision, summary.totals);
+        if (this.uploadBoundaryIsCurrent(epoch, userId)) {
+          applyAccountSummary(userId, expectedRevision, summary.totals);
         }
       });
     }).pipe(
@@ -550,10 +550,10 @@ export class ActivityReportingService {
 
   private refreshAuthenticationIfCurrent(
     epoch: number,
-    accountId: string,
+    userId: string,
   ): Effect.Effect<void, ActivityReportingDependencyFailure> {
     const ensureCurrent = Effect.suspend(() =>
-      this.uploadBoundaryIsCurrent(epoch, accountId)
+      this.uploadBoundaryIsCurrent(epoch, userId)
         ? Effect.void
         : Effect.interrupt,
     );
@@ -589,12 +589,12 @@ export class ActivityReportingService {
 
   private reportUntilDrained(
     epoch: number,
-    accountId: string,
+    userId: string,
   ): Effect.Effect<boolean, ActivityAttemptError> {
     const drain = (): Effect.Effect<boolean, ActivityAttemptError> =>
       this.findNextRows().pipe(
         Effect.flatMap((rows) => {
-          if (!this.uploadBoundaryIsCurrent(epoch, accountId)) {
+          if (!this.uploadBoundaryIsCurrent(epoch, userId)) {
             return Effect.succeed(false);
           }
           if (rows.length === 0) {
@@ -623,7 +623,7 @@ export class ActivityReportingService {
                     this.removeSubmittedRowsIfCurrent(
                       submittedIds,
                       epoch,
-                      accountId,
+                      userId,
                     ).pipe(
                       Effect.flatMap((removed) =>
                         removed ? Effect.suspend(drain) : Effect.succeed(false),
@@ -679,14 +679,14 @@ export class ActivityReportingService {
   private removeSubmittedRowsIfCurrent(
     activityIds: readonly string[],
     epoch: number,
-    accountId: string,
+    userId: string,
   ): Effect.Effect<boolean, ActivityReportingDependencyFailure> {
     return this.withDb(
       Effect.suspend(() => {
         if (
           this.stopped ||
           epoch !== this.boundaryEpoch ||
-          accountId !== this.currentAccountId
+          userId !== this.currentUserId
         ) {
           return Effect.succeed(false);
         }
@@ -745,8 +745,8 @@ export class ActivityReportingService {
     return !this.stopped && epoch === this.boundaryEpoch;
   }
 
-  private uploadBoundaryIsCurrent(epoch: number, accountId: string): boolean {
-    return this.boundaryIsCurrent(epoch) && accountId === this.currentAccountId;
+  private uploadBoundaryIsCurrent(epoch: number, userId: string): boolean {
+    return this.boundaryIsCurrent(epoch) && userId === this.currentUserId;
   }
 
   private finishWorker(workerId: number): void {

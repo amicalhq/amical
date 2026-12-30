@@ -19,11 +19,11 @@ let starting: Promise<void> | null = null;
  * Starts the RefRef Widget: a fresh token, then the script, which runs the
  * commands pushed before it loaded. Rejects when the account gets no token.
  */
-async function startWidget(accountId: string, onLoadError: () => void) {
+async function startWidget(userId: string, onLoadError: () => void) {
   // The Widget also asks for a new token itself when one expires.
   const getToken = async () => {
     const token = await trpcClient.referrals.getWidgetToken.query({
-      accountId,
+      userId,
     });
     if (!token) throw new Error("Referrals are not available");
     return token;
@@ -46,9 +46,9 @@ async function startWidget(accountId: string, onLoadError: () => void) {
  * loads the script, so only users who open it load it and get enrolled. The
  * Program's launcher style is `none`.
  */
-async function openReferralWidget(accountId: string, onLoadError: () => void) {
+async function openReferralWidget(userId: string, onLoadError: () => void) {
   if (!refRefWindow.RefRef) {
-    starting ??= startWidget(accountId, onLoadError).finally(() => {
+    starting ??= startWidget(userId, onLoadError).finally(() => {
       starting = null;
     });
     await starting;
@@ -60,7 +60,7 @@ async function openReferralWidget(accountId: string, onLoadError: () => void) {
  * "Refer & earn" in the signed-in account group, shown when the server turns
  * on its flag for this user.
  */
-export function ReferralMenuItem({ accountId }: { accountId: string }) {
+export function ReferralMenuItem({ userId }: { userId: string }) {
   const { t } = useTranslation();
   const { mutate: trackEvent } = api.telemetry.trackEvent.useMutation();
   const { data: config } = api.remoteConfig.get.useQuery();
@@ -75,7 +75,7 @@ export function ReferralMenuItem({ accountId }: { accountId: string }) {
       <SidebarMenuButton
         onClick={() => {
           trackEvent({ event: "referral_widget_opened" });
-          openReferralWidget(accountId, showError).catch(showError);
+          openReferralWidget(userId, showError).catch(showError);
         }}
       >
         <IconGift />

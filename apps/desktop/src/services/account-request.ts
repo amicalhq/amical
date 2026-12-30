@@ -19,7 +19,7 @@ import {
  */
 export async function getAccountResource<A>(
   authService: AuthService,
-  accountId: string,
+  userId: string,
   options: {
     path: string;
     method?: "GET" | "POST";
@@ -32,7 +32,7 @@ export async function getAccountResource<A>(
   const ensureAccount = async () => {
     signal?.throwIfAborted();
     const state = await runAuthEffect(authService.getAuthState());
-    if (!state?.isAuthenticated || state.userInfo?.sub !== accountId) {
+    if (!state?.isAuthenticated || state.userInfo?.sub !== userId) {
       throw new Error(options.accountChangedMessage);
     }
   };

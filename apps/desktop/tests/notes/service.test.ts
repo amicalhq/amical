@@ -254,7 +254,7 @@ describe("open local editors during automatic adoption", () => {
       const note = await openLocalNote();
       if (notifyAdoption) refresh({});
       const fence = {
-        accountId: "alice",
+        userId: "alice",
         scopeType: "user" as const,
         scopeId: "alice",
       };

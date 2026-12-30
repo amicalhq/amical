@@ -4,7 +4,7 @@ import { useDocumentVisible } from "@/renderer/main/hooks/use-document-visible";
 
 export function useDictationStats() {
   // undefined means authentication is not yet known.
-  const [accountId, setAccountId] = useState<string | null>();
+  const [userId, setUserId] = useState<string | null>();
   const visible = useDocumentVisible();
   const utils = api.useUtils();
   const { mutate: requestRefresh } =
@@ -13,12 +13,12 @@ export function useDictationStats() {
   api.auth.onAuthStateChange.useSubscription(undefined, {
     onData: (state) => {
       if (state.eventType === "auth-error") {
-        setAccountId(undefined);
+        setUserId(undefined);
         return;
       }
-      setAccountId(state.isAuthenticated ? (state.userId ?? undefined) : null);
+      setUserId(state.isAuthenticated ? (state.userId ?? undefined) : null);
     },
-    onError: () => setAccountId(undefined),
+    onError: () => setUserId(undefined),
   });
 
   const stats = api.transcriptions.getLifetimeStats.useQuery();
@@ -35,10 +35,10 @@ export function useDictationStats() {
   );
 
   useEffect(() => {
-    if (accountId === undefined) return;
+    if (userId === undefined) return;
     void utils.transcriptions.getLifetimeStats.invalidate();
-    if (accountId) requestRefresh();
-  }, [accountId, requestRefresh, utils]);
+    if (userId) requestRefresh();
+  }, [userId, requestRefresh, utils]);
 
   return stats.data?.totalWords;
 }

@@ -1,5 +1,5 @@
 import { activeUserIdentity } from "./settings-sync/active-state";
-import { getUserDataAccountId, visibleNotesWhere } from "./user-data-account";
+import { getStoredUserId, visibleNotesWhere } from "./user-data-account";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "./index";
 import { notes, yjsUpdates, syncItemState } from "./schema";
@@ -140,7 +140,7 @@ export function saveNoteBody(
     if (!note) {
       // Only an accepted remote tombstone can recover a pending editor
       // draft. Local deletion and ordinary delayed saves never recreate notes.
-      const userId = activeUserIdentity()?.scopeId ?? getUserDataAccountId(tx);
+      const userId = activeUserIdentity()?.scopeId ?? getStoredUserId(tx);
       if (
         userId &&
         origin &&
@@ -165,7 +165,7 @@ export function saveNoteBody(
           preserveNoteConflict(
             tx,
             {
-              accountId: sidecar.scopeId,
+              userId: sidecar.scopeId,
               scopeId: sidecar.scopeId,
               scopeType: "user",
             },
@@ -213,7 +213,7 @@ export function saveNoteBody(
         preserveNoteConflict(
           tx,
           {
-            accountId: note.userId,
+            userId: note.userId,
             scopeId: note.userId,
             scopeType: "user",
           },
