@@ -13,7 +13,6 @@ import type { TranscriptionService } from "../transcription-service";
 import { resolveLanguageModel } from "../transcription/prepare-transcript-text";
 import type { AskModel } from "./ask-model";
 import { cloudAskModel } from "./cloud-model";
-import { askEndpoint } from "./endpoint";
 import { providerAskModel } from "./provider-model";
 
 /** Ollama on a slow computer can read a long note for minutes. */
@@ -63,8 +62,6 @@ export async function resolveAskModel({
 async function cloudModel(authService: AuthService): Promise<AskModel | null> {
   const state = await runAuthEffect(authService.getAuthState());
   const accountId = state?.isAuthenticated && state.userInfo?.sub;
-  const endpoint = askEndpoint();
-  if (!accountId || !endpoint) return null;
-  const auth = makeNoteAuth(authService);
-  return cloudAskModel({ endpoint, auth, accountId });
+  if (!accountId) return null;
+  return cloudAskModel({ auth: makeNoteAuth(authService), accountId });
 }

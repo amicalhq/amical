@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   NOTE_SKILL_IDS,
-  type NoteGenerationCreateRequest,
+  type SkillRunRequest,
 } from "@amical/api-contracts/apps/v1";
 import {
   endGeneration,
@@ -11,19 +11,19 @@ import {
 } from "../../db/note-generations";
 import type { NoteGeneration } from "../../db/schema";
 import { logger } from "../../main/logger";
-import type { NotesApi } from "./notes-api";
 import type { NoteResultProducer, ReportGeneration } from "./result-producer";
+import type { SkillsApi } from "./skills-api";
 
 export const CLOUD_RUN_TIMINGS = {
-  /** After a 202: the server has already waited, so ask again soon. */
-  runningMs: 1000,
+  /** While the run goes on, when the server does not say how long to wait. */
+  runningMs: 5000,
   /** After an error: this, doubled each time up to the max. */
   firstRetryMs: 1000,
   maxRetryMs: 60_000,
 };
 
 export interface CloudResultProducerOptions {
-  api: Pick<NotesApi, "createGeneration">;
+  api: Pick<SkillsApi, "run">;
   /** Brings the text that the server wrote; ends also when that fails. */
   syncNow: () => Promise<void>;
   report: ReportGeneration;
@@ -92,11 +92,12 @@ export class CloudResultProducer implements NoteResultProducer {
         if (!updateOpenGeneration(generationId, { state: "running" })) return;
         report(generationId);
       }
-      const answer = await api.createGeneration(
-        row.accountId,
-        runRequest(row),
+      const answer = await api.run({
+        accountId: row.accountId,
+        skillId: NOTE_SKILL_IDS.summary,
+        request: runRequest(row),
         signal,
-      );
+      });
       let waitMs = retryMs;
       switch (answer.kind) {
         case "unavailable":
@@ -117,7 +118,8 @@ export class CloudResultProducer implements NoteResultProducer {
           retryMs = Math.min(retryMs * 2, timings.maxRetryMs);
           break;
         case "run": {
-          const { status, body, suggestedTitle, error } = answer.generation;
+          const { status, body, suggestedTitle, error, retryAfterMs } =
+            answer.run;
           if (status === "ready") {
             // The run ends only when its text is here. Else the page shows the
             // old text, or none, as if the run was over.
@@ -146,7 +148,7 @@ export class CloudResultProducer implements NoteResultProducer {
           // Running, or a state that this version does not know.
           if (this.waiting.delete(generationId)) report(generationId);
           retryMs = timings.firstRetryMs;
-          waitMs = timings.runningMs;
+          waitMs = retryAfterMs ?? timings.runningMs;
         }
       }
       // Ends with an error when the run is cancelled.
@@ -156,10 +158,9 @@ export class CloudResultProducer implements NoteResultProducer {
 }
 
 /** The same body for every request of a run. */
-const runRequest = (row: NoteGeneration): NoteGenerationCreateRequest => ({
+const runRequest = (row: NoteGeneration): SkillRunRequest => ({
   generationId: row.id,
   noteId: row.noteId,
-  skillId: NOTE_SKILL_IDS.summary,
   language: row.language,
   recordingId:
     row.trigger === "auto" ? row.inputs.transcripts[0]?.recordingId : undefined,

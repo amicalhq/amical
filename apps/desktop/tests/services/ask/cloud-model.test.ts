@@ -1,6 +1,13 @@
 import type { AskToolOutput } from "@amical/api-contracts/apps/v1";
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import type { AskQuestion } from "../../../src/services/ask/ask-model";
 import { cloudAskModel } from "../../../src/services/ask/cloud-model";
 
@@ -22,6 +29,7 @@ describe("cloud ask model", () => {
   let token: string | null = "token-a";
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
     token = "token-a";
@@ -39,10 +47,10 @@ describe("cloud ask model", () => {
     vi.stubGlobal("fetch", fetch);
     return fetch;
   };
+  beforeEach(() => vi.stubEnv("CORE_API_URL", "https://core.test"));
   const run = (question = QUESTION) =>
     Array.fromAsync(
       cloudAskModel({
-        endpoint: "https://ask.example",
         auth: { token: () => Effect.succeed(token), refresh },
         accountId: "acct_a",
       })(question, { runTool, signal: new AbortController().signal }),
@@ -77,7 +85,7 @@ describe("cloud ask model", () => {
       calls.map(({ name, input }) => [name, input]),
     );
     const [url, init] = fetch.mock.calls[0];
-    expect(String(url)).toBe("https://ask.example/apps/v1/ask");
+    expect(String(url)).toBe("https://core.test/apps/v1/ask");
     expect(init.headers).toMatchObject({ Authorization: "Bearer token-a" });
     const output = { notes: [], hasMore: false };
     const results = calls.map(({ callId }) => ({ callId, output }));

@@ -1,59 +1,64 @@
 import { Effect } from "effect";
 import {
-  NoteGenerationSchema,
-  type NoteGeneration,
-  type NoteGenerationCreateRequest,
+  SkillRunSchema,
+  type SkillRun,
+  type SkillRunRequest,
 } from "@amical/api-contracts/apps/v1";
 import { logger } from "../../main/logger";
-import { getAmicalClientHeaders, getUserAgent } from "../../utils/http-client";
+import {
+  getAmicalClientHeaders,
+  getCoreApiUrl,
+  getUserAgent,
+} from "../../utils/http-client";
 import type { NoteUploadAuth } from "../note-recording/note-upload";
 
-/** What a request for a summary run gave. */
-export type GenerationAnswer =
+/** What a request for a skill run gave. */
+export type SkillRunAnswer =
   /** 200: the run ended. 202: still running; send the request again. */
-  | { kind: "run"; generation: NoteGeneration }
+  | { kind: "run"; run: SkillRun }
   /** Send the same request again later: network, timeout, 5xx, 429, 401. */
   | { kind: "retry" }
   /** 404: the note is deleted. */
   | { kind: "gone" }
   /** Another 4xx, or an answer that this app cannot read: do not send it again. */
   | { kind: "refused" }
-  /** This user is not signed in, or there is no server. Nothing was sent. */
+  /** This user is not signed in. Nothing was sent. */
   | { kind: "unavailable" };
 
-// The server holds a request for up to about 85 s.
-const REQUEST_TIMEOUT_MS = 100_000;
+// The server answers at once; the run goes on after the answer.
+const REQUEST_TIMEOUT_MS = 30_000;
 
-export interface NotesApiOptions {
-  /** The host of the recordings routes; empty when there is none. */
-  endpoint: () => string;
+export interface SkillsApiOptions {
   auth: NoteUploadAuth;
   /** This user is signed in, also when the token cannot be read now. */
   isSignedIn: (accountId: string | null) => boolean;
 }
 
-/** The recordings routes of the server that this app calls. */
-export class NotesApi {
-  constructor(private readonly options: NotesApiOptions) {}
+/** The AI skills that the server runs on a note. */
+export class SkillsApi {
+  constructor(private readonly options: SkillsApiOptions) {}
 
-  /** POST /apps/v1/generations, as the user `accountId`. */
-  async createGeneration(
-    accountId: string | null,
-    request: NoteGenerationCreateRequest,
-    signal: AbortSignal,
-  ): Promise<GenerationAnswer> {
-    const { endpoint, auth, isSignedIn } = this.options;
+  /** POST /apps/v1/skills/:skillId/run, as the user `accountId`. */
+  async run({
+    accountId,
+    skillId,
+    request,
+    signal,
+  }: {
+    accountId: string | null;
+    skillId: string;
+    request: SkillRunRequest;
+    signal: AbortSignal;
+  }): Promise<SkillRunAnswer> {
+    const { auth, isSignedIn } = this.options;
     const { noteId } = request;
-    const base = endpoint();
-    if (!base) return { kind: "unavailable" };
     const token = await Effect.runPromise(auth.token(accountId));
     if (!token) {
       return { kind: isSignedIn(accountId) ? "retry" : "unavailable" };
     }
-    const url = new URL("/apps/v1/generations", base);
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await fetch(getCoreApiUrl(`/apps/v1/skills/${skillId}/run`), {
         method: "POST",
         signal: AbortSignal.any([
           signal,
@@ -89,8 +94,8 @@ export class NotesApi {
       return { kind: "retry" };
     }
     if (status === 200 || status === 202) {
-      const parsed = NoteGenerationSchema.safeParse(body);
-      if (parsed.success) return { kind: "run", generation: parsed.data };
+      const parsed = SkillRunSchema.safeParse(body);
+      if (parsed.success) return { kind: "run", run: parsed.data };
       logger.noteRecording.error("Summary answer cannot be read", {
         noteId,
         error: parsed.error,

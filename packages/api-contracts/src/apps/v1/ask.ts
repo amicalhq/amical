@@ -8,7 +8,7 @@ import { LowercaseUuidSchema } from './sync.js';
  *
  * POST /apps/v1/ask
  *
- * The client sends data, and the server makes the prompt from it. This route has its own host.
+ * The client sends data, and the server makes the prompt from it.
  *
  * The answer is 200 with `text/event-stream`: each event is one `data:` line with an AskEvent as JSON.
  * The last event is one of:

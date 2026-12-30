@@ -45,18 +45,17 @@ import {
   SettingsSyncServiceTag,
   TranscriptionServiceTag,
 } from "../../main/runtime/tags";
-import { notesEndpoint } from "../note-recording/endpoint";
 import { makeNoteAuth, type NoteRecordingRef } from "../note-recording/service";
 import NotesService from "../notes-service";
 import { CloudResultProducer } from "./cloud-producer";
 import type { NoteLanguageModel } from "./language-model-client";
 import { LocalResultProducer } from "./local-producer";
-import { NotesApi } from "./notes-api";
 import type {
   NoteResultProducer,
   ProducerChoice,
   ReportGeneration,
 } from "./result-producer";
+import { SkillsApi } from "./skills-api";
 import { AUTO_LANGUAGE } from "./summary-prompt";
 import type {
   NoteRecordingTranscript,
@@ -179,8 +178,7 @@ export class NoteGenerationService extends EventEmitter<NoteGenerationEvents> {
             report,
           }),
           cloud: new CloudResultProducer({
-            api: new NotesApi({
-              endpoint: notesEndpoint,
+            api: new SkillsApi({
               auth: makeNoteAuth(authService),
               isSignedIn: (accountId) =>
                 accountId !== null &&

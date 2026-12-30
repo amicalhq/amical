@@ -24,9 +24,6 @@ export default defineConfig({
     __BUNDLED_RECORDINGS_API_ENDPOINT: JSON.stringify(
       process.env.RECORDINGS_API_ENDPOINT || "",
     ),
-    __BUNDLED_ASK_API_ENDPOINT: JSON.stringify(
-      process.env.ASK_API_ENDPOINT || "",
-    ),
     __BUNDLED_CORE_API_URL: JSON.stringify(process.env.CORE_API_URL || ""),
     __BUNDLED_FEEDBACK_SURVEY_ID: JSON.stringify(
       process.env.FEEDBACK_SURVEY_ID || "",

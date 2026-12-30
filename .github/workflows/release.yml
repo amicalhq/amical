@@ -191,7 +191,6 @@ jobs:
           API_ENDPOINT: ${{ secrets.API_ENDPOINT }}
           AUTH_REDIRECT_URI: ${{ secrets.AUTH_REDIRECT_URI }}
           CORE_API_URL: ${{ secrets.CORE_API_URL }}
-          ASK_API_ENDPOINT: ${{ secrets.ASK_API_ENDPOINT }}
           RECORDINGS_API_ENDPOINT: ${{ secrets.RECORDINGS_API_ENDPOINT }}
         run: |
           echo "Building macOS ${{ matrix.arch }} artifacts"
@@ -236,7 +235,6 @@ jobs:
           API_ENDPOINT: ${{ secrets.API_ENDPOINT }}
           AUTH_REDIRECT_URI: ${{ secrets.AUTH_REDIRECT_URI }}
           CORE_API_URL: ${{ secrets.CORE_API_URL }}
-          ASK_API_ENDPOINT: ${{ secrets.ASK_API_ENDPOINT }}
           RECORDINGS_API_ENDPOINT: ${{ secrets.RECORDINGS_API_ENDPOINT }}
         run: |
           echo "Packaging unsigned Windows ${{ matrix.arch }} app"

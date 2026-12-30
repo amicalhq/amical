@@ -13,7 +13,7 @@ import {
 } from "../../../src/db/note-generations";
 import { pauseSyncSession } from "../../../src/db/sync";
 import { CloudResultProducer } from "../../../src/services/meeting-notes/cloud-producer";
-import type { GenerationAnswer } from "../../../src/services/meeting-notes/notes-api";
+import type { SkillRunAnswer } from "../../../src/services/meeting-notes/skills-api";
 import { createTestDatabase, type TestDatabase } from "../../helpers/test-db";
 import { setTestDatabase } from "../../setup";
 
@@ -26,21 +26,18 @@ const generation = (
     body: { format: string; content: string } | null;
     suggestedTitle: string | null;
     error: ApiErrorDetails | null;
+    retryAfterMs: number | null;
   }> = {},
 ) => ({
   kind: "run" as const,
-  generation: {
+  run: {
     generationId: RUN_ID,
     noteId: "nt_a",
     skillId: "summary",
     language: "auto",
-    origin: "auto",
-    triggerRecordingId: "rec_a",
     status,
-    seq: 1,
-    readyAtMs: null,
+    retryAfterMs: null,
     error: null,
-    recordingIds: ["rec_a"],
     body: null,
     suggestedTitle: null,
     ...extra,
@@ -49,7 +46,7 @@ const generation = (
 
 describe("cloud result producer", () => {
   let database: TestDatabase;
-  let answers: GenerationAnswer[];
+  let answers: SkillRunAnswer[];
   let requests: unknown[];
   const report = vi.fn();
   /** The states of the run at each sync. */
@@ -74,8 +71,8 @@ describe("cloud result producer", () => {
   const producer = () =>
     new CloudResultProducer({
       api: {
-        createGeneration: async (_accountId, request) => {
-          requests.push(request);
+        run: async ({ skillId, request }) => {
+          requests.push({ skillId, ...request });
           return answers.shift() ?? { kind: "retry" };
         },
       },
@@ -134,6 +131,20 @@ describe("cloud result producer", () => {
     expect(report).toHaveBeenLastCalledWith(RUN_ID);
   });
 
+  it("waits as long as the server says before it asks again", async () => {
+    insert();
+    answers.push(
+      generation("running", { retryAfterMs: 80 }),
+      generation("empty"),
+    );
+    const started = Date.now();
+    const cloud = producer();
+    cloud.run(RUN_ID);
+    await ended(cloud);
+    expect(requests).toHaveLength(2);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(75);
+  });
+
   it("a run of the user sends the version that it replaces, and no recording", async () => {
     insert({ trigger: "user", language: "de", replacesSyncVersion: 7 });
     const localizedMessage = { locale: "de", message: "Text für den Nutzer" };
@@ -185,7 +196,7 @@ describe("cloud result producer", () => {
     insert();
     const cloud = new CloudResultProducer({
       api: {
-        createGeneration: async () => {
+        run: async () => {
           throw new Error("unexpected");
         },
       },

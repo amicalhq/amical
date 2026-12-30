@@ -1,11 +1,17 @@
 import { Effect } from "effect";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { NotesApi } from "../../../src/services/meeting-notes/notes-api";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
+import { SkillsApi } from "../../../src/services/meeting-notes/skills-api";
 
 const REQUEST = {
   generationId: "0b6f7a52-5d0e-4a8e-9a43-5f7c1d1b2a10",
   noteId: "nt_a",
-  skillId: "summary",
   language: "auto",
 };
 const RUN = {
@@ -13,50 +19,50 @@ const RUN = {
   noteId: "nt_a",
   skillId: "summary",
   language: "auto",
-  origin: "user",
-  triggerRecordingId: null,
   status: "running",
-  seq: 1,
-  readyAtMs: null,
+  retryAfterMs: 5000,
   error: null,
-  recordingIds: [],
   body: null,
   suggestedTitle: null,
   newerField: true,
 };
 
-describe("notes api", () => {
+describe("skills api", () => {
   const refresh = vi.fn(() => Effect.void);
   let token: string | null = "token-a";
   let signedIn = false;
-  const api = (endpoint = "https://recordings.example") =>
-    new NotesApi({
-      endpoint: () => endpoint,
+  const create = () =>
+    new SkillsApi({
       auth: { token: () => Effect.succeed(token), refresh },
       isSignedIn: () => signedIn,
+    }).run({
+      accountId: "acct_a",
+      skillId: "summary",
+      request: REQUEST,
+      signal: new AbortController().signal,
     });
   const answer = (status: number, body: unknown = {}) => {
     const fetch = vi.fn(async () => Response.json(body, { status }));
     vi.stubGlobal("fetch", fetch);
     return fetch;
   };
-  const create = () =>
-    api().createGeneration("acct_a", REQUEST, new AbortController().signal);
+  beforeEach(() => vi.stubEnv("CORE_API_URL", "https://core.test"));
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
     token = "token-a";
     signedIn = false;
   });
 
-  it("posts the request to the recordings host with the token of the user", async () => {
+  it("posts the request to core with the token of the user", async () => {
     const fetch = answer(202, RUN);
     expect(await create()).toMatchObject({
       kind: "run",
-      generation: { status: "running" },
+      run: { status: "running", retryAfterMs: 5000 },
     });
     const [url, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit];
-    expect(String(url)).toBe("https://recordings.example/apps/v1/generations");
+    expect(String(url)).toBe("https://core.test/apps/v1/skills/summary/run");
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual(REQUEST);
     expect(init.headers).toMatchObject({ Authorization: "Bearer token-a" });
@@ -79,23 +85,13 @@ describe("notes api", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("sends nothing without a token or a host", async () => {
+  it("sends nothing without a token", async () => {
     const fetch = answer(200, RUN);
     token = null;
     expect((await create()).kind).toBe("unavailable");
     // Signed in, but the token cannot be read now.
     signedIn = true;
     expect((await create()).kind).toBe("retry");
-    token = "token-a";
-    expect(
-      (
-        await api("").createGeneration(
-          "acct_a",
-          REQUEST,
-          new AbortController().signal,
-        )
-      ).kind,
-    ).toBe("unavailable");
     expect(fetch).not.toHaveBeenCalled();
   });
 

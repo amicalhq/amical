@@ -13,7 +13,11 @@ import {
 } from "@amical/api-contracts/error";
 import { parseJsonEventStream, zodSchema } from "ai";
 import { Effect } from "effect";
-import { getAmicalClientHeaders, getUserAgent } from "../../utils/http-client";
+import {
+  getAmicalClientHeaders,
+  getCoreApiUrl,
+  getUserAgent,
+} from "../../utils/http-client";
 import type { AskError } from "../../types/ask";
 import type { NoteUploadAuth } from "../note-recording/note-upload";
 import {
@@ -83,11 +87,9 @@ function cutHistory(history: AskHistoryMessage[]): AskHistoryMessage[] {
 
 /** Amical Cloud, as this user. The server runs the model and its loop. */
 export function cloudAskModel({
-  endpoint,
   auth,
   accountId,
 }: {
-  endpoint: string;
   auth: NoteUploadAuth;
   accountId: string;
 }): AskModel {
@@ -95,7 +97,7 @@ export function cloudAskModel({
     const token = await Effect.runPromise(auth.token(accountId));
     // Signed in, but the token cannot be renewed now.
     if (!token) throw new AskModelError("network", "no token");
-    return fetch(new URL("/apps/v1/ask", endpoint), {
+    return fetch(getCoreApiUrl("/apps/v1/ask"), {
       method: "POST",
       signal,
       headers: {
