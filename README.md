@@ -122,6 +122,10 @@ accuracy depend on your hardware.
 or an OpenAI-compatible server, such as [LM Studio](https://lmstudio.ai), in
 **Settings → AI Models**. Then turn on formatting in **Settings → Dictation**.
 You can also use a hosted provider, such as OpenRouter, with your own API key.
+For OpenAI or Xindu, expand **OpenAI Compatible** under the language model providers,
+choose the endpoint, enter your key, then connect and sync the models you want to use.
+[Get a Xindu API key](https://xindu.xyz) for the `https://xindu.xyz/v1` preset.
+This uses the existing compatible connection slot. Formatting sends text to the selected provider.
 
 ## 🔰 Tech Stack
 

@@ -1382,6 +1382,9 @@
         "openAICompatible": "OpenAI 호환"
       },
       "provider": {
+        "endpointPreset": "엔드포인트 사전 설정",
+        "customEndpoint": "사용자 지정 엔드포인트",
+        "getApiKey": "API 키 받기",
         "status": {
           "connected": "연결됨",
           "disconnected": "연결 끊김"

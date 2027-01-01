@@ -190,6 +190,41 @@ async function extractProviderErrorMessage(
   }
 }
 
+async function fetchModelCatalog<
+  T extends OpenRouterResponse | OpenAICompatibleResponse,
+>(baseURL: string, apiKey: string): Promise<T> {
+  const response = await fetch(`${baseURL}/models`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "User-Agent": getUserAgent(),
+    },
+    signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(await extractProviderErrorMessage(response));
+  }
+
+  const catalog: (T & { error?: unknown }) | null = await response
+    .json()
+    .catch((error: unknown) => {
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
+  if (
+    !catalog ||
+    catalog.error != null ||
+    !Array.isArray(catalog.data) ||
+    catalog.data.some(
+      (entry) => typeof entry?.id !== "string" || !entry.id.trim(),
+    )
+  ) {
+    throw new Error("The provider did not return a valid model list.");
+  }
+  return catalog;
+}
+
 function formatContextLength(contextLength?: number): string {
   return contextLength ? `${Math.floor(contextLength / 1000)}k` : "Unknown";
 }
@@ -1192,26 +1227,11 @@ class ModelService extends EventEmitter {
     baseURL: string,
     apiKey: string,
   ): Promise<ValidationResult> {
-    const normalizedBaseURL = normalizeOpenAICompatibleBaseURL(baseURL);
-
     try {
-      const response = await fetch(`${normalizedBaseURL}/models`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-          "User-Agent": getUserAgent(),
-        },
-        signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MS),
-      });
-
-      if (!response.ok) {
-        return {
-          success: false,
-          error: await extractProviderErrorMessage(response),
-        };
-      }
-
+      await fetchModelCatalog<OpenAICompatibleResponse>(
+        normalizeOpenAICompatibleBaseURL(baseURL),
+        apiKey,
+      );
       return { success: true };
     } catch (error) {
       return {
@@ -1227,21 +1247,10 @@ class ModelService extends EventEmitter {
   async fetchOpenRouterModels(apiKey: string): Promise<FetchedModel[]> {
     try {
       const identity = getProviderIdentity("OpenRouter");
-      const response = await fetch("https://openrouter.ai/api/v1/models", {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-          "User-Agent": getUserAgent(),
-        },
-        signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MS),
-      });
-
-      if (!response.ok) {
-        throw new Error(await extractProviderErrorMessage(response));
-      }
-
-      const data: OpenRouterResponse = await response.json();
+      const data = await fetchModelCatalog<OpenRouterResponse>(
+        "https://openrouter.ai/api/v1",
+        apiKey,
+      );
 
       // Transform OpenRouter models to unified format
       return data.data.map((model: OpenRouterModel): FetchedModel => {
@@ -1362,21 +1371,10 @@ class ModelService extends EventEmitter {
     const identity = getProviderIdentity("OpenAI Compatible");
 
     try {
-      const response = await fetch(`${normalizedBaseURL}/models`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-          "User-Agent": getUserAgent(),
-        },
-        signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MS),
-      });
-
-      if (!response.ok) {
-        throw new Error(await extractProviderErrorMessage(response));
-      }
-
-      const data: OpenAICompatibleResponse = await response.json();
+      const data = await fetchModelCatalog<OpenAICompatibleResponse>(
+        normalizedBaseURL,
+        apiKey,
+      );
 
       return data.data
         .filter(isOpenAICompatibleChatModel)

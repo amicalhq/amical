@@ -1379,6 +1379,9 @@
         "openAICompatible": "OpenAI Compatible"
       },
       "provider": {
+        "endpointPreset": "Endpoint preset",
+        "customEndpoint": "Custom endpoint",
+        "getApiKey": "Get API key",
         "status": {
           "connected": "Connected",
           "disconnected": "Disconnected"

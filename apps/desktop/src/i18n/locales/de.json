@@ -1379,6 +1379,9 @@
         "openAICompatible": "OpenAI-kompatibel"
       },
       "provider": {
+        "endpointPreset": "Endpunkt-Voreinstellung",
+        "customEndpoint": "Eigener Endpunkt",
+        "getApiKey": "API-Schlüssel abrufen",
         "status": {
           "connected": "Verbunden",
           "disconnected": "Getrennt"
