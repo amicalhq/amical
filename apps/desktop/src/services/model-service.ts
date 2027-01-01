@@ -208,7 +208,10 @@ async function fetchModelCatalog<
 
   const catalog: (T & { error?: unknown }) | null = await response
     .json()
-    .catch(() => null);
+    .catch((error: unknown) => {
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
   if (
     !catalog ||
     catalog.error != null ||

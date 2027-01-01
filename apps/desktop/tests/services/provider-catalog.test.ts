@@ -41,6 +41,35 @@ describe("provider model discovery", () => {
     expect(result.error).not.toContain("sign in");
   });
 
+  it.each([
+    [
+      new DOMException("body timed out", "TimeoutError"),
+      "Connection timed out",
+    ],
+    [
+      new TypeError("socket closed"),
+      "Could not reach provider. Check the base URL.",
+    ],
+  ] as const)(
+    "preserves the body-read error for %s",
+    async (error, message) => {
+      vi.stubGlobal(
+        "fetch",
+        async () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.error(error);
+              },
+            }),
+          ),
+      );
+      await expect(
+        models().validateOpenAICompatibleConnection(baseURL, "test"),
+      ).resolves.toEqual({ success: false, error: message });
+    },
+  );
+
   it("rejects an OpenRouter error even when there are model rows", async () => {
     vi.stubGlobal("fetch", async () =>
       Response.json({ error: "unavailable", data: [{ id: "stale" }] }),

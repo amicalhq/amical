@@ -181,10 +181,17 @@ export default function SyncModelsDialog({
     setSearchTerm("");
   };
 
+  const modelsToSync = availableModels.filter((model) =>
+    selectedModels.includes(model.id),
+  );
+  const canSync =
+    activeQuery.isSuccess &&
+    !isFetching &&
+    modelsToSync.length > 0 &&
+    !syncProviderModelsMutation.isPending;
+
   const handleSync = async () => {
-    const modelsToSync = availableModels.filter((model) =>
-      selectedModels.includes(model.id),
-    );
+    if (!canSync) return;
 
     await syncProviderModelsMutation.mutateAsync({
       provider,
@@ -340,14 +347,7 @@ export default function SyncModelsDialog({
           <Button variant="outline" onClick={handleCancel}>
             {t("settings.aiModels.syncDialog.cancel")}
           </Button>
-          <Button
-            onClick={handleSync}
-            disabled={
-              selectedModels.length === 0 ||
-              isFetching ||
-              syncProviderModelsMutation.isPending
-            }
-          >
+          <Button onClick={handleSync} disabled={!canSync}>
             {syncProviderModelsMutation.isPending ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -355,7 +355,7 @@ export default function SyncModelsDialog({
               </>
             ) : (
               t("settings.aiModels.syncDialog.syncButton", {
-                count: selectedModels.length,
+                count: modelsToSync.length,
               })
             )}
           </Button>
