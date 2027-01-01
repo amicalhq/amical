@@ -1379,6 +1379,9 @@
         "openAICompatible": "OpenAI互換"
       },
       "provider": {
+        "endpointPreset": "接続先のプリセット",
+        "customEndpoint": "カスタム接続先",
+        "getApiKey": "API キーを取得",
         "status": {
           "connected": "接続済み",
           "disconnected": "未接続"

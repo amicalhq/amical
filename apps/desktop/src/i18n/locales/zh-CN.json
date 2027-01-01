@@ -1372,6 +1372,9 @@
         "openAICompatible": "OpenAI 兼容"
       },
       "provider": {
+        "endpointPreset": "预设服务地址",
+        "customEndpoint": "自定义地址",
+        "getApiKey": "获取 API 密钥",
         "status": {
           "connected": "已连接",
           "disconnected": "未连接"

@@ -9,6 +9,7 @@ import {
   vi,
 } from "vite-plus/test";
 
+import { LANGUAGE_ENDPOINTS } from "../../src/constants/remote-providers";
 import { OpenAICompatibleFormatter } from "../../src/pipeline/providers/formatting/openai-compatible-formatter";
 import { OpenRouterProvider } from "../../src/pipeline/providers/formatting/openrouter-formatter";
 
@@ -80,6 +81,25 @@ describe("remote formatters", () => {
       "system",
       "user",
     ]);
+  });
+
+  it("uses the selected Xindu endpoint without OpenRouter headers", async () => {
+    const endpoint = LANGUAGE_ENDPOINTS.find((item) => item.value === "xindu");
+    expect(endpoint?.keyURL).toBe("https://xindu.xyz");
+    const formatter = new OpenAICompatibleFormatter(
+      "xindu-test",
+      endpoint!.baseURL,
+      "claude-opus-5-6",
+    );
+
+    await expect(formatter.format(formatParams)).resolves.toBe("formatted");
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://xindu.xyz/v1/chat/completions");
+    const headers = new Headers(init.headers);
+    expect(headers.get("authorization")).toBe("Bearer xindu-test");
+    expect(headers.get("http-referer")).toBeNull();
+    expect(JSON.parse(String(init.body)).model).toBe("claude-opus-5-6");
   });
 
   it("keeps OpenRouter formatting on its Chat Completions endpoint", async () => {

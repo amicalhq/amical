@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ExternalLink, Loader2 } from "lucide-react";
 import {
   AccordionContent,
   AccordionItem,
@@ -17,6 +17,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { normalizeOpenAICompatibleBaseURL } from "@/utils/provider-utils";
 import { cn } from "@/lib/utils";
 import type { AppSettingsData } from "@/db/schema";
 import { useHasChanged } from "@/hooks/useHasChanged";
@@ -25,6 +34,7 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import SyncModelsDialog from "./sync-models-dialog";
 import {
+  LANGUAGE_ENDPOINTS,
   REMOTE_PROVIDERS,
   type RemoteProvider,
 } from "@/constants/remote-providers";
@@ -306,6 +316,15 @@ export default function ProviderAccordion({
       ? Boolean(inputValue.trim() && baseURLValue.trim())
       : Boolean(inputValue.trim());
 
+  const endpoint = LANGUAGE_ENDPOINTS.find(
+    (item) => item.baseURL === normalizeOpenAICompatibleBaseURL(baseURLValue),
+  );
+  const items = [
+    { value: "custom", label: t("settings.aiModels.provider.customEndpoint") },
+    ...LANGUAGE_ENDPOINTS,
+  ];
+  const fieldsLocked = status === "connected" || isValidating;
+
   const providerValue = provider.toLowerCase().replace(/\s+/g, "-");
 
   const statusIndicator = (providerStatus: "connected" | "disconnected") => (
@@ -339,6 +358,55 @@ export default function ProviderAccordion({
         <AccordionContent>
           {/* Room for the focus ring of the fields. */}
           <div className="flex flex-col gap-4 p-1">
+            {provider === REMOTE_PROVIDERS.openAICompatible &&
+              modelType === "language" &&
+              status === "disconnected" && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Select
+                    items={items}
+                    value={endpoint?.value ?? "custom"}
+                    disabled={isValidating}
+                    onValueChange={(value) => {
+                      const next = LANGUAGE_ENDPOINTS.find(
+                        (item) => item.value === value,
+                      );
+                      setBaseURLValue(next?.baseURL ?? "");
+                      setInputValue("");
+                      setValidationError("");
+                    }}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      aria-label={t(
+                        "settings.aiModels.provider.endpointPreset",
+                      )}
+                      className="min-w-40 max-w-full"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {items.map(({ value, label }) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  {endpoint && (
+                    <a
+                      href={endpoint.keyURL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-sm text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {t("settings.aiModels.provider.getApiKey")}
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              )}
             <div className="flex flex-col md:flex-row md:items-center gap-4">
               {provider === REMOTE_PROVIDERS.openAICompatible ? (
                 <>
@@ -348,9 +416,13 @@ export default function ProviderAccordion({
                       "settings.aiModels.provider.placeholders.openAICompatibleBaseURL",
                     )}
                     value={baseURLValue}
-                    onChange={(e) => setBaseURLValue(e.target.value)}
+                    onChange={(e) => {
+                      if (endpoint) setInputValue("");
+                      setBaseURLValue(e.target.value);
+                      setValidationError("");
+                    }}
                     className="max-w-xs"
-                    disabled={status === "connected"}
+                    disabled={fieldsLocked}
                   />
                   <Input
                     type="password"
@@ -360,7 +432,7 @@ export default function ProviderAccordion({
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
                     className="max-w-xs"
-                    disabled={status === "connected"}
+                    disabled={fieldsLocked}
                   />
                 </>
               ) : (
@@ -378,7 +450,7 @@ export default function ProviderAccordion({
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   className="max-w-xs"
-                  disabled={status === "connected"}
+                  disabled={fieldsLocked}
                 />
               )}
 
