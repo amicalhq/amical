@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createRouter, procedure } from "../trpc";
 import {
   mobileAppQrOpenedSchema,
+  onboardingPermissionStatusSchema,
   starNudgeSchema,
   widgetNotificationShownSchema,
 } from "../../types/telemetry-events";
@@ -20,6 +21,10 @@ const telemetryEventSchema = z.discriminatedUnion("event", [
     payload: mobileAppQrOpenedSchema,
   }),
   z.object({ event: z.literal("referral_widget_opened") }),
+  z.object({
+    event: z.literal("onboarding_permission_status"),
+    payload: onboardingPermissionStatusSchema,
+  }),
 ]);
 
 // Generic telemetry router for renderer-originated events.
@@ -45,6 +50,9 @@ export const telemetryRouter = createRouter({
           break;
         case "referral_widget_opened":
           telemetryService.trackReferralWidgetOpened();
+          break;
+        case "onboarding_permission_status":
+          telemetryService.trackOnboardingPermissionStatus(input.payload);
           break;
         default:
           input satisfies never;

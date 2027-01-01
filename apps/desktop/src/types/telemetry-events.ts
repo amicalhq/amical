@@ -12,6 +12,7 @@
 import type { EditWatchStartStatus } from "@amical/types";
 import { z } from "zod";
 import type { EditMetrics } from "../services/vocabulary-learning/edit-metrics";
+import { AccessibilityPermissionSchema } from "./onboarding";
 import type {
   EditFinalState,
   EditTrackerEndReason,
@@ -46,6 +47,18 @@ export interface OnboardingStepResultEvent {
   screen: string;
   outcome: "completed" | "skipped";
 }
+
+/**
+ * Fired when the Permissions screen opens and when a permission on it changes
+ */
+export const onboardingPermissionStatusSchema = z.object({
+  microphone: z.string(),
+  accessibility: AccessibilityPermissionSchema,
+});
+
+export type OnboardingPermissionStatusEvent = z.infer<
+  typeof onboardingPermissionStatusSchema
+>;
 
 /**
  * Fired when user selects feature interests

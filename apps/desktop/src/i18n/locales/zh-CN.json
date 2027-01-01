@@ -109,7 +109,14 @@
       },
       "accessibility": {
         "title": "辅助功能",
-        "description": "让 Amical 能把文本粘贴到任意应用中"
+        "description": "让 Amical 能把文本粘贴到任意应用中",
+        "override": {
+          "title": "系统与App保护覆盖",
+          "limited": "Amical 目前只能控制部分应用。请重新添加：",
+          "add": "点按 <strong>+</strong> 并选择 <strong>Amical</strong>。如果它已在列表中，请先用 <strong>−</strong> 移除。",
+          "choose": "点按左下角的<strong>覆盖系统保护</strong>。",
+          "confirm": "逐项点按<strong>好</strong>，然后输入密码确认。"
+        }
       }
     },
     "discovery": {

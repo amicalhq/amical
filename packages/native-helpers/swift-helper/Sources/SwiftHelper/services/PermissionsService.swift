@@ -19,6 +19,30 @@ class PermissionsService {
         return AXHelpers.checkAccessibilityPermissions(prompt: prompt)
     }
 
+    /// The options that ask about access to every app, or nil before macOS 27.3,
+    /// where access is never limited to some apps. Looked up at run time because
+    /// the build can use an SDK that does not have the constants.
+    private static let allAppsOptions: CFDictionary? = {
+        func constant(_ name: String) -> CFString? {
+            let defaultHandle = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
+            return dlsym(defaultHandle, name)?.load(as: CFString.self)
+        }
+        guard let target = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+              let allApps = constant("kAXTrustedCheckTargetAllApplications") else {
+            return nil
+        }
+        return [target: allApps] as CFDictionary
+    }()
+
+    /// Check if the permission covers every app. The plain check is also true
+    /// when the user allowed only some apps.
+    static func hasFullAccess() -> Bool {
+        guard let allAppsOptions else { return checkPermissions() }
+        return AXIsProcessTrustedWithOptions(allAppsOptions)
+    }
+
+    static let hadFullAccessAtStart = hasFullAccess()
+
     // MARK: - Permission Status
 
     /// Get detailed permission status
@@ -30,9 +54,13 @@ class PermissionsService {
         // The question is whether the app has permission
         let isEnabled = true
 
+        let hasFullAccess = hasFullAccess()
+
         return GetAccessibilityStatusResult(
             hasPermission: hasPermission,
-            isEnabled: isEnabled
+            isEnabled: isEnabled,
+            hasFullAccess: hasFullAccess,
+            needsRestart: allAppsOptions != nil && hasFullAccess && !hadFullAccessAtStart
         )
     }
 

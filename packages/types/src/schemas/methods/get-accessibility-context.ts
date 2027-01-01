@@ -268,6 +268,11 @@ export const GetAccessibilityStatusResultSchema = z.object({
   hasPermission: z.boolean(),
   /** Is accessibility enabled system-wide? */
   isEnabled: z.boolean(),
+  /** Does the permission cover every app? macOS 27.3 can limit it to some apps. */
+  hasFullAccess: z.boolean(),
+  /** Did the helper start without full access that it has now? macOS lets only
+   * a new process use it. */
+  needsRestart: z.boolean(),
 });
 export type GetAccessibilityStatusResult = z.infer<
   typeof GetAccessibilityStatusResultSchema

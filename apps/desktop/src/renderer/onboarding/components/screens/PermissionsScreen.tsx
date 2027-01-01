@@ -4,15 +4,18 @@ import { Mic, Accessibility, Check } from "lucide-react";
 import { OnboardingLayout } from "../shared/OnboardingLayout";
 import { InfoRow, SkipPill } from "../shared/ui";
 import { NavigationButtons } from "../shared/NavigationButtons";
-import { OnboardingScreen } from "../../../../types/onboarding";
-import { useTranslation } from "react-i18next";
+import {
+  OnboardingScreen,
+  type AccessibilityPermission,
+} from "../../../../types/onboarding";
+import { Trans, useTranslation } from "react-i18next";
 
 interface PermissionsScreenProps {
   onNext: () => void;
   onBack: () => void;
   permissions: {
     microphone: "granted" | "denied" | "not-determined";
-    accessibility: boolean;
+    accessibility: AccessibilityPermission;
   };
   platform: string;
   checkPermissions: () => Promise<void>;
@@ -40,10 +43,17 @@ export function PermissionsScreen({
   const requestMicPermission =
     api.onboarding.requestMicrophonePermission.useMutation();
   const openExternal = api.onboarding.openExternal.useMutation();
+  const requestAccessibilityPermission =
+    api.onboarding.requestAccessibilityPermission.useMutation();
+  const { mutate: trackEvent } = api.telemetry.trackEvent.useMutation();
+
+  // macOS 27.3 and later: another list, with more steps to add the app
+  const { data: hasOverrideList } =
+    api.onboarding.hasProtectionOverrideList.useQuery();
 
   const allPermissionsGranted =
     permissions.microphone === "granted" &&
-    (permissions.accessibility || platform !== "darwin");
+    (permissions.accessibility === "granted" || platform !== "darwin");
 
   // Poll for permission changes continuously to keep UI in sync
   useEffect(() => {
@@ -56,6 +66,16 @@ export function PermissionsScreen({
       clearInterval(interval);
     };
   }, [checkPermissions]);
+
+  useEffect(() => {
+    trackEvent({
+      event: "onboarding_permission_status",
+      payload: {
+        microphone: permissions.microphone,
+        accessibility: permissions.accessibility,
+      },
+    });
+  }, [permissions.microphone, permissions.accessibility, trackEvent]);
 
   const handleRequestMicrophone = async () => {
     setIsRequestingMic(true);
@@ -76,13 +96,6 @@ export function PermissionsScreen({
       if (isWindows) setMicOpenTried(true);
       setIsRequestingMic(false);
     }
-  };
-
-  const handleOpenAccessibility = async () => {
-    // Open System Preferences > Security & Privacy > Privacy > Accessibility
-    await openExternal.mutateAsync({
-      url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
-    });
   };
 
   const handleOpenMicrophoneSettings = async () => {
@@ -115,6 +128,26 @@ export function PermissionsScreen({
     : canRequestMic
       ? t("onboarding.permissions.actions.request")
       : t("onboarding.permissions.actions.openSettings");
+
+  const accessibilityDescription = (
+    <>
+      {permissions.accessibility === "limited"
+        ? t("onboarding.permissions.accessibility.override.limited")
+        : t("onboarding.permissions.accessibility.description")}
+      {hasOverrideList && permissions.accessibility !== "granted" && (
+        <ol className="mt-2 list-decimal space-y-1 pl-4">
+          {(["add", "choose", "confirm"] as const).map((step) => (
+            <li key={step}>
+              <Trans
+                i18nKey={`onboarding.permissions.accessibility.override.${step}`}
+                components={{ strong: <strong /> }}
+              />
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
 
   return (
     <OnboardingLayout
@@ -160,13 +193,19 @@ export function PermissionsScreen({
             className="gap-[15px] px-[19px] py-[17px]"
             tileClassName="size-[38px]"
             icon={<Accessibility size={20} />}
-            title={t("onboarding.permissions.accessibility.title")}
-            description={t("onboarding.permissions.accessibility.description")}
+            title={
+              hasOverrideList
+                ? t("onboarding.permissions.accessibility.override.title")
+                : t("onboarding.permissions.accessibility.title")
+            }
+            description={accessibilityDescription}
             trailing={
-              permissions.accessibility ? (
+              permissions.accessibility === "granted" ? (
                 grantedPill
               ) : (
-                <SkipPill onClick={() => void handleOpenAccessibility()}>
+                <SkipPill
+                  onClick={() => requestAccessibilityPermission.mutate()}
+                >
                   {t("onboarding.permissions.actions.openSettings")}
                 </SkipPill>
               )

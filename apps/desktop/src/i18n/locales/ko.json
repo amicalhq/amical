@@ -109,7 +109,14 @@
       },
       "accessibility": {
         "title": "손쉬운 사용",
-        "description": "Amical이 어떤 앱에든 텍스트를 붙여넣을 수 있도록 합니다"
+        "description": "Amical이 어떤 앱에든 텍스트를 붙여넣을 수 있도록 합니다",
+        "override": {
+          "title": "시스템 및 앱 보호 기능 오버라이드",
+          "limited": "Amical이 일부 앱만 제어할 수 있습니다. 다시 추가하세요:",
+          "add": "<strong>+</strong>를 클릭하고 <strong>Amical</strong>을 선택하세요. 이미 목록에 있으면 먼저 <strong>−</strong>로 제거하세요.",
+          "choose": "왼쪽 아래의 <strong>시스템 보호 기능 오버라이드</strong>를 클릭하세요.",
+          "confirm": "각 항목에서 <strong>확인</strong>을 클릭한 다음 암호로 승인하세요."
+        }
       }
     },
     "discovery": {

@@ -119,6 +119,16 @@ export interface OnboardingFeatureFlags {
 // Zod Validation Schemas
 // ============================================================================
 
+/** "limited": the user allowed only some apps (macOS 27.3 and later). */
+export const AccessibilityPermissionSchema = z.enum([
+  "granted",
+  "limited",
+  "denied",
+]);
+export type AccessibilityPermission = z.infer<
+  typeof AccessibilityPermissionSchema
+>;
+
 export const FeatureInterestSchema = z.enum(FeatureInterest);
 
 export const DiscoverySourceSchema = z.enum(DiscoverySource);

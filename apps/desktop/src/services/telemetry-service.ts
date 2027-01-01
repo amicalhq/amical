@@ -24,6 +24,7 @@ import type {
   OnboardingStartedEvent,
   OnboardingScreenViewedEvent,
   OnboardingStepResultEvent,
+  OnboardingPermissionStatusEvent,
   OnboardingFeaturesSelectedEvent,
   OnboardingDiscoverySelectedEvent,
   OnboardingModelSelectedEvent,
@@ -761,6 +762,14 @@ export class TelemetryService extends EventEmitter {
     this.captureEvent("onboarding_step_result", props);
 
     logger.main.debug("Tracked onboarding step result", props);
+  }
+
+  trackOnboardingPermissionStatus(
+    props: OnboardingPermissionStatusEvent,
+  ): void {
+    this.captureEvent("onboarding_permission_status", props);
+
+    logger.main.debug("Tracked onboarding permission status", props);
   }
 
   // ============================================================================

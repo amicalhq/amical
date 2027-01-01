@@ -33,6 +33,7 @@ import {
 import {
   OnboardingScreen,
   ModelType,
+  type AccessibilityPermission,
   type OnboardingState,
   type OnboardingPreferences,
   type FeatureInterest,
@@ -43,7 +44,7 @@ import { useDictationSettingsSync } from "@/hooks/useDictationSettingsSync";
 
 interface PermissionStatus {
   microphone: "granted" | "denied" | "not-determined";
-  accessibility: boolean;
+  accessibility: AccessibilityPermission;
 }
 
 /**
@@ -62,7 +63,7 @@ export function App() {
   );
   const [permissions, setPermissions] = useState<PermissionStatus>({
     microphone: "not-determined",
-    accessibility: false,
+    accessibility: "denied",
   });
   const [platform, setPlatform] = useState<string>("");
   const [preferences, setPreferences] = useState<
@@ -161,7 +162,7 @@ export function App() {
 
       const hasMissingPermissions =
         micStatus !== "granted" ||
-        (platformResult === "darwin" && !accessStatus);
+        (platformResult === "darwin" && accessStatus !== "granted");
       const hasCompletedOnboarding = !!state?.completedVersion;
 
       // If onboarding is being re-opened due to permission loss after completion,
@@ -178,7 +179,7 @@ export function App() {
         if (
           state.lastVisitedScreen === OnboardingScreen.Permissions &&
           micStatus === "granted" &&
-          (accessStatus || platformResult !== "darwin")
+          (accessStatus === "granted" || platformResult !== "darwin")
         ) {
           // Permissions granted, skip to next screen
           const activeScreens = getActiveScreens();

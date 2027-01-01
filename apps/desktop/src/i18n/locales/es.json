@@ -109,7 +109,14 @@
       },
       "accessibility": {
         "title": "Accesibilidad",
-        "description": "Para que Amical pueda pegar texto en cualquier aplicación"
+        "description": "Para que Amical pueda pegar texto en cualquier aplicación",
+        "override": {
+          "title": "Anulación de las protecciones del sistema y las apps",
+          "limited": "Amical solo puede controlar algunas aplicaciones. Vuelve a añadirlo:",
+          "add": "Haz clic en <strong>+</strong> y elige <strong>Amical</strong>. Si ya está en la lista, quítalo primero con <strong>−</strong>.",
+          "choose": "Haz clic en <strong>Anular protecciones del sistema</strong>, abajo a la izquierda.",
+          "confirm": "Haz clic en <strong>Aceptar</strong> en cada punto y confirma con tu contraseña."
+        }
       }
     },
     "discovery": {

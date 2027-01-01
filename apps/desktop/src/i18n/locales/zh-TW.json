@@ -109,7 +109,14 @@
       },
       "accessibility": {
         "title": "輔助使用",
-        "description": "讓 Amical 能將文字貼到任何應用程式"
+        "description": "讓 Amical 能將文字貼到任何應用程式",
+        "override": {
+          "title": "覆蓋系統與App防護",
+          "limited": "Amical 目前只能控制部分應用程式。請重新加入：",
+          "add": "按一下 <strong>+</strong> 並選擇 <strong>Amical</strong>。如果它已在列表中，請先用 <strong>−</strong> 移除。",
+          "choose": "按一下左下角的<strong>覆蓋系統防護</strong>。",
+          "confirm": "逐項按一下<strong>好</strong>，然後輸入密碼確認。"
+        }
       }
     },
     "discovery": {

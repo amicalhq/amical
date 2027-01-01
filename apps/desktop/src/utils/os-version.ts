@@ -26,6 +26,16 @@ export function getMacOSMajorVersion(): number | null {
 }
 
 /**
+ * macOS 27.3 moved apps like ours from the "Accessibility" list to a new one,
+ * "System & App Protection Override", where access can cover only some apps.
+ */
+export function hasProtectionOverrideList(): boolean {
+  if (process.platform !== "darwin") return false;
+  const [major, minor] = process.getSystemVersion().split(".").map(Number);
+  return major > 27 || (major === 27 && minor >= 3);
+}
+
+/**
  * Whether local models (speech and language) can run on this machine.
  * macOS < 15 → false. Non-macOS platforms are unaffected → true.
  */

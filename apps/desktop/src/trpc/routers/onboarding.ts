@@ -5,10 +5,12 @@ import {
   OnboardingPreferencesSchema,
   OnboardingScreenSchema,
   OnboardingStateSchema,
+  type AccessibilityPermission,
   type ModelRecommendation,
   type OnboardingFeatureFlags,
 } from "../../types/onboarding";
 import { logger } from "../../main/logger";
+import { hasProtectionOverrideList } from "../../utils/os-version";
 
 export const onboardingRouter = createRouter({
   // --------------------------------------------------------------------------
@@ -270,22 +272,38 @@ export const onboardingRouter = createRouter({
   /**
    * Check accessibility permission status
    */
-  checkAccessibilityPermission: procedure.query(async (): Promise<boolean> => {
-    try {
-      // For non-macOS platforms, accessibility permission is not required
-      if (process.platform !== "darwin") {
-        return true;
-      }
+  checkAccessibilityPermission: procedure.query(
+    async ({ ctx }): Promise<AccessibilityPermission> => {
+      try {
+        // For non-macOS platforms, accessibility permission is not required
+        if (process.platform !== "darwin") {
+          return "granted";
+        }
 
-      const hasPermission =
-        systemPreferences.isTrustedAccessibilityClient(false);
-      logger.main.debug("Accessibility permission status:", hasPermission);
-      return hasPermission;
-    } catch (error) {
-      logger.main.error("Failed to check accessibility permission:", error);
-      return false;
-    }
-  }),
+        const hasPermission =
+          systemPreferences.isTrustedAccessibilityClient(false);
+        logger.main.debug("Accessibility permission status:", hasPermission);
+        if (!hasPermission) return "denied";
+
+        const { nativeBridge } = ctx.services;
+        if (!nativeBridge || !hasProtectionOverrideList()) return "granted";
+
+        // Electron's check is also true when the user allowed only some apps.
+        const status = await nativeBridge.getAccessibilityStatus();
+        if (!status.hasFullAccess) return "limited";
+        if (status.needsRestart) nativeBridge.restartHelper();
+        return "granted";
+      } catch (error) {
+        logger.main.error("Failed to check accessibility permission:", error);
+        return "denied";
+      }
+    },
+  ),
+
+  /**
+   * Whether macOS lists this app under "System & App Protection Override"
+   */
+  hasProtectionOverrideList: procedure.query(() => hasProtectionOverrideList()),
 
   /**
    * Get current platform
@@ -317,12 +335,18 @@ export const onboardingRouter = createRouter({
     async (): Promise<void> => {
       try {
         if (process.platform === "darwin") {
-          // Prompt for accessibility permission (shows system dialog)
-          systemPreferences.isTrustedAccessibilityClient(true);
+          const hasOverrideList = hasProtectionOverrideList();
+          // macOS 27.3 shows no dialog for this. It puts the app in the "+" menu
+          // of the list, so that the user does not have to look for it.
+          if (hasOverrideList) {
+            systemPreferences.isTrustedAccessibilityClient(true);
+          }
 
           // Open System Preferences to Privacy & Security > Accessibility
           await shell.openExternal(
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+            hasOverrideList
+              ? "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+              : "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
           );
 
           logger.main.info(

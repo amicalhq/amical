@@ -109,7 +109,14 @@
       },
       "accessibility": {
         "title": "Accessibility",
-        "description": "So Amical can paste text into any app"
+        "description": "So Amical can paste text into any app",
+        "override": {
+          "title": "System & App Protection Override",
+          "limited": "Amical can control only some apps. Add it again:",
+          "add": "Click <strong>+</strong> and choose <strong>Amical</strong>. If it is already in the list, remove it first with <strong>−</strong>.",
+          "choose": "Click <strong>Override System Protections</strong> at the bottom left.",
+          "confirm": "Click <strong>OK</strong> on each item, then confirm with your password."
+        }
       }
     },
     "discovery": {

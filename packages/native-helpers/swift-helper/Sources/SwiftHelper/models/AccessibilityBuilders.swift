@@ -44,6 +44,11 @@ struct GetAccessibilityStatusResult: Codable {
     let hasPermission: Bool
     /// Is accessibility enabled system-wide?
     let isEnabled: Bool
+    /// Does the permission cover every app? macOS 27.3 can limit it to some apps.
+    let hasFullAccess: Bool
+    /// Did the helper start without full access that it has now? macOS lets only
+    /// a new process use it.
+    let needsRestart: Bool
 }
 
 /// Response result for requestAccessibilityPermission

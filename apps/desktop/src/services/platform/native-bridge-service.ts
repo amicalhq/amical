@@ -902,6 +902,12 @@ export class NativeBridge extends EventEmitter {
     }
   }
 
+  public restartHelper(): void {
+    // Added after the bridge's own close handler, so it runs after it.
+    this.proc?.once("close", () => this.startHelperProcess());
+    this.stopHelper();
+  }
+
   /**
    * Refresh the cached accessibility context from the native helper.
    * This is called asynchronously when recording starts.

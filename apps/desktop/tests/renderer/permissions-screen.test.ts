@@ -10,12 +10,16 @@ type MicStatus = "granted" | "denied" | "not-determined";
 const mocks = vi.hoisted(() => ({
   requestMicPermission: vi.fn(),
   openExternal: vi.fn(),
+  requestAccessibilityPermission: vi.fn(),
+  trackEvent: vi.fn(),
+  hasOverrideList: false,
   getUserMedia: vi.fn(),
   stopTrack: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
+  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
 }));
 
 vi.mock("@/trpc/react", () => ({
@@ -27,6 +31,15 @@ vi.mock("@/trpc/react", () => ({
       openExternal: {
         useMutation: () => ({ mutateAsync: mocks.openExternal }),
       },
+      requestAccessibilityPermission: {
+        useMutation: () => ({ mutate: mocks.requestAccessibilityPermission }),
+      },
+      hasProtectionOverrideList: {
+        useQuery: () => ({ data: mocks.hasOverrideList }),
+      },
+    },
+    telemetry: {
+      trackEvent: { useMutation: () => ({ mutate: mocks.trackEvent }) },
     },
   },
 }));
@@ -38,7 +51,7 @@ function Harness({ statusAfterCheck }: { statusAfterCheck: MicStatus }) {
   return React.createElement(PermissionsScreen, {
     onNext: vi.fn(),
     onBack: vi.fn(),
-    permissions: { microphone, accessibility: true },
+    permissions: { microphone, accessibility: "granted" },
     platform: "win32",
     checkPermissions: async () => setMicrophone(statusAfterCheck),
   });
@@ -89,5 +102,57 @@ describe("PermissionsScreen on Windows", () => {
     expect(mocks.openExternal).toHaveBeenCalledWith({
       url: "ms-settings:privacy-microphone",
     });
+  });
+});
+
+describe("PermissionsScreen accessibility row on macOS", () => {
+  const prefix = "onboarding.permissions.accessibility";
+
+  const renderRow = (
+    accessibility: "granted" | "limited" | "denied",
+    hasOverrideList: boolean,
+  ) => {
+    mocks.hasOverrideList = hasOverrideList;
+    render(
+      React.createElement(PermissionsScreen, {
+        onNext: vi.fn(),
+        onBack: vi.fn(),
+        permissions: { microphone: "granted", accessibility },
+        platform: "darwin",
+        checkPermissions: vi.fn(),
+      }),
+    );
+  };
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("does not accept access to only some apps and shows how to add the app again", () => {
+    renderRow("limited", true);
+
+    screen.getByText(`${prefix}.override.title`);
+    screen.getByText(`${prefix}.override.limited`);
+    screen.getByText(`${prefix}.override.choose`);
+    const next = screen.getByRole("button", { name: /next|continue/i });
+    expect(next).toHaveProperty("disabled", true);
+    expect(mocks.trackEvent).toHaveBeenCalledWith({
+      event: "onboarding_permission_status",
+      payload: { microphone: "granted", accessibility: "limited" },
+    });
+
+    fireEvent.click(
+      screen.getByText("onboarding.permissions.actions.openSettings"),
+    );
+    expect(mocks.requestAccessibilityPermission).toHaveBeenCalled();
+  });
+
+  it("shows no steps on a macOS with the older list", () => {
+    renderRow("denied", false);
+
+    screen.getByText(`${prefix}.title`);
+    screen.getByText(`${prefix}.description`);
+    expect(screen.queryByText(`${prefix}.override.add`)).toBeNull();
   });
 });

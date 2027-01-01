@@ -109,7 +109,14 @@
       },
       "accessibility": {
         "title": "アクセシビリティ",
-        "description": "Amicalがどのアプリにもテキストを貼り付けられるようにするために必要です"
+        "description": "Amicalがどのアプリにもテキストを貼り付けられるようにするために必要です",
+        "override": {
+          "title": "システムとアプリの保護の上書き",
+          "limited": "Amicalが制御できるのは一部のアプリだけです。もう一度追加してください：",
+          "add": "<strong>+</strong>をクリックして<strong>Amical</strong>を選んでください。すでにリストにある場合は、先に<strong>−</strong>で削除してください。",
+          "choose": "左下の<strong>システム保護を上書き</strong>をクリックしてください。",
+          "confirm": "各項目で<strong>OK</strong>をクリックし、パスワードを入力して確定してください。"
+        }
       }
     },
     "discovery": {

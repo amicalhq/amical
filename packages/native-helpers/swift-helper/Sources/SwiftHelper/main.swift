@@ -84,6 +84,9 @@ class SwiftHelper {
     }
 
     func start() {
+        // Swift reads a static value at its first use, so use it now.
+        _ = PermissionsService.hadFullAccessAtStart
+
         // Try to create event tap if permissions available
         attemptEventTapCreation()
 
