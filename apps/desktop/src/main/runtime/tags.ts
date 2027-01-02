@@ -35,6 +35,7 @@ import type { RemoteConfigService } from "../../services/remote-config-service";
 import type { HistoryCleanupService } from "../../services/history-cleanup-service";
 import type { ModelService } from "../../services/model-service";
 import type { OnboardingService } from "../../services/onboarding-service";
+import type { PermissionGuideService } from "../../services/permission-guide/service";
 import type { NativeBridge } from "../../services/platform/native-bridge-service";
 import type { VADService } from "../../services/vad-service";
 import type { TranscriptionService } from "../../services/transcription-service";
@@ -115,6 +116,11 @@ export class NativeBridgeTag extends Context.Service<
   NativeBridgeTag,
   NativeBridge | null
 >()("AmicalApp/NativeBridge") {}
+
+export class PermissionGuideServiceTag extends Context.Service<
+  PermissionGuideServiceTag,
+  PermissionGuideService
+>()("AmicalApp/PermissionGuideService") {}
 
 export class VadServiceTag extends Context.Service<VadServiceTag, VADService>()(
   "AmicalApp/VADService",

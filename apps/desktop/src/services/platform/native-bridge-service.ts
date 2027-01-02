@@ -63,6 +63,9 @@ import {
   StopEditWatchParams,
   StopEditWatchResult,
   StopEditWatchResultSchema,
+  GetSystemSettingsStateParams,
+  GetSystemSettingsStateResult,
+  GetSystemSettingsStateResultSchema,
   AppContext,
 } from "@amical/types";
 
@@ -128,6 +131,10 @@ interface RPCMethods {
     params: StopEditWatchParams;
     result: StopEditWatchResult;
   };
+  getSystemSettingsState: {
+    params: GetSystemSettingsStateParams;
+    result: GetSystemSettingsStateResult;
+  };
 }
 
 // Edit-watch answers carry the text of a watched field. Neither their result
@@ -168,6 +175,7 @@ const RPC_RESULT_SCHEMAS: Record<keyof RPCMethods, ZodType> = {
   startEditWatch: StartEditWatchResultSchema,
   readEditWatch: ReadEditWatchResultSchema,
   stopEditWatch: StopEditWatchResultSchema,
+  getSystemSettingsState: GetSystemSettingsStateResultSchema,
 };
 
 function normalizeAccessibilityContext(
@@ -1056,6 +1064,11 @@ export class NativeBridge extends EventEmitter {
    */
   async getAccessibilityStatus(): Promise<GetAccessibilityStatusResult> {
     return this.call("getAccessibilityStatus", {});
+  }
+
+  /** Where the System Settings windows are (macOS only). */
+  async getSystemSettingsState(): Promise<GetSystemSettingsStateResult> {
+    return this.call("getSystemSettingsState", {});
   }
 
   /**

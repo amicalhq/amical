@@ -93,7 +93,7 @@
     },
     "permissions": {
       "title": "主要機能を有効にする",
-      "subtitle": "音声を聞き取って入力するために、いくつかの権限が必要です。",
+      "subtitle": "ディクテーションに必要なアクセスをAmicalに許可してください。",
       "status": {
         "granted": "権限が付与されました"
       },
@@ -103,20 +103,32 @@
         "openSettings": "設定を開く"
       },
       "microphone": {
-        "title": "マイク",
-        "description": "Amicalがディクテーションを聞き取るために必要です",
+        "title": "Amicalがディクテーションを聞き取れるようにする",
+        "description": "マイク",
         "windowsBlocked": "WindowsがAmicalのマイク使用をブロックしています。設定を開いて、Amicalにマイクへのアクセスを許可してください。Amicalが複数表示されている場合は、すべてオンにしてください。"
       },
       "accessibility": {
-        "title": "アクセシビリティ",
-        "description": "Amicalがどのアプリにもテキストを貼り付けられるようにするために必要です",
+        "title": "Amicalがどのアプリにもテキストを貼り付けられるようにする",
+        "description": "アクセシビリティ",
         "override": {
-          "title": "システムとアプリの保護の上書き",
-          "limited": "Amicalが制御できるのは一部のアプリだけです。もう一度追加してください：",
-          "add": "<strong>+</strong>をクリックして<strong>Amical</strong>を選んでください。すでにリストにある場合は、先に<strong>−</strong>で削除してください。",
-          "choose": "左下の<strong>システム保護を上書き</strong>をクリックしてください。",
-          "confirm": "各項目で<strong>OK</strong>をクリックし、パスワードを入力して確定してください。"
+          "name": "システムとアプリの保護の上書き",
+          "guide": "クリックする場所をAmicalが示します。",
+          "limited": "Amicalが制御できるのは一部のアプリだけです。"
         }
+      },
+      "guide": {
+        "add": "リストの下の<plus/>をクリックし、<app/>を選んでください",
+        "pickApp": "<app/>を選択し、<name>{{button}}</name>をクリックしてください",
+        "click": "<name>{{button}}</name>をクリックしてください",
+        "overrideReason": "「アプリを選択」ではAmicalがテキストを貼り付けられません。",
+        "confirm": "5つの項目すべてで<name>{{button}}</name>をクリックしてください",
+        "confirmScroll": "5つすべてが見えない場合は、下にスクロールしてください。",
+        "confirmReason": "Amicalはこのアクセスを、ディクテーションしたテキストの貼り付け、カーソル付近のテキストと選択したテキストの読み取り、ショートカットの検出に使います。",
+        "goBack": "<name>{{button}}</name>をクリックして戻ってください",
+        "remove": "<app/>を選択し、<minus/>をクリックしてください",
+        "addAgain": "その後、Amicalをもう一度追加してください。",
+        "onlySomeApps": "「アプリを選択」ではAmicalがテキストを貼り付けられません",
+        "noFullAccess": "Amicalにフルアクセスがありません"
       }
     },
     "discovery": {

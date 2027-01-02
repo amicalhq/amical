@@ -93,7 +93,7 @@
     },
     "permissions": {
       "title": "필수 권한 허용",
-      "subtitle": "음성을 듣고 텍스트를 입력하려면 몇 가지 권한이 필요합니다.",
+      "subtitle": "받아쓰기에 필요한 접근 권한을 Amical에 허용하세요.",
       "status": {
         "granted": "권한이 허용되었습니다"
       },
@@ -103,20 +103,32 @@
         "openSettings": "설정 열기"
       },
       "microphone": {
-        "title": "마이크",
-        "description": "말하는 내용을 Amical이 들을 수 있도록 합니다",
+        "title": "말하는 내용을 Amical이 들을 수 있도록 허용",
+        "description": "마이크",
         "windowsBlocked": "Windows에서 Amical의 마이크 사용을 차단하고 있습니다. 설정을 열고 Amical이 마이크에 액세스하도록 허용하세요. Amical이 여러 개 표시되면 모두 켜세요."
       },
       "accessibility": {
-        "title": "손쉬운 사용",
-        "description": "Amical이 어떤 앱에든 텍스트를 붙여넣을 수 있도록 합니다",
+        "title": "Amical이 어떤 앱에든 텍스트를 붙여넣을 수 있도록 허용",
+        "description": "손쉬운 사용",
         "override": {
-          "title": "시스템 및 앱 보호 기능 오버라이드",
-          "limited": "Amical이 일부 앱만 제어할 수 있습니다. 다시 추가하세요:",
-          "add": "<strong>+</strong>를 클릭하고 <strong>Amical</strong>을 선택하세요. 이미 목록에 있으면 먼저 <strong>−</strong>로 제거하세요.",
-          "choose": "왼쪽 아래의 <strong>시스템 보호 기능 오버라이드</strong>를 클릭하세요.",
-          "confirm": "각 항목에서 <strong>확인</strong>을 클릭한 다음 암호로 승인하세요."
+          "name": "시스템 및 앱 보호 기능 오버라이드",
+          "guide": "Amical이 클릭할 위치를 알려 드립니다.",
+          "limited": "Amical이 일부 앱만 제어할 수 있습니다."
         }
+      },
+      "guide": {
+        "add": "목록 아래의 <plus/> 버튼을 클릭한 다음 <app/> 앱을 선택하세요",
+        "pickApp": "<app/> 앱을 선택한 다음 <name>{{button}}</name> 버튼을 클릭하세요",
+        "click": "<name>{{button}}</name> 버튼을 클릭하세요",
+        "overrideReason": "‘앱 선택’으로는 Amical이 텍스트를 붙여넣을 수 없습니다.",
+        "confirm": "다섯 항목 모두에서 <name>{{button}}</name> 버튼을 클릭하세요",
+        "confirmScroll": "다섯 항목이 모두 보이지 않으면 아래로 스크롤하세요.",
+        "confirmReason": "Amical은 이 권한으로 받아쓴 텍스트를 붙여넣고, 커서 주변의 텍스트와 선택한 텍스트를 읽고, 단축키를 감지합니다.",
+        "goBack": "<name>{{button}}</name> 버튼을 클릭해 돌아가세요",
+        "remove": "<app/> 앱을 선택한 다음 <minus/> 버튼을 클릭하세요",
+        "addAgain": "그런 다음 Amical을 다시 추가하세요.",
+        "onlySomeApps": "‘앱 선택’으로는 Amical이 텍스트를 붙여넣을 수 없습니다",
+        "noFullAccess": "Amical에 전체 접근 권한이 없습니다"
       }
     },
     "discovery": {

@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
-  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
 }));
 
 vi.mock("@/trpc/react", () => ({
@@ -129,12 +128,12 @@ describe("PermissionsScreen accessibility row on macOS", () => {
     vi.clearAllMocks();
   });
 
-  it("does not accept access to only some apps and shows how to add the app again", () => {
+  it("does not accept access to only some apps and says so", () => {
     renderRow("limited", true);
 
-    screen.getByText(`${prefix}.override.title`);
+    screen.getByText(`${prefix}.override.name`);
     screen.getByText(`${prefix}.override.limited`);
-    screen.getByText(`${prefix}.override.choose`);
+    expect(screen.queryByText(`${prefix}.override.guide`)).toBeNull();
     const next = screen.getByRole("button", { name: /next|continue/i });
     expect(next).toHaveProperty("disabled", true);
     expect(mocks.trackEvent).toHaveBeenCalledWith({
@@ -148,11 +147,14 @@ describe("PermissionsScreen accessibility row on macOS", () => {
     expect(mocks.requestAccessibilityPermission).toHaveBeenCalled();
   });
 
-  it("shows no steps on a macOS with the older list", () => {
+  it("promises the guide only on a macOS that has it", () => {
+    renderRow("denied", true);
+    screen.getByText(`${prefix}.override.guide`);
+    cleanup();
+
     renderRow("denied", false);
 
-    screen.getByText(`${prefix}.title`);
     screen.getByText(`${prefix}.description`);
-    expect(screen.queryByText(`${prefix}.override.add`)).toBeNull();
+    expect(screen.queryByText(`${prefix}.override.guide`)).toBeNull();
   });
 });

@@ -93,7 +93,7 @@
     },
     "permissions": {
       "title": "Kernfunktionen aktivieren",
-      "subtitle": "Amical braucht ein paar Berechtigungen, um zuzuhören und zu tippen.",
+      "subtitle": "Gib Amical den Zugriff, den es zum Diktieren braucht.",
       "status": {
         "granted": "Berechtigung erteilt"
       },
@@ -103,20 +103,32 @@
         "openSettings": "Einstellungen öffnen"
       },
       "microphone": {
-        "title": "Mikrofon",
-        "description": "Damit Amical dein Diktat hören kann",
+        "title": "Lass Amical dein Diktat hören",
+        "description": "Mikrofon",
         "windowsBlocked": "Windows blockiert den Mikrofonzugriff für Amical. Öffne die Einstellungen und erlaube Amical den Zugriff auf das Mikrofon. Wenn Amical mehrmals aufgeführt ist, schalte jeden Eintrag ein."
       },
       "accessibility": {
-        "title": "Bedienungshilfen",
-        "description": "Damit Amical Text in jede App einfügen kann",
+        "title": "Lass Amical Text in jede App einfügen",
+        "description": "Bedienungshilfen",
         "override": {
-          "title": "Umgehen von Schutzfunktionen für System und Apps",
-          "limited": "Amical kann nur einige Apps steuern. Füge es noch einmal hinzu:",
-          "add": "Klicke auf <strong>+</strong> und wähle <strong>Amical</strong>. Wenn es schon in der Liste steht, entferne es zuerst mit <strong>−</strong>.",
-          "choose": "Klicke unten links auf <strong>Schutzfunktionen des Systems umgehen</strong>.",
-          "confirm": "Klicke bei jedem Punkt auf <strong>OK</strong> und bestätige dann mit deinem Passwort."
+          "name": "Umgehen von Schutzfunktionen für System und Apps",
+          "guide": "Amical zeigt dir, wo du klicken musst.",
+          "limited": "Amical kann nur einige Apps steuern."
         }
+      },
+      "guide": {
+        "add": "Klicke unter der Liste auf <plus/> und wähle dann <app/>",
+        "pickApp": "Wähle <app/> aus und klicke dann auf <name>{{button}}</name>",
+        "click": "Klicke auf <name>{{button}}</name>",
+        "overrideReason": "Mit „Apps“ kann Amical keinen Text einfügen.",
+        "confirm": "Klicke bei allen fünf Punkten auf <name>{{button}}</name>",
+        "confirmScroll": "Scrolle nach unten, wenn du nicht alle fünf siehst.",
+        "confirmReason": "Amical nutzt dies, um deinen diktierten Text einzufügen, den Text in der Nähe des Cursors und den ausgewählten Text zu lesen und dein Tastenkürzel zu erkennen.",
+        "goBack": "Klicke auf <name>{{button}}</name>, um zurückzugehen",
+        "remove": "Wähle <app/> aus und klicke dann auf <minus/>",
+        "addAgain": "Füge Amical danach wieder hinzu.",
+        "onlySomeApps": "Mit „Apps“ kann Amical keinen Text einfügen",
+        "noFullAccess": "Amical hat keinen vollen Zugriff"
       }
     },
     "discovery": {

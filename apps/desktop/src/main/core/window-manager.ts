@@ -562,6 +562,54 @@ export class WindowManager extends EventEmitter {
     }
   }
 
+  /**
+   * A transparent window over the whole display, for the permission guide. All
+   * clicks go through it. The guide moves it to the display of System Settings.
+   */
+  createPermissionGuideWindow(): BrowserWindow {
+    const guideWindow = new BrowserWindow({
+      show: false,
+      ...screen.getPrimaryDisplay().workArea,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      focusable: false,
+      hasShadow: false,
+      skipTaskbar: true,
+      type: "panel",
+      webPreferences: {
+        preload: path.join(__dirname, "onboarding-preload.js"),
+        nodeIntegration: false,
+        contextIsolation: true,
+      },
+    });
+    guideWindow.setIgnoreMouseEvents(true);
+    guideWindow.setAlwaysOnTop(true, "screen-saver");
+    guideWindow.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true,
+    });
+    guideWindow.setHiddenInMissionControl(true);
+
+    if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+      const devUrl = new URL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+      devUrl.pathname = "permission-guide.html";
+      guideWindow.loadURL(devUrl.toString());
+    } else {
+      guideWindow.loadFile(
+        path.join(
+          __dirname,
+          `../renderer/${ONBOARDING_WINDOW_VITE_NAME}/permission-guide.html`,
+        ),
+      );
+    }
+    guideWindow.on("close", () => this.emit("window-closing", guideWindow));
+    this.emit("window-created", guideWindow);
+    guideWindow.showInactive();
+    return guideWindow;
+  }
+
   showWidget(): void {
     if (this.widgetWindow && !this.widgetWindow.isDestroyed()) {
       this.widgetWindow.showInactive();

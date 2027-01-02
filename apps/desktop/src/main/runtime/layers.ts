@@ -96,6 +96,7 @@ import { RemoteConfigService } from "../../services/remote-config-service";
 import { HistoryCleanupService } from "../../services/history-cleanup-service";
 import { ModelService } from "../../services/model-service";
 import { OnboardingService } from "../../services/onboarding-service";
+import { PermissionGuideService } from "../../services/permission-guide/service";
 import { NativeBridge } from "../../services/platform/native-bridge-service";
 import { VADService } from "../../services/vad-service";
 import { TranscriptionService } from "../../services/transcription-service";
@@ -122,6 +123,7 @@ import {
   ModelServiceTag,
   OnboardingServiceTag,
   NativeBridgeTag,
+  PermissionGuideServiceTag,
   VadServiceTag,
   TranscriptionServiceTag,
   RecordingLifecycleTag,
@@ -196,6 +198,7 @@ export const ServicesBundleLive: Layer.Layer<
   | ShortcutManagerTag
   | AutoUpdaterServiceTag
   | WindowManagerTag
+  | PermissionGuideServiceTag
 > = Layer.effect(
   ServicesBundleTag,
   Effect.gen(function* () {
@@ -222,6 +225,7 @@ export const ServicesBundleLive: Layer.Layer<
       shortcutManager: yield* ShortcutManagerTag,
       windowManager: yield* WindowManagerTag,
       onboardingService: yield* OnboardingServiceTag,
+      permissionGuideService: yield* PermissionGuideServiceTag,
     });
   }),
 );
@@ -295,6 +299,7 @@ export const AppLive: Layer.Layer<
       ActivityReportingService.Live,
       UsageService.Live,
       WidgetFeedService.Live,
+      PermissionGuideService.Live,
     ),
   ),
   Layer.provideMerge(RecordingLifecycleLive),

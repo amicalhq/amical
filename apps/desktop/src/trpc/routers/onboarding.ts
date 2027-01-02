@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { systemPreferences, shell, app } from "electron";
+import { observable } from "@trpc/server/observable";
 import { createRouter, procedure } from "../trpc";
 import {
   OnboardingPreferencesSchema,
@@ -9,6 +10,7 @@ import {
   type ModelRecommendation,
   type OnboardingFeatureFlags,
 } from "../../types/onboarding";
+import type { PermissionGuideView } from "../../types/permission-guide";
 import { logger } from "../../main/logger";
 import { hasProtectionOverrideList } from "../../utils/os-version";
 
@@ -291,6 +293,7 @@ export const onboardingRouter = createRouter({
         // Electron's check is also true when the user allowed only some apps.
         const status = await nativeBridge.getAccessibilityStatus();
         if (!status.hasFullAccess) return "limited";
+        await ctx.services.permissionGuideService.finish();
         if (status.needsRestart) nativeBridge.restartHelper();
         return "granted";
       } catch (error) {
@@ -304,6 +307,17 @@ export const onboardingRouter = createRouter({
    * Whether macOS lists this app under "System & App Protection Override"
    */
   hasProtectionOverrideList: procedure.query(() => hasProtectionOverrideList()),
+
+  /** What the permission guide shows now; null shows nothing. */
+  permissionGuide: procedure.subscription(({ ctx }) => {
+    return observable<PermissionGuideView | null>((emit) => {
+      const { permissionGuideService } = ctx.services;
+      const push = () => emit.next(permissionGuideService.getView());
+      const unsubscribe = permissionGuideService.onChange(push);
+      push();
+      return unsubscribe;
+    });
+  }),
 
   /**
    * Get current platform
@@ -332,7 +346,7 @@ export const onboardingRouter = createRouter({
    * Request accessibility permission (opens System Preferences)
    */
   requestAccessibilityPermission: procedure.mutation(
-    async (): Promise<void> => {
+    async ({ ctx }): Promise<void> => {
       try {
         if (process.platform === "darwin") {
           const hasOverrideList = hasProtectionOverrideList();
@@ -348,6 +362,7 @@ export const onboardingRouter = createRouter({
               ? "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
               : "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
           );
+          if (hasOverrideList) ctx.services.permissionGuideService.start();
 
           logger.main.info(
             "Opened System Preferences for accessibility permission",
@@ -378,8 +393,10 @@ export const onboardingRouter = createRouter({
    */
   openExternal: procedure
     .input(z.object({ url: z.string().url() }))
-    .mutation(async ({ input }): Promise<void> => {
+    .mutation(async ({ ctx, input }): Promise<void> => {
       try {
+        // The guide is only for its own list, not for the microphone settings.
+        await ctx.services.permissionGuideService.stop();
         await shell.openExternal(input.url);
         logger.main.debug("Opened external URL:", input.url);
       } catch (error) {

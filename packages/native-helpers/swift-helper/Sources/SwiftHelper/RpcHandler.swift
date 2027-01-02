@@ -72,9 +72,10 @@ class IOBridge: NSObject {
     private let copyCaptureQueue = DispatchQueue(label: "com.amical.helper.copy-capture")
     private let editWatchService = EditWatchService()
 
-    // Results of these methods carry field text; their bodies never reach the log.
-    private static let fieldTextMethods: Set<Method> = [
-        .startEditWatch, .readEditWatch, .stopEditWatch,
+    // Results of the edit watch carry field text; their bodies never reach the log.
+    // The System Settings state is read 10 times a second and would fill it.
+    private static let unloggedBodyMethods: Set<Method> = [
+        .startEditWatch, .readEditWatch, .stopEditWatch, .getSystemSettingsState,
     ]
 
     override init() {
@@ -99,7 +100,7 @@ class IOBridge: NSObject {
         let response = await RPCResponseExecutor.execute(id: request.id) { [self] in
             try await dispatchRpcRequest(request)
         }
-        sendRpcResponse(response, logBody: !Self.fieldTextMethods.contains(request.method))
+        sendRpcResponse(response, logBody: !Self.unloggedBodyMethods.contains(request.method))
     }
 
     private func dispatchRpcRequest(_ request: RPCRequestSchema) async throws -> JSONAny? {
@@ -119,6 +120,9 @@ class IOBridge: NSObject {
             logToStderr(
                 "[IOBridge] Handling requestAccessibilityPermission for ID: \(request.id)")
             return try encodeResult(AccessibilityContextService.requestAccessibilityPermission())
+
+        case .getSystemSettingsState:
+            return try encodeResult(SystemSettingsService.getState())
 
         case .pasteText:
             return try encodeResult(try await handlePasteText(request))
@@ -475,8 +479,8 @@ class IOBridge: NSObject {
 
             do {
                 let request = try JSONDecoder().decode(RPCRequestSchema.self, from: data)
-                // readEditWatch polls up to 10 times a second; its handler logs failures only.
-                if request.method != .readEditWatch {
+                // These poll up to 10 times a second; the first one's handler logs failures only.
+                if request.method != .readEditWatch && request.method != .getSystemSettingsState {
                     logToStderr(
                         "IOBridge: Received RPC Request ID \(request.id), Method: \(request.method)"
                     )

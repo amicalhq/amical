@@ -93,7 +93,7 @@
     },
     "permissions": {
       "title": "启用核心功能",
-      "subtitle": "Amical 需要几项权限，才能听你说话并输入文本。",
+      "subtitle": "授予 Amical 听写所需的访问权限。",
       "status": {
         "granted": "已授权"
       },
@@ -103,20 +103,32 @@
         "openSettings": "打开设置"
       },
       "microphone": {
-        "title": "麦克风",
-        "description": "让 Amical 能听到你说的话",
+        "title": "让 Amical 听到你说的话",
+        "description": "麦克风",
         "windowsBlocked": "Windows 阻止了 Amical 使用麦克风。请打开设置，允许 Amical 访问麦克风。如果列表中有多个 Amical，请全部打开。"
       },
       "accessibility": {
-        "title": "辅助功能",
-        "description": "让 Amical 能把文本粘贴到任意应用中",
+        "title": "让 Amical 把文本粘贴到任意应用中",
+        "description": "辅助功能",
         "override": {
-          "title": "系统与App保护覆盖",
-          "limited": "Amical 目前只能控制部分应用。请重新添加：",
-          "add": "点按 <strong>+</strong> 并选择 <strong>Amical</strong>。如果它已在列表中，请先用 <strong>−</strong> 移除。",
-          "choose": "点按左下角的<strong>覆盖系统保护</strong>。",
-          "confirm": "逐项点按<strong>好</strong>，然后输入密码确认。"
+          "name": "系统与App保护覆盖",
+          "guide": "Amical 会告诉你该点按哪里。",
+          "limited": "Amical 目前只能控制部分应用。"
         }
+      },
+      "guide": {
+        "add": "点按列表下方的 <plus/>，然后选择 <app/>",
+        "pickApp": "选择 <app/>，然后点按 <name>{{button}}</name>",
+        "click": "点按 <name>{{button}}</name>",
+        "overrideReason": "使用“选取App”时，Amical 无法粘贴文本。",
+        "confirm": "在全部五项中点按 <name>{{button}}</name>",
+        "confirmScroll": "如果没有看到全部五项，请向下滚动。",
+        "confirmReason": "Amical 用此权限粘贴你听写的文本、读取光标附近的文本和所选文本，并检测你的快捷键。",
+        "goBack": "点按 <name>{{button}}</name> 返回",
+        "remove": "选择 <app/>，然后点按 <minus/>",
+        "addAgain": "然后重新添加 Amical。",
+        "onlySomeApps": "使用“选取App”时，Amical 无法粘贴文本",
+        "noFullAccess": "Amical 没有完整的访问权限"
       }
     },
     "discovery": {

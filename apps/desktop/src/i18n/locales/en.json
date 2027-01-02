@@ -93,7 +93,7 @@
     },
     "permissions": {
       "title": "Enable core features",
-      "subtitle": "Amical needs a couple of permissions to listen and type.",
+      "subtitle": "Give Amical the access it needs for dictation.",
       "status": {
         "granted": "Permission granted"
       },
@@ -103,20 +103,32 @@
         "openSettings": "Open settings"
       },
       "microphone": {
-        "title": "Microphone",
-        "description": "So Amical can hear your dictation",
+        "title": "Let Amical hear your dictation",
+        "description": "Microphone",
         "windowsBlocked": "Windows blocks Amical from using the microphone. Open settings and allow microphone access for Amical. If Amical is listed more than once, turn on each entry."
       },
       "accessibility": {
-        "title": "Accessibility",
-        "description": "So Amical can paste text into any app",
+        "title": "Let Amical paste text into any app",
+        "description": "Accessibility",
         "override": {
-          "title": "System & App Protection Override",
-          "limited": "Amical can control only some apps. Add it again:",
-          "add": "Click <strong>+</strong> and choose <strong>Amical</strong>. If it is already in the list, remove it first with <strong>−</strong>.",
-          "choose": "Click <strong>Override System Protections</strong> at the bottom left.",
-          "confirm": "Click <strong>OK</strong> on each item, then confirm with your password."
+          "name": "System & App Protection Override",
+          "guide": "Amical shows you where to click.",
+          "limited": "Amical can control only some apps."
         }
+      },
+      "guide": {
+        "add": "Click <plus/> below the list, then choose <app/>",
+        "pickApp": "Select <app/>, then click <name>{{button}}</name>",
+        "click": "Click <name>{{button}}</name>",
+        "overrideReason": "Amical cannot paste text with Choose Apps.",
+        "confirm": "Click <name>{{button}}</name> on all five items",
+        "confirmScroll": "Scroll down if you don’t see all five.",
+        "confirmReason": "Amical uses this to paste your dictated text, read the text near the cursor and the selected text, and listen for your shortcut.",
+        "goBack": "Click <name>{{button}}</name> to go back",
+        "remove": "Select <app/>, then click <minus/>",
+        "addAgain": "Then add Amical again.",
+        "onlySomeApps": "Amical cannot paste text with Choose Apps",
+        "noFullAccess": "Amical does not have full access"
       }
     },
     "discovery": {

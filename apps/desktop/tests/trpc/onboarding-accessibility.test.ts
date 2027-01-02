@@ -12,10 +12,11 @@ function setup(macOSVersion: string, status = {}) {
     getAccessibilityStatus: vi.fn(async () => status),
     restartHelper: vi.fn(),
   };
+  const permissionGuideService = { start: vi.fn(), finish: vi.fn() };
   const caller = onboardingRouter.createCaller({
-    services: { nativeBridge },
+    services: { nativeBridge, permissionGuideService },
   } as never);
-  return { caller, nativeBridge };
+  return { caller, nativeBridge, permissionGuideService };
 }
 
 describe("accessibility permission", () => {
@@ -57,14 +58,29 @@ describe("accessibility permission", () => {
     expect(nativeBridge.getAccessibilityStatus).not.toHaveBeenCalled();
   });
 
-  it("asks macOS before it opens the list, only from macOS 27.3", async () => {
-    await setup("27.2.1").caller.requestAccessibilityPermission();
+  it("ends the guide before it restarts the helper", async () => {
+    const { caller, nativeBridge, permissionGuideService } = setup("27.3", {
+      hasFullAccess: true,
+      needsRestart: true,
+    });
+    await caller.checkAccessibilityPermission();
+    expect(permissionGuideService.finish).toHaveBeenCalledBefore(
+      nativeBridge.restartHelper,
+    );
+  });
+
+  it("asks macOS and starts the guide only from macOS 27.3", async () => {
+    const older = setup("27.2.1");
+    await older.caller.requestAccessibilityPermission();
+    expect(older.permissionGuideService.start).not.toHaveBeenCalled();
     expect(isTrusted).not.toHaveBeenCalled();
     expect(shell.openExternal).toHaveBeenLastCalledWith(
       "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
     );
 
-    await setup("28.0").caller.requestAccessibilityPermission();
+    const newer = setup("28.0");
+    await newer.caller.requestAccessibilityPermission();
+    expect(newer.permissionGuideService.start).toHaveBeenCalled();
     expect(isTrusted).toHaveBeenCalledWith(true);
     expect(shell.openExternal).toHaveBeenLastCalledWith(
       "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",

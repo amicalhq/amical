@@ -21,6 +21,7 @@ const RPCMethodNameSchema = z.union([
   z.literal("startEditWatch"),
   z.literal("readEditWatch"),
   z.literal("stopEditWatch"),
+  z.literal("getSystemSettingsState"),
 ]);
 
 export const RpcRequestSchema = z.object({

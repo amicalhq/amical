@@ -21,6 +21,7 @@ export default defineConfig(async () => {
       rollupOptions: {
         input: {
           main: resolve(__dirname, "onboarding.html"),
+          guide: resolve(__dirname, "permission-guide.html"),
         },
       },
     },

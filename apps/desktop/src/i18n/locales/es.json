@@ -93,7 +93,7 @@
     },
     "permissions": {
       "title": "Activa las funciones principales",
-      "subtitle": "Amical necesita un par de permisos para escuchar y escribir.",
+      "subtitle": "Dale a Amical el acceso que necesita para el dictado.",
       "status": {
         "granted": "Permiso concedido"
       },
@@ -103,20 +103,32 @@
         "openSettings": "Abrir configuración"
       },
       "microphone": {
-        "title": "Micrófono",
-        "description": "Para que Amical pueda oír tu dictado",
+        "title": "Permite que Amical oiga tu dictado",
+        "description": "Micrófono",
         "windowsBlocked": "Windows impide que Amical use el micrófono. Abre la configuración y permite que Amical acceda al micrófono. Si Amical aparece más de una vez, activa cada entrada."
       },
       "accessibility": {
-        "title": "Accesibilidad",
-        "description": "Para que Amical pueda pegar texto en cualquier aplicación",
+        "title": "Permite que Amical pegue texto en cualquier aplicación",
+        "description": "Accesibilidad",
         "override": {
-          "title": "Anulación de las protecciones del sistema y las apps",
-          "limited": "Amical solo puede controlar algunas aplicaciones. Vuelve a añadirlo:",
-          "add": "Haz clic en <strong>+</strong> y elige <strong>Amical</strong>. Si ya está en la lista, quítalo primero con <strong>−</strong>.",
-          "choose": "Haz clic en <strong>Anular protecciones del sistema</strong>, abajo a la izquierda.",
-          "confirm": "Haz clic en <strong>Aceptar</strong> en cada punto y confirma con tu contraseña."
+          "name": "Anulación de las protecciones del sistema y las apps",
+          "guide": "Amical te muestra dónde hacer clic.",
+          "limited": "Amical solo puede controlar algunas aplicaciones."
         }
+      },
+      "guide": {
+        "add": "Haz clic en <plus/> debajo de la lista y elige <app/>",
+        "pickApp": "Selecciona <app/> y haz clic en <name>{{button}}</name>",
+        "click": "Haz clic en <name>{{button}}</name>",
+        "overrideReason": "Amical no puede pegar texto con «Seleccionar apps».",
+        "confirm": "Haz clic en <name>{{button}}</name> en los cinco puntos",
+        "confirmScroll": "Desplázate hacia abajo si no ves los cinco.",
+        "confirmReason": "Amical usa esto para pegar el texto que dictas, leer el texto cercano al cursor y el texto seleccionado, y detectar tu atajo.",
+        "goBack": "Haz clic en <name>{{button}}</name> para volver",
+        "remove": "Selecciona <app/> y haz clic en <minus/>",
+        "addAgain": "Después, vuelve a añadir Amical.",
+        "onlySomeApps": "Amical no puede pegar texto con «Seleccionar apps»",
+        "noFullAccess": "Amical no tiene acceso completo"
       }
     },
     "discovery": {

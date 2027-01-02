@@ -8,6 +8,7 @@ import { ServicesBundleTag } from "../runtime/tags";
 import type { ModelService } from "../../services/model-service";
 import type { TranscriptionService } from "../../services/transcription-service";
 import type { SettingsService } from "../../services/settings-service";
+import type { PermissionGuideService } from "../../services/permission-guide/service";
 import type { NativeBridge } from "../../services/platform/native-bridge-service";
 import type { AutoUpdaterService } from "../services/auto-updater";
 import type { DesktopRecordingLifecycle } from "../lifecycle/live";
@@ -49,6 +50,7 @@ export interface ServiceMap {
   shortcutManager: ShortcutManager;
   windowManager: WindowManager;
   onboardingService: OnboardingService;
+  permissionGuideService: PermissionGuideService;
 }
 
 /**

@@ -8,7 +8,7 @@ import {
   OnboardingScreen,
   type AccessibilityPermission,
 } from "../../../../types/onboarding";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 interface PermissionsScreenProps {
   onNext: () => void;
@@ -47,7 +47,7 @@ export function PermissionsScreen({
     api.onboarding.requestAccessibilityPermission.useMutation();
   const { mutate: trackEvent } = api.telemetry.trackEvent.useMutation();
 
-  // macOS 27.3 and later: another list, with more steps to add the app
+  // macOS 27.3 and later: another list, and a guide that shows where to click
   const { data: hasOverrideList } =
     api.onboarding.hasProtectionOverrideList.useQuery();
 
@@ -131,20 +131,18 @@ export function PermissionsScreen({
 
   const accessibilityDescription = (
     <>
-      {permissions.accessibility === "limited"
-        ? t("onboarding.permissions.accessibility.override.limited")
+      {hasOverrideList
+        ? t("onboarding.permissions.accessibility.override.name")
         : t("onboarding.permissions.accessibility.description")}
-      {hasOverrideList && permissions.accessibility !== "granted" && (
-        <ol className="mt-2 list-decimal space-y-1 pl-4">
-          {(["add", "choose", "confirm"] as const).map((step) => (
-            <li key={step}>
-              <Trans
-                i18nKey={`onboarding.permissions.accessibility.override.${step}`}
-                components={{ strong: <strong /> }}
-              />
-            </li>
-          ))}
-        </ol>
+      {hasOverrideList && permissions.accessibility === "denied" && (
+        <span className="block">
+          {t("onboarding.permissions.accessibility.override.guide")}
+        </span>
+      )}
+      {permissions.accessibility === "limited" && (
+        <span className="block font-medium text-warn">
+          {t("onboarding.permissions.accessibility.override.limited")}
+        </span>
       )}
     </>
   );
@@ -193,11 +191,7 @@ export function PermissionsScreen({
             className="gap-[15px] px-[19px] py-[17px]"
             tileClassName="size-[38px]"
             icon={<Accessibility size={20} />}
-            title={
-              hasOverrideList
-                ? t("onboarding.permissions.accessibility.override.title")
-                : t("onboarding.permissions.accessibility.title")
-            }
+            title={t("onboarding.permissions.accessibility.title")}
             description={accessibilityDescription}
             trailing={
               permissions.accessibility === "granted" ? (

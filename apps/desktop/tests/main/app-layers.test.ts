@@ -44,6 +44,7 @@ import {
   RemoteConfigServiceTag,
   ModelServiceTag,
   OnboardingServiceTag,
+  PermissionGuideServiceTag,
   NativeBridgeTag,
   VadServiceTag,
   TranscriptionServiceTag,
@@ -173,6 +174,7 @@ describe("app layer graph (pre-cutover)", () => {
       ["shortcutManager", ShortcutManagerTag],
       ["windowManager", WindowManagerTag],
       ["onboardingService", OnboardingServiceTag],
+      ["permissionGuideService", PermissionGuideServiceTag],
     ] as const;
     for (const [field, tag] of bundlePairs) {
       expect(bundle[field]).toBe(Context.get(ctx, tag as never));
